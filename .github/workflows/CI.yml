@@ -105,7 +105,7 @@ jobs:
           # A pull request from a fork gets no OIDC token and uploads without one;
           # a failed upload does not fail the job.
           fail_ci_if_error: false
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: lcov
           path: lcov.info

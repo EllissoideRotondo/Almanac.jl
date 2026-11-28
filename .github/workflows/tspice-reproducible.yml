@@ -67,7 +67,7 @@ jobs:
           python3 -I test/tspice/digest_recording.py "$TSPICE_DIR" > digest/digest.tsv
           wc -l < digest/digest.tsv
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: digest-ubuntu
@@ -115,7 +115,7 @@ jobs:
           python3 -I test/tspice/digest_recording.py "$TSPICE_DIR" > digest/digest.tsv
           wc -l < digest/digest.tsv
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: digest-fedora
