@@ -87,7 +87,7 @@ jobs:
           path: ${{ env.TSPICE_DIR }}/tspice_c.tar
           key: tspice_c-${{ env.TSPICE_SHA }}
 
-      - uses: julia-actions/setup-julia@v2
+      - uses: julia-actions/setup-julia@v3
         with:
           version: '1'
       - uses: julia-actions/cache@v2
