@@ -120,7 +120,7 @@ group("9. SPK data types against CSPICE") do
     zpath = write_zero_kernel(joinpath(mktempdir(), "almanac_zero.bsp"))
     oracle_load([path, zpath])
     ctx = neo_context([path, zpath])
-    ks = Almanac.kernelset(ctx)
+    ks = KernelSet(ctx)
     println("  ", length(cases), " segments in ", path)
     @test sort(unique(c.dtype for c in cases)) == [1, 3, 5, 8, 9, 12, 13, 14, 15, 17, 18, 19, 20, 21]
 

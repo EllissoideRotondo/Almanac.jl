@@ -25,7 +25,7 @@ isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
 
 @gf_light group("gf fov: gftfov, gfrfov, gffove", Kernels.FULL_SET_FILES...) do
     ctx = geo_setup()
-    ks = Almanac.kernelset(ctx)
+    ks = KernelSet(ctx)
     rng = MersenneTwister(SEED + 6800)
     day = 86400.0
     hour = 3600.0
@@ -183,7 +183,7 @@ isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
         a = ("GEO_RECT", "SUN", "ELLIPSOID", "IAU_SUN", "LT+S", "EARTH")
         base = gftfov(ctx, a..., 120.0, cn)
         @test wncard(base) >= 5
-        ks2 = Almanac.kernelset(ctx)            # the kernel set after the changes of the pool
+        ks2 = KernelSet(ctx)            # the kernel set after the changes of the pool
         @test gftfov(ks2, a..., 120.0, cn) == base
         @test gftfov(
             ks2, -999003, 10, "ellipsoid", namfrm(ctx, "IAU_SUN"), Aberration("LT+S"), 399, 120.0,

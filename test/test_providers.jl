@@ -154,7 +154,7 @@ import Random
         for (k, (a, b)) in enumerate(cover)
             add_ephemeris!(et -> fill(Float64(k), 6), ctx, -7, 0, "J2000", a, b; name = "p$k")
         end
-        @test length(Almanac.kernelset(ctx).spk[Int32(-7)]) == 300
+        @test length(KernelSet(ctx).spk[Int32(-7)]) == 300
         for t in [0:100; 0.5:1:99.5; -1; 101]
             k = findlast(c -> c[1] <= t <= c[2], cover)
             if k === nothing                       # no SPK file is loaded, only providers

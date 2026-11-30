@@ -132,7 +132,7 @@ notify the watchers of the assigned variables. If the old pool has direct edits,
 assignments of the new text kernels are applied to it. Call it under the lock of `ctx`.
 """
 function _pool_x_swap_loaded!(ctx::SpiceContext, list::Vector{Loaded}, entries::Vector{Loaded})
-    old = kernelset(ctx)
+    old = KernelSet(ctx)
     pool = nothing
     if old.pooledited
         pool = copy(old.pool)
@@ -168,7 +168,7 @@ is built again from the text kernels of `list` and every watcher is notified, as
 `unload_c` does; otherwise the old pool is kept. Call it under the lock of `ctx`.
 """
 function _pool_x_swap_unloaded!(ctx::SpiceContext, list::Vector{Loaded})
-    old = kernelset(ctx)
+    old = KernelSet(ctx)
     ntext(l) = count(e -> e.content isa TextKernel, l)
     textgone = ntext(list) != ntext(old.loaded)
     pool = (old.pooledited && !textgone) ? old.pool : nothing
@@ -185,7 +185,7 @@ Swap in the snapshot without kernels and without pool edits, keeping the pairs o
 `boddef`, and notify every watcher. Call it under the lock of `ctx`.
 """
 function _pool_x_swap_cleared!(ctx::SpiceContext)
-    ks = build_kernelset(Loaded[], nothing, kernelset(ctx).bodydefs)
+    ks = build_kernelset(Loaded[], nothing, KernelSet(ctx).bodydefs)
     @atomic ctx.ks = ks
     _pool_x_notify!(ctx, :all)
     return nothing
@@ -202,7 +202,7 @@ unchanged.
 """
 function _pool_x_edit!(f!, ctx::SpiceContext)
     lock(ctx.lock) do
-        old = kernelset(ctx)
+        old = KernelSet(ctx)
         pool = copy(old.pool)
         names = f!(pool)
         (names === :all || !isempty(names)) || return
@@ -475,7 +475,7 @@ function boddef(ctx::SpiceContext, name::AbstractString, code::Integer)
         )
     )
     lock(ctx.lock) do
-        old = kernelset(ctx)
+        old = KernelSet(ctx)
         defs = copy(old.bodydefs)
         push!(defs, (nm, Int32(code)))
         ks = build_kernelset(old.loaded, old.pooledited ? old.pool : nothing, defs)
@@ -945,23 +945,23 @@ dwpool(agent::AbstractString) = dwpool(default_context(), agent)
 poolversion() = poolversion(default_context())
 for f in (:expool, :dtpool)
     @eval begin
-        $f(ctx::SpiceContext, name::AbstractString) = $f(kernelset(ctx), name)
+        $f(ctx::SpiceContext, name::AbstractString) = $f(KernelSet(ctx), name)
         $f(name::AbstractString) = $f(default_context(), name)
     end
 end
 gnpool(ctx::SpiceContext, name::AbstractString, start::Integer = 1, room::Integer = typemax(Int)) =
-    gnpool(kernelset(ctx), name, start, room)
+    gnpool(KernelSet(ctx), name, start, room)
 gnpool(name::AbstractString, start::Integer = 1, room::Integer = typemax(Int)) =
     gnpool(default_context(), name, start, room)
 stpool(ctx::SpiceContext, item::AbstractString, nth::Integer, contin::AbstractString) =
-    stpool(kernelset(ctx), item, nth, contin)
+    stpool(KernelSet(ctx), item, nth, contin)
 stpool(item::AbstractString, nth::Integer, contin::AbstractString) =
     stpool(default_context(), item, nth, contin)
 badkpv(
     ctx::SpiceContext, caller::AbstractString, name::AbstractString, comp::AbstractString,
     size::Integer, divby::Integer, type::AbstractChar
 ) =
-    badkpv(kernelset(ctx), caller, name, comp, size, divby, type)
+    badkpv(KernelSet(ctx), caller, name, comp, size, divby, type)
 badkpv(
     caller::AbstractString, name::AbstractString, comp::AbstractString, size::Integer,
     divby::Integer, type::AbstractChar

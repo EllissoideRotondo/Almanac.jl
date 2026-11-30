@@ -40,7 +40,7 @@ root solvers `_m_nearpt_plain` and `_prop2b_root` are constants too: their calle
 the derivative of the root by a Newton step (see the header of this file).
 """
 const _AD_CONSTANT = (
-    body_code, frame_id, kernelset, timedefaults, dsktolerances,
+    body_code, frame_id, KernelSet, timedefaults, dsktolerances,
     default_context, Aberration, bodvcd, bodfnd,
     _spk_abcorr, _geo_method, _body_id, _frame_code, _geo_frinfo,
     _geo_fixfid, _positive_radii, _geo_shape, _lsk, _unitim_code,

@@ -269,7 +269,7 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
             check!(fails, spkezr(ctx, "MOON", et, ref, ab, "SUN") == byid, "spkezr by name", et, ab, ref)
             check!(fails, spkezr(ctx, 301, et, ref, Aberration(ab), 10) == byid, "spkezr Aberration", et, ab, ref)
             check!(fails, spkezr(ctx, 301, et, ref, " " * lowercase(ab), 10) == byid, "spkezr lower case", et, ab, ref)
-            check!(fails, spkezr(Almanac.kernelset(ctx), 301, et, ref, ab, 10) == byid, "spkezr KernelSet", et, ab, ref)
+            check!(fails, spkezr(KernelSet(ctx), 301, et, ref, ab, 10) == byid, "spkezr KernelSet", et, ab, ref)
             pos, lt = spkpos(ctx, 301, et, ref, ab, 10)
             check!(fails, pos isa SVector{3, Float64}, "spkpos type", et, ab, ref)
             check!(fails, spkpos(ctx, "MOON", et, ref, Aberration(ab), "SUN") == (pos, lt), "spkpos by name", et, ab, ref)
@@ -589,7 +589,7 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
             @test ab_warm(ab_alloc_acs, ctx, et, ab) == 0
             @test ab_warm(ab_alloc_apo, ctx, et, ab, st) == 0
         end
-        ks = Almanac.kernelset(ctx)
+        ks = KernelSet(ctx)
         for ref in (1, refs[3]), ab in ("LT", "XCN+S")
             @test (@inferred spkezr(ks, 301, et, ref, ab, 399)) isa Tuple{SVector{6, Float64}, Float64}
             @test (@inferred spkpos(ks, 301, et, ref, ab, 399)) isa Tuple{SVector{3, Float64}, Float64}

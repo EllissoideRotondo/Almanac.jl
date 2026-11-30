@@ -55,7 +55,7 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
     set = [Kernels.LSK, CKFix.sclk_kernel()]
     oracle_load(set)
     ctx = neo_context(set)
-    ks = Almanac.kernelset(ctx)
+    ks = KernelSet(ctx)
     clocks = (
         (CKFix.SC_TDB, CKFix.TDB_PSTART, CKFix.TDB_PSTOP, CKFix.TDB_COEF),
         (CKFix.SC_TDT, CKFix.TDT_PSTART, CKFix.TDT_PSTOP, CKFix.TDT_COEF),

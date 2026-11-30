@@ -836,7 +836,7 @@ limbpt(
     rolstp::Real, ncuts::Integer, schstp::Real, soltol::Real, maxn::Integer
 ) =
     _geo_limbpt(
-    kernelset(ctx), dsktolerances(ctx), method, target, et, fixref, abcorr, corloc,
+    KernelSet(ctx), dsktolerances(ctx), method, target, et, fixref, abcorr, corloc,
     obsrvr, refvec, rolstp, ncuts, schstp, soltol, maxn
 )
 limbpt(
@@ -937,7 +937,7 @@ termpt(
     refvec::AbstractVector, rolstp::Real, ncuts::Integer, schstp::Real, soltol::Real,
     maxn::Integer
 ) = _geo_termpt(
-    kernelset(ctx), dsktolerances(ctx), method, ilusrc, target,
+    KernelSet(ctx), dsktolerances(ctx), method, ilusrc, target,
     et, fixref, abcorr, corloc, obsrvr, refvec, rolstp, ncuts, schstp, soltol, maxn
 )
 termpt(
@@ -1126,7 +1126,7 @@ tangpt(
     abcorr::AbcorrArg, corloc::AbstractString, obsrvr::NameOrID, dref::NameOrID,
     dvec::AbstractVector
 ) =
-    tangpt(kernelset(ctx), method, target, et, fixref, abcorr, corloc, obsrvr, dref, dvec)
+    tangpt(KernelSet(ctx), method, target, et, fixref, abcorr, corloc, obsrvr, dref, dvec)
 tangpt(
     method::AbstractString, target::NameOrID, et::Real, fixref::NameOrID, abcorr::AbcorrArg,
     corloc::AbstractString, obsrvr::NameOrID, dref::NameOrID, dvec::AbstractVector

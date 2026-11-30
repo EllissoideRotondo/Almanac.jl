@@ -413,12 +413,30 @@ end
 #   `ekfiles` (`ek/file.jl`).
 
 """
-    KernelSet
+    KernelSet(ctx::SpiceContext = default_context())
 
-Immutable snapshot of everything loaded in a [`SpiceContext`](@ref), as
-[`Almanac.kernelset`](@ref) returns it. A call written `f([ctx | ks,] ...)` takes it in
-place of the context. A snapshot never changes: `furnsh`, `unload`, `kclear` and the
-pool edits of a context make a new one. Its fields are internal.
+Return the current snapshot of the kernels loaded in `ctx`, read atomically.
+
+A call written `f([ctx | ks,] ...)` takes a `KernelSet` in place of the context. A
+snapshot never changes: `furnsh`, `unload`, `kclear` and the pool edits of a context
+make a new one, and a snapshot taken before them keeps the kernels it had. A snapshot
+holds no settings of the context, such as those of [`timdef`](@ref), [`dskstl`](@ref)
+or [`gfstol`](@ref): a call on a snapshot uses their defaults. The fields are internal.
+
+# Examples
+```jldoctest
+julia> ctx = SpiceContext();
+
+julia> pdpool(ctx, "MY_VALUES", [1.0]);
+
+julia> ks = KernelSet(ctx);
+
+julia> pdpool(ctx, "MY_VALUES", [1.0, 2.0]);
+
+julia> gdpool(ks, "MY_VALUES")
+1-element Vector{Float64}:
+ 1.0
+```
 """
 mutable struct KernelSet
     const loaded::Vector{Loaded}

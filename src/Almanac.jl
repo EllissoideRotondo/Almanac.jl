@@ -6,7 +6,7 @@ using Mmap: Mmap
 using InlineStrings: String63
 using LinearAlgebra: LinearAlgebra, I, cond, cross, dot, norm, tr
 
-export SpiceContext, default_context
+export SpiceContext, KernelSet, default_context
 export SpiceError, SpiceKindError, SpkInsufficientDataError
 export furnsh, unload, kclear, ktotal
 export spkezr, spkpos, spkgeo, spkder, spkez, spkezp, spkgps

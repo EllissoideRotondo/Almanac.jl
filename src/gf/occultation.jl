@@ -246,7 +246,7 @@ function gfoclt(
     )
     _gf_oclt_chkfstr("gfoclt", occtyp, front, fshape, back, bshape, abcorr, obsrvr)
     return _gf_oclt(
-        kernelset(ctx), dsktolerances(ctx), occtyp, front, fshape, fframe, back,
+        KernelSet(ctx), dsktolerances(ctx), occtyp, front, fshape, fframe, back,
         bshape, bframe, abcorr, obsrvr, cnfine, _gf_run(step, tol; bail, report, threads)
     )
 end
@@ -300,7 +300,7 @@ function gfocce(
     )
     _gf_oclt_chkfstr("gfocce", occtyp, front, fshape, back, bshape, abcorr, obsrvr)
     return _gf_oclt(
-        kernelset(ctx), dsktolerances(ctx), occtyp, front, fshape, fframe, back,
+        KernelSet(ctx), dsktolerances(ctx), occtyp, front, fshape, fframe, back,
         bshape, bframe, abcorr, obsrvr, cnfine,
         _gf_run(udstep, tol; refine = udrefn, bail, report, threads)
     )

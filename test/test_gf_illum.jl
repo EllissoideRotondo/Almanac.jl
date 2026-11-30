@@ -28,7 +28,7 @@ const GFI_ANGLES = ("PHASE", "INCIDENCE", "EMISSION")
 
 @gf_light group("gf illum: gfilum", Kernels.FULL_SET_FILES...) do
     ctx = geo_setup()
-    ks = Almanac.kernelset(ctx)
+    ks = KernelSet(ctx)
     rng = MersenneTwister(SEED + 6600)
     day = 86400.0
     hour = 3600.0

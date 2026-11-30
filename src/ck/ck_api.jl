@@ -606,21 +606,21 @@ ckcov(
 # --- forms on a context and on the default context ---------------------------------------
 
 ckgp(ctx::SpiceContext, inst::Integer, sclkdp::Real, tol::Real, ref::NameOrID) =
-    ckgp(kernelset(ctx), inst, sclkdp, tol, ref)
+    ckgp(KernelSet(ctx), inst, sclkdp, tol, ref)
 ckgp(inst::Integer, sclkdp::Real, tol::Real, ref::NameOrID) =
     ckgp(default_context(), inst, sclkdp, tol, ref)
 ckgpav(ctx::SpiceContext, inst::Integer, sclkdp::Real, tol::Real, ref::NameOrID) =
-    ckgpav(kernelset(ctx), inst, sclkdp, tol, ref)
+    ckgpav(KernelSet(ctx), inst, sclkdp, tol, ref)
 ckgpav(inst::Integer, sclkdp::Real, tol::Real, ref::NameOrID) =
     ckgpav(default_context(), inst, sclkdp, tol, ref)
 ckmeta(ctx::SpiceContext, ckid::Integer, meta::AbstractString) =
-    ckmeta(kernelset(ctx), ckid, meta)
+    ckmeta(KernelSet(ctx), ckid, meta)
 ckmeta(ckid::Integer, meta::AbstractString) = ckmeta(default_context(), ckid, meta)
 ckcov(
     ctx::SpiceContext, ck, idcode::Integer, needav::Bool,
     level::AbstractString, tol::Real, timsys::AbstractString
 ) =
-    ckcov(kernelset(ctx), ck, idcode, needav, level, tol, timsys)
+    ckcov(KernelSet(ctx), ck, idcode, needav, level, tol, timsys)
 ckcov(
     ck, idcode::Integer, needav::Bool, level::AbstractString, tol::Real,
     timsys::AbstractString
@@ -629,13 +629,13 @@ ckcov!(
     cover::Window, ctx::SpiceContext, ck, idcode::Integer, needav::Bool,
     level::AbstractString, tol::Real, timsys::AbstractString
 ) =
-    ckcov!(cover, kernelset(ctx), ck, idcode, needav, level, tol, timsys)
+    ckcov!(cover, KernelSet(ctx), ck, idcode, needav, level, tol, timsys)
 ckcov!(
     cover::Window, ck, idcode::Integer, needav::Bool,
     level::AbstractString, tol::Real, timsys::AbstractString
 ) =
     ckcov!(cover, default_context(), ck, idcode, needav, level, tol, timsys)
-ckfrot(ctx::SpiceContext, inst::Integer, et::Real) = ckfrot(kernelset(ctx), inst, et)
+ckfrot(ctx::SpiceContext, inst::Integer, et::Real) = ckfrot(KernelSet(ctx), inst, et)
 ckfrot(inst::Integer, et::Real) = ckfrot(default_context(), inst, et)
-ckfxfm(ctx::SpiceContext, inst::Integer, et::Real) = ckfxfm(kernelset(ctx), inst, et)
+ckfxfm(ctx::SpiceContext, inst::Integer, et::Real) = ckfxfm(KernelSet(ctx), inst, et)
 ckfxfm(inst::Integer, et::Real) = ckfxfm(default_context(), inst, et)

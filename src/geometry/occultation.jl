@@ -562,7 +562,7 @@ occult(
     targ2::NameOrID, shape2::AbstractString, frame2::NameOrID, abcorr::AbcorrArg,
     obsrvr::NameOrID, et::Real
 ) = _geo_occult(
-    kernelset(ctx), dsktolerances(ctx), targ1,
+    KernelSet(ctx), dsktolerances(ctx), targ1,
     shape1, frame1, targ2, shape2, frame2, abcorr, obsrvr, et
 )
 occult(

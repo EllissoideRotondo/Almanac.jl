@@ -517,19 +517,19 @@ dskd02(ks::KernelSet, seg::DSKSegment, item::Integer, start::Integer, room::Inte
 for f in (:dskp02, :dskv02)
     @eval begin
         $f(ctx::SpiceContext, seg::DSKSegment, start::Integer, room::Integer) =
-            $f(kernelset(ctx), seg, start, room)
+            $f(KernelSet(ctx), seg, start, room)
         $f(seg::DSKSegment, start::Integer, room::Integer) = $f(default_context(), seg, start, room)
     end
 end
 for f in (:dski02, :dskd02)
     @eval begin
         $f(ctx::SpiceContext, seg::DSKSegment, item::Integer, start::Integer, room::Integer) =
-            $f(kernelset(ctx), seg, item, start, room)
+            $f(KernelSet(ctx), seg, item, start, room)
         $f(seg::DSKSegment, item::Integer, start::Integer, room::Integer) =
             $f(default_context(), seg, item, start, room)
     end
 end
-dskn02(ctx::SpiceContext, seg::DSKSegment, plid::Integer) = dskn02(kernelset(ctx), seg, plid)
+dskn02(ctx::SpiceContext, seg::DSKSegment, plid::Integer) = dskn02(KernelSet(ctx), seg, plid)
 dskn02(seg::DSKSegment, plid::Integer) = dskn02(default_context(), seg, plid)
 
 """
@@ -587,7 +587,7 @@ end
 dskx02(ks::KernelSet, seg::DSKSegment, vertex, raydir) =
     _dsk_x02_loaded(ks, _DSK_DEFAULT_TOLS, seg, vertex, raydir)
 dskx02(ctx::SpiceContext, seg::DSKSegment, vertex, raydir) =
-    _dsk_x02_loaded(kernelset(ctx), dsktolerances(ctx), seg, vertex, raydir)
+    _dsk_x02_loaded(KernelSet(ctx), dsktolerances(ctx), seg, vertex, raydir)
 dskx02(seg::DSKSegment, vertex, raydir) = dskx02(default_context(), seg, vertex, raydir)
 
 # ---------------------------------------------------------------------------------------
@@ -817,7 +817,7 @@ function dskxsi(
         fixref::NameOrID, vertex, raydir
     )
     return _dsk_xsi(
-        kernelset(ctx), dsktolerances(ctx), pri, target, srflst, et, fixref,
+        KernelSet(ctx), dsktolerances(ctx), pri, target, srflst, et, fixref,
         vertex, raydir
     )
 end
@@ -870,7 +870,7 @@ function dskxv!(
         vtxarr, dirarr
     )
     return _dsk_xv!(
-        xptarr, fndarr, kernelset(ctx), dsktolerances(ctx), pri, target, srflst,
+        xptarr, fndarr, KernelSet(ctx), dsktolerances(ctx), pri, target, srflst,
         et, fixref, vtxarr, dirarr
     )
 end

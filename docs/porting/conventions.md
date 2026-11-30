@@ -54,8 +54,8 @@ an optional first argument, written `[ctx,]` in the reference, and uses
 [`default_context`](@ref) without one. A call that fills a container takes the context
 after it, as in `dskxv!(xptarr, fndarr, [ctx | ks,] ...)`; [`add_ephemeris!`](@ref)
 and [`add_frame!`](@ref) take their function first. `[ctx | ks,]` means that the call
-also accepts a [`Almanac.KernelSet`](@ref), the immutable snapshot of a context that
-[`Almanac.kernelset`](@ref) returns.
+also accepts a [`KernelSet`](@ref), the immutable snapshot of a context that
+`KernelSet(ctx)` returns.
 [Contexts and threads](@ref) shows contexts in use.
 
 ## Errors and `found` flags

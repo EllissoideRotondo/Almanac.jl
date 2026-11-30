@@ -18,7 +18,7 @@ const SegFrame = Union{AbstractString, Integer}
 "Where a segment writer resolves a frame name."
 const SegContext = Union{SpiceContext, KernelSet}
 
-_seg_ks(ctx::SpiceContext) = kernelset(ctx)
+_seg_ks(ctx::SpiceContext) = KernelSet(ctx)
 _seg_ks(ks::KernelSet) = ks
 
 """

@@ -826,13 +826,13 @@ end
 
 # Context and default-context forms of the planetographic calls.
 recpgr(ctx::SpiceContext, body::NameOrID, rectan::AbstractVector, re::Real, f::Real) =
-    recpgr(kernelset(ctx), body, rectan, re, f)
+    recpgr(KernelSet(ctx), body, rectan, re, f)
 recpgr(body::NameOrID, rectan::AbstractVector, re::Real, f::Real) =
     recpgr(default_context(), body, rectan, re, f)
 for fn in (:pgrrec, :drdpgr, :dpgrdr)
     @eval begin
         $fn(ctx::SpiceContext, body::NameOrID, a::Real, b::Real, c::Real, re::Real, f::Real) =
-            $fn(kernelset(ctx), body, a, b, c, re, f)
+            $fn(KernelSet(ctx), body, a, b, c, re, f)
         $fn(body::NameOrID, a::Real, b::Real, c::Real, re::Real, f::Real) =
             $fn(default_context(), body, a, b, c, re, f)
     end
@@ -1018,7 +1018,7 @@ end
 xfmsta(
     ctx::SpiceContext, istate::AbstractVector, icosys::AbstractString, ocosys::AbstractString,
     body::NameOrID
-) = xfmsta(kernelset(ctx), istate, icosys, ocosys, body)
+) = xfmsta(KernelSet(ctx), istate, icosys, ocosys, body)
 xfmsta(istate::AbstractVector, icosys::AbstractString, ocosys::AbstractString, body::NameOrID) =
     xfmsta(default_context(), istate, icosys, ocosys, body)
 

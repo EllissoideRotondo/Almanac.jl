@@ -481,7 +481,7 @@ gfsubc(
     tol::Real = gfstol(ctx), kw...
 ) =
     gfsubc(
-    kernelset(ctx), target, fixref, method, abcorr, obsrvr, crdsys, coord, relate,
+    KernelSet(ctx), target, fixref, method, abcorr, obsrvr, crdsys, coord, relate,
     refval, adjust, step, cnfine; tol, kw...
 )
 gfsubc(
@@ -562,7 +562,7 @@ gfsntc(
     adjust::Real, step::Real, cnfine::Window; tol::Real = gfstol(ctx), kw...
 ) =
     gfsntc(
-    kernelset(ctx), target, fixref, method, abcorr, obsrvr, dref, dvec, crdsys,
+    KernelSet(ctx), target, fixref, method, abcorr, obsrvr, dref, dvec, crdsys,
     coord, relate, refval, adjust, step, cnfine; tol, kw...
 )
 gfsntc(

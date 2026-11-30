@@ -615,7 +615,7 @@ end
 spkezr(
     ctx::SpiceContext, targ::NameOrID, et::Real, ref::NameOrID, corr::Aberration,
     obs::NameOrID
-) = spkezr(kernelset(ctx), targ, et, ref, corr, obs)
+) = spkezr(KernelSet(ctx), targ, et, ref, corr, obs)
 spkezr(targ::NameOrID, et::Real, ref::NameOrID, corr::Aberration, obs::NameOrID) =
     spkezr(default_context(), targ, et, ref, corr, obs)
 
@@ -640,7 +640,7 @@ end
 spkpos(
     ctx::SpiceContext, targ::NameOrID, et::Real, ref::NameOrID, corr::Aberration,
     obs::NameOrID
-) = spkpos(kernelset(ctx), targ, et, ref, corr, obs)
+) = spkpos(KernelSet(ctx), targ, et, ref, corr, obs)
 spkpos(targ::NameOrID, et::Real, ref::NameOrID, corr::Aberration, obs::NameOrID) =
     spkpos(default_context(), targ, et, ref, corr, obs)
 
@@ -668,7 +668,7 @@ spkez(
 spkez(
     ctx::SpiceContext, targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg,
     obs::Integer
-) = spkezr(kernelset(ctx), targ, et, ref, abcorr, obs)
+) = spkezr(KernelSet(ctx), targ, et, ref, abcorr, obs)
 spkez(targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg, obs::Integer) =
     spkez(default_context(), targ, et, ref, abcorr, obs)
 
@@ -696,7 +696,7 @@ spkezp(
 spkezp(
     ctx::SpiceContext, targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg,
     obs::Integer
-) = spkpos(kernelset(ctx), targ, et, ref, abcorr, obs)
+) = spkpos(KernelSet(ctx), targ, et, ref, abcorr, obs)
 spkezp(targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg, obs::Integer) =
     spkezp(default_context(), targ, et, ref, abcorr, obs)
 
@@ -755,7 +755,7 @@ end
 spkder(
     ctx::SpiceContext, targ::NameOrID, et::Real, ref::NameOrID, abcorr::AbcorrArg,
     obs::NameOrID, v::Val
-) = spkder(kernelset(ctx), targ, et, ref, abcorr, obs, v)
+) = spkder(KernelSet(ctx), targ, et, ref, abcorr, obs, v)
 spkder(targ::NameOrID, et::Real, ref::NameOrID, abcorr::AbcorrArg, obs::NameOrID, v::Val) =
     spkder(default_context(), targ, et, ref, abcorr, obs, v)
 
@@ -782,7 +782,7 @@ function spkssb(ks::KernelSet, targ::Integer, et::Real, ref::NameOrID)
     return vcat(r, v)
 end
 spkssb(ctx::SpiceContext, targ::Integer, et::Real, ref::NameOrID) =
-    spkssb(kernelset(ctx), targ, et, ref)
+    spkssb(KernelSet(ctx), targ, et, ref)
 spkssb(targ::Integer, et::Real, ref::NameOrID) = spkssb(default_context(), targ, et, ref)
 
 """
@@ -836,7 +836,7 @@ end
 spkltc(
     ctx::SpiceContext, targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg,
     stobs::AbstractVector
-) = spkltc(kernelset(ctx), targ, et, ref, abcorr, stobs)
+) = spkltc(KernelSet(ctx), targ, et, ref, abcorr, stobs)
 spkltc(targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg, stobs::AbstractVector) =
     spkltc(default_context(), targ, et, ref, abcorr, stobs)
 
@@ -884,7 +884,7 @@ spkaps(
     ctx::SpiceContext, targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg,
     stobs::AbstractVector, accobs::AbstractVector
 ) =
-    spkaps(kernelset(ctx), targ, et, ref, abcorr, stobs, accobs)
+    spkaps(KernelSet(ctx), targ, et, ref, abcorr, stobs, accobs)
 spkaps(
     targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg, stobs::AbstractVector,
     accobs::AbstractVector
@@ -925,7 +925,7 @@ end
 spkacs(
     ctx::SpiceContext, targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg,
     obs::Integer
-) = spkacs(kernelset(ctx), targ, et, ref, abcorr, obs)
+) = spkacs(KernelSet(ctx), targ, et, ref, abcorr, obs)
 spkacs(targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg, obs::Integer) =
     spkacs(default_context(), targ, et, ref, abcorr, obs)
 
@@ -974,7 +974,7 @@ end
 spkapo(
     ctx::SpiceContext, targ::Integer, et::Real, ref::NameOrID, sobs::AbstractVector,
     abcorr::AbcorrArg
-) = spkapo(kernelset(ctx), targ, et, ref, sobs, abcorr)
+) = spkapo(KernelSet(ctx), targ, et, ref, sobs, abcorr)
 spkapo(targ::Integer, et::Real, ref::NameOrID, sobs::AbstractVector, abcorr::AbcorrArg) =
     spkapo(default_context(), targ, et, ref, sobs, abcorr)
 
@@ -1019,7 +1019,7 @@ function ltime(ks::KernelSet, etobs::Real, obs::Integer, dir::AbstractString, ta
     return ettarg, elapsd
 end
 ltime(ctx::SpiceContext, etobs::Real, obs::Integer, dir::AbstractString, targ::Integer) =
-    ltime(kernelset(ctx), etobs, obs, dir, targ)
+    ltime(KernelSet(ctx), etobs, obs, dir, targ)
 ltime(etobs::Real, obs::Integer, dir::AbstractString, targ::Integer) =
     ltime(default_context(), etobs, obs, dir, targ)
 

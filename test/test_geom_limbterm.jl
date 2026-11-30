@@ -59,7 +59,7 @@ end
     paths = [geo_kernels(; dsk = true)..., geo_parts_dsk()]
     oracle_load(paths)
     ctx = neo_context(paths)
-    ks = Almanac.kernelset(ctx)
+    ks = KernelSet(ctx)
     rng = MersenneTwister(SEED + 106)
 
     @testset "limbpt and termpt on ellipsoids, 400 random cases" begin
@@ -399,7 +399,7 @@ end
     end
 
     @testset "room in the outputs" begin
-        ks = Almanac.kernelset(ctx)
+        ks = KernelSet(ctx)
         et = 1.0e8
         z = [0.0, 0.0, 1.0]
         # `limbpt_c` does not count the room that is left (it writes past `maxn` points on

@@ -344,7 +344,7 @@ function spkder(
     )
 end
 spkder(ctx::SpiceContext, targ::NameOrID, et::Real, ref::NameOrID, obs::NameOrID, v::Val) =
-    spkder(kernelset(ctx), targ, et, ref, obs, v)
+    spkder(KernelSet(ctx), targ, et, ref, obs, v)
 spkder(targ::NameOrID, et::Real, ref::NameOrID, obs::NameOrID, v::Val) =
     spkder(default_context(), targ, et, ref, obs, v)
 
@@ -382,7 +382,7 @@ function spkgeo(ks::KernelSet, targ::Integer, et::Real, ref::NameOrID, obs::Inte
     return vcat(r, v), _m_norm(r) / CLIGHT
 end
 spkgeo(ctx::SpiceContext, targ::Integer, et::Real, ref::NameOrID, obs::Integer) =
-    spkgeo(kernelset(ctx), targ, et, ref, obs)
+    spkgeo(KernelSet(ctx), targ, et, ref, obs)
 spkgeo(targ::Integer, et::Real, ref::NameOrID, obs::Integer) =
     spkgeo(default_context(), targ, et, ref, obs)
 
@@ -410,7 +410,7 @@ function spkgps(ks::KernelSet, targ::Integer, et::Real, ref::NameOrID, obs::Inte
     return r, _m_norm(r) / CLIGHT
 end
 spkgps(ctx::SpiceContext, targ::Integer, et::Real, ref::NameOrID, obs::Integer) =
-    spkgps(kernelset(ctx), targ, et, ref, obs)
+    spkgps(KernelSet(ctx), targ, et, ref, obs)
 spkgps(targ::Integer, et::Real, ref::NameOrID, obs::Integer) =
     spkgps(default_context(), targ, et, ref, obs)
 
@@ -480,7 +480,7 @@ end
 spkezr(
     ctx::SpiceContext, targ::NameOrID, et::Real, ref::NameOrID, abcorr::AbstractString,
     obs::NameOrID
-) = spkezr(kernelset(ctx), targ, et, ref, abcorr, obs)
+) = spkezr(KernelSet(ctx), targ, et, ref, abcorr, obs)
 spkezr(targ::NameOrID, et::Real, ref::NameOrID, abcorr::AbstractString, obs::NameOrID) =
     spkezr(default_context(), targ, et, ref, abcorr, obs)
 
@@ -526,7 +526,7 @@ end
 spkpos(
     ctx::SpiceContext, targ::NameOrID, et::Real, ref::NameOrID, abcorr::AbstractString,
     obs::NameOrID
-) = spkpos(kernelset(ctx), targ, et, ref, abcorr, obs)
+) = spkpos(KernelSet(ctx), targ, et, ref, abcorr, obs)
 
 """
     _spkpos_abcorr(ks, et, ref, abcorr, o) -> Aberration

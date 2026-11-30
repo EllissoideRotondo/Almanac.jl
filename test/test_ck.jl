@@ -251,7 +251,7 @@ group(
     set = [Kernels.LSK, Kernels.PCK11, Kernels.DE440S, generated...]
     oracle_load(set)
     ctx = neo_context(set)
-    ks = Almanac.kernelset(ctx)
+    ks = KernelSet(ctx)
     ckpaths = CKFix.ck_files()
 
     @apart @testset "CK files are recognised and listed" begin
@@ -1150,7 +1150,7 @@ group(
         end
         ckcls(h)
         furnsh(own, path)
-        @test length(Almanac.kernelset(own).ck[Int32(-88001)]) == 40
+        @test length(KernelSet(own).ck[Int32(-88001)]) == 40
         bad = Float64[]
         for t in [0:100; 0.5:1:99.5; -1; 101]
             k = findlast(c -> c[1] <= t <= c[4] && !(c[2] < t < c[3]), cover)

@@ -498,7 +498,7 @@ function dsk_plate_buffer(dir)
         @test dskx02(h, d, cases[2][1], mx_) == c_dskx02(ch, cd, cases[2][1], mx_)[2:3]
         # A loaded segment bounds the plates of the rest of the ray by its largest lists.
         ctx = neo_context([path])
-        seg = Almanac.kernelset(ctx).dsk[Int32(499)][1]
+        seg = KernelSet(ctx).dsk[Int32(499)][1]
         @test [neo_kind(() -> dskx02(ctx, seg, v, r)) for (v, r) in cases] == kinds
         # Regression: a header with grid extents of zero gives no bound (and no write past
         # the bound list) at load; `dskx02` reports the header when the segment is used.
@@ -508,7 +508,7 @@ function dsk_plate_buffer(dir)
             hd.vtxnpl, hd.voxnpt, hd.voxnpl
         )
         badseg = DSKSegment(seg.file, seg.dladsc, seg.dskdsc, seg.boxctr, seg.boxrad, bad, seg.voxtop)
-        ints = Almanac.kernelset(ctx).dskfiles[seg.file].ints
+        ints = KernelSet(ctx).dskfiles[seg.file].ints
         @test Almanac._dsk_voxtop(ints, badseg) == Almanac._DSK_NOTOP
     finally
         c_dascls(ch)
@@ -1042,7 +1042,7 @@ function dsk_part_10(env)
     tv, td = V3(10.0, 0.1, 0.2), V3(-1.0, 0.0, 0.0)
     SPICE.furnsh(tpath)
     try
-        @test [Int(g.dskdsc.surfce) for g in Almanac.kernelset(tie).dsk[Int32(402)]] == [11, 12, 13, 14]
+        @test [Int(g.dskdsc.surfce) for g in KernelSet(tie).dsk[Int32(402)]] == [11, 12, 13, 14]
         cf, cx, _, _, _, cdsk = c_dskxsi("DEIMOS", (), 0.0, "IAU_DEIMOS", tv, td)
         txpt, tseg, _ = dskxsi(tie, false, 402, (), 0.0, "IAU_DEIMOS", tv, td)
         @test cf && isapprox(txpt, cx; atol = 1.0e-12)
@@ -1539,7 +1539,7 @@ function dsk_part_16(env)
     list = [tk, spk, c_write_dsk(joinpath(dir, "c_partial.bds"), specs)]
     oracle_load(list)
     ctx = neo_context(list)
-    ks = Almanac.kernelset(ctx)
+    ks = KernelSet(ctx)
     n = nsample(1200, 12_000)
     nhit = 0; ndiff = 0; nplate = 0; maxerr = 0.0
     hits = zeros(Int, length(specs))
@@ -1801,7 +1801,7 @@ group("12. DSK type 2 against CSPICE") do
     loadlist = [tk, spk, files[:a][1], files[:b][1], files[:c][1]]
     oracle_load(loadlist)
     ctx = neo_context(loadlist)
-    ks = Almanac.kernelset(ctx)
+    ks = KernelSet(ctx)
     shape_e = (specs_a[1].verts, specs_a[1].plates)
     shape_r = (specs_a[2].verts, specs_a[2].plates)
     shape_w = (specs_b[2].verts, specs_b[2].plates)

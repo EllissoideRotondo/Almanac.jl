@@ -153,7 +153,7 @@ group(
         @test throws_kind(() -> bodvrd(ctx, "NO_SUCH_BODY", "RADII"), :notranslation)
         # Allocation: the returned vector and the key String; upper bounds, because the
         # count differs between Julia versions.
-        let ks = Almanac.kernelset(ctx)
+        let ks = KernelSet(ctx)
             fs = (
                 () -> gdpool(ks, "BODY399_RADII"), () -> gdpool(ks, " BODY399_RADII "),
                 () -> bodvrd(ks, "EARTH", "RADII"), () -> bodvcd(ks, 399, "RADII"),

@@ -111,7 +111,7 @@ gftfov(
     tol::Real = gfstol(ctx), kw...
 ) =
     gftfov(
-    kernelset(ctx), inst, target, tshape, tframe, abcorr, obsrvr, step, cnfine;
+    KernelSet(ctx), inst, target, tshape, tframe, abcorr, obsrvr, step, cnfine;
     tol, kw...
 )
 gftfov(
@@ -166,7 +166,7 @@ gfrfov(
     abcorr::AbcorrArg, obsrvr::NameOrID, step::Real, cnfine::Window; tol::Real = gfstol(ctx),
     kw...
 ) =
-    gfrfov(kernelset(ctx), inst, raydir, rframe, abcorr, obsrvr, step, cnfine; tol, kw...)
+    gfrfov(KernelSet(ctx), inst, raydir, rframe, abcorr, obsrvr, step, cnfine; tol, kw...)
 gfrfov(
     inst::NameOrID, raydir::AbstractVector, rframe::NameOrID, abcorr::AbcorrArg,
     obsrvr::NameOrID, step::Real, cnfine::Window; kw...
@@ -217,7 +217,7 @@ gffove(
     udstep, udrefn, cnfine::Window; kw...
 ) =
     gffove(
-    kernelset(ctx), inst, tshape, raydir, target, tframe, abcorr, obsrvr, tol,
+    KernelSet(ctx), inst, tshape, raydir, target, tframe, abcorr, obsrvr, tol,
     udstep, udrefn, cnfine; kw...
 )
 gffove(

@@ -178,7 +178,7 @@ group(
     set = [Kernels.LSK, Kernels.PCK11, Kernels.DE440S, DynFix.frame_kernel()]
     oracle_load(set)
     ctx = neo_context(set)
-    ks = Almanac.kernelset(ctx)
+    ks = KernelSet(ctx)
     span = 5.5e8
     nepoch = nsample(30, 150)
 
@@ -198,7 +198,7 @@ group(
         @test all(d -> d.errkind === :none, values(ks.dyn))
         @test all(d -> d.errkind === :none, values(ks.switch))
         # A snapshot without a dynamic frame has no inner snapshot.
-        @test Almanac.kernelset(neo_context([Kernels.LSK, Kernels.PCK11])).inner === nothing
+        @test KernelSet(neo_context([Kernels.LSK, Kernels.PCK11])).inner === nothing
         @test ks.inner !== nothing && ks.inner.ks.inner !== nothing
         @test ks.inner.ks.inner.ks.inner === nothing
     end
@@ -687,7 +687,7 @@ group(
         @test maximum(abs.(b .- SPICE.pxform("J2000", "DT_EULER", et))) <= 5.0e-14
         unload(c, DynFix.frame_kernel())
         @test namfrm(c, "DT_EULER") == 0
-        @test Almanac.kernelset(c).inner === nothing
+        @test KernelSet(c).inner === nothing
         @test throws_kind(() -> pxform(c, "J2000", "DT_EULER", et), :unknownframe) ||
             throws_kind(() -> pxform(c, "J2000", "DT_EULER", et), :noframe)
     end

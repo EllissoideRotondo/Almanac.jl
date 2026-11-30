@@ -278,7 +278,7 @@ See also [`ektnam`](@ref), [`eklef`](@ref).
 - [NAIF documentation of `ekntab_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/ekntab_c.html)
 """
 ekntab(ks::KernelSet) = length(ks.ektables)
-ekntab(ctx::SpiceContext) = ekntab(kernelset(ctx))
+ekntab(ctx::SpiceContext) = ekntab(KernelSet(ctx))
 ekntab() = ekntab(default_context())
 
 """
@@ -366,7 +366,7 @@ function ektnam(ks::KernelSet, n::Integer)
     )
     return ks.ektables[n].name
 end
-ektnam(ctx::SpiceContext, n::Integer) = ektnam(kernelset(ctx), n)
+ektnam(ctx::SpiceContext, n::Integer) = ektnam(KernelSet(ctx), n)
 ektnam(n::Integer) = ektnam(default_context(), n)
 
 function _ek_table(ks::KernelSet, table::AbstractString)
@@ -396,7 +396,7 @@ function ekccnt(ks::KernelSet, table::AbstractString)
     _chkfstr("ekccnt", "string `table`", table)       # CHKFSTR of ekccnt_c
     return length(_ek_table(ks, table).cnames)
 end
-ekccnt(ctx::SpiceContext, table::AbstractString) = ekccnt(kernelset(ctx), table)
+ekccnt(ctx::SpiceContext, table::AbstractString) = ekccnt(KernelSet(ctx), table)
 ekccnt(table::AbstractString) = ekccnt(default_context(), table)
 
 """
@@ -429,7 +429,7 @@ function ekcii(ks::KernelSet, table::AbstractString, cindex::Integer)
     )
     return t.cnames[cindex], t.attrs[cindex]
 end
-ekcii(ctx::SpiceContext, table::AbstractString, cindex::Integer) = ekcii(kernelset(ctx), table, cindex)
+ekcii(ctx::SpiceContext, table::AbstractString, cindex::Integer) = ekcii(KernelSet(ctx), table, cindex)
 ekcii(table::AbstractString, cindex::Integer) = ekcii(default_context(), table, cindex)
 
 # ---------------------------------------------------------------------------------------
@@ -464,7 +464,7 @@ function ekpsel(ks::KernelSet, td::TimeDefaults, query::AbstractString)
     return _ek_psel(ks.ektables, ks, td, query)
 end
 ekpsel(ctx::SpiceContext, query::AbstractString) =
-    ekpsel(kernelset(ctx), timedefaults(ctx), query)
+    ekpsel(KernelSet(ctx), timedefaults(ctx), query)
 ekpsel(query::AbstractString) = ekpsel(default_context(), query)
 
 """
@@ -577,7 +577,7 @@ function ekfind(ks::KernelSet, td::TimeDefaults, query::AbstractString)
     return _ek_search(ks, q), false, ""
 end
 ekfind(ctx::SpiceContext, query::AbstractString) =
-    ekfind(kernelset(ctx), timedefaults(ctx), query)
+    ekfind(KernelSet(ctx), timedefaults(ctx), query)
 ekfind(query::AbstractString) = ekfind(default_context(), query)
 
 # The checks are in the order of CSPICE: the row, the element, the SELECT column.

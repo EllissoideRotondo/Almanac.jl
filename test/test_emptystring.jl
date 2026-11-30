@@ -43,7 +43,7 @@ function emptystring_fastload()
     return rcptrs
 end
 
-const EMPTYSTRING_CALLS = let KS = Almanac.kernelset(SpiceContext()), CTX = SpiceContext(),
+const EMPTYSTRING_CALLS = let KS = KernelSet(SpiceContext()), CTX = SpiceContext(),
         DAF = emptystring_daf(), DAS = emptystring_das(), FASTLOAD = emptystring_fastload(),
         NOVEC = SVector{3, Float64}[]
     [
@@ -249,7 +249,7 @@ group("empty string arguments") do
         # The defect of `gfsntc_c` that Almanac keeps: it checks `abcorr` twice and never
         # `obsrvr`, so an empty observer goes on to the lookup of the body.
         @testset "gfsntc: an empty observer is a body that is not found" begin
-            ks = Almanac.kernelset(SpiceContext())
+            ks = KernelSet(SpiceContext())
             f = () -> gfsntc(
                 ks, "EARTH", "IAU_EARTH", "ELLIPSOID", "NONE", "", "J2000", [1.0, 0.0, 0.0],
                 "LATITUDINAL", "LATITUDE", "=", 0.0, 0.0, 3600.0, Window([0.0, 1.0])
@@ -258,7 +258,7 @@ group("empty string arguments") do
         end
         # `gfevnt_c` checks the number of parameters before its strings.
         @testset "gfevnt: too many parameters before an empty quantity" begin
-            ks = Almanac.kernelset(SpiceContext())
+            ks = KernelSet(SpiceContext())
             f = () -> gfevnt(
                 ks, NaN, NaN, "", fill("X", 11), String[], Float64[], Int[], Bool[], "X",
                 NaN, NaN, NaN, Window([0.0, 1.0])
@@ -271,7 +271,7 @@ group("empty string arguments") do
         @testset "blank and kernel strings are not empty arguments" begin
             ctx = SpiceContext()
             @test emptystring_kind(() -> timdef(ctx, "S ET", "CALENDAR", ""), ()) === :emptystring
-            ks = Almanac.kernelset(ctx)
+            ks = KernelSet(ctx)
             f = () -> occult(ks, "MOON", "   ", "IAU_MOON", "SUN", "ELLIPSOID", "IAU_SUN", "LT", "EARTH", 1.0e8)
             @test emptystring_kind(f, ()) === :badmethodsyntax
             for (nm, v) in (

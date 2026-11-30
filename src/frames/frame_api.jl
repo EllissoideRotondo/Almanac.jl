@@ -57,7 +57,7 @@ function pxform(ks::KernelSet, from::NameOrID, to::NameOrID, et::Real)
     return frame_rotation(ks, frame_id(ks, from), frame_id(ks, to), check_epoch(et))
 end
 pxform(ctx::SpiceContext, from::NameOrID, to::NameOrID, et::Real) =
-    pxform(kernelset(ctx), from, to, et)
+    pxform(KernelSet(ctx), from, to, et)
 pxform(from::NameOrID, to::NameOrID, et::Real) = pxform(default_context(), from, to, et)
 
 """
@@ -95,7 +95,7 @@ function pxfrm2(ks::KernelSet, from::NameOrID, to::NameOrID, etfrom::Real, etto:
     return _m_mxm(tj, jf)
 end
 pxfrm2(ctx::SpiceContext, from::NameOrID, to::NameOrID, etfrom::Real, etto::Real) =
-    pxfrm2(kernelset(ctx), from, to, etfrom, etto)
+    pxfrm2(KernelSet(ctx), from, to, etfrom, etto)
 pxfrm2(from::NameOrID, to::NameOrID, etfrom::Real, etto::Real) =
     pxfrm2(default_context(), from, to, etfrom, etto)
 
@@ -140,7 +140,7 @@ function pxder(ks::KernelSet, from::NameOrID, to::NameOrID, et::Real, ::Val{N}) 
     return _exact_frame_jet(ks, frame_id(ks, from), frame_id(ks, to), check_epoch(et), Val(N))
 end
 pxder(ctx::SpiceContext, from::NameOrID, to::NameOrID, et::Real, v::Val) =
-    pxder(kernelset(ctx), from, to, et, v)
+    pxder(KernelSet(ctx), from, to, et, v)
 pxder(from::NameOrID, to::NameOrID, et::Real, v::Val) =
     pxder(default_context(), from, to, et, v)
 
@@ -189,5 +189,5 @@ function sxform(ks::KernelSet, from::NameOrID, to::NameOrID, et::Real)
     return vcat(hcat(R, zero(R)), hcat(dR, R))
 end
 sxform(ctx::SpiceContext, from::NameOrID, to::NameOrID, et::Real) =
-    sxform(kernelset(ctx), from, to, et)
+    sxform(KernelSet(ctx), from, to, et)
 sxform(from::NameOrID, to::NameOrID, et::Real) = sxform(default_context(), from, to, et)

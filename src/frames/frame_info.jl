@@ -693,25 +693,25 @@ end
 # Context and default-context forms.
 for f in (:frinfo, :cidfrm, :tkfram)
     @eval begin
-        $f(ctx::SpiceContext, code::Integer) = $f(kernelset(ctx), code)
+        $f(ctx::SpiceContext, code::Integer) = $f(KernelSet(ctx), code)
         $f(code::Integer) = $f(default_context(), code)
     end
 end
-cnmfrm(ctx::SpiceContext, cname::AbstractString) = cnmfrm(kernelset(ctx), cname)
+cnmfrm(ctx::SpiceContext, cname::AbstractString) = cnmfrm(KernelSet(ctx), cname)
 cnmfrm(cname::AbstractString) = cnmfrm(default_context(), cname)
-ccifrm(ctx::SpiceContext, frclss::Integer, clssid::Integer) = ccifrm(kernelset(ctx), frclss, clssid)
+ccifrm(ctx::SpiceContext, frclss::Integer, clssid::Integer) = ccifrm(KernelSet(ctx), frclss, clssid)
 ccifrm(frclss::Integer, clssid::Integer) = ccifrm(default_context(), frclss, clssid)
 for f in (:tipbod, :tisbod)
     @eval begin
         $f(ctx::SpiceContext, ref::NameOrID, body::Integer, et::Real) =
-            $f(kernelset(ctx), ref, body, et)
+            $f(KernelSet(ctx), ref, body, et)
         $f(ref::NameOrID, body::Integer, et::Real) = $f(default_context(), ref, body, et)
     end
 end
-bodfnd(ctx::SpiceContext, body::Integer, item::AbstractString) = bodfnd(kernelset(ctx), body, item)
+bodfnd(ctx::SpiceContext, body::Integer, item::AbstractString) = bodfnd(KernelSet(ctx), body, item)
 bodfnd(body::Integer, item::AbstractString) = bodfnd(default_context(), body, item)
 bodvcd(ctx::SpiceContext, bodyid::Integer, item::AbstractString) =
-    bodvcd(kernelset(ctx), bodyid, item)
+    bodvcd(KernelSet(ctx), bodyid, item)
 bodvcd(bodyid::Integer, item::AbstractString) = bodvcd(default_context(), bodyid, item)
-kplfrm(ctx::SpiceContext, frmcls::Integer) = kplfrm(kernelset(ctx), frmcls)
+kplfrm(ctx::SpiceContext, frmcls::Integer) = kplfrm(KernelSet(ctx), frmcls)
 kplfrm(frmcls::Integer) = kplfrm(default_context(), frmcls)

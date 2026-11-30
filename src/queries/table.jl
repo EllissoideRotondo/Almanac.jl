@@ -483,7 +483,7 @@ ephemeris_table(
     ctx::SpiceContext, targ::NameOrID, t0::Real, t1::Real, ref::NameOrID,
     abcorr::Union{AbstractString, Aberration}, obs::NameOrID; kw...
 ) =
-    ephemeris_table(kernelset(ctx), targ, t0, t1, ref, abcorr, obs; kw...)
+    ephemeris_table(KernelSet(ctx), targ, t0, t1, ref, abcorr, obs; kw...)
 ephemeris_table(
     targ::NameOrID, t0::Real, t1::Real, ref::NameOrID,
     abcorr::Union{AbstractString, Aberration}, obs::NameOrID; kw...
@@ -714,6 +714,6 @@ function rotation_table(
     return tab
 end
 rotation_table(ctx::SpiceContext, from::NameOrID, to::NameOrID, t0::Real, t1::Real; kw...) =
-    rotation_table(kernelset(ctx), from, to, t0, t1; kw...)
+    rotation_table(KernelSet(ctx), from, to, t0, t1; kw...)
 rotation_table(from::NameOrID, to::NameOrID, t0::Real, t1::Real; kw...) =
     rotation_table(default_context(), from, to, t0, t1; kw...)
