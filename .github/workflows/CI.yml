@@ -41,7 +41,7 @@ jobs:
         || 'ad_enzyme ad_mooncake ad_zygote ad_tracked static') || '' }}
     steps:
       - uses: actions/checkout@v4
-      - uses: julia-actions/setup-julia@v2
+      - uses: julia-actions/setup-julia@v3
         with:
           version: ${{ matrix.version }}
       - uses: julia-actions/cache@v2
@@ -76,7 +76,7 @@ jobs:
       ALMANAC_REQUIRE_KERNELS: 1
     steps:
       - uses: actions/checkout@v4
-      - uses: julia-actions/setup-julia@v2
+      - uses: julia-actions/setup-julia@v3
         with:
           version: '1'
       - uses: julia-actions/cache@v2
@@ -126,7 +126,7 @@ jobs:
       ALMANAC_REQUIRE_KERNELS: 1
     steps:
       - uses: actions/checkout@v4
-      - uses: julia-actions/setup-julia@v2
+      - uses: julia-actions/setup-julia@v3
         with:
           version: '1.10'
       - uses: julia-actions/cache@v2
