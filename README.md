@@ -8,20 +8,17 @@
 
 **Almanac.jl** is a pure-Julia port of [CSPICE](https://naif.jpl.nasa.gov/naif/toolkit.html)
 (toolkit version N0067), the library of NASA's Navigation and Ancillary Information Facility
-(NAIF) for spacecraft and planetary geometry. It reads SPICE kernels and computes positions,
-velocities, orientations, time conversions, surface geometry and event times.
+(NAIF) for spacecraft and planetary geometry.
 
-The CSPICE routines keep their names and input arguments, so NAIF's
-[documentation](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/index.html) applies to each
-of them, and code written for CSPICE or [SPICE.jl](https://github.com/JuliaAstro/SPICE.jl)
-carries over with few changes. Because it is plain Julia, Almanac.jl also offers lock-free
-queries from many threads, automatic differentiation with respect to time, and ephemeris
+The CSPICE routines keep the names and input arguments of the original library (see NAIF's
+[documentation](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/index.html)). Almanac.jl also supports lock-free
+queries from multiple threads, automatic differentiation, and ephemeris
 tables that run on a GPU.
 
 **Note:** This project is *not* affiliated with NASA, NAIF or JPL in any way.
 
 **AI assistance:** the code for this project was 
-written with the help of AI coding assistants (Claude Opus 5.5). 
+written with the help of Claude Opus 5.5. 
 The code was [validated](https://orbitology.github.io/Almanac.jl/dev/manual/validation/) against CSPICE using NAIF's test suite, [tspice](https://naif.jpl.nasa.gov/pub/naif/misc/tspice/N0067/). 
 
 ## Installation
@@ -71,36 +68,24 @@ Beyond CSPICE:
 
 The test suite compares Almanac.jl with CSPICE through SPICE.jl and replays NAIF's own test
 suite against Almanac.jl. Results agree to within rounding error, apart from a few
-[documented differences](https://orbitology.github.io/Almanac.jl/dev/manual/validation/)
-and the defects of CSPICE that Almanac.jl fixes.
-The package is under active development, and its interface may still change.
+[documented differences](https://orbitology.github.io/Almanac.jl/dev/manual/validation/).
 
 ## Citing
 
-If you publish work that uses Almanac.jl, please cite the SPICE toolkit as NAIF requests:
+If you publish work that uses Almanac.jl, please cite the original SPICE toolkit:
 
-- C. H. Acton, "Ancillary data services of NASA's Navigation and Ancillary Information
+- C. Acton, "Ancillary data services of NASA's Navigation and Ancillary Information
   Facility", *Planetary and Space Science* 44 (1), 65–70, 1996.
 - C. Acton, N. Bachman, B. Semenov, and E. Wright, "A look towards the future in the handling
   of space science mission geometry", *Planetary and Space Science* 150, 9–12, 2018.
   
 ## Documentation
 
-For information on using the package, see the
-[documentation](https://orbitology.github.io/Almanac.jl/dev/). It opens with a
-quickstart, followed by tutorials, pages on validation, and
-the API reference, in which the docstring of each ported routine links to its NAIF page.
+For information on using this package, see the
+[documentation](https://orbitology.github.io/Almanac.jl/dev/).
 
 ## Acknowledgements
 
-Almanac.jl keeps the interface of [SPICE.jl](https://github.com/JuliaAstro/SPICE.jl), which
-is also the test oracle. [PEPPER](https://github.com/jacobwilliams/pepper), a modern Fortran
-reimagining of SPICELIB, inspired the port; the JSON kernels follow its
-[jsonspice](https://github.com/jacobwilliams/jsonspice) format.
-
-## License
-
-Almanac.jl is released under the [MIT license](LICENSE), which covers this repository only.
-The repository contains no CSPICE source and no kernels, and the license grants no rights
-over CSPICE, which NAIF distributes under its own
-[rules of use](https://naif.jpl.nasa.gov/naif/rules.html).
+Almanac.jl follows the interface of [SPICE.jl](https://github.com/JuliaAstro/SPICE.jl), which
+is also used for validation. [PEPPER](https://github.com/jacobwilliams/pepper), a modern Fortran
+implementation of SPICELIB, inspired this port.
