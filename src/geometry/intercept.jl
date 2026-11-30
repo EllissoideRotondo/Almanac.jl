@@ -272,9 +272,13 @@ CSPICE.
 `body` is a name or an integer ID. The radii come from the pool variable
 `BODY<id>_RADII`. The call does not allocate when `body` is an integer ID in `1:999`.
 
-Throws `SpiceError(:idcodenotfound)` if the body name is not known. Throws
-`SpiceError(:kernelvarnotfound)` if the radii are not loaded, `SpiceError(:invalidcount)`
-if there are not 3 of them, and `SpiceError(:badaxislength)` if one is not positive.
+Throws `SpiceError` with the kind
+- `:idcodenotfound` if the body name is not known;
+- `:kernelvarnotfound` if the radii are not loaded, `:typemismatch` if they are not
+  numeric;
+- `:invalidcount` if there are fewer than 3 of them, `:arraytoosmall` if there are
+  more than 3;
+- `:badaxislength` if one is not positive.
 
 See also [`latsrf`](@ref), [`latrec`](@ref), [`bodvrd`](@ref).
 

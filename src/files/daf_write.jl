@@ -292,14 +292,17 @@ end
 Open the existing DAF file `path` for writing, as
 `dafopw_c`, to add arrays or comments.
 
-The file must have the native byte order, and no other handle may have it open.
-[`dafopr`](@ref) can still open the file for read, and a kernel that [`furnsh`](@ref)
-loaded does not count as open; CSPICE refuses both. A context that loaded the file sees
-the arrays added later only after it loads the file again.
+The file must have the native byte order, and no other handle may have it open. A
+context that loaded the file sees the arrays added later only after it loads the file
+again.
 
 Throws the `SpiceError` kinds of [`dafopr`](@ref), `:unsupportedbff` if the file has the
 other byte order, `:fileopenconflict` if another handle has the file open, and
 `:fileopenfail` if the file cannot be opened for update.
+
+!!! warning "Difference from CSPICE"
+    [`dafopr`](@ref) can still open the file for read, and a kernel that
+    [`furnsh`](@ref) loaded does not count as open. CSPICE refuses both.
 
 # References
 

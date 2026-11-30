@@ -313,11 +313,13 @@ Bodies and frames are names or integer IDs. `et` can be a `ForwardDiff.Dual`. Th
 does not allocate when the bodies and the frames are integer IDs.
 
 Throws `SpiceError`:
+- `:emptystring` if a string argument is the empty string;
 - `:invalidoption` if `abcorr` is not a valid correction;
 - `:idcodenotfound` if a body name is not known;
 - `:unknownframe` if `outref` or `obsref` is not known;
 - `:notsupported` if `refloc` is not one of the three values;
-- `:badarg` if `obssta` does not have 6 elements;
+- `:badarg` if `obssta` does not have 6 elements, or if `et` is not finite (CSPICE does
+  not check this);
 - the kinds of [`spkezr`](@ref) for SPK or frame data that are not loaded.
 
 See also [`spkcpo`](@ref), [`spkcvt`](@ref), [`azlcpo`](@ref).

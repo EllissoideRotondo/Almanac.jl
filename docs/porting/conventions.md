@@ -32,6 +32,8 @@ specification; the docstring gives the Julia signature, the units and what diffe
   `SpiceError(:badvarname)`. CSPICE keeps leading blanks as part of the name and stores
   a blank name.
 - **Indices** count from 1, where CSPICE counts from 0: window intervals, EK rows.
+- **EK column attributes.** The `strlen` of an [`EKColumnAttr`](@ref) is 0 for a column
+  that is not of type `:CHR`, where CSPICE gives 1.
 - **Cells.** A CSPICE cell becomes a `Vector`, sorted and without duplicates when it is
   a set, or a [`Window`](@ref); neither has a declared size. The calls that fill one
   ([`spkobj!`](@ref), [`spkcov!`](@ref), [`ckobj!`](@ref), [`ckcov!`](@ref),
@@ -67,6 +69,9 @@ also accepts a [`KernelSet`](@ref), the immutable snapshot of a context that
   (`SPICE(INVALIDDEGREE)` is `:invaliddegree`), and its `msg` is the text. Conditions
   that CSPICE does not check have kinds of Almanac.jl, such as `:badarg`.
   [`Almanac.ERROR_KINDS`](@ref) lists every kind.
+- An epoch that is NaN or infinite throws `SpiceError(:badarg)` in the state, rotation
+  and geometry calls ([`spkezr`](@ref), [`pxform`](@ref), [`spkcvo`](@ref), ...), where
+  CSPICE has no check.
 - Because each kind is that of the routine a call ports, two calls can report one
   failure with different kinds, as in CSPICE; [`SpiceError`](@ref) gives examples.
 - Missing SPK data throw the subtype [`SpkInsufficientDataError`](@ref), whose fields
@@ -91,6 +96,12 @@ also accepts a [`KernelSet`](@ref), the immutable snapshot of a context that
   sees only the segments written before it loaded the file, so it sees new segments
   only after it loads the file again. A second write open of one file throws
   `SpiceError(:fileopenconflict)`.
+- [`dafgda`](@ref) throws `SpiceError(:filereadfailed)` for a range outside the file and
+  returns the doubles of a last record that the file holds in part; CSPICE returns zeros.
+- [`dafgsr`](@ref) throws `SpiceError(:dafinvalidparams)` unless
+  `1 <= first <= last <= 128`; CSPICE does not check the range and limits it to `1:128`.
+- [`dasllc`](@ref) is [`dascls`](@ref): it segregates the file of a write handle, which
+  `dasllc_c` does not.
 
 ## No state between calls
 

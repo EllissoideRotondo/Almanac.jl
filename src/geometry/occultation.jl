@@ -503,8 +503,11 @@ DSK target needs a point as the other target. With a point and an extended targe
 only codes are 0, ±2 (the point is in front) and ±3 (the point is behind).
 
 !!! warning "Difference from CSPICE"
-    Surface names in `shape2` are surfaces of `targ2`; `occult_c` of CSPICE N0067 looks
-    them up as surfaces of `targ1`. Surfaces given by number are not affected.
+    Surface names in `shape1` are surfaces of `targ1`, and those in `shape2` are
+    surfaces of `targ2`. `occult_c` of CSPICE N0067 tests both targets in front in turn,
+    and each time looks up the names of the back target as surfaces of the front
+    target, so the names in both shapes are affected. Surfaces given by number are not
+    affected.
 
 `frame1` and `frame2` are the body-fixed frames of the extended targets, each centered
 on its target. The frame of a point target is not used; pass `" "`.

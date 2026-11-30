@@ -1393,8 +1393,9 @@ end
 Return the angle between two vectors of equal length, in radians in [0, pi], with the
 method of [`vsep`](@ref). The result is 0 if a vector is zero.
 
-`vsepg_c` of CSPICE N0067 can lose up to half of the digits near 0 and pi, so the
-results of the two differ there.
+!!! warning "Difference from CSPICE"
+    `vsepg_c` of CSPICE N0067 can lose up to half of the digits near 0 and pi, so the
+    results of the two differ there.
 
 Throws `SpiceError(:badarg)` if the lengths differ.
 

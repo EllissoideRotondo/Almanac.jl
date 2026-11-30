@@ -84,6 +84,7 @@ error or the correct result.
 | `wnsumd` | Where rounding makes the variance of the interval lengths negative (intervals of equal length), the standard deviation is NaN | 0 | `windows` |
 | `vperp_c` | The header says that a zero `b` gives `a`; the code gives the zero vector | `a`, as the header says | `math_vectors` |
 | `vsepg_c` | Loses up to half the digits near 0 and π | The method of `vsep` | `math_vectors` |
+| `vprjp_c`, `vprjpi_c`, `pjelpl_c`, `inedpl_c` | The header lists `NONUNITNORMAL` (`vprjp_c`, `vprjpi_c`), `INVALIDPLANE` (`inedpl_c`) or an error for a plane that is not valid (`pjelpl_c`); the C code does not check the normal of the plane | No check, as the code | `math_ellipsoid` |
 
 ### EK queries
 

@@ -482,6 +482,10 @@ Return a summary of `window`, as
 The indexes start at 1; in CSPICE they start at 0. An empty window gives 0 for all five
 values.
 
+!!! warning "Difference from CSPICE"
+    Where rounding makes the variance of the lengths negative, as for intervals of
+    equal length, `stddev` is 0. `wnsumd_c` of CSPICE N0067 gives NaN there.
+
 # Examples
 ```jldoctest
 julia> wnsumd(Window([1, 3, 7, 11]))

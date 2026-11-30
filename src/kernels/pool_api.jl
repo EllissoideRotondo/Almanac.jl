@@ -30,14 +30,16 @@ end
 Return the numeric values of the kernel-pool variable `name`, as
 `gdpool_c`.
 
-The result is a new vector with every value of the variable. Blanks around `name` are
-ignored; letter case is significant.
+The result is a new vector with every value of the variable. Letter case of `name` is
+significant.
 
 !!! warning "Difference from CSPICE"
     The call has no `start` and `room` arguments and no `found` flag: an absent
     variable throws `SpiceError(:kernelvarnotfound)`, where CSPICE sets `found` to false
     and SPICE.jl returns `nothing`. Use [`expool`](@ref) or [`dtpool`](@ref) to test
     first.
+    Blanks around `name` are ignored; CSPICE ignores only the trailing blanks and keeps
+    the leading ones as part of the name.
 
 Throws `SpiceError(:emptystring)` if `name` is the empty string,
 `SpiceError(:kernelvarnotfound)` if the variable is not in the pool and
@@ -77,6 +79,8 @@ The result holds every value.
 
 !!! warning "Difference from CSPICE"
     There is no `found` flag: an absent variable throws, as in [`gdpool`](@ref).
+    Blanks around `name` are ignored; CSPICE ignores only the trailing blanks and keeps
+    the leading ones as part of the name.
 
 Throws `SpiceError`:
 - `:emptystring` if `name` is the empty string;
@@ -107,6 +111,8 @@ The result is a new vector with every value.
 
 !!! warning "Difference from CSPICE"
     There is no `found` flag: an absent variable throws, as in [`gdpool`](@ref).
+    Blanks around `name` are ignored; CSPICE ignores only the trailing blanks and keeps
+    the leading ones as part of the name.
 
 Throws `SpiceError(:emptystring)` if `name` is the empty string,
 `SpiceError(:kernelvarnotfound)` if the variable is not in the pool and
@@ -175,8 +181,12 @@ Return the values of the kernel-pool variable `BODY<id>_<item>` for `body`, as
 `bodvrd_c`.
 
 `body` is a body name, a string that holds an integer (`"399"`) or an integer NAIF ID
-code. `item` is case sensitive, as in CSPICE; blanks around it are ignored. The values have the units of the kernel: km for
-`"RADII"`, km^3/s^2 for `"GM"` in the NAIF kernels. There is no `maxn` argument.
+code. `item` is case sensitive, as in CSPICE. The values have the units of the kernel:
+km for `"RADII"`, km^3/s^2 for `"GM"` in the NAIF kernels. There is no `maxn` argument.
+
+!!! warning "Difference from CSPICE"
+    Blanks around `item` are ignored; CSPICE ignores only the trailing blanks and keeps
+    the leading ones as part of the name.
 
 Throws `SpiceError`:
 - `:emptystring` if `body` or `item` is the empty string;

@@ -30,10 +30,13 @@ Attributes of one EK column, as the attribute descriptor of
   `FIXED_COUNT = TRUE` (see [`ekbseg`](@ref));
 - `dtype`: `:CHR`, `:DP`, `:INT` or `:TIME`;
 - `strlen`: the string length of a character column, -1 for strings of variable
-  length, and 0 for a column of another type (CSPICE gives 1 there);
+  length, and 0 for a column of another type;
 - `size`: the number of values of an entry, -1 for entries of variable size;
 - `indexd`: true if the column has an index;
 - `nullok`: true if the column can hold null entries.
+
+!!! warning "Difference from CSPICE"
+    `strlen` is 0 for a column that is not of type `:CHR`. CSPICE gives 1.
 
 # References
 

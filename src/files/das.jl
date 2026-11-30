@@ -444,8 +444,11 @@ Open the existing DAS file `path` for writing, as
 `dasopw_c`.
 
 The file is read into memory, and the file on disk does not change until
-[`dascls`](@ref). No other handle may have the file open. [`dasopr`](@ref) can still open
-it for read, where CSPICE refuses; that handle keeps the data as they were when it opened.
+[`dascls`](@ref). No other handle may have the file open.
+
+!!! warning "Difference from CSPICE"
+    [`dasopr`](@ref) can still open the file for read, which CSPICE refuses
+    (`RWCONFLICT`). That handle keeps the data as they were when it opened.
 
 Throws the `SpiceError` kinds of [`dasopr`](@ref), `:fileopenconflict` if another handle
 has the file open, and `:fileopenfail` if the file is not writable.
@@ -542,9 +545,7 @@ end
 """
     dasops() -> DASHandle
 
-Open a scratch DAS file for writing, as
-`dasops`
-of SPICELIB.
+Open a scratch DAS file for writing, as `dasops_c`.
 
 The data are in memory: no file exists at any time and [`dascls`](@ref) writes nothing.
 The handle has the file name `""` and the file type `SCR`.
@@ -573,7 +574,7 @@ julia> dascls(h)
 
 # References
 
-- [NAIF documentation of `dasops`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/dasops.html)
+- [NAIF documentation of `dasops_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dasops_c.html)
 """
 function dasops()
     h = DASHandle(
@@ -633,16 +634,17 @@ end
 """
     dasllc(handle) -> Nothing
 
-Close the DAS file of `handle`, as
-`dasllc`
-of SPICELIB.
+Close the DAS file of `handle`, as `dasllc_c`.
 
-The call is [`dascls`](@ref): the file of a write handle is written in segregated form,
-which `dasllc` of CSPICE does not do.
+The call is [`dascls`](@ref).
+
+!!! warning "Difference from CSPICE"
+    The file of a write handle is written in segregated form. `dasllc_c` does not
+    segregate the file.
 
 # References
 
-- [NAIF documentation of `dasllc`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/dasllc.html)
+- [NAIF documentation of `dasllc_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dasllc_c.html)
 """
 dasllc(h::DASHandle) = dascls(h)
 
@@ -690,12 +692,11 @@ end
     daslla(handle) -> (lastc, lastd, lasti)
 
 Return the last addresses in use of the character, the double and the integer address
-space, as
-`daslla` of SPICELIB. An address space without data gives 0.
+space, as `daslla_c`. An address space without data gives 0.
 
 # References
 
-- [NAIF documentation of `daslla`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/daslla.html)
+- [NAIF documentation of `daslla_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/daslla_c.html)
 """
 function daslla(h::DASHandle)
     _das_check_open(h, "daslla")
@@ -705,9 +706,7 @@ end
 """
     dashfs(handle) -> (nresvr, nresvc, ncomr, ncomc, free, lastla, lastrc, lastwd)
 
-Return the file summary, as
-`dashfs`
-of SPICELIB.
+Return the file summary, as `dashfs_c`.
 
 - `nresvr`, `nresvc`: the numbers of reserved records and of reserved characters.
 - `ncomr`, `ncomc`: the numbers of comment records and of comment characters.
@@ -724,7 +723,7 @@ segregated file that [`dascls`](@ref) will write.
 
 # References
 
-- [NAIF documentation of `dashfs`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/dashfs.html)
+- [NAIF documentation of `dashfs_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dashfs_c.html)
 """
 function dashfs(h::DASHandle)
     _das_check_open(h, "dashfs")
@@ -768,8 +767,7 @@ end
 """
     dasrdd(handle, first, last) -> Vector{Float64}
 
-Return the doubles at the DAS addresses `first:last`, as
-`dasrdd` of SPICELIB. Addresses
+Return the doubles at the DAS addresses `first:last`, as `dasrdd_c`. Addresses
 start at 1. The result is empty if `first > last`.
 
 Throws `SpiceError(:dasnosuchaddress)` if the range is not inside the address space.
@@ -778,7 +776,7 @@ See also [`dasrdi`](@ref), [`dasrdc`](@ref), [`daslla`](@ref).
 
 # References
 
-- [NAIF documentation of `dasrdd`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/dasrdd.html)
+- [NAIF documentation of `dasrdd_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dasrdd_c.html)
 """
 function dasrdd(h::DASHandle, first::Integer, last::Integer)
     _das_check_open(h, "dasrdd")
@@ -790,15 +788,14 @@ end
 """
     dasrdi(handle, first, last) -> Vector{Int}
 
-Return the integers at the DAS addresses `first:last`, as
-`dasrdi` of SPICELIB. Addresses
+Return the integers at the DAS addresses `first:last`, as `dasrdi_c`. Addresses
 start at 1. The result is empty if `first > last`.
 
 Throws `SpiceError(:dasnosuchaddress)` if the range is not inside the address space.
 
 # References
 
-- [NAIF documentation of `dasrdi`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/dasrdi.html)
+- [NAIF documentation of `dasrdi_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dasrdi_c.html)
 """
 function dasrdi(h::DASHandle, first::Integer, last::Integer)
     _das_check_open(h, "dasrdi")
@@ -810,15 +807,15 @@ end
 """
     dasrdc(handle, first, last) -> String
 
-Return the characters at the DAS addresses `first:last` as one string.
-`dasrdc` of SPICELIB fills substrings of an array of strings. Addresses start at 1. The result is
-empty if `first > last`.
+Return the characters at the DAS addresses `first:last` as one string. `dasrdc_c` fills
+substrings of an array of strings. Addresses start at 1. The result is empty if
+`first > last`.
 
 Throws `SpiceError(:dasnosuchaddress)` if the range is not inside the address space.
 
 # References
 
-- [NAIF documentation of `dasrdc`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/dasrdc.html)
+- [NAIF documentation of `dasrdc_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dasrdc_c.html)
 """
 function dasrdc(h::DASHandle, first::Integer, last::Integer)
     _das_check_open(h, "dasrdc")
@@ -830,8 +827,7 @@ end
 """
     dasadd(handle, data) -> Nothing
 
-Append the doubles `data` to the double address space, as
-`dasadd` of SPICELIB. The file
+Append the doubles `data` to the double address space, as `dasadd_c`. The file
 on disk changes when [`dascls`](@ref) runs.
 
 See also [`dasadi`](@ref), [`dasadc`](@ref), [`dasudd`](@ref), and [`dasops`](@ref) for
@@ -839,7 +835,7 @@ an example.
 
 # References
 
-- [NAIF documentation of `dasadd`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/dasadd.html)
+- [NAIF documentation of `dasadd_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dasadd_c.html)
 """
 function dasadd(h::DASHandle, data::AbstractVector{<:Real})
     _das_check_write(h, "dasadd")
@@ -862,15 +858,14 @@ end
 """
     dasadi(handle, data) -> Nothing
 
-Append the integers `data` to the integer address space, as
-`dasadi` of SPICELIB. The file
+Append the integers `data` to the integer address space, as `dasadi_c`. The file
 on disk changes when [`dascls`](@ref) runs.
 
 Throws `SpiceError(:valueoutofrange)` if a value does not fit in 32 bits.
 
 # References
 
-- [NAIF documentation of `dasadi`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/dasadi.html)
+- [NAIF documentation of `dasadi_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dasadi_c.html)
 """
 function dasadi(h::DASHandle, data::AbstractVector{<:Integer})
     _das_check_write(h, "dasadi")
@@ -882,13 +877,13 @@ end
 """
     dasadc(handle, data) -> Nothing
 
-Append the code units of the string `data` to the character address space.
-`dasadc` of SPICELIB takes substrings of an array of strings. The file on disk changes when
-[`dascls`](@ref) runs.
+Append the code units of the string `data` to the character address space. `dasadc_c`
+takes substrings of an array of strings. The file on disk changes when [`dascls`](@ref)
+runs.
 
 # References
 
-- [NAIF documentation of `dasadc`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/dasadc.html)
+- [NAIF documentation of `dasadc_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dasadc_c.html)
 """
 function dasadc(h::DASHandle, data::AbstractString)
     _das_check_write(h, "dasadc")
@@ -900,8 +895,7 @@ end
     dasudd(handle, first, last, data) -> Nothing
 
 Replace the doubles at the DAS addresses `first:last` with the first `last - first + 1`
-elements of `data`, as
-`dasudd` of SPICELIB.
+elements of `data`, as `dasudd_c`.
 
 Throws `SpiceError(:invalidaddress)` unless `first` and `last` are both addresses of the
 double address space, and `SpiceError(:badarg)` if `data` is too short. If they are
@@ -909,7 +903,7 @@ addresses and `first > last`, nothing changes.
 
 # References
 
-- [NAIF documentation of `dasudd`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/dasudd.html)
+- [NAIF documentation of `dasudd_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dasudd_c.html)
 """
 function dasudd(h::DASHandle, first::Integer, last::Integer, data::AbstractVector{<:Real})
     # an open handle first (`daslla` signals DASNOSUCHHANDLE), then the addresses, as
@@ -927,8 +921,7 @@ end
     dasudi(handle, first, last, data) -> Nothing
 
 Replace the integers at the DAS addresses `first:last` with the first `last - first + 1`
-elements of `data`, as
-`dasudi` of SPICELIB.
+elements of `data`, as `dasudi_c`.
 
 Throws `SpiceError(:invalidaddress)` unless `first` and `last` are both addresses of the
 integer address space, `SpiceError(:badarg)` if `data` is too short, and
@@ -937,7 +930,7 @@ and `first > last`, nothing changes.
 
 # References
 
-- [NAIF documentation of `dasudi`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/dasudi.html)
+- [NAIF documentation of `dasudi_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dasudi_c.html)
 """
 function dasudi(h::DASHandle, first::Integer, last::Integer, data::AbstractVector{<:Integer})
     # an open handle first (`daslla` signals DASNOSUCHHANDLE), then the addresses, as

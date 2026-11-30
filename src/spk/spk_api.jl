@@ -361,7 +361,8 @@ TDB. `targ` and `obs` are NAIF ID codes; `ref` is a frame name or a frame ID.
 
 Throws `SpiceError(:emptystring)` if `ref` is an empty string,
 `SpiceError(:unknownframe)` if `ref` is not a known frame name, `SpiceError(:badarg)`
-if `et` is not finite, and [`SpkInsufficientDataError`](@ref) if no SPK file is loaded
+if `et` is not finite (CSPICE does not check this), and
+[`SpkInsufficientDataError`](@ref) if no SPK file is loaded
 (`:noloadedfiles`) or the loaded SPK files do not connect `targ` and `obs` at `et`
 (`:spkinsuffdata`). As in CSPICE, `targ == obs` gives a zero state and a zero light
 time before `et` is checked and `ref` is looked up; so does [`spkezr`](@ref) with the
@@ -443,7 +444,8 @@ Throws `SpiceError`, with the checks in the order of CSPICE:
 - `:emptystring` if `targ`, `ref`, `abcorr` or `obs` is an empty string;
 - `:idcodenotfound` if a body name is not known;
 - `:invalidoption` if `abcorr` is not valid;
-- `:badarg` if `et` is not finite, `:unknownframe` if a frame name is not known;
+- `:badarg` if `et` is not finite (CSPICE does not check this), `:unknownframe` if a
+  frame name is not known;
 - `:noloadedfiles` if no SPK file is loaded;
 - `:spkinsuffdata` if the loaded SPK files hold no chain between `targ` and `obs` at
   the epoch needed: a body is in no file, or the epoch is outside its segments;

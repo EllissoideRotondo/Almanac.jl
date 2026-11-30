@@ -779,6 +779,10 @@ Return the orthogonal projection of the vector `vin` on a plane, as
 `vprjp_c` of
 CSPICE.
 
+The normal of the plane is not checked, as in the C code of CSPICE (`vprjp_c`), although
+NAIF's page lists `SPICE(NONUNITNORMAL)`. A plane from [`nvc2pl`](@ref),
+[`nvp2pl`](@ref) or [`psv2pl`](@ref) has a unit normal.
+
 Throws `SpiceError(:badarg)` if `vin` does not have 3 elements.
 
 # Examples
@@ -804,6 +808,10 @@ Return the vector in the plane `invpl` whose orthogonal projection on the plane
 
 The result is `nothing` if the planes are orthogonal, or so near to orthogonal that the
 result would overflow. CSPICE returns a `found` flag.
+
+The normal of the plane is not checked, as in the C code of CSPICE (`vprjpi_c`),
+although NAIF's page lists `SPICE(NONUNITNORMAL)`. A plane from [`nvc2pl`](@ref),
+[`nvp2pl`](@ref) or [`psv2pl`](@ref) has a unit normal.
 
 Throws `SpiceError(:badarg)` if `vin` does not have 3 elements.
 
@@ -1041,6 +1049,9 @@ The ellipsoid has the semi-axes `a`, `b`, `c`. CSPICE returns a `found` flag in 
 of `nothing`. A tangent plane gives an ellipse of one point, with zero semi-axes.
 
 Throws `SpiceError(:degeneratecase)` if a semi-axis is not positive, as in CSPICE.
+The normal of the plane is not checked, as in the C code of CSPICE (`inedpl_c`),
+although NAIF's page lists `SPICE(INVALIDPLANE)`. A plane from [`nvc2pl`](@ref),
+[`nvp2pl`](@ref) or [`psv2pl`](@ref) has a unit normal.
 
 # Examples
 A plane at the height 0.6 cuts the unit sphere in a circle of radius 0.8:
@@ -1169,6 +1180,10 @@ end
 Return the orthogonal projection of the ellipse `elin` on a plane, as
 `pjelpl_c` of
 CSPICE.
+
+The normal of the plane is not checked, as in the C code of CSPICE (`pjelpl_c`),
+although NAIF's page lists an error for a plane that is not valid. A plane from
+[`nvc2pl`](@ref), [`nvp2pl`](@ref) or [`psv2pl`](@ref) has a unit normal.
 
 See also [`vprjp`](@ref), [`cgv2el`](@ref).
 

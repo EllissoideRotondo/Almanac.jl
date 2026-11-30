@@ -417,11 +417,12 @@ end
 
 Return the current snapshot of the kernels loaded in `ctx`, read atomically.
 
-A call written `f([ctx | ks,] ...)` takes a `KernelSet` in place of the context. A
-snapshot never changes: `furnsh`, `unload`, `kclear` and the pool edits of a context
-make a new one, and a snapshot taken before them keeps the kernels it had. A snapshot
-holds no settings of the context, such as those of [`timdef`](@ref), [`dskstl`](@ref)
-or [`gfstol`](@ref): a call on a snapshot uses their defaults. The fields are internal.
+Every call that reads kernel data takes a `KernelSet` in place of the context, whether
+its signature is written `f([ctx,] ...)` or `f([ctx | ks,] ...)`. A snapshot never
+changes: `furnsh`, `unload`, `kclear` and the pool edits of a context make a new one,
+and a snapshot taken before them keeps the kernels it had. A snapshot holds no settings
+of the context, such as those of [`timdef`](@ref), [`dskstl`](@ref) or
+[`gfstol`](@ref): a call on a snapshot uses their defaults. The fields are internal.
 
 # Examples
 ```jldoctest

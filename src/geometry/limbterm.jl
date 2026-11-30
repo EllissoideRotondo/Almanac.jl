@@ -776,6 +776,11 @@ angle `soltol`. With an ellipsoid method both values are ignored.
 [`spkezr`](@ref) or an [`Aberration`](@ref). `et` cannot be a `ForwardDiff.Dual`. A
 DSK method uses the tolerances that [`dskstl`](@ref) set on the context.
 
+!!! warning "Difference from CSPICE"
+    This call throws `:outofroom` when the points found exceed `maxn`. `limbpt_c` of
+    CSPICE N0067 does not count the room left, so with a DSK method it writes past
+    `maxn` points.
+
 Throws `SpiceError` with the kind
 - `:badarg` if `et` is a `ForwardDiff.Dual`;
 - `:invalidoption` if `abcorr` is not a valid correction;
@@ -797,8 +802,10 @@ Throws `SpiceError` with the kind
 - `:outofroom` if more than `maxn` points are found, `:arraytoosmall` if one half
   plane has more than 2000;
 - `:noseparation` if the observer is at the target center;
-- `:kernelvarnotfound` if the radii of `target` are not loaded, `:badradiuscount` if
-  there are not 3 of them, `:invalidaxislength` if one is not positive;
+- `:kernelvarnotfound` if the radii of `target` are not loaded, `:typemismatch` if they
+  are not numeric, `:badradiuscount` if there are fewer than 3 of them,
+  `:arraytoosmall` if there are more than 3, `:invalidaxislength` if one is not
+  positive;
 - `:noloadeddskfiles` if no DSK file is loaded, `:dskdatanotfound` if no DSK data are
   loaded for `target` (DSK method).
 
@@ -879,9 +886,12 @@ meaning it has in [`limbpt`](@ref). `abcorr` is `"NONE"` or a reception correcti
 `schstp`, `soltol`, `maxn`, `et` and the [`dskstl`](@ref) tolerances are as in
 [`limbpt`](@ref).
 
-`maxn` bounds the total number of points. `termpt_c` of CSPICE N0067 takes `n^2` of
-the `maxn` places for a half plane with `n` points, so with a DSK method it can signal
-`SPICE(OUTOFROOM)` where this call returns the points.
+`maxn` bounds the total number of points.
+
+!!! warning "Difference from CSPICE"
+    A half plane with `n` points takes `n` of the `maxn` places. `termpt_c` of CSPICE
+    N0067 takes `n^2` places, so with a DSK method it can signal `SPICE(OUTOFROOM)`
+    where this call returns the points.
 
 Throws the kinds of [`limbpt`](@ref) for `et`, the bodies, the frame, `refvec`, `rolstp`
 and `maxn < 1`, and `SpiceError` with the kind
@@ -900,8 +910,12 @@ and `maxn < 1`, and `SpiceError` with the kind
 - `:noconvergence` if the search for one terminator point of the ellipsoid takes more
   than 20 iterations;
 - `:kernelvarnotfound` if the radii of `target` or `ilusrc` are not loaded,
-  `:badradiuscount` if there are not 3 of them, `:invalidaxislength` if one is not
-  positive;
+  `:typemismatch` if they are not numeric, `:badradiuscount` if there are fewer than 3
+  of them, `:arraytoosmall` if there are more than 3;
+- `:invalidaxislength` if a radius of `target` is not positive (ellipsoid and `GUIDED`
+  methods);
+- `:invalidradius` if the largest radius of `ilusrc` is not positive (ellipsoid and
+  `GUIDED` methods), `:badsourceradius` for the same case with `TANGENT/DSK`;
 - `:noloadeddskfiles` if no DSK file is loaded, `:dskdatanotfound` if no DSK data are
   loaded for `target` (DSK method).
 
@@ -987,8 +1001,9 @@ Throws `SpiceError` with the kind
 - `:zerovector` if `dvec` is zero, `:badarg` if it does not have 3 elements;
 - `:idcodenotfound` if a body name is not known;
 - `:bodiesnotdistinct` if `target` and `obsrvr` are the same body;
-- `:kernelvarnotfound` if the radii of `target` are not loaded, `:invalidcount` if
-  there are not 3 of them;
+- `:kernelvarnotfound` if the radii of `target` are not loaded, `:typemismatch` if
+  they are not numeric, `:invalidcount` if there are fewer than 3 of them,
+  `:arraytoosmall` if there are more than 3;
 - `:noframe` if `fixref` or `dref` is not known, `:invalidframe` if `fixref` is not
   centered on `target`;
 - `:noseparation` if the observer is at the target center;

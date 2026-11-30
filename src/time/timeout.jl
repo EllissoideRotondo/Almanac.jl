@@ -439,7 +439,7 @@ mark replaced by its component. Marks are case sensitive:
 | `MN`, `SC`                            | minute; second                                        |
 | `AMPM`, `ampm`                        | `A.M.` or `P.M.`, in that letter case                 |
 | `ERA`, `era`                          | `B.C.` or `A.D.`                                      |
-| `?ERA?`, `?era?`                      | the era, blank from the year 1000 A.D.                |
+| `?ERA?`, `?era?`                      | the era, blank for years from 1000 on, A.D. or B.C.   |
 | `JULIAND`                             | Julian date                                           |
 | `SP2000`, `SP1950`                    | seconds past J2000; seconds past J1950                |
 | `.#`, `#`                             | decimal point and decimals of the component to the left |

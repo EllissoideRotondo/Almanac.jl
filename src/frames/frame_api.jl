@@ -15,7 +15,7 @@ TDB. All frame classes of CSPICE are supported. Two inertial frames need no kern
 Throws `SpiceError`:
 - `:emptystring` if a frame name is an empty string;
 - `:unknownframe` if a frame name is not known;
-- `:badarg` if `et` is not finite;
+- `:badarg` if `et` is not finite (CSPICE does not check this);
 - `:framedatanotfound` if the definition or the constants of a frame are not loaded
   (the `BODY<id>_PM` variables of a PCK frame);
 - the error kinds of [`tkfram`](@ref) for a fixed-offset frame whose definition is

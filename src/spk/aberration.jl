@@ -808,9 +808,11 @@ Throws `SpiceError`:
 - `:invalidoption` if `abcorr` is not valid (checked before the other arguments, as in
   CSPICE);
 - `:badframe` if `ref` is not inertial;
-- `:badarg` if `stobs` does not have 6 elements or `et` is not finite;
-- `:dividebyzero` if the range rate of the target is above `(1 - 1e-10)` times the
-  speed of light;
+- `:badarg` if `stobs` does not have 6 elements, or if `et` is not finite (CSPICE does
+  not check this);
+- `:dividebyzero` if the component of the barycentric velocity of the target along the
+  line of sight, toward the observer for reception and away from it for transmission,
+  is above `(1 - 1e-10)` times the speed of light;
 - the SPK errors of [`spkgeo`](@ref).
 
 See also [`spkaps`](@ref), [`spkacs`](@ref).
@@ -903,7 +905,9 @@ acceleration of the observer is the central difference of its velocity over ±1 
 in CSPICE. `et` is in seconds past J2000 TDB. The state and `lt` are those of
 [`spkezr`](@ref).
 
-Throws the errors of [`spkltc`](@ref).
+Throws the errors of [`spkltc`](@ref) and, for the `+S` forms,
+`SpiceError(:dividebyzero)` if the component of the observer velocity normal to the line
+of sight is not below the speed of light (`zzstelab`).
 
 # References
 
@@ -947,7 +951,8 @@ Throws `SpiceError`:
 - `:spkinvalidoption` if `abcorr` is not valid (checked before the other arguments, as
   in CSPICE);
 - `:badframe` if `ref` is not inertial;
-- `:badarg` if `sobs` does not have 6 elements or `et` is not finite;
+- `:badarg` if `sobs` does not have 6 elements, or if `et` is not finite (CSPICE does
+  not check this);
 - `:valueoutofrange` if (for `+S`) the speed of the observer is not below the speed of
   light;
 - the SPK errors of [`spkgeo`](@ref).
@@ -995,7 +1000,7 @@ Only the first two characters of `dir` count, as in CSPICE: `"-> "` is `"->"`.
 
 Throws `SpiceError(:emptystring)` if `dir` is empty, `SpiceError(:baddirection)` if
 `dir` does not begin with `"->"` or `"<-"`, `SpiceError(:badarg)` if `etobs` is not
-finite, and the SPK errors of [`spkgeo`](@ref).
+finite (CSPICE does not check this), and the SPK errors of [`spkgeo`](@ref).
 
 # References
 
