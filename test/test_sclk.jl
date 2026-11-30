@@ -226,6 +226,10 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
                 @test throws_kind(() -> sct2e(other, id, 0.0), kind)
                 ccall((:sct2e_c, SPICE.libcspice), Cvoid, (Cint, Cdouble, Ref{Cdouble}), id, 0.0, Ref(0.0))
                 @test cspice_kind() === kind
+                # `scty01` checks the data of a type 1 clock too.
+                @test throws_kind(() -> sctype(other, id), kind)
+                ccall((:sctype_, SPICE.libcspice), Cint, (Ref{Cint},), id)
+                @test cspice_kind() === kind
             end
         finally
             foreach(l -> SPICE.dvpool(String(strip(first(split(l, '='))))), lines)

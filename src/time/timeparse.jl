@@ -1407,7 +1407,6 @@ end
 # `str2et_` without the check of `str2et_c`. The readers of kernel variables call it, as
 # SPICELIB calls `str2et_`: there an empty string is a blank one, which does not parse.
 function _str2et(ks::KernelSet, s::AbstractString, defs::TimeDefaults = TimeDefaults())::Float64
-    l = _lsk(ks)
     dhoff, dmoff, _ = defs.zone == "" ? (0.0, 0.0, true) : _zone_offsets(defs.zone)
     p = _tpartv(s, 16, false)
     p.ok || _badtime(s, p.error, :unparsedtime)
@@ -1441,6 +1440,7 @@ function _str2et(ks::KernelSet, s::AbstractString, defs::TimeDefaults = TimeDefa
     if type == "JD"
         isnan(tvec[1]) && _badtime(s, _NOJDVALUE, :unparsedtime)
         from = tdb ? _TT_JDTDB : (tdt ? _TT_JDTDT : _TT_JDUTC)
+        l = _lsk(ks)
         return _ttrans(l, from, _TT_TDB, _tvec(tvec[1]))[1]
     end
     yd = type == "YD"
@@ -1513,6 +1513,7 @@ function _str2et(ks::KernelSet, s::AbstractString, defs::TimeDefaults = TimeDefa
         end
     end
 
+    l = _lsk(ks)  # after the string checks, as `ttrans_` reads the LSK in `str2et_`
     tv(v) = _tvec(v[1], v[2], v[3], v[4], v[5], v[6])
     if tdt
         return _unitim(l, _ttrans(l, forml, _TT_FORMAL, tv(tvec))[1], _US_TDT, _US_TDB)
@@ -1580,7 +1581,6 @@ string, `SpiceError(:valueoutofrange)` if the day number of the epoch is outside
 """
 function utc2et(ks::KernelSet, s::AbstractString, defs::TimeDefaults = TimeDefaults())::Float64
     _chkfstr("utc2et", "time string", s)
-    l = _lsk(ks)
     p = _tpartv(s, 8)
     p.ok || _badtime(s, p.error, :invalidtimestring)
     modify = p.modify
@@ -1598,6 +1598,7 @@ function utc2et(ks::KernelSet, s::AbstractString, defs::TimeDefaults = TimeDefau
         s,
         "utc2et does not support the A.M./P.M. conventions. Use str2et.", :invalidtimestring
     )
+    l = _lsk(ks)  # after the string checks, as `ttrans_` reads the LSK in `utc2et_`
     tvec = p.tvec
     p.type == "JD" && isnan(tvec[1]) && _badtime(s, _NOJDVALUE, :invalidtimestring)
     p.type == "JD" && return _ttrans(l, _TT_JDUTC, _TT_TDB, _tvec(tvec[1]))[1]

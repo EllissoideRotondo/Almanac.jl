@@ -732,6 +732,9 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         @test occursin("seconds", lowercase(msg("2000 Jan 1 23:59:60")))
         @test occursin("blank", msg("  "))
         @test throws_kind(() -> str2et(Almanac.empty_kernelset(), "2000 Jan 1"), :noleapseconds)
+        # The string is parsed before the leap-second kernel is read, as in CSPICE.
+        @test throws_kind(() -> str2et(Almanac.empty_kernelset(), "not a time"), :unparsedtime)
+        @test throws_kind(() -> utc2et(Almanac.empty_kernelset(), "not a time"), :invalidtimestring)
         @test throws_kind(() -> str2et(ctx, "not a time"), :unparsedtime)
         # The limits of `tpartv_`: 64 tokens, and a picture of 320 bytes.
         @test throws_kind(() -> str2et(ctx, join(fill("1", 70), " ")), :unparsedtime)
