@@ -17,7 +17,7 @@ Return the latitudinal coordinates of the rectangular point `rectan`, as
 CSPICE.
 
 `radius` has the unit of `rectan`. The angles are in radians: the longitude `lon` in
-(-pi, pi], from the x axis toward the y axis, and the latitude `lat` in [-pi/2, pi/2],
+[-pi, pi], from the x axis toward the y axis, and the latitude `lat` in [-pi/2, pi/2],
 from the xy plane. `lon` is 0 on the z axis, and all three are 0 at the origin.
 
 Throws `SpiceError(:badarg)` if `rectan` does not have 3 elements.
@@ -62,7 +62,7 @@ Return the range, the right ascension and the declination of the rectangular poi
 `rectan`, as
 `recrad_c` of CSPICE.
 
-The angles are in radians: `ra` in [0, 2 pi) and `dec` in [-pi/2, pi/2]. They differ
+The angles are in radians: `ra` in [0, 2 pi] and `dec` in [-pi/2, pi/2]. They differ
 from the result of [`reclat`](@ref) only in the range of the first angle.
 
 Throws `SpiceError(:badarg)` if `rectan` does not have 3 elements.
@@ -122,7 +122,7 @@ Return the spherical coordinates of the rectangular point `rectan`, as
 CSPICE.
 
 The angles are in radians: the colatitude `colat` in [0, pi], from the positive z axis,
-and the longitude `slon` in (-pi, pi]. `slon` is 0 on the z axis, and all three are 0 at
+and the longitude `slon` in [-pi, pi]. `slon` is 0 on the z axis, and all three are 0 at
 the origin.
 
 Throws `SpiceError(:badarg)` if `rectan` does not have 3 elements.
@@ -182,7 +182,7 @@ Return the cylindrical coordinates of the rectangular point `rectan`, as
 `reccyl_c` of
 CSPICE.
 
-`r` is the distance from the z axis. The longitude `clon` is in radians in [0, 2 pi),
+`r` is the distance from the z axis. The longitude `clon` is in radians in [0, 2 pi],
 and it is 0 on the z axis.
 
 Throws `SpiceError(:badarg)` if `rectan` does not have 3 elements.
@@ -375,7 +375,7 @@ The spheroid has the equatorial radius `re` and the flattening `f`; its polar ra
 `re * (1 - f)`. `lon` and `lat` are in radians. `lat` is the angle between the
 equatorial plane and the outward normal at the surface point nearest to `rectan`, which
 [`nearpt`](@ref) finds. `alt` is the height above that point, in the unit of `re` and
-`rectan`; it is negative inside the spheroid. `lon` is in (-pi, pi], and it is 0 on the
+`rectan`; it is negative inside the spheroid. `lon` is in [-pi, pi], and it is 0 on the
 z axis.
 
 Throws `SpiceError(:valueoutofrange)` if `re <= 0` or `f >= 1`, and
@@ -895,7 +895,12 @@ Throws:
 - `SpiceError(:emptystring)` if `icosys`, `ocosys` or a name `body` is `""`.
 - `SpiceError(:coordsysnotrec)` if a system name is not known.
 - `SpiceError(:idcodenotfound)` if `body` is needed and is a name without an ID.
-- `SpiceError(:kernelvarnotfound)` if `body` is needed and has no radii in the pool.
+- `SpiceError(:kernelvarnotfound)` if `body` is needed and has no radii in the pool,
+  `SpiceError(:typemismatch)` if they are not numeric.
+- `SpiceError(:invalidcount)` if there are fewer than 3 radii,
+  `SpiceError(:arraytoosmall)` if there are more than 3.
+- `SpiceError(:badaxislength)` if a radius is not positive.
+- `SpiceError(:invalidradius)` if the radii give no finite flattening.
 - `SpiceError(:notsupported)` if the first two radii of `body` differ.
 - `SpiceError(:invalidstate)` if the position is on the z axis and the velocity is
   not along it; the output rates are then not defined.

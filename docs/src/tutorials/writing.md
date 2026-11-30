@@ -1,6 +1,6 @@
 # Writing kernels
 
-Almanac.jl writes SPK, CK, binary PCK, DSK and EK files. From the same input, a file holds the data, word for word, of the file that CSPICE writes in a new process, and its bytes differ only where CSPICE leaves them unset, such as the padding of DSK and EK records. Every writer follows the pattern open, write, close, with calls named after the kernel:
+Almanac.jl writes SPK, CK, binary PCK, DSK and EK files. From the same input, a file holds the data, word for word, of the file that CSPICE writes in a process with no earlier calls (some CSPICE output depends on earlier calls, such as the padding of a binary PCK segment summary), and its bytes differ only where CSPICE leaves them unset, such as the padding of DSK and EK records. Every writer follows the pattern open, write, close, with calls named after the kernel:
 
 - **SPK:** [`spkopn`](@ref) creates a file and [`spkopa`](@ref) opens one to append. Each data type `NN` but 14 has its writer `spkwNN`, and [`spkw10`](@ref) writes two-line elements read by [`getelm`](@ref). [`spkcls`](@ref) closes the file.
 - **CK:** [`ckopn`](@ref), then `ckw01`, `ckw02`, `ckw03`, `ckw05` or `ckw06`, and [`ckcls`](@ref).
@@ -9,11 +9,11 @@ Almanac.jl writes SPK, CK, binary PCK, DSK and EK files. From the same input, a 
 - **EK:** [`ekopn`](@ref) for a file or [`ekops`](@ref) in memory, then [`ekbseg`](@ref) to start a segment. Rows go in one at a time with [`ekappr`](@ref) and [`ekacec`](@ref), [`ekaced`](@ref) or [`ekacei`](@ref), or whole columns at once with [`ekifld`](@ref), [`ekacld`](@ref) and [`ekffld`](@ref). [`ekcls`](@ref) closes the file.
 - **DAF and DAS**, the containers of all these files: [`dafonw`](@ref) and [`dasonw`](@ref) create one, [`dafada`](@ref) and [`dasadd`](@ref) add data, and [`dafcls`](@ref) and [`dascls`](@ref) close it.
 
-As in CSPICE, an SPK, CK or binary PCK writer puts its segment on disk when it returns, except for the writers that collect records and write the segment at the end: SPK type 14 ([`spk14b`](@ref), [`spk14a`](@ref), [`spk14e`](@ref)), CK type 4 ([`ckw04b`](@ref), [`ckw04a`](@ref), [`ckw04e`](@ref)) and binary PCK type 3 ([`pck03b`](@ref), [`pck03a`](@ref), [`pck03e`](@ref)). A DSK or EK file changes on disk when it is closed. A text kernel is plain text, written with `write` or set directly in the pool with [`pdpool`](@ref), [`pcpool`](@ref) and [`pipool`](@ref); the rest of this page writes an SPK, reads it back, and builds kernels in memory.
+As in CSPICE, an SPK, CK or binary PCK writer puts its segment on disk when it returns, except for the writers that collect records and write the segment at the end: SPK type 14 ([`spk14b`](@ref), [`spk14a`](@ref), [`spk14e`](@ref)), CK type 4 ([`ckw04b`](@ref), [`ckw04a`](@ref), [`ckw04e`](@ref)) and binary PCK type 3 ([`pck03b`](@ref), [`pck03a`](@ref), [`pck03e`](@ref)). A DSK or EK file changes on disk when it is closed. A text kernel is plain text, written with `write` or set directly in the pool with [`pdpool`](@ref), [`pcpool`](@ref) and [`pipool`](@ref).
 
 ## Write an SPK
 
-[`spkopn`](@ref) creates a file, which must not exist, and returns the handle that the writers take. A file still open for write can be loaded, and a context sees only the segments written before it loaded the file.
+[`spkopn`](@ref) creates a file, which must not exist, and returns the handle that the writers take. A file open for write can be loaded, which CSPICE refuses, and a context sees only the segments written before it loaded the file.
 
 Type 5 interpolates states with two-body motion, so a few states per revolution are enough. [`conics`](@ref) computes them from orbital elements.
 
@@ -66,7 +66,7 @@ state[1:3]                                   # km
 
 ## Build a kernel in memory
 
-A kernel can also live in memory, with no file. This suits states that a program computes (a numerical propagator) or that exist as samples: unlike a body of [`add_ephemeris!`](@ref), whose function runs at every query, a kernel in memory costs at each query what an SPK file costs. The examples use a circular orbit of radius 8000 km around the Earth:
+A kernel can also live in memory, with no file. This suits states that a program computes (a numerical propagator) or that exist as samples: unlike [`add_ephemeris!`](@ref), which defines a body by a Julia function that runs at every query, a kernel in memory costs at each query what an SPK file costs. The examples use a circular orbit of radius 8000 km around the Earth:
 
 ```@example write
 r = 8000.0                                   # km
@@ -76,7 +76,7 @@ circular(et) = [r * cos(n * et), r * sin(n * et), 0.0,
 nothing # hide
 ```
 
-[`load_samples!`](@ref) loads states at epochs, which queries interpolate with SPK type 13 (Hermite, which uses the velocities) or type 9 (Lagrange):
+[`load_samples!`](@ref) loads states at epochs, which queries interpolate with SPK type 13 (Hermite, which uses the velocities; `method = :hermite`, the default) or type 9 (Lagrange; `method = :lagrange`), with polynomials of degree `degree` (7 by default):
 
 ```@example write
 ets = collect(0.0:60.0:3600.0)
@@ -84,7 +84,7 @@ load_samples!("samples", -1001, "EARTH", "J2000", ets, circular.(ets))
 vnorm(spkpos(-1001, 1234.5, "J2000", "NONE", "EARTH")[1] - circular(1234.5)[1:3])  # km
 ```
 
-[`load_function!`](@ref) fits any function with Chebyshev polynomials to a tolerance and returns the measured errors in position (km) and velocity (km/s). The function is called only during the fit:
+[`load_function!`](@ref) fits any function with Chebyshev polynomials to a tolerance `tol` on the position (km) and returns the measured errors in position (km) and velocity (km/s). The function is called only during the fit:
 
 ```@example write
 poserr, velerr = load_function!("fit", circular, -1002, "EARTH", "J2000", 0.0, 86400.0; tol = 1e-6)
@@ -105,4 +105,4 @@ spkcls(h)
 bodn2c("MY PROBE")
 ```
 
-The load takes a copy, so close the handle after `furnsh` or `save_kernel`, not before.
+The load takes a copy, so later writes to the handle do not change the loaded kernel. Call `furnsh` and `save_kernel` before `spkcls`: on a closed handle they throw `SpiceError(:dafnosuchhandle)`.

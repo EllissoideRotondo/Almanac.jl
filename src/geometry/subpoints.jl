@@ -272,6 +272,7 @@ J2000 TDB), as
 | `method` | Point |
 |---|---|
 | `"NEAR POINT/ELLIPSOID"` | point of the reference ellipsoid nearest to the observer |
+| `"NADIR/ELLIPSOID"` | as `"NEAR POINT/ELLIPSOID"` |
 | `"INTERCEPT/ELLIPSOID"` | where the line from the observer to the target center meets the ellipsoid |
 | `"NADIR/DSK/UNPRIORITIZED"` | where the ray from the observer toward the nearest point of the ellipsoid meets the DSK surface |
 | `"INTERCEPT/DSK/UNPRIORITIZED"` | where the ray from the observer toward the target center meets the DSK surface |

@@ -88,7 +88,8 @@ another handle (`SpiceError(:fileopenconflict)`).
 
 A call on a closed handle throws `SpiceError(:dafnosuchhandle)`, except the close calls,
 which do nothing. A write call on a handle open for reading throws
-`SpiceError(:dafinvalidaccess)`. A write call puts its bytes on disk before it returns,
+`SpiceError(:dafinvalidaccess)`; [`dafws`](@ref) throws `SpiceError(:dafillegwrite)`, as
+`dafws` of SPICELIB. A write call puts its bytes on disk before it returns,
 except [`spk14b`](@ref) and [`spk14a`](@ref), whose data [`spk14e`](@ref) writes; a write
 call that throws for an invalid input does not change the file.
 """
@@ -371,6 +372,10 @@ Open the DAF file `path` for reading and return its handle, as
 The file can have either byte order. No array search is begun. Close the handle with
 [`dafcls`](@ref).
 
+!!! warning "Difference from CSPICE"
+    A file that is open for write can be opened for read. CSPICE refuses it
+    (`RWCONFLICT`).
+
 Throws `SpiceError`:
 - `:emptystring` if `path` is empty, `:blankfilename` if it holds only blanks;
 - `:filenotfound` if the file does not exist;
@@ -465,13 +470,12 @@ end
 """
     dafhsf(handle) -> (nd, ni)
 
-Return the summary format of the DAF file, as
-`dafhsf` of SPICELIB: the number of double
+Return the summary format of the DAF file, as `dafhsf_c`: the number of double
 precision components `nd` and of integer components `ni` of an array summary.
 
 # References
 
-- [NAIF documentation of `dafhsf`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/dafhsf.html)
+- [NAIF documentation of `dafhsf_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafhsf_c.html)
 """
 function dafhsf(h::DAFHandle)
     _daf_check_open(h, "dafhsf")
@@ -912,13 +916,13 @@ Return the doubles at the DAF addresses `first:last`, as
 `dafgda_c`. Addresses start at 1,
 as in CSPICE.
 
-Two results differ from CSPICE:
-- A range that is not inside the file throws. CSPICE returns zeros without an error.
-- If the file ends inside its last record, the doubles of that record that the file
-  holds are returned. CSPICE returns zeros for the whole record.
-
 Throws `SpiceError(:dafnegaddr)` if `first < 1`, `:dafbeggtend` if `first > last`, and
 `:filereadfailed` if the range is not inside the file.
+
+!!! warning "Difference from CSPICE"
+    - A range that is not inside the file throws. CSPICE returns zeros without an error.
+    - If the file ends inside its last record, the doubles of that record that the file
+      holds are returned. CSPICE returns zeros for the whole record.
 
 # References
 
@@ -953,6 +957,10 @@ if the record is not in the file.
 A record has 128 doubles, numbered from 1. `nothing` replaces the `found` flag of CSPICE.
 
 Throws `SpiceError(:dafinvalidparams)` unless `1 <= first <= last <= 128`.
+
+!!! warning "Difference from CSPICE"
+    CSPICE does not check `first` and `last`. It returns the words
+    `max(1, first):min(128, last)`, and none when that range is empty.
 
 # References
 

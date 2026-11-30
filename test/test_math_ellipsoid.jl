@@ -239,6 +239,10 @@ group("15. math: ellipsoids, planes and ellipses", Kernels.FULL_SET_FILES...) do
             isfinite(vnorm(pr)) && within!(fails, abs(pr ⋅ pl.normal - pl.constant), 1.0e-13 * max(vnorm(pnt), pl.constant, floatmin()), "vprjp on the plane", pnt, pl)
         end
         @test isempty(fails)
+        # A plane with a normal that is not a unit vector: the C code of `vprjp_c` does
+        # not check the normal, although its header lists NONUNITNORMAL.
+        bad = SpicePlane(SVector(0.0, 0.0, 2.0), 0.0)
+        @test vprjp([1, 2, 3], bad) == CS.vprjp([1.0, 2.0, 3.0], flat(bad))
         # Segments (`npsgpt` and `incnsg` of SPICELIB): a degenerate segment, a right angle
         # and a straight angle among them.
         for _ in 1:n

@@ -32,7 +32,8 @@ See also [`prop2b`](@ref).
 
 # References
 
-- [NAIF documentation of `stmp03`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/stmp03.html)
+- The SPICELIB source file `stmp03.f` (`stmp03.c` in CSPICE); NAIF publishes no page of
+  `stmp03`.
 """
 function stmp03(x::Real)
     xx = _m_f(x)

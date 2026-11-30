@@ -97,7 +97,8 @@ Every search takes these keywords; [`gfevnt`](@ref), [`gfocce`](@ref) and
 [`gffove`](@ref) take `tol` as an argument instead.
 - `tol`: convergence tolerance in seconds, positive. Each end point of the result is
   bisected until its bracket is not longer than `tol`. The default is the value of
-  [`gfstol`](@ref) for the context.
+  [`gfstol`](@ref) for the context, or $(_GF_CNVTOL) s for the form on a `KernelSet`,
+  which does not read `gfstol`.
 - `bail`: `nothing`, or a function without arguments that the search calls in its
   loops. When it returns `true` the search stops with an `InterruptException`.
 - `report`: `nothing`, or a progress callback (`gfrepi`, `gfrepu`, `gfrepf` of CSPICE).

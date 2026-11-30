@@ -497,6 +497,10 @@ Return `true` if `name` is a numeric variable of the kernel pool, as
 A character variable gives `false`, as in CSPICE. Use [`dtpool`](@ref) to find a
 variable of any type.
 
+!!! warning "Difference from CSPICE"
+    Blanks around `name` are ignored; CSPICE ignores only the trailing blanks and keeps
+    the leading ones as part of the name.
+
 Throws `SpiceError(:emptystring)` if `name` is the empty string.
 
 # References
@@ -516,6 +520,10 @@ Return the number of values and the type of the kernel-pool variable `name`, as
 
 `type` is `:N` for numbers and `:C` for strings. A variable that is not in the pool
 gives `(0, :X)`; this takes the place of the `found` flag of CSPICE, as in SPICE.jl.
+
+!!! warning "Difference from CSPICE"
+    Blanks around `name` are ignored; CSPICE ignores only the trailing blanks and keeps
+    the leading ones as part of the name.
 
 Throws `SpiceError(:emptystring)` if `name` is the empty string.
 
@@ -663,9 +671,11 @@ Return the names of the kernel-pool variables that match the template `name`, as
 
 In the template `*` stands for any substring and `%` for any one character; letter
 case is ignored. The result holds at most `room` names, from match number `start`.
-`start` counts from 1, as in SPICE.jl; CSPICE counts from 0. The matches are in
-ascending order of the name; CSPICE returns them in the order of its hash table. The
-result is empty if nothing matches; there is no `found` flag.
+The result is empty if nothing matches; there is no `found` flag.
+
+!!! warning "Difference from CSPICE"
+    `start` counts from 1, as in SPICE.jl; CSPICE counts from 0. The matches are in
+    ascending order of the name; CSPICE returns them in the order of its hash table.
 
 Throws `SpiceError(:emptystring)` if `name` is the empty string and
 `SpiceError(:badarraysize)` if `room < 1`.
@@ -737,9 +747,13 @@ continued elements joined, as
 
 An element that ends with the continuation marker `contin` is joined with the next
 element; the marker is removed and the text before it is kept. `nth` counts the joined
-strings from 1, as in SPICE.jl; CSPICE counts from 0. The result is `nothing` if the
-variable is absent, is numeric, or has fewer strings; this takes the place of the
-`found` flag.
+strings. The result is `nothing` if the variable is absent, is numeric, or has fewer
+strings; this takes the place of the `found` flag.
+
+!!! warning "Difference from CSPICE"
+    `nth` counts from 1, as in SPICE.jl; CSPICE counts from 0.
+    Blanks around `item` are ignored; CSPICE ignores only the trailing blanks and keeps
+    the leading ones as part of the name.
 
 Throws `SpiceError(:emptystring)` if `item` or `contin` is the empty string.
 

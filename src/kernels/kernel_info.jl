@@ -10,11 +10,14 @@ const CSPICE_VERSION = "CSPICE_N0067"
 Return the version string of the toolkit, as
 `tkvrsn_c`.
 
-For `item = "TOOLKIT"` the result is `"Almanac_v<package version>/CSPICE_N0067"`.
-The part after the slash is the CSPICE version whose behavior and file formats the
-package follows; `tkvrsn_c` gives that part alone. Letter case is ignored, and the
-symbol `:TOOLKIT` is accepted as in SPICE.jl. Any other item gives
-`"No version found."`, as in CSPICE, and an empty one throws `SpiceError(:emptystring)`.
+Letter case of `item` is ignored, and the symbol `:TOOLKIT` is accepted as in SPICE.jl.
+Any other item gives `"No version found."`, as in CSPICE, and an empty one throws
+`SpiceError(:emptystring)`.
+
+!!! warning "Difference from CSPICE"
+    For `item = "TOOLKIT"` the result is `"Almanac_v<package version>/CSPICE_N0067"`.
+    The part after the slash is the CSPICE version whose behavior and file formats the
+    package follows; `tkvrsn_c` gives that part alone.
 
 # Examples
 ```jldoctest
@@ -106,12 +109,14 @@ Return `(file, filtyp, source, handle)` of loaded kernel number `which` among th
 kernels of the types in `kind`, as
 `kdata_c`, or `nothing` if there is no such kernel.
 
-`which` counts from 1 in load order, as in SPICE.jl; CSPICE counts from 0. `kind` is
-as for [`ktotal`](@ref). `file` is the path given to [`furnsh`](@ref), or for a file
-of a meta-kernel its `KERNELS_TO_LOAD` entry after the `PATH_SYMBOLS` substitution.
-`filtyp` is one of the type words of `ktotal`, and `source` is the meta-kernel that
-loaded the file, or `""`. `handle` is always 0, because a loaded kernel has no file
-handle.
+`which` counts in load order. `kind` is as for [`ktotal`](@ref). `file` is the path
+given to [`furnsh`](@ref), or for a file of a meta-kernel its `KERNELS_TO_LOAD` entry
+after the `PATH_SYMBOLS` substitution. `filtyp` is one of the type words of `ktotal`,
+and `source` is the meta-kernel that loaded the file, or `""`.
+
+!!! warning "Difference from CSPICE"
+    `which` counts from 1, as in SPICE.jl; CSPICE counts from 0. `handle` is always 0,
+    because a loaded kernel has no file handle.
 
 Throws `SpiceError(:emptystring)` if `kind` is the empty string.
 
@@ -148,7 +153,10 @@ Return `(filtyp, source, handle)` of the loaded kernel with the path `file`, as
 
 `file` is compared as a string with the path given to [`furnsh`](@ref), as in CSPICE.
 If the path is loaded more than once, the first entry is reported. The elements have
-the meaning that they have in [`kdata`](@ref); `handle` is always 0.
+the meaning that they have in [`kdata`](@ref).
+
+!!! warning "Difference from CSPICE"
+    `handle` is always 0, because a loaded kernel has no file handle.
 
 Throws `SpiceError(:emptystring)` if `file` is empty.
 

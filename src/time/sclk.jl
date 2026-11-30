@@ -99,13 +99,23 @@ Return the data type of the spacecraft clock `sc`, as
 `sc` is the NAIF ID of the spacecraft, a negative number. The value is the one of
 `SCLK_DATA_TYPE_<-sc>`. The conversion calls of the package support type 1.
 
-Throws `SpiceError(:kernelvarnotfound)` if no SCLK kernel for `sc` is loaded.
+Throws `SpiceError(:kernelvarnotfound)` if no SCLK kernel for `sc` is loaded. For a
+type 1 clock, the data of the clock are checked as `scty01` checks them, and the errors
+of a conversion call are thrown: `:kernelvarnotfound` for incomplete data and
+`:numpartsunequal` for partition lists of different lengths.
 
 # References
 
 - [NAIF documentation of `sctype`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/sctype.html)
 """
 function sctype(ks::KernelSet, sc::Integer)
+    t = _sctype_value(ks, sc)
+    # `scty01` loads a type 1 clock through `zzscup01`, which signals on bad data
+    (t == 1 && !haskey(ks.sclk, Int32(sc))) && _sclk_missing(ks, sc)
+    return t
+end
+
+function _sctype_value(ks::KernelSet, sc::Integer)
     name = "SCLK_DATA_TYPE_$(-Int(sc))"
     v = _pool_numbers(ks.pool, name)
     (v === nothing || isempty(v)) && throw(
@@ -120,7 +130,7 @@ end
 
 "Throw the error that tells why the clock `sc` has no data in `ks.sclk`."
 @noinline function _sclk_missing(ks::KernelSet, sc::Integer)
-    t = sctype(ks, sc)
+    t = _sctype_value(ks, sc)
     t == 1 || throw(SpiceError(:notsupported, "clock type $t of the clock $sc is not supported"))
     suffix = "_$(-Int(sc))"
     ps = _pool_numbers(ks.pool, "SCLK_PARTITION_START" * suffix)

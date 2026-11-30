@@ -169,15 +169,17 @@ The result is a new `Window` that is a subset of the confinement window `cnfine`
 - `front`, `back`, `obsrvr`: names or IDs of three different bodies.
 - `fshape`, `bshape`: `"ELLIPSOID"`, `"POINT"` or
   `"DSK/UNPRIORITIZED[/SURFACES = <list>]"`. At least one target must be extended, and
-  a target with a DSK shape needs a point as the other target. Surface names in
-  `bshape` are surfaces of `back`; `gfoclt_c` of CSPICE N0067 looks them up as
-  surfaces of `front`.
+  a target with a DSK shape needs a point as the other target.
 - `fframe`, `bframe`: body-fixed frames of the extended targets. The frame of a point
   target is not read; a blank string is enough.
 - `abcorr`: `"NONE"` or a light time correction. Stellar aberration is not applied, as
   in CSPICE: `"LT+S"` acts as `"LT"`.
 - `step`: step of the search in seconds, positive; it must be shorter than the shortest
   occultation and the shortest gap between two of them.
+
+!!! warning "Difference from CSPICE"
+    Surface names in `bshape` are surfaces of `back`. `gfoclt_c` of CSPICE N0067 looks
+    them up as surfaces of `front`. Surfaces given by number are not affected.
 
 The keywords are those of [`gfdist`](@ref). A DSK shape uses the tolerances that
 [`dskstl`](@ref) set on the context. An observer on the surface of a target, such as a

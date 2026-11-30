@@ -60,7 +60,7 @@ Beyond CSPICE:
   program can compare two ephemerides or keep two missions separate.
 - **Derivatives.** The routines for states, rotations and surface points support automatic
   differentiation (AD) with respect to the epoch. To get time derivatives of any order without
-  an AD backend, call `spkder` for a state query or `pxder` for a rotation query.
+  an AD backend, call `spkder` for a state or `pxder` for a rotation.
 - **Fast tables.** `ephemeris_table` and `rotation_table` compress a trajectory or a rotation
   into Chebyshev coefficients, which is useful for fast inner loops and for code that runs on a GPU.
   

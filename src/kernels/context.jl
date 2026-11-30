@@ -211,6 +211,10 @@ CSPICE.
   assignments of a text kernel are applied on top of them.
 - An SPK, PCK or CK file in the non-native byte order is read; it is converted in memory.
 
+!!! warning "Difference from CSPICE"
+    A file that is open for write can be loaded. CSPICE refuses it with
+    `SPICE(RWCONFLICT)`. `ctx` sees only the segments written before the load.
+
 Throws `SpiceError(:emptystring)` if `path` is empty, `SpiceError(:blankfilename)` if it
 holds only blanks, `SpiceError(:nosuchfile)` if the file (or a file that a meta-kernel
 lists) does not exist, and `SpiceError(:recursiveloading)` if a meta-kernel lists a

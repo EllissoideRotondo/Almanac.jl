@@ -102,8 +102,7 @@ end
 """
     dlabns(handle) -> Nothing
 
-Begin a new segment at the end of the DLA file, as
-`dlabns` of SPICELIB.
+Begin a new segment at the end of the DLA file, as `dlabns_c`.
 
 The segment becomes the last one of the list. The data that `dasadd`, `dasadi` and
 `dasadc` append after the call belong to it. Its descriptor gives the size -1 in every
@@ -113,7 +112,7 @@ Throws `SpiceError(:dasnosuchaddress)` if the file is not a DLA file.
 
 # References
 
-- [NAIF documentation of `dlabns`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/dlabns.html)
+- [NAIF documentation of `dlabns_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dlabns_c.html)
 """
 function dlabns(h::DASHandle)
     _das_check_write(h, "dlabns")
@@ -136,15 +135,14 @@ end
 """
     dlaens(handle) -> Nothing
 
-End the segment that [`dlabns`](@ref) began, as
-`dlaens` of SPICELIB: store in its
+End the segment that [`dlabns`](@ref) began, as `dlaens_c`: store in its
 descriptor the sizes of the data that were appended since `dlabns`.
 
 Throws `SpiceError(:dasnosuchaddress)` if the file has no segment.
 
 # References
 
-- [NAIF documentation of `dlaens`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/dlaens.html)
+- [NAIF documentation of `dlaens_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dlaens_c.html)
 """
 function dlaens(h::DASHandle)
     _das_check_write(h, "dlaens")

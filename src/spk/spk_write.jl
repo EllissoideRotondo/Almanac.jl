@@ -403,8 +403,13 @@ Create the SPK file `path` and open it for writing, as
 `ifname` is the internal file name and `ncomch` is the number of comment characters to
 make room for. The file is on disk when the call returns, byte for byte the file that
 `spkopn_c` creates. An existing file is never replaced. Add segments with the `spkwNN`
-writers and close the handle with [`spkcls`](@ref). Load the file with [`furnsh`](@ref)
-only after the close.
+writers and close the handle with [`spkcls`](@ref).
+
+!!! warning "Difference from CSPICE"
+    The file can be loaded with [`furnsh`](@ref) or read with [`dafopr`](@ref) while it
+    is open for write. CSPICE refuses this with `SPICE(RWCONFLICT)`. A context sees
+    only the segments written before it loaded the file, so load it after the close to
+    see every segment.
 
 Throws `SpiceError(:emptystring)` if `path` or `ifname` is empty and `:blankfilename` if
 `path` is blank, as CSPICE, and `:fileopenfail` if the file exists or cannot be created.

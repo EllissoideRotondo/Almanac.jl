@@ -18,6 +18,10 @@ a frame of the kernel pool. An ID in 13000:13999 without a definition is a PCK f
 of the Earth with the class ID `frcode - 10000`, as in CSPICE. `nothing` takes the
 place of the `found` flag.
 
+!!! warning "Difference from CSPICE"
+    A frame of [`add_frame!`](@ref) has class 7, which CSPICE does not have. Its class
+    ID is the number of its entry in the load list.
+
 # Examples
 ```jldoctest
 julia> frinfo(namfrm("IAU_EARTH")), frinfo(-999)
@@ -174,9 +178,14 @@ Return `(frcode, frname, center)` of the frame with the class `frclss` and the c
 ID `clssid`, as
 `ccifrm_c`, or `nothing` if there is none.
 
-The built-in frames are searched first. If several frames of the kernel pool match,
-the one with the smallest ID is returned; CSPICE returns the first one in the order
-of its hash table. `nothing` takes the place of the `found` flag.
+The built-in frames are searched first. `nothing` takes the place of the `found` flag.
+
+!!! warning "Difference from CSPICE"
+    If several frames of the kernel pool match, the one with the smallest ID is
+    returned; CSPICE returns the first one in the order of its hash table. The variable
+    of the frame name is the key `FRAME_<x>_CLASS` with its trailing `_CLASS` replaced
+    by `_NAME`. CSPICE replaces the first `_CLASS`, so it reads a wrong variable when
+    `<x>` contains `_CLASS`.
 
 Throws `SpiceError(:invalidframedef)` if a `FRAME_*_CLASS` variable that the search
 meets is not a number, or a matching definition lacks its `_CLASS_ID`, `_NAME` or
@@ -484,7 +493,7 @@ constants of a text PCK.
 Throws `SpiceError`:
 - `:emptystring` if `ref` is an empty string;
 - `:irfnotrec` if `ref` is not a built-in inertial frame;
-- `:badarg` if `et` is not finite;
+- `:badarg` if `et` is not finite (CSPICE does not check this);
 - `:framedatanotfound` if no PCK data are loaded for the body;
 - `:kernelvarnotfound` if the text constants of the body have `BODY<id>_PM` without
   `BODY<id>_POLE_RA` or `BODY<id>_POLE_DEC`;
