@@ -167,7 +167,7 @@ jobs:
 
       - name: Keep the results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: tspice-results
           path: ${{ env.TSPICE_DIR }}/results
