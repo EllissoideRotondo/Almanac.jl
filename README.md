@@ -46,7 +46,7 @@ pos, lt = spkpos("MOON", et, "J2000", "LT+S", "EARTH")
 
 ## Features
 
-- **The CSPICE routines.** States, frames, time systems, spacecraft clocks, the kernel pool
+- **CSPICE routines.** States, frames, time systems, spacecraft clocks, the kernel pool
   and the mathematics routines, with every SPK and CK data type.
 - **Geometry and events.** Sub-observer points, illumination angles, occultations and fields
   of view on ellipsoids and DSK shape models, and event searches with CSPICE's geometry finder
@@ -59,17 +59,13 @@ Beyond CSPICE:
 - **Thread safety.** Each query reads an immutable snapshot of the loaded kernels, so any
   number of threads can query at once, even while another thread loads kernels.
 - **Independent kernel sets.** A `SpiceContext` holds its own kernels and settings, so a
-  program can compare two ephemerides or keep two missions apart.
-- **Derivatives.** `spkder` and `pxder` return time derivatives of any order, and states,
-  rotations and surface points differentiate with respect to the epoch with ForwardDiff.jl,
-  Enzyme.jl, Mooncake.jl, Zygote.jl, ReverseDiff.jl and Tracker.jl.
+  program can compare two ephemerides or keep two missions separate.
+- **Derivatives.** The routines for states, rotations and surface points support automatic
+  differentiation (AD) with respect to the epoch. To get time derivatives of any order without
+  an AD backend, call `spkder` for a state query or `pxder` for a rotation query.
 - **Fast tables.** `ephemeris_table` and `rotation_table` compress a trajectory or a rotation
-  into Chebyshev coefficients, for inner loops and for code that runs on a GPU.
-
-The test suite compares Almanac.jl with CSPICE through SPICE.jl and replays NAIF's own test
-suite against Almanac.jl. Results agree to within rounding error, apart from a few
-[documented differences](https://orbitology.github.io/Almanac.jl/dev/manual/validation/).
-
+  into Chebyshev coefficients, which is useful for fast inner loops and for code that runs on a GPU.
+  
 ## Citing
 
 If you publish work that uses Almanac.jl, please cite the original SPICE toolkit:
