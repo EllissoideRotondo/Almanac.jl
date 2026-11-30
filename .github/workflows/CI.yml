@@ -97,7 +97,7 @@ jobs:
       - name: Line coverage
         run: |
           awk -F'[:,]' '/^LH:/ {h += $2} /^LF:/ {f += $2} END {printf "lines hit %d of %d: %.1f %%\n", h, f, 100 * h / f}' lcov.info | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: codecov/codecov-action@v5
+      - uses: codecov/codecov-action@v7
         with:
           files: lcov.info
           disable_search: true
