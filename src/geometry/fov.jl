@@ -198,7 +198,7 @@ See also [`getfvn`](@ref), [`fovtrg`](@ref), [`fovray`](@ref).
 """
 getfov(ks::KernelSet, instid::Integer, room::Integer = _GEO_MAXVRT) = _geo_getfov(ks, instid, room)
 getfov(ctx::SpiceContext, instid::Integer, room::Integer = _GEO_MAXVRT) =
-    _geo_getfov(kernelset(ctx), instid, room)
+    _geo_getfov(KernelSet(ctx), instid, room)
 getfov(instid::Integer, room::Integer = _GEO_MAXVRT) = getfov(default_context(), instid, room)
 
 """
@@ -223,7 +223,7 @@ function getfvn(ks::KernelSet, inst::AbstractString, room::Integer = _GEO_MAXVRT
     return _geo_getfov(ks, _body_id(ks, inst, "instrument"), room)
 end
 getfvn(ctx::SpiceContext, inst::AbstractString, room::Integer = _GEO_MAXVRT) =
-    getfvn(kernelset(ctx), inst, room)
+    getfvn(KernelSet(ctx), inst, room)
 getfvn(inst::AbstractString, room::Integer = _GEO_MAXVRT) = getfvn(default_context(), inst, room)
 
 # --- axis of a polygonal field of view --------------------------------------------------
@@ -878,7 +878,7 @@ fovtrg(
     ctx::SpiceContext, inst::NameOrID, target::NameOrID, tshape::AbstractString,
     tframe::NameOrID, abcorr::AbcorrArg, obsrvr::NameOrID, et::Real
 ) =
-    fovtrg(kernelset(ctx), inst, target, tshape, tframe, abcorr, obsrvr, et)
+    fovtrg(KernelSet(ctx), inst, target, tshape, tframe, abcorr, obsrvr, et)
 fovtrg(
     inst::NameOrID, target::NameOrID, tshape::AbstractString, tframe::NameOrID,
     abcorr::AbcorrArg, obsrvr::NameOrID, et::Real
@@ -934,7 +934,7 @@ fovray(
     ctx::SpiceContext, inst::NameOrID, raydir::AbstractVector, rframe::NameOrID,
     abcorr::AbcorrArg, obsrvr::NameOrID, et::Real
 ) =
-    fovray(kernelset(ctx), inst, raydir, rframe, abcorr, obsrvr, et)
+    fovray(KernelSet(ctx), inst, raydir, rframe, abcorr, obsrvr, et)
 fovray(
     inst::NameOrID, raydir::AbstractVector, rframe::NameOrID, abcorr::AbcorrArg,
     obsrvr::NameOrID, et::Real

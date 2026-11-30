@@ -629,7 +629,7 @@ function dskw02(
         vrtces, plates, spaixd, spaixi
     )
     _chkfstr("dskw02", "string `frame`", frame)       # CHKFSTR of dskw02_c
-    frmcde = frame isa Integer ? Int(frame) : _namfrm(kernelset(ctx), frame)
+    frmcde = frame isa Integer ? Int(frame) : _namfrm(KernelSet(ctx), frame)
     frmcde == 0 && _throw_spice(:frameidnotfound, "the frame name $frame could not be mapped to an ID code")
     last <= first && _throw_spice(
         :timesoutoforder,

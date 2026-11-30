@@ -121,9 +121,9 @@ group("8. quality gates", Kernels.FULL_SET_FILES...) do
         # A body name in a frame definition is resolved while the snapshot is built.
         @test frinfo(pctx, -77001) == (-77, 4, -77001)
         # The table of the snapshot holds the pairs of the pool, and no other.
-        @test Dict(Almanac.kernelset(pctx).name2code) == Dict("MY PROBE" => -77, "ÉTOILE" => -78)
-        @test get(Almanac.kernelset(pctx).name2code, :MY_PROBE, 0) == 0
-        @test !haskey(Almanac.kernelset(pctx).name2code, :MY_PROBE)
+        @test Dict(KernelSet(pctx).name2code) == Dict("MY PROBE" => -77, "ÉTOILE" => -78)
+        @test get(KernelSet(pctx).name2code, :MY_PROBE, 0) == 0
+        @test !haskey(KernelSet(pctx).name2code, :MY_PROBE)
         @test bodn2c(pctx, "my probe") == bodn2c(pctx, "  MY PROBE") == -77
         @test bodn2c(pctx, "MY  PROBEX") === nothing && bodn2c(pctx, "MY") === nothing
         @test bodn2c(pctx, "étoile") == bodn2c(pctx, " ÉTOILE") == -78   # not ASCII: `uppercase`

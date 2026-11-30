@@ -97,30 +97,30 @@ timdef(action::AbstractString, item::AbstractString, value::AbstractString = "")
 
 # Context and default-context forms.
 deltet(ctx::SpiceContext, epoch::Real, eptype::AbstractString) =
-    deltet(kernelset(ctx), epoch, eptype)
+    deltet(KernelSet(ctx), epoch, eptype)
 deltet(epoch::Real, eptype::AbstractString) = deltet(default_context(), epoch, eptype)
 
 unitim(ctx::SpiceContext, epoch::Real, insys::AbstractString, outsys::AbstractString) =
-    unitim(kernelset(ctx), epoch, insys, outsys)
+    unitim(KernelSet(ctx), epoch, insys, outsys)
 unitim(epoch::Real, insys::AbstractString, outsys::AbstractString) =
     unitim(default_context(), epoch, insys, outsys)
 
 ttrans(ctx::SpiceContext, from::AbstractString, to::AbstractString, tv) =
-    ttrans(kernelset(ctx), from, to, tv)
+    ttrans(KernelSet(ctx), from, to, tv)
 
-utc2et(ctx::SpiceContext, s::AbstractString) = utc2et(kernelset(ctx), s, timedefaults(ctx))
+utc2et(ctx::SpiceContext, s::AbstractString) = utc2et(KernelSet(ctx), s, timedefaults(ctx))
 utc2et(s::AbstractString) = utc2et(default_context(), s)
 
-str2et(ctx::SpiceContext, s::AbstractString) = str2et(kernelset(ctx), s, timedefaults(ctx))
+str2et(ctx::SpiceContext, s::AbstractString) = str2et(KernelSet(ctx), s, timedefaults(ctx))
 str2et(s::AbstractString) = str2et(default_context(), s)
 
 et2utc(ctx::SpiceContext, et::Real, format::AbstractString, prec::Integer) =
-    et2utc(kernelset(ctx), et, format, prec)
+    et2utc(KernelSet(ctx), et, format, prec)
 et2utc(et::Real, format::AbstractString, prec::Integer) =
     et2utc(default_context(), et, format, prec)
 
 timout(ctx::SpiceContext, et::Real, pictur::AbstractString) =
-    timout(kernelset(ctx), et, pictur, timedefaults(ctx))
+    timout(KernelSet(ctx), et, pictur, timedefaults(ctx))
 timout(et::Real, pictur::AbstractString) = timout(default_context(), et, pictur)
 
 """

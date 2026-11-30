@@ -623,7 +623,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
     rng = MersenneTwister(SEED + 9)
     oracle_load([Kernels.LSK])
     ctx = neo_context([Kernels.LSK])
-    ks = Almanac.kernelset(ctx)
+    ks = KernelSet(ctx)
     reset_timdef(ctx)
 
     # Leap-second epochs of the kernel: UTC seconds past J2000 of the day start after
@@ -1314,7 +1314,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
             try
                 tsetyr(1980)
                 @test tparse("79 Jan 1") == tparse("2079 Jan 1")
-                @test tparse(Almanac.kernelset(yctx), "79 Jan 1") == tparse("1979 Jan 1")   # no context: 1969
+                @test tparse(KernelSet(yctx), "79 Jan 1") == tparse("1979 Jan 1")   # no context: 1969
             finally
                 tsetyr(1969)
             end

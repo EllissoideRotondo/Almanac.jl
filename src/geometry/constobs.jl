@@ -462,7 +462,7 @@ spkcvo(
     ctx::SpiceContext, target::NameOrID, et::Real, outref::NameOrID, refloc::AbstractString,
     abcorr::AbcorrArg, obssta::AbstractVector, obsepc::Real, obsctr::NameOrID, obsref::NameOrID
 ) =
-    spkcvo(kernelset(ctx), target, et, outref, refloc, abcorr, obssta, obsepc, obsctr, obsref)
+    spkcvo(KernelSet(ctx), target, et, outref, refloc, abcorr, obssta, obsepc, obsctr, obsref)
 spkcvo(
     target::NameOrID, et::Real, outref::NameOrID, refloc::AbstractString, abcorr::AbcorrArg,
     obssta::AbstractVector, obsepc::Real, obsctr::NameOrID, obsref::NameOrID
@@ -472,7 +472,7 @@ spkcpo(
     ctx::SpiceContext, target::NameOrID, et::Real, outref::NameOrID, refloc::AbstractString,
     abcorr::AbcorrArg, obspos::AbstractVector, obsctr::NameOrID, obsref::NameOrID
 ) =
-    spkcpo(kernelset(ctx), target, et, outref, refloc, abcorr, obspos, obsctr, obsref)
+    spkcpo(KernelSet(ctx), target, et, outref, refloc, abcorr, obspos, obsctr, obsref)
 spkcpo(
     target::NameOrID, et::Real, outref::NameOrID, refloc::AbstractString, abcorr::AbcorrArg,
     obspos::AbstractVector, obsctr::NameOrID, obsref::NameOrID
@@ -483,7 +483,7 @@ spkcvt(
     trgref::NameOrID, et::Real, outref::NameOrID, refloc::AbstractString, abcorr::AbcorrArg,
     obsrvr::NameOrID
 ) =
-    spkcvt(kernelset(ctx), trgsta, trgepc, trgctr, trgref, et, outref, refloc, abcorr, obsrvr)
+    spkcvt(KernelSet(ctx), trgsta, trgepc, trgctr, trgref, et, outref, refloc, abcorr, obsrvr)
 spkcvt(
     trgsta::AbstractVector, trgepc::Real, trgctr::NameOrID, trgref::NameOrID, et::Real,
     outref::NameOrID, refloc::AbstractString, abcorr::AbcorrArg, obsrvr::NameOrID
@@ -493,7 +493,7 @@ spkcpt(
     ctx::SpiceContext, trgpos::AbstractVector, trgctr::NameOrID, trgref::NameOrID, et::Real,
     outref::NameOrID, refloc::AbstractString, abcorr::AbcorrArg, obsrvr::NameOrID
 ) =
-    spkcpt(kernelset(ctx), trgpos, trgctr, trgref, et, outref, refloc, abcorr, obsrvr)
+    spkcpt(KernelSet(ctx), trgpos, trgctr, trgref, et, outref, refloc, abcorr, obsrvr)
 spkcpt(
     trgpos::AbstractVector, trgctr::NameOrID, trgref::NameOrID, et::Real, outref::NameOrID,
     refloc::AbstractString, abcorr::AbcorrArg, obsrvr::NameOrID

@@ -112,7 +112,7 @@ group("2. rotations against CSPICE", Kernels.TEXT_SET_FILES..., Kernels.MOON_BPC
         # The pairs of the 21 built-in inertial frames skip the chain lookups; the value
         # is the same for a plain epoch, a series epoch and the jet, and the derivatives
         # are exact zeros.
-        ks = Almanac.kernelset(ctx)
+        ks = KernelSet(ctx)
         et = 1.2345e8
         same = true; zeroder = true
         for i in Int32(1):Int32(21), j in Int32(1):Int32(21)

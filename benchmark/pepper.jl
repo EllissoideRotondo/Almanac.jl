@@ -143,7 +143,7 @@ function main(kdir)
     frames_names(ctx, ets, "")
     frames_names(ctx, seq, "_seq")
 
-    ks = Almanac.kernelset(ctx)
+    ks = KernelSet(ctx)
     states_ids(ks, ets, "_ids")
     states_ids(ks, seq, "_ids_seq")
     frames_ids(ks, ets, "_ids")

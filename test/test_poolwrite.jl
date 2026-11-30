@@ -267,7 +267,7 @@ group(
         set = [Kernels.LSK, Kernels.PCK11, Kernels.MOON_TF, ka]
         oracle_load(set)
         ctx = neo_context(set)
-        ks = Almanac.kernelset(ctx)
+        ks = KernelSet(ctx)
         long = [
             "PW_LONG = ( 'first part //', 'second part //', 'end.', 'alone', 'x //', 'y' )",
             "PW_MARK = ( 'a -', 'b -', 'c', 'd' )", "PW_NUM = ( 1, 2 )",
@@ -400,7 +400,7 @@ group(
         other = neo_context(set)
         @test pxform(other, "J2000", "IAU_EARTH", et) == before
         @test namfrm(other, "PW_TK") == 0
-        @test_throws MethodError pdpool(Almanac.kernelset(ctx), "X", [1.0])
+        @test_throws MethodError pdpool(KernelSet(ctx), "X", [1.0])
     end
 
     @apart @testset "boddef" begin
@@ -701,7 +701,7 @@ group(
                     while !stop[]
                         # A writer always stores equal values: a mixture is a torn read.
                         for w in 1:nwriters
-                            ks = Almanac.kernelset(ctx)
+                            ks = KernelSet(ctx)
                             expool(ks, "PW_THREAD_$w") || continue
                             x = gdpool(ks, "PW_THREAD_$w")
                             all(==(x[1]), x) || Threads.atomic_add!(torn, 1)

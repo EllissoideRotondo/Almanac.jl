@@ -211,7 +211,7 @@ for f in (:gfdist, :gfrr)
             tol::Real = gfstol(ctx), kw...
         ) =
             $f(
-            kernelset(ctx), target, abcorr, obsrvr, relate, refval, adjust, step, cnfine;
+            KernelSet(ctx), target, abcorr, obsrvr, relate, refval, adjust, step, cnfine;
             tol, kw...
         )
         $f(
@@ -281,7 +281,7 @@ gfsep(
     cnfine::Window; tol::Real = gfstol(ctx), kw...
 ) =
     gfsep(
-    kernelset(ctx), targ1, shape1, frame1, targ2, shape2, frame2, abcorr, obsrvr,
+    KernelSet(ctx), targ1, shape1, frame1, targ2, shape2, frame2, abcorr, obsrvr,
     relate, refval, adjust, step, cnfine; tol, kw...
 )
 gfsep(
@@ -338,7 +338,7 @@ gfpa(
     cnfine::Window; tol::Real = gfstol(ctx), kw...
 ) =
     gfpa(
-    kernelset(ctx), target, illmn, abcorr, obsrvr, relate, refval, adjust, step,
+    KernelSet(ctx), target, illmn, abcorr, obsrvr, relate, refval, adjust, step,
     cnfine; tol, kw...
 )
 gfpa(
@@ -467,7 +467,7 @@ gfposc(
     tol::Real = gfstol(ctx), kw...
 ) =
     gfposc(
-    kernelset(ctx), target, frame, abcorr, obsrvr, crdsys, coord, relate, refval,
+    KernelSet(ctx), target, frame, abcorr, obsrvr, crdsys, coord, relate, refval,
     adjust, step, cnfine; tol, kw...
 )
 gfposc(
@@ -545,7 +545,7 @@ gfuds(
     ctx::SpiceContext, udfuns::F, udqdec::D, relate::AbstractString, refval::Real,
     adjust::Real, step::Real, cnfine::Window; tol::Real = gfstol(ctx), kw...
 ) where {F, D} =
-    gfuds(kernelset(ctx), udfuns, udqdec, relate, refval, adjust, step, cnfine; tol, kw...)
+    gfuds(KernelSet(ctx), udfuns, udqdec, relate, refval, adjust, step, cnfine; tol, kw...)
 gfuds(
     udfuns::F, udqdec::D, relate::AbstractString, refval::Real, adjust::Real,
     step::Real, cnfine::Window; kw...
@@ -599,7 +599,7 @@ end
 gfudb(
     ctx::SpiceContext, udfunb::F, step::Real, cnfine::Window; tol::Real = gfstol(ctx),
     kw...
-) where {F} = gfudb(kernelset(ctx), udfunb, step, cnfine; tol, kw...)
+) where {F} = gfudb(KernelSet(ctx), udfunb, step, cnfine; tol, kw...)
 gfudb(udfunb::F, step::Real, cnfine::Window; kw...) where {F} =
     gfudb(default_context(), udfunb, step, cnfine; kw...)
 
@@ -812,7 +812,7 @@ gfevnt(
     adjust::Real, cnfine::Window; kw...
 ) =
     gfevnt(
-    kernelset(ctx), udstep, udrefn, gquant, qpnams, qcpars, qdpars, qipars, qlpars,
+    KernelSet(ctx), udstep, udrefn, gquant, qpnams, qcpars, qdpars, qipars, qlpars,
     op, refval, tol, adjust, cnfine; kw...
 )
 gfevnt(

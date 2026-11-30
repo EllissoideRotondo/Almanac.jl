@@ -161,7 +161,7 @@ gfv_d3(t) = 1.0e-3 * ((t - 11.0) * (t - 17.5) + (t - 3.0) * (t - 17.5) + (t - 3.
                 @test collect(gfuds(other, f2, qdec, "=", 0.1, 0.0, 0.2, cn; tol = tol)) == ref
                 @test collect(
                     gfuds(
-                        Almanac.kernelset(other), f2, qdec, "=", 0.1, 0.0, 0.2, cn;
+                        KernelSet(other), f2, qdec, "=", 0.1, 0.0, 0.2, cn;
                         tol = tol
                     )
                 ) == ref

@@ -42,7 +42,8 @@ bench(f, xs) = @benchmarkable sumloop($f, $xs) seconds = SECONDS
 const SET = Kernels.full_set()
 const CTX = SpiceContext()
 foreach(p -> furnsh(CTX, p), SET)
-const KS = Almanac.kernelset(CTX)
+# The script also runs on the base revision, which may lack the constructor `KernelSet(ctx)`.
+const KS = isdefined(Almanac, :kernelset) ? Almanac.kernelset(CTX) : Almanac.KernelSet(CTX)
 SPICE.kclear(); foreach(SPICE.furnsh, SET)
 
 # 100 epochs from 1900 to 2099, as in the benchmark of ANISE, and the same in random order.

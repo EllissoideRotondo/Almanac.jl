@@ -252,7 +252,7 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
     set = [Kernels.full_set()..., CKFix.frame_kernel(), DynFix.frame_kernel()]
     oracle_load(set)
     ctx = neo_context(set)
-    ks = Almanac.kernelset(ctx)
+    ks = KernelSet(ctx)
 
     # A definition without its center: KERNELVARNOTFOUND in CSPICE (tspice F_CCIFRM).
     @apart @testset "ccifrm: a frame without a center" begin

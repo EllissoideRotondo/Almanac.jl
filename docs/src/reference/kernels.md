@@ -5,8 +5,7 @@
 ```@docs
 SpiceContext
 default_context
-Almanac.kernelset
-Almanac.KernelSet
+KernelSet
 SpiceError
 SpiceKindError
 SpkInsufficientDataError

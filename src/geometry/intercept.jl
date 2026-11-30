@@ -251,7 +251,7 @@ function sincpt(
     )
     _geo_sincpt_chkfstr(method, target, fixref, abcorr, obsrvr, dref)
     return _geo_sincpt(
-        kernelset(ctx), dsktolerances(ctx), method, target, et, fixref, abcorr, obsrvr,
+        KernelSet(ctx), dsktolerances(ctx), method, target, et, fixref, abcorr, obsrvr,
         dref, dvec
     )
 end
@@ -287,5 +287,5 @@ function srfrec(ks::KernelSet, body::NameOrID, lon::Real, lat::Real)
     return edpnt(_m_latrec(1.0, float(lon), float(lat)), a, b, c)
 end
 srfrec(ctx::SpiceContext, body::NameOrID, lon::Real, lat::Real) =
-    srfrec(kernelset(ctx), body, lon, lat)
+    srfrec(KernelSet(ctx), body, lon, lat)
 srfrec(body::NameOrID, lon::Real, lat::Real) = srfrec(default_context(), body, lon, lat)

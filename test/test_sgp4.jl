@@ -555,7 +555,7 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
         ref = evsgp4(ctx0, ep + 600.0, geophs, el)
         @test evsgp4(ctx0, ep + 600.0, Tuple(geophs), Tuple(el)) == ref
         @test evsgp4(ctx0, ep + 600.0, SVector{8}(geophs), SVector{10}(el)) == ref
-        @test evsgp4(Almanac.kernelset(ctx0), ep + 600.0, geophs, el) == ref
+        @test evsgp4(KernelSet(ctx0), ep + 600.0, geophs, el) == ref
         @test (@inferred evsgp4(ctx0, ep + 600.0, geophs, el)) isa SVector{6, Float64}
         # As in CSPICE, QO, SO and AE are not read.
         other = copy(geophs)
@@ -566,7 +566,7 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
     end
 
     @apart @testset "operation mode 2 (improved sidereal time) against CSPICE" begin
-        l = Almanac._lsk(Almanac.kernelset(ctx0))
+        l = Almanac._lsk(KernelSet(ctx0))
         worst = 0.0
         fails = Failures()
         for t in SGP4_TLES
@@ -897,7 +897,7 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
     end
 
     @apart @testset "errors" begin
-        ks = Almanac.kernelset(ctx)
+        ks = KernelSet(ctx)
         l = Almanac._lsk(ks)
         body = Int32(-100005)
         seg = ks.spk[body][1]
@@ -991,7 +991,7 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
         w(-5, 399, "J2000", t0, t1, "accepted", geophs, elems, epochs)
         spkcls(h)
         cw = neo_context(vcat(base, pw))
-        @test length(Almanac.kernelset(cw).spk[Int32(-5)]) == 1
+        @test length(KernelSet(cw).spk[Int32(-5)]) == 1
         @test spkgeo(cw, -5, t0 + 50.0, 1, 399)[1] isa SVector{6, Float64}
         # A file that is open for reading only.
         hr = dafopr(pw)

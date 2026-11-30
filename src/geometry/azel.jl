@@ -230,7 +230,7 @@ azlcpo(
     abcorr::AbcorrArg, azccw::Bool, elplsz::Bool, obspos::AbstractVector, obsctr::NameOrID,
     obsref::NameOrID
 ) =
-    azlcpo(kernelset(ctx), method, target, et, abcorr, azccw, elplsz, obspos, obsctr, obsref)
+    azlcpo(KernelSet(ctx), method, target, et, abcorr, azccw, elplsz, obspos, obsctr, obsref)
 azlcpo(
     method::AbstractString, target::NameOrID, et::Real, abcorr::AbcorrArg, azccw::Bool,
     elplsz::Bool, obspos::AbstractVector, obsctr::NameOrID, obsref::NameOrID

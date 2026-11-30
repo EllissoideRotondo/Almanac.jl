@@ -149,7 +149,7 @@ function add_ephemeris!(
     )
     kb = _kernel_bodies("add_ephemeris!", bodies)
     lock(ctx.lock) do
-        ks = kernelset(ctx)
+        ks = KernelSet(ctx)
         b, c = _resolve_body(ks, body, kb), _resolve_body(ks, center, kb)
         fr = frame_id(ks, frame)
         b == c && throw(
@@ -269,7 +269,7 @@ function add_frame!(
     (haskey(BUILTIN_FRAMENAME2ID, nn) || haskey(BUILTIN_FRAMES, Int32(id))) &&
         throw(SpiceError(:badframe, "add_frame!: '$name' or ID $id is a built-in frame"))
     lock(ctx.lock) do
-        ks = kernelset(ctx)
+        ks = KernelSet(ctx)
         c, r = body_code(ks, center), frame_id(ks, relative)
         r == Int32(id) && throw(
             SpiceError(

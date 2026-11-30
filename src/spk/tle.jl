@@ -169,7 +169,7 @@ function getelm(ks::KernelSet, frstyr::Integer, lines)
     epoch = _ttrans(l, _TT_YDD, _TT_TDB, _tvec(year, day))[1]
     return epoch, SVector{10, Float64}(ndt20, ndd60, bstar, incl, node0, ecc, omega, mo, no, epoch)
 end
-getelm(ctx::SpiceContext, frstyr::Integer, lines) = getelm(kernelset(ctx), frstyr, lines)
+getelm(ctx::SpiceContext, frstyr::Integer, lines) = getelm(KernelSet(ctx), frstyr, lines)
 getelm(frstyr::Integer, lines) = getelm(default_context(), frstyr, lines)
 
 @inline function _tle_tuple(who::String, what::String, x, ::Val{N}) where {N}
@@ -228,7 +228,7 @@ function evsgp4(ks::KernelSet, et::Real, geophs, elems)
     p, v = _t10_propagate(_lsk(ks), g, e, et)
     return vcat(p, v)
 end
-evsgp4(ctx::SpiceContext, et::Real, geophs, elems) = evsgp4(kernelset(ctx), et, geophs, elems)
+evsgp4(ctx::SpiceContext, et::Real, geophs, elems) = evsgp4(KernelSet(ctx), et, geophs, elems)
 evsgp4(et::Real, geophs, elems) = evsgp4(default_context(), et, geophs, elems)
 
 """

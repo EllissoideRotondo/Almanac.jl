@@ -76,7 +76,7 @@ function state_query(ks::KernelSet, targ::NameOrID, ref::NameOrID, abcorr, obs::
     return StateQuery(ks, t, o, f, corr)
 end
 state_query(ctx::SpiceContext, targ::NameOrID, ref::NameOrID, abcorr, obs::NameOrID) =
-    state_query(kernelset(ctx), targ, ref, abcorr, obs)
+    state_query(KernelSet(ctx), targ, ref, abcorr, obs)
 state_query(targ::NameOrID, ref::NameOrID, abcorr, obs::NameOrID) =
     state_query(default_context(), targ, ref, abcorr, obs)
 
@@ -155,7 +155,7 @@ function rotation_query(ks::KernelSet, from::NameOrID, to::NameOrID)
     return RotationQuery(ks, f, t)
 end
 rotation_query(ctx::SpiceContext, from::NameOrID, to::NameOrID) =
-    rotation_query(kernelset(ctx), from, to)
+    rotation_query(KernelSet(ctx), from, to)
 rotation_query(from::NameOrID, to::NameOrID) = rotation_query(default_context(), from, to)
 
 # As for a `StateQuery`, the type of the plan selects the method.

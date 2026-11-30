@@ -514,16 +514,16 @@ end
 # Context and default-context forms of the functions above.
 for f in (:gdpool, :gipool, :gcpool, :bods2c, :bodn2c, :scn2id, :namfrm)
     @eval begin
-        $f(ctx::SpiceContext, name::AbstractString) = $f(kernelset(ctx), name)
+        $f(ctx::SpiceContext, name::AbstractString) = $f(KernelSet(ctx), name)
         $f(name::AbstractString) = $f(default_context(), name)
     end
 end
 for f in (:bodc2n, :bodc2s, :scid2n, :frmnam)
     @eval begin
-        $f(ctx::SpiceContext, code::Integer) = $f(kernelset(ctx), code)
+        $f(ctx::SpiceContext, code::Integer) = $f(KernelSet(ctx), code)
         $f(code::Integer) = $f(default_context(), code)
     end
 end
 bodvrd(ctx::SpiceContext, body::NameOrID, item::AbstractString) =
-    bodvrd(kernelset(ctx), body, item)
+    bodvrd(KernelSet(ctx), body, item)
 bodvrd(body::NameOrID, item::AbstractString) = bodvrd(default_context(), body, item)

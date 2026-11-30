@@ -1148,7 +1148,7 @@ group("ek_parse: EK query parser against CSPICE", Kernels.LSK) do
     c_check()
     try
         ctx = neo_context(text)
-        fx = (tables = ekq_catalogue(), ks = Almanac.kernelset(ctx), td = Almanac.TimeDefaults())
+        fx = (tables = ekq_catalogue(), ks = KernelSet(ctx), td = Almanac.TimeDefaults())
         report(name, list) = for (query, status, detail) in first(list, 12)
             println("  ", name, " ", status, ": ", first(query, 150), "\n      ", detail)
         end

@@ -673,7 +673,7 @@ function ek_compare_query(ctx, query::String)
         )
     end
     nc, cerr, cmsg = c_ekfind(query)
-    ks = Almanac.kernelset(ctx)
+    ks = KernelSet(ctx)
     eq, nerr, nmsg = Almanac._ek_encode_query(ks.ektables, ks, Almanac.timedefaults(ctx), query)
     res, derr, dmsg = ekfind(ctx, query)
     @assert derr == nerr && dmsg == nmsg
@@ -937,7 +937,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         @test sort(ekcolumn(res, 1)) == sort(filter(>(50), gids))
         # (d) An integer value outside the 32-bit range is compared as a double; CSPICE
         # and the compatibility mode compare with the smallest 32-bit integer.
-        ks = Almanac.kernelset(ctx)
+        ks = KernelSet(ctx)
         vcol = findfirst(c -> c.name == "VAL", events.cols)
         vals = Float64[r[vcol][1] for r in events.rows if r[vcol] !== nothing]
         nnull = length(events.rows) - length(vals)      # a null is below every value
@@ -965,7 +965,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         @test Almanac._ek_qexact(codeunits("2.756"), x) === 2.756
         @test Almanac._ek_qexact(codeunits("2.756D0"), x) === 2.756
         @test Almanac._ek_qexact(codeunits("17"), 17.0) === 17.0
-        ks = Almanac.kernelset(ctx)
+        ks = KernelSet(ctx)
         vcol = findfirst(c -> c.name == "VAL", events.cols)
         vals = Float64[r[vcol][1] for r in events.rows if r[vcol] !== nothing]
         for (op, f) in (("=", ==), (">=", >=), (">", >))

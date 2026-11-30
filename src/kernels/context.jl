@@ -127,13 +127,7 @@ See also [`SpiceContext`](@ref).
 """
 default_context() = DEFAULT_CONTEXT
 
-"""
-    kernelset(ctx::SpiceContext) -> KernelSet
-
-Return the current [`Almanac.KernelSet`](@ref) of `ctx`, read atomically. The result
-never changes.
-"""
-kernelset(ctx::SpiceContext) = @atomic ctx.ks
+KernelSet(ctx::SpiceContext = default_context()) = @atomic ctx.ks
 
 """
     read_kernel(path, yearbound=1969, check=false) -> Union{DAF,DSKFile,EKFile,TextKernel}
@@ -246,14 +240,14 @@ function furnsh(ctx::SpiceContext, path::AbstractString)
     lock(ctx.lock) do
         defs = @atomic ctx.timedefs
         entries = load_entries(path, defs.yearbound, defs.check)
-        old = kernelset(ctx)
+        old = KernelSet(ctx)
         list = copy(old.loaded)
         append!(list, entries)
         try
             _pool_x_swap_loaded!(ctx, list, entries)
         catch
             # e.g. an EK whose tables do not match; only while no snapshot holds them
-            kernelset(ctx) === old && _release_entries!(entries)
+            KernelSet(ctx) === old && _release_entries!(entries)
             rethrow()
         end
     end
@@ -293,7 +287,7 @@ function unload(ctx::SpiceContext, path::AbstractString)
     _chkfstr("unload", "file name", path)
     p = String(path)
     lock(ctx.lock) do
-        old = kernelset(ctx).loaded
+        old = KernelSet(ctx).loaded
         i = findlast(e -> e.path == p, old)
         i === nothing && return
         list = Loaded[]

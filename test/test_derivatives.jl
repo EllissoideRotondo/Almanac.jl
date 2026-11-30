@@ -102,13 +102,13 @@ end
 "Position through the generic evaluators (no analytical shortcut for a `Dual` epoch)."
 generic_pos(ctx, targ, t, ref, obs) = invoke(
     Almanac.spk_jet,
-    Tuple{Almanac.KernelSet, Int32, Real, Int32, Int32, Val{0}}, Almanac.kernelset(ctx),
-    Int32(targ), t, Almanac.frame_id(Almanac.kernelset(ctx), ref), Int32(obs), Val(0)
+    Tuple{Almanac.KernelSet, Int32, Real, Int32, Int32, Val{0}}, KernelSet(ctx),
+    Int32(targ), t, Almanac.frame_id(KernelSet(ctx), ref), Int32(obs), Val(0)
 )[1]
 
 "Rotation through the generic evaluators (no analytical shortcut for a `Dual` epoch)."
 function generic_rot(ctx, from, to, t)
-    ks = Almanac.kernelset(ctx)
+    ks = KernelSet(ctx)
     return invoke(
         Almanac.frame_rotation, Tuple{Almanac.KernelSet, Int32, Int32, Real}, ks,
         Almanac.frame_id(ks, from), Almanac.frame_id(ks, to), t

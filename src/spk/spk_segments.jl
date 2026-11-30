@@ -140,7 +140,7 @@ function spksfs(ks::KernelSet, body::Integer, et::Real)
     )
     return entry.path, descr, daf.names[k]
 end
-spksfs(ctx::SpiceContext, body::Integer, et::Real) = spksfs(kernelset(ctx), body, et)
+spksfs(ctx::SpiceContext, body::Integer, et::Real) = spksfs(KernelSet(ctx), body, et)
 spksfs(body::Integer, et::Real) = spksfs(default_context(), body, et)
 
 # ---------------------------------------------------------------------------------------
@@ -342,7 +342,7 @@ end
 spkpvn(
     ctx::SpiceContext, src::Union{DAFHandle, AbstractString}, descr::AbstractVector{<:Real},
     et::Real
-) = spkpvn(kernelset(ctx), src, descr, et)
+) = spkpvn(KernelSet(ctx), src, descr, et)
 spkpvn(src::Union{DAFHandle, AbstractString}, descr::AbstractVector{<:Real}, et::Real) =
     spkpvn(default_context(), src, descr, et)
 

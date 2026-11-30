@@ -108,7 +108,7 @@ function furnsh(ctx::SpiceContext, h::DAFHandle; name::AbstractString, bodies = 
         )
     )
     lock(ctx.lock) do
-        list = copy(kernelset(ctx).loaded)
+        list = copy(KernelSet(ctx).loaded)
         push!(list, Loaded(String(name), "", daf))
         _pool_x_swap_loaded!(ctx, list, Loaded[])
     end
@@ -297,7 +297,7 @@ function load_samples!(
     )
     isempty(ets) && throw(SpiceError(:toofewstates, "$who: there are no epochs"))
     kb = _kernel_bodies(who, bodies)
-    ks = kernelset(ctx)
+    ks = KernelSet(ctx)
     b, c = _resolve_body(ks, body, kb), _resolve_body(ks, center, kb)
     writer = method === :hermite ? spkw13 : spkw09
     _load_segment!(ctx, name, segid, kb) do h, id
@@ -371,7 +371,7 @@ function load_function!(
     _chk_filename(who, name)
     a, b = _tab_checks(who, t0, t1, ncoef, tol, maxintervals, 28)
     kb = _kernel_bodies(who, bodies)
-    ks = kernelset(ctx)
+    ks = KernelSet(ctx)
     bc, cc = _resolve_body(ks, body, kb), _resolve_body(ks, center, kb)
     n = length(f(a))
     function checked(et, ::Val{N}) where {N}

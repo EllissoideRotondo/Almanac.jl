@@ -153,7 +153,7 @@ function main()
     SPICE.kclear(); SPICE.furnsh(Kernels.DE440S)
     ctx = SpiceContext(); furnsh(ctx, Kernels.DE440S)
     kclear(); furnsh(Kernels.DE440S)
-    ks = Almanac.kernelset(ctx)
+    ks = KernelSet(ctx)
     alm = try
         anise_almanac(Kernels.DE440S)
     catch e

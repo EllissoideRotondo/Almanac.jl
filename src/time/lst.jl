@@ -111,7 +111,7 @@ function et2lst(ks::KernelSet, et::Real, body::Integer, lon::Real, type::Abstrac
     return hr, mn, sc, _lst_clock(hr, mn, sc, ""), _lst_clock(h12, mn, sc, hr >= 12 ? " P.M." : " A.M.")
 end
 et2lst(ctx::SpiceContext, et::Real, body::Integer, lon::Real, type::AbstractString) =
-    et2lst(kernelset(ctx), et, body, lon, type)
+    et2lst(KernelSet(ctx), et, body, lon, type)
 et2lst(et::Real, body::Integer, lon::Real, type::AbstractString) =
     et2lst(default_context(), et, body, lon, type)
 
@@ -163,5 +163,5 @@ function lspcn(ks::KernelSet, body::NameOrID, et::Real, abcorr::AbcorrArg)
     return ra < 0.0 ? ra + _TWOPI : ra
 end
 lspcn(ctx::SpiceContext, body::NameOrID, et::Real, abcorr::AbcorrArg) =
-    lspcn(kernelset(ctx), body, et, abcorr)
+    lspcn(KernelSet(ctx), body, et, abcorr)
 lspcn(body::NameOrID, et::Real, abcorr::AbcorrArg) = lspcn(default_context(), body, et, abcorr)

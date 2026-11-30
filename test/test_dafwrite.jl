@@ -1764,7 +1764,7 @@ group("9. DAF access, SPK and CK writers") do
         # context first, as a `SpiceContext` and as a `KernelSet`.
         spkw13(ctx, h, b.body, b.center, b.frame, b.first, b.last, b.segid, b.degree, b.states, b.epochs)
         spkw13(
-            Almanac.kernelset(ctx), h, b.body, b.center, b.frame, b.first, b.last, b.segid,
+            KernelSet(ctx), h, b.body, b.center, b.frame, b.first, b.last, b.segid,
             b.degree, b.states, b.epochs
         )
         spkcls(h)
@@ -2699,7 +2699,7 @@ group("9. DAF access, SPK and CK writers") do
         end
         @test isempty(fails)
         @test ktotal(ctx) == ktotal(ctx, "ALL") == length(order) + 2
-        @test ktotal(Almanac.kernelset(ctx), "META") == 1
+        @test ktotal(KernelSet(ctx), "META") == 1
         fails = Failures()
         for file in [order; tk2; spk2; joinpath(dir, "not_loaded.bsp")]
             got = kinfo(ctx, file)
@@ -2828,7 +2828,7 @@ group("9. DAF access, SPK and CK writers") do
             ctx = neo_context([p])
             exact(name) = map(
                 e -> e.d[1],
-                Almanac.frame_rotation(Almanac.kernelset(ctx), 1, namfrm(ctx, name), Almanac.taylor_var(30.0, Val(1)))
+                Almanac.frame_rotation(KernelSet(ctx), 1, namfrm(ctx, name), Almanac.taylor_var(30.0, Val(1)))
             )
             X = sxform(ctx, "J2000", "IAU_MOON", 30.0)
             @test X[4:6, 1:3] ≈ exact("IAU_MOON") rtol = 1.0e-14

@@ -211,7 +211,7 @@ for (f, g) in ((:illumg, :_geo_illumg), (:illumf, :_geo_illumf))
             et::Real, fixref::NameOrID, abcorr::AbcorrArg, obsrvr::NameOrID,
             spoint::AbstractVector
         ) = $g(
-            kernelset(ctx), dsktolerances(ctx), method, target,
+            KernelSet(ctx), dsktolerances(ctx), method, target,
             ilusrc, et, fixref, abcorr, obsrvr, spoint
         )
         $f(
@@ -261,7 +261,7 @@ ilumin(
     abcorr::AbcorrArg, obsrvr::NameOrID, spoint::AbstractVector
 ) =
     _geo_illumg(
-    kernelset(ctx), dsktolerances(ctx), method, target, 10, et, fixref, abcorr,
+    KernelSet(ctx), dsktolerances(ctx), method, target, 10, et, fixref, abcorr,
     obsrvr, spoint
 )
 ilumin(
@@ -340,7 +340,7 @@ end
 phaseq(
     ctx::SpiceContext, et::Real, target::NameOrID, illmn::NameOrID, obsrvr::NameOrID,
     abcorr::AbcorrArg
-) = phaseq(kernelset(ctx), et, target, illmn, obsrvr, abcorr)
+) = phaseq(KernelSet(ctx), et, target, illmn, obsrvr, abcorr)
 phaseq(et::Real, target::NameOrID, illmn::NameOrID, obsrvr::NameOrID, abcorr::AbcorrArg) =
     phaseq(default_context(), et, target, illmn, obsrvr, abcorr)
 
@@ -475,7 +475,7 @@ trgsep(
     targ2::NameOrID, shape2::AbstractString, frame2::NameOrID, obsrvr::NameOrID,
     abcorr::AbcorrArg
 ) =
-    trgsep(kernelset(ctx), et, targ1, shape1, frame1, targ2, shape2, frame2, obsrvr, abcorr)
+    trgsep(KernelSet(ctx), et, targ1, shape1, frame1, targ2, shape2, frame2, obsrvr, abcorr)
 trgsep(
     et::Real, targ1::NameOrID, shape1::AbstractString, frame1::NameOrID, targ2::NameOrID,
     shape2::AbstractString, frame2::NameOrID, obsrvr::NameOrID, abcorr::AbcorrArg

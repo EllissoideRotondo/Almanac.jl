@@ -48,7 +48,7 @@ end
 @gf_light group("gf coordinates: gfposc, longitude and right ascension", Kernels.FULL_SET_FILES...) do
     oracle_load(Kernels.full_set())
     ctx = neo_context(Kernels.full_set())
-    ks = Almanac.kernelset(ctx)
+    ks = KernelSet(ctx)
     rng = MersenneTwister(SEED + 6300)
     day = 86400.0
 

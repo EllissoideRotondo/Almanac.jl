@@ -96,7 +96,7 @@ function ktotal(ks::KernelSet, kind::AbstractString = "ALL")
     _chkfstr("ktotal", "kind", kind)                # CHKFSTR of ktotal_c
     return length(_kernels_of_kind(ks, kind))
 end
-ktotal(ctx::SpiceContext, kind::AbstractString = "ALL") = ktotal(kernelset(ctx), kind)
+ktotal(ctx::SpiceContext, kind::AbstractString = "ALL") = ktotal(KernelSet(ctx), kind)
 ktotal(kind::AbstractString = "ALL") = ktotal(default_context(), kind)
 
 """
@@ -137,7 +137,7 @@ function kdata(ks::KernelSet, which::Integer, kind::AbstractString = "ALL")
     return e.path, kernel_filetype(e), e.source, 0
 end
 kdata(ctx::SpiceContext, which::Integer, kind::AbstractString = "ALL") =
-    kdata(kernelset(ctx), which, kind)
+    kdata(KernelSet(ctx), which, kind)
 kdata(which::Integer, kind::AbstractString = "ALL") = kdata(default_context(), which, kind)
 
 """
@@ -163,7 +163,7 @@ function kinfo(ks::KernelSet, file::AbstractString)
     e = ks.loaded[i]
     return kernel_filetype(e), e.source, 0
 end
-kinfo(ctx::SpiceContext, file::AbstractString) = kinfo(kernelset(ctx), file)
+kinfo(ctx::SpiceContext, file::AbstractString) = kinfo(KernelSet(ctx), file)
 kinfo(file::AbstractString) = kinfo(default_context(), file)
 
 # ---------------------------------------------------------------------------------------

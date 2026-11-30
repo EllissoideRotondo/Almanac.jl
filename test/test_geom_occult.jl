@@ -212,7 +212,7 @@ occ_alloc_ep(ks, et, c) = @allocated occult(ks, 301, "ELLIPSOID", 10020, 10, "PO
     end
 
     @testset "no allocation and inferred type on ellipsoids and points" begin
-        ks = Almanac.kernelset(ctx)
+        ks = KernelSet(ctx)
         et0 = SPICE.str2et("2017-08-21T18:26:00")
         for c in GEO_CORRS, dt in (0.0, 3000.0, 86400.0 * 40)
             @test gwarm(occ_alloc_ee, ks, et0 + dt, c) == 0

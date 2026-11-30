@@ -1656,7 +1656,7 @@ edterm(
     ctx::SpiceContext, trmtyp::AbstractString, source::NameOrID, target::NameOrID, et::Real,
     fixref::NameOrID, abcorr::AbstractString, obsrvr::NameOrID, npts::Integer
 ) =
-    edterm(kernelset(ctx), trmtyp, source, target, et, fixref, abcorr, obsrvr, npts)
+    edterm(KernelSet(ctx), trmtyp, source, target, et, fixref, abcorr, obsrvr, npts)
 edterm(
     trmtyp::AbstractString, source::NameOrID, target::NameOrID, et::Real, fixref::NameOrID,
     abcorr::AbstractString, obsrvr::NameOrID, npts::Integer

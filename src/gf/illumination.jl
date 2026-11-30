@@ -226,7 +226,7 @@ gfilum(
     cnfine::Window; tol::Real = gfstol(ctx), kw...
 ) =
     gfilum(
-    kernelset(ctx), method, angtyp, target, illmn, fixref, abcorr, obsrvr, spoint,
+    KernelSet(ctx), method, angtyp, target, illmn, fixref, abcorr, obsrvr, spoint,
     relate, refval, adjust, step, cnfine; tol, kw...
 )
 gfilum(

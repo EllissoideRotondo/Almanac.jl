@@ -377,7 +377,7 @@ for (f, g) in ((:subpnt, :_geo_subpnt), (:subslr, :_geo_subslr))
             )
             _geo_sub_chkfstr($who, method, target, fixref, abcorr, obsrvr)
             return $g(
-                kernelset(ctx), dsktolerances(ctx), method, target, et, fixref, abcorr, obsrvr
+                KernelSet(ctx), dsktolerances(ctx), method, target, et, fixref, abcorr, obsrvr
             )
         end
         $f(

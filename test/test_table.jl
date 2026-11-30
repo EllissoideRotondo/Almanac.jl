@@ -206,12 +206,12 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
         measured(@sprintf("  table as SPK type 2: position %.1e, velocity %.1e against the table; %.1e against CSPICE on the file", ep, ev, ec))
         @test ep <= 5.0e-15 && ev <= 1.0e-11 && ec <= 1.0e-13
         # The segment keeps the bodies, the frame and the span of the table.
-        seg = only(Almanac.kernelset(own).spk[Int32(301)])
+        seg = only(KernelSet(own).spk[Int32(301)])
         @test (seg.center, seg.dtype, seg.t0, seg.t1) == (399, 2, lo, hi)
         own2 = neo_context([p2])
-        seg2 = only(Almanac.kernelset(own2).spk[Int32(399)])
+        seg2 = only(KernelSet(own2).spk[Int32(399)])
         @test (seg2.center, seg2.frame, seg2.dtype) == (301, fit.frame, 2)
-        d = Almanac.kernelset(own2).daf[seg2.file]
+        d = KernelSet(own2).daf[seg2.file]
         @test d[seg2.baddr:(seg2.baddr + 3 * fit.ncoef + 1)][3:end] == Float64.(Float32.(fit.coef[1:(3 * fit.ncoef)]))
         oracle_load(set)
     end

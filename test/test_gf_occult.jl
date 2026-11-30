@@ -43,7 +43,7 @@ const GFOC_VENUS = ("2000 JUN 10", "2008 JUN 08", "2016 JUN 05")
     paths = [geo_kernels(; dsk = true)..., geo_occult_kernels()...]
     oracle_load(paths)
     ctx = neo_context(paths)
-    ks = Almanac.kernelset(ctx)
+    ks = KernelSet(ctx)
     rng = MersenneTwister(SEED + 6700)
     day = 86400.0
     hour = 3600.0

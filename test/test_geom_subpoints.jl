@@ -41,7 +41,7 @@ sub_alloc_rec(ks) = @allocated srfrec(ks, 301, 0.1, 0.2)
 
 @gf_light group("geom_subpoints: subpnt, subslr, sincpt, srfrec", Kernels.FULL_SET_FILES...) do
     ctx = geo_setup(; dsk = true)
-    ks = Almanac.kernelset(ctx)
+    ks = KernelSet(ctx)
     rng = MersenneTwister(SEED + 101)
 
     @testset "subpnt and subslr on ellipsoids, 600 random cases" begin
@@ -274,7 +274,7 @@ sub_alloc_rec(ks) = @allocated srfrec(ks, 301, 0.1, 0.2)
             () -> subslr(ctx, "NEAR POINT/ELLIPSOID", "MOON", et, "IAU_MOON", "LT", "EARTH"); expect = :kernelvarnotfound
         )
         both_pdpool(ctx, "BODY301_RADII", radii)
-        ks = Almanac.kernelset(ctx)
+        ks = KernelSet(ctx)
         @test grel(
             subpnt(ctx, "NEAR POINT/ELLIPSOID", "MOON", et, "IAU_MOON", "LT", "EARTH")[1],
             g_subpnt("NEAR POINT/ELLIPSOID", "MOON", et, "IAU_MOON", "LT", "EARTH")[1]
@@ -333,7 +333,7 @@ sub_alloc_rec(ks) = @allocated srfrec(ks, 301, 0.1, 0.2)
     end
 
     @testset "no allocation and inferred types on ellipsoids" begin
-        ks = Almanac.kernelset(ctx)
+        ks = KernelSet(ctx)
         et = 2.5e8
         dv = SVector{3, Float64}(spkpos(ctx, 301, et, 1, "LT+S", 399)[1])
         fails = Failures()
@@ -357,7 +357,7 @@ sub_alloc_rec(ks) = @allocated srfrec(ks, 301, 0.1, 0.2)
     end
 
     @testset "epoch as a dual number: derivative against the central difference" begin
-        ks = Almanac.kernelset(ctx)
+        ks = KernelSet(ctx)
         st = GeoStats()
         h = 20.0
         fails = Failures()

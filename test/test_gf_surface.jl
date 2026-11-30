@@ -145,7 +145,7 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
     paths = [geo_kernels()..., gfs_track_kernel()]
     oracle_load(paths)
     ctx = neo_context(paths)
-    ks = Almanac.kernelset(ctx)
+    ks = KernelSet(ctx)
     rng = MersenneTwister(SEED + 6500)
     day = 86400.0
     hour = 3600.0
