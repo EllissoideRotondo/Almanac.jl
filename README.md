@@ -8,10 +8,8 @@
 
 **Almanac.jl** is a pure-Julia port of [CSPICE](https://naif.jpl.nasa.gov/naif/toolkit.html)
 (toolkit version N0067), the library of NASA's Navigation and Ancillary Information Facility
-(NAIF) for spacecraft and planetary geometry.
-
-The CSPICE routines keep the names and input arguments of the original library (see NAIF's
-[documentation](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/index.html)). Almanac.jl also supports lock-free
+(NAIF) for spacecraft and planetary geometry. Beyond the core CSPICE routines (see NAIF's
+[documentation](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/index.html)), **Almanac.jl** also supports lock-free
 queries from multiple threads, automatic differentiation, and ephemeris
 tables that run on a GPU.
 
