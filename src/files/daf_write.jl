@@ -630,6 +630,25 @@ function _daf_shift_addresses!(h::DAFHandle, delta::Int)
 end
 
 """
+    _rename_over(src, dst) -> Nothing
+
+Rename the file `src` to `dst` in one system call, which replaces `dst` or fails and leaves
+it as it was. Throws `Base.IOError` on failure. `mv(src, dst; force = true)` removes `dst`
+first, and `Base.Filesystem.rename` of Julia 1.10 copies `src` over `dst` when the rename
+fails, which would write into a file that a context maps.
+"""
+function _rename_over(src::AbstractString, dst::AbstractString)
+    err = ccall(:jl_fs_rename, Int32, (Cstring, Cstring), src, dst)
+    err < 0 && throw(
+        Base.IOError(
+            "rename($(repr(src)), $(repr(dst))): " *
+                unsafe_string(ccall(:uv_strerror, Cstring, (Int32,), err)), err
+        )
+    )
+    return nothing
+end
+
+"""
     _daf_detach!(h, who) -> Nothing
 
 Replace the file of the write handle `h` by a copy of itself and reopen `h` on the copy,
@@ -638,8 +657,8 @@ place would change the bytes under that map; the map keeps the earlier file. A h
 memory is left as it is.
 
 Throws `SpiceError(:dafwritefail)` if the copy cannot be written or moved into place;
-the file and `h` are then unchanged. On Windows the move fails while another handle has
-the file open or a context has it loaded.
+the file and `h` are then unchanged. On Windows the move can fail while another handle
+has the file open or a context has it loaded.
 """
 function _daf_detach!(h::DAFHandle, who::AbstractString)
     _daf_inmemory(h) && return nothing
@@ -647,7 +666,7 @@ function _daf_detach!(h::DAFHandle, who::AbstractString)
     failure = try
         cp(h.path, tmp; force = true)
         close(h.io)                      # Windows cannot replace a file that is open
-        mv(tmp, h.path; force = true)
+        _rename_over(tmp, h.path)
         nothing
     catch e
         rm(tmp; force = true)
@@ -733,7 +752,7 @@ Throws `SpiceError`:
   126;
 - `:dafnewconflict` if an array is begun and not ended on the handle;
 - `:dafwritefail` if the file cannot be replaced before the data move. On Windows this
-  happens while another handle has the file open or a context has it loaded.
+  can happen while another handle has the file open or a context has it loaded.
 
 A call that throws does not change the file. A context that loaded the file keeps the
 data that it loaded.
@@ -849,7 +868,7 @@ as in CSPICE.
 
 Throws `SpiceError(:dafnewconflict)` if an array is begun and not ended on the handle,
 and `:dafwritefail` if the file cannot be replaced before the data move: on Windows,
-while another handle has the file open or a context has it loaded. A call that throws
+this can happen while another handle has the file open or a context has it loaded. A call that throws
 does not change the file. A context that loaded the file keeps the data that it loaded.
 
 # References

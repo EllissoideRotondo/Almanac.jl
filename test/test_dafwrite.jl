@@ -2719,22 +2719,22 @@ group("9. DAF access, SPK and CK writers") do
         kclear()
 
         # A context that loaded the file before it is appended to does not see the new
-        # segment. Windows cannot replace a mapped file, which `dafac` does, so there the
-        # file is unloaded and its maps are released first.
+        # segment. `dafac` replaces the file, which Windows may refuse while a map of it
+        # exists, so there the appended file is a copy that no context has loaded.
         ctx2 = neo_context([spk1])
         before = [spkgeo(ctx2, -501, et, "J2000", 399) for et in random_epochs(MersenneTwister(1), 10, seg2.first, seg2.last)]
         unload(ctx2, spk1)
-        Sys.iswindows() && GC.gc()
+        target = Sys.iswindows() ? cp(spk1, joinpath(dir, "loaded_1_copy.bsp"); force = true) : spk1
         snapshot = Sys.iswindows() ? nothing : neo_context([spk1])
-        h = spkopa(spk1)
+        h = spkopa(target)
         dafac(h, rand_comments(rng, 40; maxlen = 300))               # the data move down
         c2.neo(h, merge(seg2, (body = -504,)))
         spkcls(h)
-        furnsh(ctx2, spk1)
+        furnsh(ctx2, target)
         after = [spkgeo(ctx2, -501, et, "J2000", 399) for et in random_epochs(MersenneTwister(1), 10, seg2.first, seg2.last)]
         @test after == before
         @test spkgeo(ctx2, -504, seg2.first, "J2000", 399) == spkgeo(ctx2, -501, seg2.first, "J2000", 399)
-        @test spkobj(spk1) == [-504, -502, -501]
+        @test spkobj(target) == [-504, -502, -501]
         snapshot === nothing ||
             @test throws_kind(() -> spkgeo(snapshot, -504, seg2.first, "J2000", 399), :spkinsuffdata)
         SPICE.kclear()
@@ -3212,8 +3212,10 @@ group("9. DAF access, SPK and CK writers") do
     end
 
     # Regression: `dafac` and `dafdc` moved the records of the file in place, so a context
-    # that had loaded the file read other bytes through its map, with no error. On
-    # Windows the file cannot be replaced while it is mapped, and the call throws.
+    # that had loaded the file read other bytes through its map, with no error. Windows
+    # may refuse to replace a mapped file, depending on whether the garbage collector
+    # has released an earlier map: the call then throws and leaves the file as it was.
+    # Either way the context reads the data that it loaded, and the file stays valid.
     @apart @testset "dafac and dafdc keep the data of a loaded file" begin
         p = joinpath(dir, "loaded_moves.bsp")
         h = spkopn(p, "MOVES", 0)
@@ -3221,19 +3223,28 @@ group("9. DAF access, SPK and CK writers") do
         spkcls(h)
         ctx = SpiceContext()
         furnsh(ctx, p)
-        before = spkgeo(ctx, 499, 50.0, "J2000", 4)
-        h = dafopw(p)
-        if Sys.iswindows()
-            @test throws_kind(() -> dafac(h, ["line $i " * "x"^70 for i in 1:200]), :dafwritefail)
-        else
-            dafac(h, ["line $i " * "x"^70 for i in 1:200])     # the data move down
-            @test spkgeo(ctx, 499, 50.0, "J2000", 4) == before
-            dafdc(h)                                            # the data move up
-            @test spkgeo(ctx, 499, 50.0, "J2000", 4) == before
+        state(c) = spkgeo(c, 499, 50.0, "J2000", 4)
+        before = state(ctx)
+        lines = ["line $i " * "x"^70 for i in 1:200]
+        # `true` if the call is made, `false` if it throws `:dafwritefail`.
+        done(f) = try
+            f()
+            true
+        catch e
+            (e isa SpiceError && e.kind === :dafwritefail) || rethrow()
+            false
         end
+        h = dafopw(p)
+        added = done(() -> dafac(h, lines))                  # the data move down
+        @test state(ctx) == before
+        @test length(dafec(h)) == (added ? length(lines) : 0)
+        deleted = done(() -> dafdc(h))                     # the data move up
+        @test state(ctx) == before
+        @test dafec(h) == (added && !deleted ? dafec(h) : String[])
+        @test (added && deleted) || Sys.iswindows()
         dafcls(h)
+        @test state(neo_context([p])) == before
         unload(ctx, p)
-        GC.gc()
     end
 
     # CSPICE N0067 cuts a path to 255 characters (`zzddhopn`, `rdker`, `rdtext`), so two
