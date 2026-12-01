@@ -5,3 +5,4 @@ Manifest*.toml
 test/.group_seconds
 /docs/build/
 /test/anise/.CondaPkg/
+__pycache__/
