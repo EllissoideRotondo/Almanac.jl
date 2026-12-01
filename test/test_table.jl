@@ -63,6 +63,34 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
         # Names and the default context give the same table.
         a = ephemeris_table(ctx, "MOON", t0, t1, "J2000", "NONE", "EARTH")
         @test a.coef == ephemeris_table(ctx, 301, t0, t1, "J2000", Aberration("NONE"), 399).coef
+
+        # Files of one record of type 2 for body -1000 relative to 399; `x` holds the
+        # Chebyshev coefficients of the x component.
+        dir = mktempdir()
+        function one_body_spk(name, first, last, intlen, x)
+            p = joinpath(dir, name)
+            h = spkopn(p, name, 0)
+            cdata = zeros(3 * length(x), round(Int, (last - first) / intlen))
+            cdata[1:length(x), :] .= x
+            spkw02(h, -1000, 399, "J2000", first, last, name, intlen, cdata, first)
+            spkcls(h)
+            return p
+        end
+        pos(c, et) = spkpos(c, -1000, et, "J2000", "NONE", 399)[1]
+        # Regression: the chain was checked only at the middle of each interval, so a
+        # segment of higher priority that covers part of an interval was missed. The
+        # second file is continuous with the first at 16 and 48 and differs by 2000 km
+        # at 32.
+        c2 = SpiceContext()
+        furnsh(c2, one_body_spk("long.bsp", 0.0, 128.0, 128.0, [7000.0, 10.0, 0.0]))
+        furnsh(c2, one_body_spk("short.bsp", 16.0, 48.0, 32.0, [7995.0, 2.5, -1000.0]))
+        tab = ephemeris_table(c2, -1000, 0.0, 128.0, "J2000", "NONE", 399)
+        @test rel(table_position(tab, 32.0), pos(c2, 32.0)) <= 1.0e-12
+        # Regression: a segment of degree 0 gave one coefficient, below the two of a fit.
+        c0 = SpiceContext()
+        furnsh(c0, one_body_spk("degree0.bsp", 0.0, 200.0, 100.0, [7000.0]))
+        tab = ephemeris_table(c0, -1000, 0.0, 200.0, "J2000", "NONE", 399)
+        @test rel(table_position(tab, 150.0), pos(c0, 150.0)) <= 5.0e-15
     end
 
     @apart @testset "interpolation" begin
