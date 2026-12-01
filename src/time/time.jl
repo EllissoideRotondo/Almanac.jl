@@ -53,6 +53,25 @@ end
 )
 
 """
+    _deltet_isutc(eptype) -> Bool
+
+True for the epoch type `"UTC"` and false for `"ET"`, as `deltet_` reads `eptype`:
+`ucase_` into four characters, then a comparison that ignores the trailing blanks (there
+is no `ljust_`). Throws `SpiceError(:invalidepoch)` for any other type.
+"""
+function _deltet_isutc(eptype::AbstractString)
+    typ = _cut_bytes(eptype, 4)
+    isutc = _eqci(typ, "UTC", true)
+    isutc || _eqci(typ, "ET", true) || throw(
+        SpiceError(
+            :invalidepoch,
+            "the epoch type '$eptype' is neither 'UTC' nor 'ET'"
+        )
+    )
+    return isutc
+end
+
+"""
     deltet([ctx,] epoch, eptype) -> Float64
 
 Return the difference ET - UTC in seconds at `epoch`, as
@@ -83,16 +102,7 @@ See also [`unitim`](@ref), [`str2et`](@ref).
 function deltet(ks::KernelSet, epoch::Real, eptype::AbstractString)::Float64
     _chkfstr("deltet", "epoch type", eptype)                # CHKFSTR of deltet_c
     l = _lsk(ks, :kernelvarnotfound)
-    # `ucase_` into the four characters of `type`, then a comparison that ignores the
-    # trailing blanks; there is no `ljust_`.
-    typ = _cut_bytes(eptype, 4)
-    isutc = _eqci(typ, "UTC", true)
-    isutc || _eqci(typ, "ET", true) || throw(
-        SpiceError(
-            :invalidepoch,
-            "the epoch type '$eptype' is neither 'UTC' nor 'ET'"
-        )
-    )
+    isutc = _deltet_isutc(eptype)
     t = primal(epoch)
     dleap = l.delta_at
     dta, k, eb = l.delta_t_a, l.k, l.eb

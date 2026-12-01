@@ -1,10 +1,10 @@
 # Derivative rules for automatic differentiation packages other than ForwardDiff.
 #
 # Every quantity that depends on the epoch reaches it through a few internal functions,
-# the "derivative points": `spk_jet`, `frame_rotation`, `frame_jet`, `abcorr_jet`,
-# `abcorr_position` and `abcorr_state`. The derivative of each with respect to the
-# epoch is known analytically: it is the next order of the same jet, as in `spkder` and
-# `pxder`. The package extensions give these derivatives to the AD packages, so that no
+# the "derivative points": `spk_jet`, `frame_rotation`, `frame_jet`, `_exact_frame_jet`
+# (`pxder`), `abcorr_jet`, `abcorr_position` and `abcorr_state`. The derivative of each
+# with respect to the epoch is known analytically: it is the next order of the same jet,
+# as in `spkder` and `pxder`. The package extensions give these derivatives to the AD packages, so that no
 # package differentiates the evaluators themselves:
 #
 # - packages that transform the code (Enzyme, Mooncake, Zygote and the other users of
@@ -43,7 +43,7 @@ const _AD_CONSTANT = (
     body_code, frame_id, KernelSet, timedefaults, dsktolerances,
     default_context, Aberration, bodvcd, bodfnd,
     _spk_abcorr, _geo_method, _body_id, _frame_code, _geo_frinfo,
-    _geo_fixfid, _positive_radii, _geo_shape, _lsk, _unitim_code,
+    _geo_fixfid, _positive_radii, _geo_shape, _lsk, _unitim_code, _deltet_isutc,
     _m_nearpt_plain, _prop2b_root, _spk_plan, _frame_plan,
 )
 
@@ -59,6 +59,7 @@ const _AD_POINTS = (
     (spk_jet, (KernelSet, Int32, Real, Int32, Int32, Val), 3),
     (frame_rotation, (KernelSet, Int32, Int32, Real), 4),
     (frame_jet, (KernelSet, Int32, Int32, Real, Val), 4),
+    (_exact_frame_jet, (KernelSet, Int32, Int32, Real, Val), 4),
     (abcorr_jet, (KernelSet, Int32, Real, Int32, Aberration, Int32, Val), 3),
     (abcorr_position, (KernelSet, Int32, Real, Int32, Aberration, Int32), 3),
     (abcorr_state, (KernelSet, Int32, Real, Int32, Aberration, Int32), 3),
@@ -107,6 +108,14 @@ function _ad_rule(
     ) where {N}
     jet = _exact_frame_jet(ks, from, to, et, Val(N + 1))
     return frame_jet(ks, from, to, et, Val(N)), Base.tail(jet)
+end
+
+function _ad_rule(
+        ::typeof(_exact_frame_jet), ks::KernelSet, from::Int32, to::Int32, et::Real,
+        ::Val{N}
+    ) where {N}
+    jet = _exact_frame_jet(ks, from, to, et, Val(N + 1))
+    return _exact_frame_jet(ks, from, to, et, Val(N)), Base.tail(jet)
 end
 
 function _ad_rule(

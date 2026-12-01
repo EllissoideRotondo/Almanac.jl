@@ -54,7 +54,8 @@ const W33 = SMatrix{3, 3}(0.1, -0.2, 0.3, 0.4, -0.5, 0.6, -0.7, 0.8, 0.9)
 
 Scalar functions of the epoch, by name. The default cases reach each derivative point
 of `src/ad.jl` once: `spk_jet` (orders 0 and 2), `abcorr_position`, `abcorr_state`,
-`abcorr_jet`, `frame_rotation` (PCK and binary PCK frames), `frame_jet` (`sxform`), the
+`abcorr_jet`, `frame_rotation` (PCK and binary PCK frames, and `pxfrm2`), `frame_jet`
+(`sxform`), `_exact_frame_jet` (`pxder`), the
 points of the chain plans of the prepared queries, the
 geometry of `subpnt`, the time scales and the tables; and the two root solvers that run on plain
 numbers, that of `nearpt` (`subpnt` with `NEAR POINT`) and that of `prop2b`, whose
@@ -76,6 +77,10 @@ function ad_cases(ctx, tab, rtab, dvec)
         "spkder LT order 2" => t -> dot(W3, spkder(ctx, "MOON", t, "J2000", "LT", "EARTH", Val(2))[3]),
         "spkder NONE order 2" => t -> dot(W3, spkder(ctx, "MOON", t, "J2000", "EARTH", Val(2))[3]),
         "pxform MOON_PA" => t -> sum(W33 .* pxform(ctx, "J2000", "MOON_PA", t)),
+        # pxfrm2: the product `_m_mxm` after two derivative points (Zygote once failed on
+        # the tuple constructor of SMatrix); pxder: the point `_exact_frame_jet`
+        "pxfrm2" => t -> sum(W33 .* pxfrm2(ctx, "IAU_EARTH", "J2000", t, t - 2.0)),
+        "pxder order 1" => t -> sum(W33 .* pxder(ctx, "J2000", "IAU_EARTH", t, Val(1))[2]),
         "state_query NONE" => t -> (s = qs(t); dot(W6, s[1]) + 1.0e6 * s[2]),
         "rotation_query MOON_PA" => t -> sum(W33 .* qr(t)),
         "sxform of rotation_query" => t -> sum(sxform(qx, t)[SVector(4, 5, 6), SVector(1, 2, 3)] .* W33),
@@ -91,7 +96,6 @@ function ad_cases(ctx, tab, rtab, dvec)
     full = [
         "spkgeo" => t -> dot(W6, spkgeo(ctx, 301, t, "J2000", 399)[1]),
         "spkezr XCN+S" => t -> dot(W6, spkezr(ctx, "MOON", t, "IAU_EARTH", "XCN+S", "EARTH")[1]),
-        "pxfrm2" => t -> sum(W33 .* pxfrm2(ctx, "IAU_EARTH", "J2000", t, t - 2.0)),
         "pxder order 2" => t -> sum(W33 .* pxder(ctx, "J2000", "IAU_EARTH", t, Val(2))[3]),
         "sincpt" => t -> dot(W3, sincpt(ctx, "ELLIPSOID", "EARTH", t, "IAU_EARTH", "CN+S", "MOON", "J2000", dvec)[1]),
         "spkcpo" => t -> dot(

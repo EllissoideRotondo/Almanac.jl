@@ -27,7 +27,7 @@ six products from left to right, those of the transposed derivative block first.
         ntuple(Val(3)) do i
             dR[1, i] * r[1] + dR[2, i] * r[2] + dR[3, i] * r[3] +
                 R[1, i] * v[1] + R[2, i] * v[2] + R[3, i] * v[3]
-        end
+        end...
     )
     return (_m_mtxv(R, r), w)
 end

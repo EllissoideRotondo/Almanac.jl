@@ -219,6 +219,55 @@ import Random
         @test_throws SpiceError pxform(ctx, "SPIN", "J2000", et)
     end
 
+    # Regression: a provider function that called `exp`, `log` or `atan` threw a
+    # `MethodError` for the Taylor epoch of `sxform`, because `Taylor` defined only
+    # arithmetic, `sin`, `cos` and `sqrt`.
+    @testset "elementary functions of Base on a Taylor epoch" begin
+        ctx = SpiceContext()
+        ang(t) = 1.0e-5 * t * exp(-1.0e-6 * t) + atan(1.0e-4 * t) + log(1 + 1.0e-6 * t)
+        add_frame!(ctx, "ROT", 1_400_001, 399, "J2000") do t
+            local c = cos(ang(t))
+            local sn = sin(ang(t))
+            [c -sn 0; sn c 0; 0 0 1]
+        end
+        et = 2000.0
+        @test sxform(ctx, "ROT", "J2000", et)[5, 1] ≈
+            ForwardDiff.derivative(t -> pxform(ctx, "ROT", "J2000", t)[2, 1], et) rtol = 1.0e-14
+
+        # Every function against nested ForwardDiff to order 3, on an inner series that
+        # has all orders. Order 0 must be the plain value bit for bit. The recurrences
+        # and nested ForwardDiff round differently; the functions are well conditioned at
+        # these points: 1e-14 is a margin of about 40 over the largest measured difference
+        # (2.4e-16).
+        u(t, x0) = x0 + 0.3 * sin(t) + 0.1 * t * t
+        v(t) = 0.8 + 0.2 * cos(t)
+        cases = [
+            "exp" => (exp, 0.3), "expm1" => (expm1, 0.3), "exp2" => (exp2, 0.3),
+            "exp10" => (exp10, 0.3), "log" => (log, 0.7), "log1p" => (log1p, 0.7),
+            "log2" => (log2, 0.7), "log10" => (log10, 0.7), "x^1.5" => (x -> x^1.5, 0.7),
+            "x^(1//3)" => (x -> x^(1 // 3), 0.7), "x^-2" => (x -> x^-2, 0.7),
+            "cbrt" => (cbrt, -0.7), "abs" => (abs, -0.7), "deg2rad" => (x -> sin(deg2rad(x)), 30.0), "float" => (x -> sin(float(x)), 0.3),
+            "tan" => (tan, 0.3), "sinpi" => (sinpi, 0.3), "cospi" => (cospi, 0.3),
+            "asin" => (asin, 0.3), "acos" => (acos, 0.3), "atan" => (atan, 0.3),
+            "sinh" => (sinh, 0.3), "cosh" => (cosh, 0.3), "tanh" => (tanh, 0.3),
+            "asinh" => (asinh, 0.3), "acosh" => (acosh, 1.5), "atanh" => (atanh, 0.3),
+            "atan(y, x)" => (t -> atan(t, v(t)), nothing), "atan(y, 1.0)" => (t -> atan(t, 1.0), nothing),
+            "hypot" => (t -> hypot(t, v(t)), nothing), "hypot(x, 0.5)" => (t -> hypot(t, 0.5), nothing),
+            "x^y" => (t -> t^v(t), nothing),
+            "2.0^x" => (t -> 2.0^t, nothing),
+        ]
+        d(f, k, t) = k == 0 ? f(t) : ForwardDiff.derivative(s -> d(f, k - 1, s), t)
+        t0 = 0.4
+        fails = Failures()
+        for (name, (f, x0)) in cases
+            g = x0 === nothing ? (t -> f(u(t, 0.7))) : (t -> f(u(t, x0)))
+            jet = Almanac.derivatives(g(Almanac.taylor_var(t0, Val(3))))
+            ref = [d(g, k, t0) for k in 0:3]
+            check!(fails, jet[1] == ref[1] && isapprox(collect(jet), ref; rtol = 1.0e-14), name, jet, ref)
+        end
+        @test isempty(fails)
+    end
+
     @testset "frame errors" begin
         ctx = SpiceContext()
         kind(f) = try

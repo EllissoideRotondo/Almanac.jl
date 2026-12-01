@@ -155,7 +155,8 @@ of its three products from left to right, as `mxv_c`. The StaticArrays product `
 lets the compiler fuse a multiplication and an addition, and compilers differ in where
 they do so; this result does not depend on the compiler. `_m_mtxv`, `_m_mxm`, `_m_mtxm`
 and `_m_mxmt` follow the same rule, and every 3 by 3 product of the package uses them in
-place of `*`.
+place of `*`. They build the matrix from its elements (`SMatrix{3, 3}(x...)`), not from
+a tuple, because Zygote fails on the rule of the tuple constructor of StaticArrays.
 """
 @inline _m_mxv(m::SMatrix{3, 3}, v::SVector{3}) = SVector(
     m[1, 1] * v[1] + m[1, 2] * v[2] + m[1, 3] * v[3],
@@ -175,21 +176,21 @@ place of `*`.
     ntuple(Val(9)) do k
         i, j = _m_rowcol(k)
         a[i, 1] * b[1, j] + a[i, 2] * b[2, j] + a[i, 3] * b[3, j]
-    end
+    end...
 )
 
 @inline _m_mtxm(a::SMatrix{3, 3}, b::SMatrix{3, 3}) = SMatrix{3, 3}(
     ntuple(Val(9)) do k
         i, j = _m_rowcol(k)
         a[1, i] * b[1, j] + a[2, i] * b[2, j] + a[3, i] * b[3, j]
-    end
+    end...
 )
 
 @inline _m_mxmt(a::SMatrix{3, 3}, b::SMatrix{3, 3}) = SMatrix{3, 3}(
     ntuple(Val(9)) do k
         i, j = _m_rowcol(k)
         a[i, 1] * b[j, 1] + a[i, 2] * b[j, 2] + a[i, 3] * b[j, 3]
-    end
+    end...
 )
 
 @inline _m_xpose(m::SMatrix{3, 3}) = SMatrix{3, 3}(
@@ -228,7 +229,7 @@ end
             i, j = _m_rowcol(k)
             (i == i1 || j == i1) ? (i == j ? o : z) :
                 i == j ? c : (i == i2 ? s : -s)
-        end
+        end...
     )
 end
 
@@ -240,7 +241,7 @@ end
             i, j = _m_rowcol(k)
             i == i1 ? m[i1, j] - zero(c) :
                 i == i2 ? c * m[i2, j] + s * m[i3, j] : -s * m[i2, j] + c * m[i3, j]
-        end
+        end...
     )
 end
 
@@ -732,8 +733,8 @@ end
 
 "The upper left and lower left 3 by 3 blocks of a state transformation: the rotation and its derivative."
 @inline function _m_blocks(x::SMatrix{6, 6})
-    r = SMatrix{3, 3}(ntuple(k -> x[(k - 1) % 3 + 1, (k - 1) ÷ 3 + 1], Val(9)))
-    d = SMatrix{3, 3}(ntuple(k -> x[(k - 1) % 3 + 4, (k - 1) ÷ 3 + 1], Val(9)))
+    r = SMatrix{3, 3}(ntuple(k -> x[(k - 1) % 3 + 1, (k - 1) ÷ 3 + 1], Val(9))...)
+    d = SMatrix{3, 3}(ntuple(k -> x[(k - 1) % 3 + 4, (k - 1) ÷ 3 + 1], Val(9))...)
     return r, d
 end
 
