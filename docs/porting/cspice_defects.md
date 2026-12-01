@@ -43,6 +43,8 @@ error or the correct result.
 | `str2et`, `tparch` | Converting a second 60 in a time zone, or a Julian-calendar date, turns on the range check of `tparch` for the rest of the process, so later conversions depend on earlier ones | Conversions do not change the setting of `tparch`, which belongs to the context | `time` |
 | `ttrans` (`str2et`) | Day numbers are 32-bit integers and wrap: the epoch `"238409829538 JD"` gives a wrong ET | `:valueoutofrange` | `time` |
 | `ttrans` (`str2et`) | A month outside 1 to 12 in a year-month-weekday input aborts with a subscript error | `:badsubscript` | `time` |
+| `str2et`, `tparse` | A Julian date whose sign is a separate token (`"- JD 2451545.0"`, `"-JD1999"`) gives a value that depends on the previous call | `:unparsedtime` (`:invalidtimestring` in `utc2et`) | `time` |
+| `sc01` (`sctiks`, `scencd`) | A blank field (`","`, `".9"`) is refused with `SPICE(INVALIDSCLKSTRING)` in a new process, and after other clock calls gives a value that depends on them | The blank field counts as its offset | `sclk` |
 | `zzrefch0`, `zzfrmch0` (`pxform`, `sxform`, every query in a frame) | Frame definitions that form a cycle (frame A relative to B, B relative to A) make the search of the chain loop forever | `:framechain` after 1000 links | `rotations` |
 | `et2lst` | The short message is cut to `SPICE(CANTGETROTATIONTYPE`, without its closing parenthesis | `:cantgetrotationtype` | `frameinfo` |
 | `ccifrm` | Finds the `FRAME_<ID>_NAME` variable by replacing the first `_CLASS` of the key `FRAME_<name>_CLASS`, so a frame name that contains `_CLASS` gives a wrong variable | Replaces the trailing `_CLASS` | `frameinfo` |

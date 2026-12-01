@@ -25,7 +25,7 @@ state, light_time = spkezr(-1000, t0 + 600.0, "J2000", "LT+S", "MOON")
 round.(state; digits = 3)
 ```
 
-The body acts as if it were a file loaded at the time of the call: queries that start after the call use it, and a search that runs on another thread does not. It takes priority over the files loaded earlier, which apply outside its interval, and [`unload`](@ref) with its name removes it.
+The body acts as if it were a file loaded at the time of the call: a call or search that starts after it, or a query that [`state_query`](@ref) prepares after it, sees the body, and one that started or was prepared before it does not. It takes priority over the files loaded earlier, which apply outside its interval, and [`unload`](@ref) with its name removes it.
 
 ```@example prov
 kinfo("my orbit")                           # (file type, meta-kernel or "", handle 0)

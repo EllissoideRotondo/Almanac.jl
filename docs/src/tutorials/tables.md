@@ -1,6 +1,6 @@
 # Ephemeris and rotation tables
 
-An inner loop or a GPU kernel that needs the position of a body many times over a known interval does not have to touch the kernels. [`ephemeris_table`](@ref) extracts the position into an [`EphemerisTable`](@ref): one flat array of Chebyshev coefficients on equal intervals, evaluated without loaded kernels, segment search or chain of bodies.
+An inner loop or a GPU kernel that needs the position of a body many times over a known interval does not have to touch the kernels. [`ephemeris_table`](@ref) extracts the position into an [`EphemerisTable`](@ref): one flat array of Chebyshev coefficients on equal intervals, evaluated without loaded kernels, without a search for the segment that covers the epoch, and without the sum over the intermediate centers (from the Moon to the Earth-Moon barycenter to the Earth) that `spkezr` makes.
 
 ## Build and evaluate an ephemeris table
 
@@ -31,11 +31,11 @@ acceleration                                # km/s²
 
 Epochs can be `ForwardDiff.Dual` numbers, also on the GPU.
 
-An epoch outside the table throws a [`SpiceKindError`](@ref) of kind `:spkinsuffdata`, without the fields of the [`SpkInsufficientDataError`](@ref) that `spkezr` throws. The check is a bounds check, which `@inbounds` removes, as GPU code requires; an epoch outside the table then extrapolates the nearest interval.
+An epoch outside the table throws a [`SpiceError`](@ref) of kind `:spkinsuffdata`. `SpiceError` is an abstract type, so catching it and testing its field `kind` covers both of its subtypes: the table throws a [`SpiceKindError`](@ref), which holds only `kind` and `msg`, where `spkezr` throws a [`SpkInsufficientDataError`](@ref), which also names the bodies and the epoch. The check is a bounds check, which `@inbounds` removes, as GPU code requires; an epoch outside the table then extrapolates the nearest interval.
 
 ## Exact and interpolated tables
 
-For a geometric position in an inertial frame from SPK type 2 data, as in the planetary ephemerides, the table copies the [records](@ref "Smoothness at record boundaries") of the kernel and agrees with `spkpos` to rounding. Otherwise (a rotating frame, an aberration correction, other SPK types) it interpolates, doubling the number of intervals until the measured error is below `tol`, and `maxerr` records that error. [`ephemeris_table`](@ref) gives the exact conditions.
+For a geometric position in an inertial frame from SPK type 2 data, as in the planetary ephemerides, the table copies the [records](@ref "Smoothness at record boundaries") of the kernel and agrees with `spkpos` to rounding. Otherwise (a rotating frame, an aberration correction, other SPK types) it interpolates, doubling the number of intervals until the measured error is below `tol`, and `maxerr` records that error. Without `tol` it also stops when one more doubling no longer divides the error by four, because the source limits the accuracy, so `maxerr` can then be above the default goal; with `tol` it throws when `maxintervals` intervals do not reach it. [`ephemeris_table`](@ref) gives the exact conditions.
 
 The velocity of a table is always the derivative of its position, so it can differ from the velocity of `spkezr` with an `LT` correction, or for SPK types that store the velocity separately.
 
@@ -48,32 +48,22 @@ rtab = rotation_table("J2000", "IAU_EARTH", t0, t1)
 maximum(abs, table_rotation(rtab, et) - pxform("J2000", "IAU_EARTH", et))
 ```
 
-The matrix is not orthogonalized again, so its distance from orthogonality is of the order of the error of the table. The errors below are Frobenius norms over six days from 2022-03-08, with the default arguments; `MOON_PA` is the principal-axis frame of the Moon:
+The matrix is not orthogonalized again, so its distance from orthogonality is of the order of the error of the table. Over six days with the default arguments, the error, the Frobenius norm of the difference of the matrices, was below 1e-12 for `IAU_MOON` relative to J2000 and about 2e-11 for the tables that reach `IAU_EARTH`, where the rounding of the rotation angle of the Earth limits the accuracy; see [Known limits of accuracy](@ref).
 
-| From | To | Intervals | Measured error of the table | Difference from CSPICE `pxform` |
-|---|---|---:|---:|---:|
-| `ECLIPJ2000` | `J2000` | 1 | 0 | 0 |
-| `IAU_MOON` | `J2000` | 1 | 5.8e-13 | 7.5e-13 |
-| `J2000` | `IAU_EARTH` | 16 | 1.5e-11 | 2.0e-11 |
-| `MOON_PA` | `IAU_EARTH` | 16 | 1.6e-11 | 1.9e-11 |
+## Measured accuracy
 
-The tables that reach the Earth stop at 1.5e-11 because of the rounding of the rotation angle of the Earth; see [Known limits of accuracy](@ref).
+The table below gives the largest difference from the kernels over 400 days of `de440s.bsp`, with the default tolerance unless stated.
 
-## Measured accuracy and speed
+| Case | Intervals | Error (km) |
+|---|---:|---:|
+| Moon relative to Earth, J2000, `NONE` | 101 | 2.4e-10 |
+| Earth relative to Sun, ECLIPJ2000, `NONE` | 101 | 1.2e-7 |
+| Moon relative to Earth, J2000, `LT+S` | 128 | 4.3e-6 |
+| Earth relative to Moon, MOON_PA (principal axes of the Moon), `NONE`, `tol=1e-6` | 1024 | 4.2e-7 |
+| Sun relative to Earth, IAU_EARTH, `NONE` | 1024 | 3.3e-3 |
+| Earth relative to Sun, J2000, `Float32` coefficients | 101 | 16 |
 
-The figures below cover 400 days of `de440s.bsp` and 4,000,000 epochs, measured on one machine, on one CPU thread and on a GPU. The error is the largest difference from the kernels, and the tolerance is the default unless stated.
-
-| Case | Intervals | Error (km) | Table (ns per epoch) | `spkezr` (ns per epoch) |
-|---|---:|---:|---:|---:|
-| Moon relative to Earth, J2000, `NONE`, CPU | 101 | 2.4e-10 | 36 | 152 |
-| Earth relative to Sun, ECLIPJ2000, `NONE`, CPU | 101 | 1.2e-7 | 36 | 277 |
-| Moon relative to Earth, J2000, `LT+S`, CPU | 128 | 4.3e-6 | 42 | 653 |
-| Earth relative to Moon, MOON_PA, `NONE`, `tol=1e-6`, CPU | 1024 | 4.2e-7 | 42 | 385 |
-| Sun relative to Earth, IAU_EARTH, `NONE`, CPU | 1024 | 3.3e-3 | 42 | 341 |
-| Earth relative to Sun, J2000, GPU, `Float64` | 101 | 1.2e-7 | 1.2 | |
-| Earth relative to Sun, J2000, GPU, `Float32` | 101 | 16 | 0.33 | |
-
-A table is no more accurate than its source: the `IAU_EARTH` and `LT+S` rows reach the limits in [Known limits of accuracy](@ref).
+The `IAU_EARTH` and `LT+S` rows stop at the limits in [Known limits of accuracy](@ref), and the `Float32` row at the precision of the coefficients. On one CPU thread, a table was 4 to 15 times faster than `spkezr` for the same state.
 
 ## Save a table as a kernel
 

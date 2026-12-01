@@ -110,17 +110,20 @@ arguments `from`, `to` and `et` are those of [`pxform`](@ref). Order 0 is the ma
 `pxform`, and every higher order is the exact derivative of that matrix as a function
 of `et`.
 
-Order 1 is the derivative block of [`sxform`](@ref), except for the following frames,
-where it can differ because `sxform` follows the rates of CSPICE:
+Order 1 is the derivative block of [`sxform`](@ref), except where `sxform` follows the
+rates of CSPICE. By frame class:
 
-- CK frames (class 3);
-- dynamic frames (class 5) of the true equator and equinox of date, two-vector frames,
-  and frames defined with `ROTATION_STATE = 'INERTIAL'`;
-- switch frames (class 6), which take a base frame by epoch, where the base is one of
-  the above.
-
-The tutorial section [Differences from `spkezr` and `sxform`](@ref "Differences from spkezr and sxform")
-says what is differentiated for each class.
+| Frame | `pxder` differentiates | Derivative block of `sxform` |
+|:---|:---|:---|
+| Inertial, PCK, fixed offset | the rotation | the same |
+| CK (class 3) | the interpolation of the CK segment, composed with the clock conversion of `sce2c`; the stored angular velocity is not used | built from the stored angular velocity; only segments that have one are used |
+| Dynamic (class 5), mean equator or mean ecliptic and equinox of date | the precession and obliquity series | the same |
+| Dynamic, true equator and equinox of date | the precession, nutation and obliquity series, with all terms | the nutation rates of CSPICE, which omit the drift of the coefficients |
+| Dynamic, two-vector | each defining vector with its aberration correction, as in [`spkder`](@ref) | velocities of `spkezr`; a central difference for a velocity vector; zero for a constant vector |
+| Dynamic, Euler | the polynomials of the angles | the same |
+| Dynamic, frozen at its `FREEZE_EPOCH` | a constant: zero relative to the base frame | zero |
+| Dynamic, with `ROTATION_STATE = 'INERTIAL'` | the rotation of the frame; the setting is ignored | zero |
+| Switch (class 6), which selects a base frame by epoch | the base that `pxform` selects at the epoch | the block of that base |
 
 Throws `SpiceError(:badarg)` if `N` is not an integer `>= 0`, and the errors of
 [`pxform`](@ref).

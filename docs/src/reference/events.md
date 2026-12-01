@@ -31,6 +31,9 @@ gffove
 
 ## Window operations
 
+[`wncard`](@ref) gives the number of intervals of a window, and [`card`](@ref) the
+number of endpoints, twice as many.
+
 ```@docs
 Window
 card

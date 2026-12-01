@@ -1,7 +1,8 @@
 # Time
 
 A call that needs the leap-second kernel and finds none throws a `SpiceError` whose
-`kind` is the short message of the CSPICE routine that fails inside the call:
+`kind` is the short message (the name in parentheses of a CSPICE error, such as
+`SPICE(NOLEAPSECONDS)`) of the CSPICE routine that fails inside the call, in lower case:
 `:kernelvarnotfound` from
 [`deltet`](@ref), `:noleapseconds` from [`str2et`](@ref), [`utc2et`](@ref) and
 [`et2utc`](@ref) with the format `"J"`, and `:missingtimeinfo` from [`et2utc`](@ref) with
