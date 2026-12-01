@@ -437,7 +437,7 @@ ekcii(table::AbstractString, cindex::Integer) = ekcii(default_context(), table, 
 # ---------------------------------------------------------------------------------------
 
 """
-    ekpsel([ctx,] query) -> NamedTuple
+    ekpsel([ctx | ks,] query) -> NamedTuple
 
 Return the description of the SELECT clause of `query`, as
 `ekpsel_c`, in the named
@@ -463,12 +463,13 @@ function ekpsel(ks::KernelSet, td::TimeDefaults, query::AbstractString)
     _chkfstr("ekpsel", "string `query`", query)       # CHKFSTR of ekpsel_c
     return _ek_psel(ks.ektables, ks, td, query)
 end
+ekpsel(ks::KernelSet, query::AbstractString) = ekpsel(ks, TimeDefaults(), query)
 ekpsel(ctx::SpiceContext, query::AbstractString) =
     ekpsel(KernelSet(ctx), timedefaults(ctx), query)
 ekpsel(query::AbstractString) = ekpsel(default_context(), query)
 
 """
-    ekfind([ctx,] query) -> (result::EKResult, failed::Bool, errmsg::String)
+    ekfind([ctx | ks,] query) -> (result::EKResult, failed::Bool, errmsg::String)
 
 Find the rows of the loaded EK tables that satisfy `query`, as
 `ekfind_c`, and return
@@ -485,7 +486,8 @@ The fetch calls take `result` as first argument.
 Apart from the errors listed below, a query that is not valid gives `failed == true`,
 the message of CSPICE in `errmsg` and a result without rows. Positions in a message are
 byte positions in `query`, from 1. A time value in a query is converted with the
-leap-second and clock kernels of the context.
+leap-second and clock kernels of the context and with its time defaults
+([`timdef`](@ref)); with a `KernelSet`, the time defaults of a new context.
 
 The call changes nothing, so many tasks can run queries at the same time.
 
@@ -576,6 +578,7 @@ function ekfind(ks::KernelSet, td::TimeDefaults, query::AbstractString)
     failed && return _ek_empty_result(), true, errmsg
     return _ek_search(ks, q), false, ""
 end
+ekfind(ks::KernelSet, query::AbstractString) = ekfind(ks, TimeDefaults(), query)
 ekfind(ctx::SpiceContext, query::AbstractString) =
     ekfind(KernelSet(ctx), timedefaults(ctx), query)
 ekfind(query::AbstractString) = ekfind(default_context(), query)
