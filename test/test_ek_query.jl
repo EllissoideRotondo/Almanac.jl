@@ -784,6 +784,10 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
             b = c_ekpsel(q)
             @test a == b
         end
+        # Regression: `ekpsel` and `ekfind` had no `KernelSet` form without time settings.
+        ks, q = KernelSet(ctx), "SELECT ID, NAME FROM EVENTS WHERE ID < 50"
+        @test ekpsel(ks, q) == ekpsel(ctx, q)
+        @test ekfind(ks, q)[1].nmrows == ekfind(ctx, q)[1].nmrows > 0
     end
 
     rng = MersenneTwister(SEED + 2)

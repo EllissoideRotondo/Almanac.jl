@@ -230,6 +230,23 @@ function _tab_chain(ks::KernelSet, targ::Int32, obs::Int32, t::Float64)
 end
 
 """
+    _tab_shadowed(ks, body, seg, lo, hi) -> Bool
+
+Return whether a segment of `body` that comes before `seg` in the search order has data
+in `lo` to `hi`, so that `find_segment` gives another segment than `seg` at some epoch
+there. With `seg === nothing`, every segment of `body` counts.
+"""
+function _tab_shadowed(ks::KernelSet, body::Int32, seg::Union{Nothing, Segment}, lo::Float64, hi::Float64)
+    segs = get(ks.spk, body, nothing)
+    segs === nothing && return false
+    for s in segs              # invariant: no segment before `s` has data in `lo` to `hi`
+        s === seg && return false
+        (s.t0 <= hi && s.t1 >= lo) && return true
+    end
+    return false
+end
+
+"""
     _tab_native_grid(ks, targ, ref, obs, t0, t1) -> Union{Nothing,Tuple{Float64,Float64,Int,Int}}
 
 Return `(start, dt, nint, ncoef)` of the grid on which the position of `targ` relative to
@@ -237,11 +254,14 @@ Return `(start, dt, nint, ncoef)` of the grid on which the position of `targ` re
 `nothing` if there is no such grid. A grid exists when `ref` is inertial, every
 segment of the chain is SPK type 2 in an inertial frame, the record boundaries of
 all segments fall on the boundaries of the shortest record, and the same segments
-serve the whole of `start` to `start + nint * dt`, which contains `t0` to `t1`.
+serve the whole of `start` to `start + nint * dt`, which contains `t0` to `t1`: each
+covers that span, and no segment ahead of it in the search order has data there.
+`ncoef` is at least 2, the least number of coefficients of a fit.
 """
 function _tab_native_grid(ks::KernelSet, targ::Int32, ref::Int32, obs::Int32, t0::Float64, t1::Float64)
     _is_inertial(ks, ref) || return nothing
-    chain = _tab_chain(ks, targ, obs, (t0 + t1) / 2)
+    mid = (t0 + t1) / 2
+    chain = _tab_chain(ks, targ, obs, mid)
     (chain === nothing || isempty(chain)) && return nothing
     all(s -> s.dtype == Int32(2) && _is_inertial(ks, s.frame), chain) || return nothing
     short = chain[argmin(map(s -> s.intlen, chain))]
@@ -251,12 +271,18 @@ function _tab_native_grid(ks::KernelSet, targ::Int32, ref::Int32, obs::Int32, t0
     i0 = floor(Int, (t0 - origin) / dt)
     i1 = max(i0 + 1, ceil(Int, (t1 - origin) / dt))
     start, nint = origin + i0 * dt, i1 - i0
+    stop = start + nint * dt
     slack = 1.0e-9 * dt
-    all(s -> s.t0 <= start + slack && s.t1 >= start + nint * dt - slack, chain) || return nothing
-    for i in 0:(nint - 1)      # invariant: the chain of every interval before `i` is `chain`
-        _tab_chain(ks, targ, obs, start + (i + 0.5) * dt) == chain || return nothing
+    # The chains of both bodies up to their common root, which `_tab_chain` cuts.
+    for (body, up) in ((targ, _tab_up(ks, targ, mid)), (obs, _tab_up(ks, obs, mid)))
+        for s in up            # invariant: the segments before `s` serve the whole span
+            (s.t0 <= start + slack && s.t1 >= stop - slack) || return nothing
+            _tab_shadowed(ks, body, s, start, stop) && return nothing
+            body = s.center
+        end
+        _tab_shadowed(ks, body, nothing, start, stop) && return nothing    # the root
     end
-    ncoef = maximum(s -> (Int(s.rsize) - 2) ÷ 3, chain)
+    ncoef = max(2, maximum(s -> (Int(s.rsize) - 2) ÷ 3, chain))
     return start, dt, nint, ncoef
 end
 

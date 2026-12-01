@@ -95,7 +95,7 @@ call that throws for an invalid input does not change the file.
 """
 mutable struct DAFHandle
     const path::String
-    const io::Union{IOStream, IOBuffer}  # an `IOBuffer` for a handle in memory (`dafops`)
+    io::Union{IOStream, IOBuffer}    # an `IOBuffer` for a handle in memory (`dafops`); see `_daf_detach!`
     const writable::Bool
     const swap::Bool                 # the file has the other byte order (read only)
     const nd::Int

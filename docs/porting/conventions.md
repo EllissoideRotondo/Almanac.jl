@@ -95,8 +95,12 @@ calls that change a context or set or read one of its settings take only a conte
   a DAS file changes on disk only at [`dascls`](@ref).
 - A loaded kernel can be opened for write, for instance by [`spkopa`](@ref). A context
   sees only the segments written before it loaded the file, so it sees new segments
-  only after it loads the file again. A second write open of one file throws
-  `SpiceError(:fileopenconflict)`.
+  only after it loads the file again. [`dafac`](@ref) and [`dafdc`](@ref), which move
+  the data of the file, write the file to a copy that then replaces it, so the context
+  keeps the data that it loaded. On Windows a file that a context maps may not be
+  replaceable; they then throw `SpiceError(:dafwritefail)` and leave the file as it
+  was. A second
+  write open of one file throws `SpiceError(:fileopenconflict)`.
 - [`dafgda`](@ref) throws `SpiceError(:filereadfailed)` for a range outside the file and
   returns the doubles of a last record that the file holds in part; CSPICE returns zeros.
 - [`dafgsr`](@ref) throws `SpiceError(:dafinvalidparams)` unless
