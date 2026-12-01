@@ -323,8 +323,29 @@ Base.float(x::Taylor) = x
 @inline Base.log2(x::Taylor) = _integrate(log2(x.v), inv(_times_log(x, 2.0)), x)
 @inline Base.log10(x::Taylor) = _integrate(log10(x.v), inv(_times_log(x, 10.0)), x)
 
+# Binary powering in the order of the products of `Base.power_by_squaring`, which is
+# not public.
+function _pow_squaring(x::Taylor, p::Integer)
+    p == 0 && return one(x)
+    p == 1 && return x
+    t = trailing_zeros(p) + 1
+    p >>= t
+    while (t -= 1) > 0
+        x *= x
+    end
+    y = x
+    while p > 0
+        t = trailing_zeros(p) + 1
+        p >>= t
+        while (t -= 1) >= 0
+            x *= x
+        end
+        y *= x
+    end
+    return y
+end
 @inline Base.:^(x::Taylor, p::Integer) =
-    _value(p >= 0 ? Base.power_by_squaring(x, p) : Base.power_by_squaring(inv(x), -p), x.v^p)
+    _value(p >= 0 ? _pow_squaring(x, p) : _pow_squaring(inv(x), -p), x.v^p)
 @inline Base.:^(x::Taylor{N, T}, y::AbstractFloat) where {N, T <: Real} = _pow_series(x, x.v^y, y)
 @inline Base.:^(x::Taylor, y::Rational) = x^float(y)
 @inline Base.:^(x::Taylor{N, T}, y::Taylor{N, T}) where {N, T <: Real} =
