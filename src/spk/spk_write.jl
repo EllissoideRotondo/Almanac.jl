@@ -698,8 +698,8 @@ Throws `SpiceError`. Every `spkwNN` writer throws:
 - `:invalidrefframe` if the frame is not known.
 
 !!! warning "Difference from CSPICE"
-    The SPK, CK and binary PCK writers check the handle right after the strings, where
-    SPICELIB checks it last. For an input with several faults the kind can differ.
+    The SPK, CK and binary PCK writers check the handle before the data, where SPICELIB
+    checks it last. For an input with several faults the kind can differ.
 
 The other checks and their error kinds follow CSPICE writer by writer, so they differ
 between writers:

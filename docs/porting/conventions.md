@@ -102,8 +102,9 @@ calls that change a context or set or read one of its settings take only a conte
 - [`dafgsr`](@ref) throws `SpiceError(:dafinvalidparams)` unless
   `1 <= first <= last <= 128`; CSPICE does not check the range and limits it to `1:128`.
 - The SPK, CK and binary PCK segment writers check the handle (`:dafnosuchhandle` for a
-  closed handle, `:dafinvalidaccess` for one open for reading) right after the checks
-  of their string arguments, before the checks of the data. SPICELIB checks it last,
+  closed handle, `:dafinvalidaccess` for one open for reading) before the checks of
+  the data: the SPK and CK writers right after the checks of their strings, the binary
+  PCK writer after the frame and the times. SPICELIB checks it last,
   when `dafbna` starts the segment, so for an input with several faults the kind can
   differ from that of CSPICE.
 - [`dasllc`](@ref) is [`dascls`](@ref): it segregates the file of a write handle, which
