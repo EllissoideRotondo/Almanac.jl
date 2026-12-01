@@ -61,7 +61,7 @@ end
         ntuple(Val(9)) do k
             i, j = _m_rowcol(k)
             j == 1 ? (i == r1 ? s1 : 0.0) : j == 2 ? (i == r2 ? s2 : 0.0) : (i == r3 ? s3 : 0.0)
-        end
+        end...
     )
 end
 
@@ -212,7 +212,7 @@ function eul2xf(eulang::AbstractVector, axisa::Integer, axisb::Integer, axisc::I
             (i == l && j == b) ? w1 : (i == b && j == l) ? -w1 :
                 (i == a && j == l) ? w2 : (i == l && j == a) ? -w2 :
                 (i == b && j == a) ? w3 : (i == a && j == b) ? -w3 : z
-        end
+        end...
     )
     return _m_xform(r, _m_mxm(drdtrt, r))
 end

@@ -34,7 +34,7 @@ end
         ntuple(Val(3)) do i
             dR[i, 1] * r[1] + dR[i, 2] * r[2] + dR[i, 3] * r[3] +
                 R[i, 1] * v[1] + R[i, 2] * v[2] + R[i, 3] * v[3]
-        end
+        end...
     )
     return (_m_mxv(R, r), w)
 end
