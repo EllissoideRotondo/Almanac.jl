@@ -110,6 +110,8 @@ import Random
         @test kind(() -> add_ephemeris!(ok, ctx, -1000, 399, "NO_FRAME", 0, 1)) === :unknownframe
         @test kind(() -> add_ephemeris!(ok, ctx, -1000, 399, "J2000", 1, 0)) === :baddescrtimes
         @test kind(() -> add_ephemeris!(ok, ctx, 399, "EARTH", "J2000", 0, 1)) === :barycenterephem
+        # Regression: a code outside 32 bits threw an `InexactError`.
+        @test kind(() -> add_ephemeris!(ok, ctx, 2^40, 399, "J2000", 0, 1)) === :badarg
         @test ktotal(ctx) == 0
         add_ephemeris!(et -> [1.0, 2.0], ctx, -1000, 399, "J2000", 0, 1)
         @test kind(() -> spkezr(ctx, -1000, 0.5, "J2000", "NONE", 399)) === :badarraysize
@@ -283,6 +285,8 @@ import Random
         @test kind(() -> add_frame!(id3, ctx, "X", 1_400_001, 399, "NO_FRAME")) === :unknownframe
         @test kind(() -> add_frame!(id3, ctx, "X", 1_400_001, "NO BODY", "J2000")) === :idcodenotfound
         @test kind(() -> add_frame!(id3, ctx, " ", 1_400_001, 399, "J2000")) === :emptystring
+        # Regression: an ID outside 32 bits threw an `InexactError`.
+        @test kind(() -> add_frame!(id3, ctx, "X", 2^40, 399, "J2000")) === :badarg
         @test ktotal(ctx) == 0
         add_frame!(et -> [1.0 0; 0 1], ctx, "BAD", 1_400_001, 399, "J2000")
         @test kind(() -> pxform(ctx, "BAD", "J2000", 0.0)) === :badarraysize
