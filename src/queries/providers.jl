@@ -106,9 +106,11 @@ one of them.
 `f` is called from any thread that makes a query, so it must not change shared data. It
 receives the epoch type of the query: `Float64`, a `ForwardDiff.Dual` for a dual-number
 epoch, and for a derivative of order 2 or more (the acceleration that an `LT+S` state
-of an observer needs, [`spkder`](@ref)) a Taylor number of this package, on which `f`
-may use arithmetic and the functions of `Base` but no comparison. `f` may query `ctx`
-for other bodies, but not for `body` in the interval it covers.
+of an observer needs, [`spkder`](@ref)) a Taylor number of this package. On a Taylor
+number `f` may use arithmetic, powers, `abs`, `sqrt`, `cbrt`, `hypot`, `exp`, `log`
+and their variants (`exp2`, `expm1`, `log10`, ...), and the trigonometric (in radians)
+and hyperbolic functions and their inverses, but no comparison. `f` may query `ctx` for
+other bodies, but not for `body` in the interval it covers.
 
 `body` and `center` are NAIF codes or names, and `frame` a frame name or code, all
 known to `ctx` at the call. This call has no CSPICE counterpart.
@@ -223,8 +225,10 @@ frame of a text kernel with the same name or ID loses to it, whatever the load o
 `f` is called from any thread that makes a query, so it must not change shared data. It
 receives the epoch type of the query: `Float64`, a `ForwardDiff.Dual`, and for the
 derivative of the matrix that [`sxform`](@ref) and corrected states in the frame need, a
-Taylor number of this package, on which `f` may use arithmetic and the functions of
-`Base` (`sin`, `cos`, ...) but no comparison. The matrix is used as returned; it is not
+Taylor number of this package. On a Taylor number `f` may use arithmetic, powers, `abs`,
+`sqrt`, `cbrt`, `hypot`, `exp`, `log` and their variants (`exp2`, `expm1`, `log10`,
+...), and the trigonometric (in radians) and hyperbolic functions and their inverses, but
+no comparison. The matrix is used as returned; it is not
 made orthogonal. `f` may query `ctx` for other frames and bodies, but not for this
 frame.
 

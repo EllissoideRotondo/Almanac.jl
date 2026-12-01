@@ -159,10 +159,10 @@ end
 @inline Base.inv(x::Taylor) = one(x) / x
 
 # Coupled recurrences s_k = (1/k) Σ_{j=1}^{k} j x_j c_{k-j} and
-# c_k = -(1/k) Σ_{j=1}^{k} j x_j s_{k-j}, started from sincos(x_0).
-@generated function Base.sincos(x::Taylor{N, T}) where {N, T <: Real}
+# c_k = -(1/k) Σ_{j=1}^{k} j x_j s_{k-j}, started from the values s0 and c0 (those of
+# sincos(x_0) for sin and cos).
+@generated function _sincos_series(s0::T, c0::T, x::Taylor{N, T}) where {N, T <: Real}
     ex = _unpack(:a, :x, N)
-    push!(ex, :((s0, c0) = sincos(a0)))
     for j in 2:N
         push!(ex, :($(_sym(:ja, j)) = $j * $(_sym(:a, j))))
     end
@@ -178,6 +178,8 @@ end
     end
     return Expr(:block, Expr(:meta, :inline), ex..., :(($(_pack(:s, N)), $(_pack(:c, N)))))
 end
+
+@inline Base.sincos(x::Taylor) = _sincos_series(sincos(x.v)..., x)
 
 @inline Base.sin(x::Taylor) = sincos(x)[1]
 @inline Base.cos(x::Taylor) = sincos(x)[2]
@@ -197,3 +199,153 @@ end
     end
     return Expr(:block, Expr(:meta, :inline), ex..., _pack(:r, N))
 end
+
+"""
+    _sinhcosh(x::Taylor) -> (sinh(x), cosh(x))
+
+Coupled recurrences `s_k = (1/k) Σ_{j=1}^{k} j x_j c_{k-j}` and
+`c_k = (1/k) Σ_{j=1}^{k} j x_j s_{k-j}`, started from `sinh(x_0)` and `cosh(x_0)`.
+"""
+@generated function _sinhcosh(x::Taylor{N, T}) where {N, T <: Real}
+    ex = _unpack(:a, :x, N)
+    push!(ex, :(s0 = sinh(a0)), :(c0 = cosh(a0)))
+    for k in 1:N
+        ss = _sum([:($j * $(_sym(:a, j)) * $(_sym(:c, k - j))) for j in 1:k])
+        cs = _sum([:($j * $(_sym(:a, j)) * $(_sym(:s, k - j))) for j in 1:k])
+        push!(ex, :($(_sym(:s, k)) = $ss / $k), :($(_sym(:c, k)) = $cs / $k))
+    end
+    return Expr(:block, Expr(:meta, :inline), ex..., :(($(_pack(:s, N)), $(_pack(:c, N)))))
+end
+
+@inline Base.sinh(x::Taylor) = _sinhcosh(x)[1]
+@inline Base.cosh(x::Taylor) = _sinhcosh(x)[2]
+
+"""
+    atan(y::Taylor, x::Taylor)
+
+Series of the angle of the point `(x, y)`: `r_0 = atan(y_0, x_0)` and
+`r' = (x y' - y x') / (x² + y²)`, by the quotient recurrence on the coefficients of
+the derivative. Requires `x_0² + y_0² > 0` (not checked).
+"""
+@generated function Base.atan(y::Taylor{N, T}, x::Taylor{N, T}) where {N, T <: Real}
+    ex = vcat(_unpack(:s, :y, N), _unpack(:c, :x, N))
+    push!(ex, :(r0 = atan(s0, c0)))
+    for m in 0:(N - 1)
+        # q_m: coefficient m of x² + y²; d: coefficient m of x y' - y x';
+        # e_m: coefficient m of the derivative of the angle.
+        q = _sum(
+            [
+                :($(_sym(:c, j)) * $(_sym(:c, m - j)) + $(_sym(:s, j)) * $(_sym(:s, m - j)))
+                    for j in 0:m
+            ]
+        )
+        d = _sum(
+            [
+                :(
+                    $(j + 1) * (
+                        $(_sym(:c, m - j)) * $(_sym(:s, j + 1)) -
+                            $(_sym(:s, m - j)) * $(_sym(:c, j + 1))
+                    )
+                ) for j in 0:m
+            ]
+        )
+        push!(ex, :($(_sym(:q, m)) = $q))
+        if m == 0
+            push!(ex, :(e0 = $d / q0))
+        else
+            sub = _sum([:($(_sym(:q, j)) * $(_sym(:e, m - j))) for j in 1:m])
+            push!(ex, :($(_sym(:e, m)) = ($d - $sub) / q0))
+        end
+        push!(ex, :($(_sym(:r, m + 1)) = $(_sym(:e, m)) / $(m + 1)))
+    end
+    return Expr(:block, Expr(:meta, :inline), ex..., _pack(:r, N))
+end
+
+# --- the other elementary functions -------------------------------------------------
+#
+# Each function takes the value of order 0 from the plain function, so that the value is
+# the plain result bit for bit, and the higher coefficients from a recurrence.
+
+# Series of f with f(x_0) = f0 and f' = g x' (g the series of f' at x):
+# f_k = (1/k) Σ_{j=1}^{k} j x_j g_{k-j}. Only g_0 ... g_{N-1} enter.
+@generated function _integrate(f0::T, g::Taylor{N, T}, x::Taylor{N, T}) where {N, T <: Real}
+    ex = vcat(_unpack(:a, :x, N), _unpack(:b, :g, N))
+    push!(ex, :(r0 = f0))
+    for k in 1:N
+        s = _sum([j == 1 ? :(a1 * $(_sym(:b, k - 1))) : :($j * $(_sym(:a, j)) * $(_sym(:b, k - j))) for j in 1:k])
+        push!(ex, k == 1 ? :(r1 = $s) : :($(_sym(:r, k)) = $s / $k))
+    end
+    return Expr(:block, Expr(:meta, :inline), ex..., _pack(:r, N))
+end
+
+# exp: e_k = (1/k) Σ_{j=1}^{k} j x_j e_{k-j}, started from exp(x_0).
+@generated function Base.exp(x::Taylor{N, T}) where {N, T <: Real}
+    ex = _unpack(:a, :x, N)
+    push!(ex, :(r0 = exp(a0)))
+    for k in 1:N
+        s = _sum([j == 1 ? :(a1 * $(_sym(:r, k - 1))) : :($j * $(_sym(:a, j)) * $(_sym(:r, k - j))) for j in 1:k])
+        push!(ex, k == 1 ? :(r1 = $s) : :($(_sym(:r, k)) = $s / $k))
+    end
+    return Expr(:block, Expr(:meta, :inline), ex..., _pack(:r, N))
+end
+
+# Real power p = x^y from p x' y = x p': p_k = Σ_{j=0}^{k-1} (y (k-j) - j) x_{k-j} p_j / (k x_0),
+# started from p0. x_0 == 0 gives non-finite higher coefficients.
+@generated function _pow_series(x::Taylor{N, T}, p0::T, y::Real) where {N, T <: Real}
+    ex = _unpack(:a, :x, N)
+    push!(ex, :(r0 = p0))
+    for k in 1:N
+        s = _sum([:((y * $(k - j) - $j) * $(_sym(:a, k - j)) * $(_sym(:r, j))) for j in 0:(k - 1)])
+        push!(ex, :($(_sym(:r, k)) = $s / ($k * a0)))
+    end
+    return Expr(:block, Expr(:meta, :inline), ex..., _pack(:r, N))
+end
+
+# `x` with the value of order 0 replaced by `v`; `x` times a constant `c` of its
+# coefficient type; `x` times the constant `log(b)`.
+@inline _value(x::Taylor, v) = _taylor(v, x.d)
+@inline _scale(x::Taylor{N, T}, c::T) where {N, T <: Real} = _taylor(x.v * c, map(d -> d * c, x.d))
+@inline _times_log(x::Taylor{N, T}, b::Float64) where {N, T <: Real} = _scale(x, convert(T, log(b)))
+
+# `float` returns its argument, so that the methods of Base for a `Real` argument, which
+# call `float`, reach the methods below. A fallback of Base that calls `float` again would
+# recurse without end; in `Base.Math` those are `deg2rad` and `rad2deg`, defined here.
+Base.float(x::Taylor) = x
+@inline Base.abs(x::Taylor) = signbit(primal(x)) ? -x : x
+@inline Base.deg2rad(x::Taylor) = _scale(x, deg2rad(one(x.v)))
+@inline Base.rad2deg(x::Taylor) = _scale(x, rad2deg(one(x.v)))
+
+@inline Base.expm1(x::Taylor) = _value(exp(x), expm1(x.v))
+@inline Base.exp2(x::Taylor) = _value(exp(_times_log(x, 2.0)), exp2(x.v))
+@inline Base.exp10(x::Taylor) = _value(exp(_times_log(x, 10.0)), exp10(x.v))
+@inline Base.log(x::Taylor) = _integrate(log(x.v), inv(x), x)
+@inline Base.log1p(x::Taylor) = _integrate(log1p(x.v), inv(1 + x), x)
+@inline Base.log2(x::Taylor) = _integrate(log2(x.v), inv(_times_log(x, 2.0)), x)
+@inline Base.log10(x::Taylor) = _integrate(log10(x.v), inv(_times_log(x, 10.0)), x)
+
+@inline Base.:^(x::Taylor, p::Integer) =
+    _value(p >= 0 ? Base.power_by_squaring(x, p) : Base.power_by_squaring(inv(x), -p), x.v^p)
+@inline Base.:^(x::Taylor{N, T}, y::AbstractFloat) where {N, T <: Real} = _pow_series(x, x.v^y, y)
+@inline Base.:^(x::Taylor, y::Rational) = x^float(y)
+@inline Base.:^(x::Taylor{N, T}, y::Taylor{N, T}) where {N, T <: Real} =
+    _value(exp(y * log(x)), x.v^y.v)
+@inline Base.cbrt(x::Taylor{N, T}) where {N, T <: Real} = _pow_series(x, cbrt(x.v), one(T) / 3)
+@inline Base.hypot(x::Taylor{N, T}, y::Taylor{N, T}) where {N, T <: Real} =
+    _value(sqrt(x * x + y * y), hypot(x.v, y.v))
+# Base sends a mixed call to its own `_hypot`, which compares.
+@inline Base.hypot(x::Taylor, y::Taylor) = hypot(promote(x, y)...)
+@inline Base.hypot(x::Taylor, y::TaylorScalar) = hypot(promote(x, y)...)
+@inline Base.hypot(x::TaylorScalar, y::Taylor) = hypot(promote(x, y)...)
+
+@inline Base.tan(x::Taylor) = ((s, c) = sincos(x); _value(s / c, tan(x.v)))
+@inline Base.sincospi(x::Taylor) = _sincos_series(sincospi(x.v)..., _taylor(x.v, map(c -> c * π, x.d)))
+@inline Base.sinpi(x::Taylor) = sincospi(x)[1]
+@inline Base.cospi(x::Taylor) = sincospi(x)[2]
+@inline Base.asin(x::Taylor) = _integrate(asin(x.v), inv(sqrt(1 - x * x)), x)
+@inline Base.acos(x::Taylor) = _integrate(acos(x.v), -inv(sqrt(1 - x * x)), x)
+@inline Base.atan(x::Taylor) = _integrate(atan(x.v), inv(1 + x * x), x)
+
+@inline Base.tanh(x::Taylor) = ((s, c) = _sinhcosh(x); _value(s / c, tanh(x.v)))
+@inline Base.asinh(x::Taylor) = _integrate(asinh(x.v), inv(sqrt(x * x + 1)), x)
+@inline Base.acosh(x::Taylor) = _integrate(acosh(x.v), inv(sqrt(x * x - 1)), x)
+@inline Base.atanh(x::Taylor) = _integrate(atanh(x.v), inv(1 - x * x), x)
