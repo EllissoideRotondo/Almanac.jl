@@ -21,19 +21,10 @@ const _DAF_NATIVE_BFF = _DAF_NATIVE_LITTLE ? "LTL-IEEE" : "BIG-IEEE"
 const _DAF_EOC = 0x04                     # end of the comment area
 const _DAF_EOL = 0x00                     # end of a comment line
 
-# The table of open files, shared by `DAFHandle` and `DASHandle`. It maps a handle that a
-# public open call returned to the device and inode of its file and its access. As in
-# the file table of CSPICE (`zzddhopn`), a file that a handle has open, for read or for
-# write, cannot be opened for write again; unlike CSPICE, a file that is open for write
-# can be opened for read. The keys are weak, so a handle that is no longer referenced
-# leaves the table when the garbage collector frees it.
-const _OPEN_FILES = WeakKeyDict{Any, Tuple{UInt64, UInt64, Bool}}()
-const _OPEN_FILES_LOCK = ReentrantLock()
-
-function _file_id(path::AbstractString)
-    st = stat(path)
-    return UInt64(st.device), UInt64(st.inode)
-end
+# The table of open files (`_OPEN_FILES`, in `daf.jl`) is shared by `DAFHandle` and
+# `DASHandle`. As in the file table of CSPICE (`zzddhopn`), a file that a handle has
+# open, for read or for write, cannot be opened for write again; unlike CSPICE, a file
+# that is open for write can be opened for read.
 
 """
     _open_register!(h, path, writable, who; check=writable) -> h
@@ -94,7 +85,8 @@ except [`spk14b`](@ref) and [`spk14a`](@ref), whose data [`spk14e`](@ref) writes
 call that throws for an invalid input does not change the file.
 """
 mutable struct DAFHandle
-    const path::String
+    const path::String               # the path as given to the open call
+    const file::String               # the absolute path of the file, links resolved; "" in memory
     io::Union{IOStream, IOBuffer}    # an `IOBuffer` for a handle in memory (`dafops`); see `_daf_detach!`
     const writable::Bool
     const swap::Bool                 # the file has the other byte order (read only)
@@ -356,8 +348,9 @@ function _daf_handle(
         path::AbstractString, io::Union{IOStream, IOBuffer}, writable::Bool, swap::Bool,
         nd::Int, ni::Int
     )
+    file = io isa IOBuffer ? "" : realpath(path)
     return DAFHandle(
-        String(path), io, writable, swap, nd, ni, true,
+        String(path), file, io, writable, swap, nd, ni, true,
         false, 0, 0, 0, 0, 0, zeros(Float64, _DAF_RECWORDS),
         false, 0, 0, Float64[], UInt8[]
     )

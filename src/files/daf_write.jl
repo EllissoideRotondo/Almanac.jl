@@ -651,38 +651,49 @@ end
 """
     _daf_detach!(h, who) -> Nothing
 
-Replace the file of the write handle `h` by a copy of itself and reopen `h` on the copy,
-before records of the file move. A context that loaded the file maps it, and a move in
-place would change the bytes under that map; the map keeps the earlier file. A handle in
-memory is left as it is.
+Prepare the write handle `h` for a move of its records in place. While a memory map of
+its file exists (a context loaded the file), replace the file by a copy of itself,
+written beside `h.file` with the same mode and, where the process may set it, the same
+owner, and reopen `h` on the copy; the map keeps the earlier file. Otherwise, and for a
+handle in memory, do nothing: the records move in place, as in SPICELIB.
 
-Throws `SpiceError(:dafwritefail)` if the copy cannot be written or moved into place;
-the file and `h` are then unchanged. On Windows the move can fail while another handle
-has the file open or a context has it loaded.
+Throws `SpiceError(:dafwritefail)` if the file cannot be replaced: the directory is not
+writable, the file at `h.file` is no longer the file of `h`, or, on Windows, the file is
+mapped. The file and `h` are then unchanged.
 """
 function _daf_detach!(h::DAFHandle, who::AbstractString)
     _daf_inmemory(h) && return nothing
-    tmp = string(h.path, ".", getpid(), ".", objectid(h), ".tmp")
+    _file_mapped(h.io) || return nothing
+    tmp = string(h.file, ".", getpid(), ".", objectid(h), ".tmp")
     failure = try
-        cp(h.path, tmp; force = true)
+        st = stat(h.io)
+        _file_id(h.file) == (UInt64(st.device), UInt64(st.inode)) ||
+            throw(Base.IOError("$(h.file) is no longer the file of the handle", 0))
+        cp(h.file, tmp; force = true)
+        chmod(tmp, filemode(st) & 0o7777)
+        try
+            chown(tmp, Int(st.uid), Int(st.gid))
+        catch e
+            e isa Base.IOError || rethrow()      # the process may not give the file away
+        end
         close(h.io)                      # Windows cannot replace a file that is open
-        _rename_over(tmp, h.path)
+        _rename_over(tmp, h.file)
         nothing
     catch e
         rm(tmp; force = true)
         _io_failure(e) || rethrow()
         e
     finally
-        isopen(h.io) || (h.io = open(h.path, "r+"))
+        isopen(h.io) || (h.io = open(h.file, "r+"))
     end
     failure === nothing || throw(
         SpiceError(
             :dafwritefail,
-            "$who: cannot replace the DAF $(h.path) before its records move: " *
-                sprint(showerror, failure)
+            "$who: cannot replace the DAF $(h.path), which a context has loaded, before " *
+                "its records move: " * sprint(showerror, failure)
         )
     )
-    _open_register!(h, h.path, true, who; check = false)    # the file has a new inode
+    _open_register!(h, h.file, true, who; check = false)    # the file has a new inode
     return nothing
 end
 
@@ -751,11 +762,12 @@ Throws `SpiceError`:
 - `:illegalcharacter` if a line has a character outside the printable ASCII codes 32 to
   126;
 - `:dafnewconflict` if an array is begun and not ended on the handle;
-- `:dafwritefail` if the file cannot be replaced before the data move. On Windows this
-  can happen while another handle has the file open or a context has it loaded.
+- `:dafwritefail` if the file of a loaded kernel cannot be replaced before the data
+  move: its directory is not writable or, on Windows, a context maps it.
 
-A call that throws does not change the file. A context that loaded the file keeps the
-data that it loaded.
+The records move in place, as in CSPICE, unless a context has the file loaded: the file
+is then replaced by a copy of itself, with the same mode, before the data move, and the
+context keeps the data that it loaded. A call that throws does not change the file.
 
 # Examples
 ```jldoctest
@@ -867,9 +879,10 @@ end. The change is on disk when the call returns. The file does not get shorter 
 as in CSPICE.
 
 Throws `SpiceError(:dafnewconflict)` if an array is begun and not ended on the handle,
-and `:dafwritefail` if the file cannot be replaced before the data move: on Windows,
-this can happen while another handle has the file open or a context has it loaded. A call that throws
-does not change the file. A context that loaded the file keeps the data that it loaded.
+and `:dafwritefail` if the file of a loaded kernel cannot be replaced before the data
+move, as for [`dafac`](@ref). The records move in place, or in a copy of the file while
+a context has it loaded, as for [`dafac`](@ref). A call that throws does not change the
+file.
 
 # References
 

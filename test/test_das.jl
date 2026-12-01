@@ -599,6 +599,65 @@ group("11. DAS files and DLA segment lists") do
         rm(path)
         @test !ispath(path)
     end
+
+    # Regression: `dascls` moved a new file over the path, which replaced a symbolic
+    # link by a regular file and gave the file the default mode. The file is written in
+    # place, or replaced in the directory of the target while a read handle maps it.
+    @apart @testset "(i) dascls through a symbolic link keeps the link and the mode" begin
+        target = joinpath(dir, "link_target.das")
+        h = dasonw(target, "TEST", "link", 0)
+        dasadd(h, [1.0, 2.0])
+        dascls(h)
+        lnk = joinpath(dir, "link.das")
+        linked = try
+            symlink(target, lnk)
+            true
+        catch e
+            e isa Base.IOError || rethrow()
+            false
+        end
+        if !linked          # Windows without the privilege to create a symbolic link
+            skip_notice("11. dascls through a symbolic link", "the process cannot create a symbolic link")
+        else
+            Sys.iswindows() || chmod(target, 0o664)
+            h = dasopw(lnk)
+            dasadd(h, [3.0])
+            dascls(h)                                # no map of the file: in place
+            h = dasopw(lnk)
+            r = dasopr(lnk)                          # maps the file
+            dasadd(h, [4.0])
+            replaced = try
+                dascls(h)
+                true
+            catch e
+                # Windows cannot replace a mapped file; the handle stays open.
+                (Sys.iswindows() && e isa SpiceError && e.kind === :daswritefail) || rethrow()
+                false
+            end
+            @test dasrdd(r, 1, 3) == [1.0, 2.0, 3.0]
+            dascls(r)
+            replaced || dascls(h)
+            @test islink(lnk)
+            Sys.iswindows() || @test filemode(target) & 0o777 == 0o664
+            r = dasopr(target)
+            @test daslla(r) == (0, 4, 0)
+            dascls(r)
+        end
+    end
+
+    # Regression: a handle kept the path as given, so `dascls` after a change of the
+    # working directory wrote a file of the same name there and left the file empty.
+    @apart @testset "(j) dascls of a file opened by a relative path, after cd" begin
+        top = mktempdir(dir)
+        sub = mkdir(joinpath(top, "sub"))
+        h = cd(() -> dasonw("rel.das", "TEST", "relative", 0), top)
+        dasadd(h, [1.0, 2.0])
+        cd(() -> dascls(h), sub)
+        @test isempty(readdir(sub))
+        r = dasopr(joinpath(top, "rel.das"))
+        @test dasrdd(r, 1, 2) == [1.0, 2.0]
+        dascls(r)
+    end
 end
 
 FULL || @eval Base.Experimental.@optlevel -1    # the level of the session again

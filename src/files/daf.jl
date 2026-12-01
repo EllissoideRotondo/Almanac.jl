@@ -16,7 +16,7 @@ const _DAF_FTPSTR = UInt8[
 """
     _unmap!(a::Array) -> Nothing
 
-Remove the memory map of `a` now if `Mmap.mmap` made it; do nothing for another array.
+Remove the memory map of `a` now if `_mmap` made it; do nothing for another array.
 `a` must not be read afterwards. Windows cannot delete or replace a file while a map of it
 exists, so a map that is needed only for a while is removed with this call.
 """
@@ -28,6 +28,65 @@ function _unmap!(a::Array)
         finalize(a)
     end
     return nothing
+end
+
+# The table of open files and of mapped files, the only global state of the package.
+# `_OPEN_FILES` maps a handle that a public open call returned to the device and inode of
+# its file and its access; its keys are weak, so a handle that is no longer referenced
+# leaves the table when the garbage collector frees it. `_MAPPED_FILES` counts the live
+# memory maps of each file (device, inode): `_mmap` adds one, and the finalizer of the
+# map, which `_unmap!` or the garbage collector runs, takes it away. The finalizer
+# changes an atomic counter and takes no lock.
+const _OPEN_FILES = WeakKeyDict{Any, Tuple{UInt64, UInt64, Bool}}()
+const _MAPPED_FILES = Dict{Tuple{UInt64, UInt64}, Threads.Atomic{Int}}()
+const _OPEN_FILES_LOCK = ReentrantLock()
+
+"The device and inode of the file `x` (a path, which is followed if it is a link, or an open stream)."
+function _file_id(x::Union{AbstractString, IOStream})
+    st = stat(x)
+    return UInt64(st.device), UInt64(st.inode)
+end
+
+"The absolute path, with links resolved in its directory, of the file `path` that does not exist yet."
+function _new_file_path(path::AbstractString)
+    dir = dirname(abspath(path))
+    return joinpath(isdir(dir) ? realpath(dir) : dir, basename(path))
+end
+
+"""
+    _mmap(io, A, dims, offset=0) -> A
+
+`Mmap.mmap(io, A, dims, offset)`, with the map counted in `_MAPPED_FILES` until its
+finalizer runs.
+"""
+function _mmap(io::IOStream, ::Type{A}, dims::Tuple, offset::Integer = 0) where {A <: Array}
+    a = Mmap.mmap(io, A, dims, offset)
+    isempty(a) && return a                           # `Mmap.mmap` maps nothing
+    id = _file_id(io)
+    count = lock(_OPEN_FILES_LOCK) do
+        filter!(p -> p.second[] > 0, _MAPPED_FILES)  # files without a map
+        c = get!(() -> Threads.Atomic{Int}(0), _MAPPED_FILES, id)
+        Threads.atomic_add!(c, 1)
+        c
+    end
+    # `Mmap.mmap` puts its finalizer on the `Memory` of the array from Julia 1.11 on.
+    owner = @static isdefined(Base, :Memory) ? a.ref.mem : a
+    finalizer(_ -> (Threads.atomic_sub!(count, 1); nothing), owner)
+    return a
+end
+
+"""
+    _file_mapped(x) -> Bool
+
+Return `true` if a memory map of the file `x` (a path or an open stream) exists, or
+existed and the garbage collector has not freed it yet.
+"""
+function _file_mapped(x::Union{AbstractString, IOStream})
+    id = _file_id(x)
+    return lock(_OPEN_FILES_LOCK) do
+        c = get(_MAPPED_FILES, id, nothing)
+        c !== nothing && c[] > 0
+    end
 end
 
 # The 32-bit integer and the double at 0-based byte offset `off` of `raw`, little-endian
@@ -271,8 +330,8 @@ function open_daf(path::AbstractString)
     )
     nwords = Int(nbytes ÷ 8)
     return open(path, "r") do io
-        raw = Mmap.mmap(io, Vector{UInt8}, (8 * nwords,))
-        _daf_parse(io, raw, path, () -> Mmap.mmap(io, Vector{Float64}, (nwords,), 0))
+        raw = _mmap(io, Vector{UInt8}, (8 * nwords,))
+        _daf_parse(io, raw, path, () -> _mmap(io, Vector{Float64}, (nwords,), 0))
     end
 end
 
