@@ -630,6 +630,44 @@ function _daf_shift_addresses!(h::DAFHandle, delta::Int)
 end
 
 """
+    _daf_detach!(h, who) -> Nothing
+
+Replace the file of the write handle `h` by a copy of itself and reopen `h` on the copy,
+before records of the file move. A context that loaded the file maps it, and a move in
+place would change the bytes under that map; the map keeps the earlier file. A handle in
+memory is left as it is.
+
+Throws `SpiceError(:dafwritefail)` if the copy cannot be written or moved into place;
+the file and `h` are then unchanged. On Windows the move fails while another handle has
+the file open or a context has it loaded.
+"""
+function _daf_detach!(h::DAFHandle, who::AbstractString)
+    _daf_inmemory(h) && return nothing
+    tmp = string(h.path, ".", getpid(), ".", objectid(h), ".tmp")
+    failure = try
+        cp(h.path, tmp; force = true)
+        close(h.io)                      # Windows cannot replace a file that is open
+        mv(tmp, h.path; force = true)
+        nothing
+    catch e
+        rm(tmp; force = true)
+        _io_failure(e) || rethrow()
+        e
+    finally
+        isopen(h.io) || (h.io = open(h.path, "r+"))
+    end
+    failure === nothing || throw(
+        SpiceError(
+            :dafwritefail,
+            "$who: cannot replace the DAF $(h.path) before its records move: " *
+                sprint(showerror, failure)
+        )
+    )
+    _open_register!(h, h.path, true, who; check = false)    # the file has a new inode
+    return nothing
+end
+
+"""
     _daf_add_reserved!(h, resv) -> Nothing
 
 Add `resv` reserved records after the existing ones, as `dafarr`: the records from the
@@ -639,6 +677,7 @@ where SPICELIB extends the file with an uninitialized buffer, this routine write
 """
 function _daf_add_reserved!(h::DAFHandle, resv::Int)
     resv < 1 && return nothing
+    _daf_detach!(h, "dafarr")
     _, fward, bward, free = _daf_filerecord(h, "dafarr")
     incr = resv * _DAF_RECWORDS
     lastrec = _daf_arw(free)[1]
@@ -692,9 +731,12 @@ Throws `SpiceError`:
 - `:invalidargument` if `lines` is empty;
 - `:illegalcharacter` if a line has a character outside the printable ASCII codes 32 to
   126;
-- `:dafnewconflict` if an array is begun and not ended on the handle.
+- `:dafnewconflict` if an array is begun and not ended on the handle;
+- `:dafwritefail` if the file cannot be replaced before the data move. On Windows this
+  happens while another handle has the file open or a context has it loaded.
 
-A call that throws does not change the file.
+A call that throws does not change the file. A context that loaded the file keeps the
+data that it loaded.
 
 # Examples
 ```jldoctest
@@ -805,8 +847,10 @@ read from a summary before the call is then stale, and a search on the handle is
 end. The change is on disk when the call returns. The file does not get shorter on disk,
 as in CSPICE.
 
-Throws `SpiceError(:dafnewconflict)` if an array is begun and not ended on the handle. A
-call that throws does not change the file.
+Throws `SpiceError(:dafnewconflict)` if an array is begun and not ended on the handle,
+and `:dafwritefail` if the file cannot be replaced before the data move: on Windows,
+while another handle has the file open or a context has it loaded. A call that throws
+does not change the file. A context that loaded the file keeps the data that it loaded.
 
 # References
 
@@ -823,6 +867,7 @@ function dafdc(h::DAFHandle)
     _, fward, bward, free = _daf_filerecord(h, "dafdc")
     remove = fward - 2
     remove < 1 && return nothing
+    _daf_detach!(h, "dafdc")
     decr = remove * _DAF_RECWORDS
     begblk = fward
     while begblk > 0

@@ -2718,12 +2718,14 @@ group("9. DAF access, SPK and CK writers") do
         @test kinfo(spk1) == ("SPK", "", 0) && kdata(1) == kdata(1, "ALL")
         kclear()
 
-        # A loaded file must be unloaded before it is appended to (the documented rule).
-        # A context that loaded the file before does not see the new segment.
+        # A context that loaded the file before it is appended to does not see the new
+        # segment. Windows cannot replace a mapped file, which `dafac` does, so there the
+        # file is unloaded and its maps are released first.
         ctx2 = neo_context([spk1])
         before = [spkgeo(ctx2, -501, et, "J2000", 399) for et in random_epochs(MersenneTwister(1), 10, seg2.first, seg2.last)]
         unload(ctx2, spk1)
-        snapshot = neo_context([spk1])
+        Sys.iswindows() && GC.gc()
+        snapshot = Sys.iswindows() ? nothing : neo_context([spk1])
         h = spkopa(spk1)
         dafac(h, rand_comments(rng, 40; maxlen = 300))               # the data move down
         c2.neo(h, merge(seg2, (body = -504,)))
@@ -2733,7 +2735,8 @@ group("9. DAF access, SPK and CK writers") do
         @test after == before
         @test spkgeo(ctx2, -504, seg2.first, "J2000", 399) == spkgeo(ctx2, -501, seg2.first, "J2000", 399)
         @test spkobj(spk1) == [-504, -502, -501]
-        @test throws_kind(() -> spkgeo(snapshot, -504, seg2.first, "J2000", 399), :spkinsuffdata)
+        snapshot === nothing ||
+            @test throws_kind(() -> spkgeo(snapshot, -504, seg2.first, "J2000", 399), :spkinsuffdata)
         SPICE.kclear()
     end
 
@@ -3206,6 +3209,31 @@ group("9. DAF access, SPK and CK writers") do
         @test length(b) == 8 * 1024
         # Records 2 to 5 hold the comments and record 7 the names; 5 to 8 are new.
         @test all(r -> all(iszero, b[((r - 1) * 1024 + 1001):(r * 1024)]), [2:5; 7])
+    end
+
+    # Regression: `dafac` and `dafdc` moved the records of the file in place, so a context
+    # that had loaded the file read other bytes through its map, with no error. On
+    # Windows the file cannot be replaced while it is mapped, and the call throws.
+    @apart @testset "dafac and dafdc keep the data of a loaded file" begin
+        p = joinpath(dir, "loaded_moves.bsp")
+        h = spkopn(p, "MOVES", 0)
+        spkw02(h, 499, 4, "J2000", 0.0, 100.0, "moves", 100.0, [[1.0, 0.5, 2.0, 0.0, 3.0, 0.0]], 0.0)
+        spkcls(h)
+        ctx = SpiceContext()
+        furnsh(ctx, p)
+        before = spkgeo(ctx, 499, 50.0, "J2000", 4)
+        h = dafopw(p)
+        if Sys.iswindows()
+            @test throws_kind(() -> dafac(h, ["line $i " * "x"^70 for i in 1:200]), :dafwritefail)
+        else
+            dafac(h, ["line $i " * "x"^70 for i in 1:200])     # the data move down
+            @test spkgeo(ctx, 499, 50.0, "J2000", 4) == before
+            dafdc(h)                                            # the data move up
+            @test spkgeo(ctx, 499, 50.0, "J2000", 4) == before
+        end
+        dafcls(h)
+        unload(ctx, p)
+        GC.gc()
     end
 
     # CSPICE N0067 cuts a path to 255 characters (`zzddhopn`, `rdker`, `rdtext`), so two
