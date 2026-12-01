@@ -16,7 +16,7 @@ furnsh(pck00011())
 
 ## Define the search window
 
-A [`Window`](@ref) is a sorted list of disjoint intervals. [`wninsd!`](@ref) adds an interval, [`wncard`](@ref) counts the intervals, and [`wnfetd`](@ref) returns one of them, counting from 1. The searches below cover March 2025:
+A [`Window`](@ref) is a sorted list of disjoint intervals of epochs, in seconds past J2000 TDB. [`wninsd!`](@ref) adds an interval, [`wncard`](@ref) counts the intervals, and [`wnfetd`](@ref) returns one of them, counting from 1. The searches below cover March 2025:
 
 ```@example gf
 start = str2et("2025 MAR 01 00:00:00 TDB")
@@ -42,7 +42,7 @@ shorter than:
 
 ## Find perigees
 
-[`gfdist`](@ref) searches on the distance between two bodies. The relation `"LOCMIN"` finds its local minima, here the perigees of the Moon. After the relation come the reference value and the adjustment, both unused for `"LOCMIN"`, and the step. The adjustment applies only to `"ABSMIN"` and `"ABSMAX"`: with an adjustment `a > 0`, the search returns the times at which the quantity is within `a` of its absolute minimum or maximum. The distance of the Moon is monotone for about two weeks at a time, so a step of one day is enough:
+[`gfdist`](@ref) searches on the distance between two bodies. The relation `"LOCMIN"` finds its local minima, here the perigees of the Moon. After the relation come the reference value and the adjustment, both unused for `"LOCMIN"` and defined in the docstring of [`gfdist`](@ref), and the step. The distance of the Moon is monotone for about two weeks at a time, so a step of one day is enough:
 
 ```@example gf
 perigees = gfdist("MOON", "NONE", "EARTH", "LOCMIN", 0.0, 0.0, 86400.0, search)
@@ -56,7 +56,7 @@ end
 
 ## Find eclipses
 
-[`gfoclt`](@ref) finds when one body hides another from an observer. The Moon is in the shadow of the Earth when the Earth occults the Sun as seen from the Moon. The arguments are the occultation type, the name, shape and body-fixed frame of the front body, the same for the back body, the correction, the observer, the step and the window. The type `"ANY"` finds when the center of the Moon is in the penumbra, and `"FULL"` when it is in the umbra:
+[`gfoclt`](@ref) finds when one body hides another from an observer. The Moon is in the shadow of the Earth when the Earth occults the Sun as seen from the Moon. The arguments are the occultation type, the name, shape and body-fixed frame of the front body, the same for the back body, the correction, the observer, the step and the window. The type `"ANY"` finds when the center of the Moon is in the penumbra or the umbra, and `"FULL"` when it is in the umbra:
 
 ```@example gf
 for kind in ("ANY", "FULL")

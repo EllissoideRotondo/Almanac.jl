@@ -1,10 +1,10 @@
 # Custom bodies and frames
 
-A trajectory that the program computes (with a propagator, an optimizer, an interpolation) can be used directly, without writing an SPK. [`add_ephemeris!`](@ref) makes a function the source of the state of a body, and [`add_frame!`](@ref) of the orientation of a frame. Every call that takes a body or a frame then uses them: with any aberration correction, in surface geometry, in event searches and in tables.
+A trajectory that the program computes (with a propagator, an optimizer, an interpolation) can be used directly, without writing an SPK. [`add_ephemeris!`](@ref) makes a function the source of the state of a body, and [`add_frame!`](@ref) of the orientation of a frame. Every call that takes a body or a frame then uses them: with any aberration correction, in surface geometry, in event searches and in tables. An event search calls the function of a body with `Float64` epochs; it calls the function of a frame with the Taylor numbers described [below](@ref "Epoch types and thread safety") when it needs a velocity in that frame, as [`gfposc`](@ref) does.
 
 ## Define a body
 
-The function takes an epoch (ET) and returns the position (km) and the velocity (km/s) relative to the center, in the given frame. Here, a circular orbit of radius 8000 km around the Earth, for a body with the ID -1000, which no NAIF kernel uses:
+The function takes an epoch, ET (ephemeris time, TDB seconds past J2000), and returns the position (km) and the velocity (km/s) relative to the center, in the given frame. Here, a circular orbit of radius 8000 km around the Earth, for a body with the ID -1000, which no NAIF kernel uses. The keyword `name` names the entry in the list of loaded kernels, and `bodies` gives the body a name:
 
 ```@example prov
 using Almanac, SPICEKernels
@@ -20,18 +20,19 @@ circular(et) = [r * cos(n * et), r * sin(n * et), 0.0,
                 -r * n * sin(n * et), r * n * cos(n * et), 0.0]
 
 t0 = str2et("2025 MAR 01 00:00:00 UTC")
-add_ephemeris!(circular, -1000, "EARTH", "J2000", t0, t0 + 86400.0; name = "my orbit")
-state, light_time = spkezr(-1000, t0 + 600.0, "J2000", "LT+S", "MOON")
+add_ephemeris!(circular, -1000, "EARTH", "J2000", t0, t0 + 86400.0;
+               name = "my orbit", bodies = ["MY ORBITER" => -1000])
+state, light_time = spkezr("MY ORBITER", t0 + 600.0, "J2000", "LT+S", "MOON")
 round.(state; digits = 3)
 ```
 
 The body acts as if it were a file loaded at the time of the call: a call or search that starts after it, or a query that [`state_query`](@ref) prepares after it, sees the body, and one that started or was prepared before it does not. It takes priority over the files loaded earlier, which apply outside its interval, and [`unload`](@ref) with its name removes it.
 
 ```@example prov
-kinfo("my orbit")                           # (file type, meta-kernel or "", handle 0)
+kinfo("my orbit")                           # (file type, meta-kernel, handle)
 ```
 
-The function is called at every query. When it is expensive, or when the states exist as samples, load them as a kernel in memory instead, as [Build a kernel in memory](@ref) shows.
+The meta-kernel, the text kernel that listed the entry, is `""` here; `kinfo` gives the handle 0 for every loaded kernel. The function is called at every query. When it is expensive, or when the states exist as samples, load them as a kernel in memory instead, as [Build a kernel in memory](@ref) shows.
 
 ## Define a frame
 
@@ -48,6 +49,8 @@ In that frame the spacecraft stays on the X axis.
 
 ## Epoch types and thread safety
 
-This section is about the functions of [`add_ephemeris!`](@ref) and [`add_frame!`](@ref); the function of [`load_function!`](@ref) gets `Float64` epochs, during the call only. The epoch passed to the function is not always a `Float64`. It is a `ForwardDiff.Dual` when the caller differentiates. It is a Taylor number, a type internal to Almanac.jl that carries derivatives and defines no comparisons, when a call needs a derivative that the function does not return: order 2 or more of a body (an `LT+S` state of an observer, [`spkder`](@ref)), and order 1 or more of a frame ([`sxform`](@ref), a corrected state in the frame). Arithmetic, powers, `abs`, `sqrt`, `cbrt`, `hypot`, `exp`, `log` and their variants (`exp2`, `expm1`, `log10`, ...), and the trigonometric (in radians) and hyperbolic functions and their inverses work with all of them. A function that branches on the epoch, or calls code that accepts only `Float64`, works only with a `Float64` epoch, in the calls that need no such derivative, such as geometric states and [`pxform`](@ref).
+The function of [`add_ephemeris!`](@ref) or [`add_frame!`](@ref) gets the epoch type of the query, which is not always `Float64`, whereas the function of [`load_function!`](@ref) gets `Float64` epochs, and only during the fit. The epoch is a `ForwardDiff.Dual` when the caller differentiates with ForwardDiff. It is a Taylor number when a call needs a derivative that the function does not return: order 2 or more of a body, as [`spkder`](@ref) needs for order 2 of a geometric position or order 1 of a corrected one, and order 1 or more of a frame, as [`sxform`](@ref), [`pxder`](@ref) and a state in the frame need.
+
+A Taylor number is a type internal to Almanac.jl that holds a value together with its time derivatives up to a fixed order, so that evaluating the function once on it gives the derivatives. It supports arithmetic and the elementary functions that the docstring of [`add_ephemeris!`](@ref) lists, but no comparison, so a function that compares the epoch (an `if`, `min`, `clamp`, a search in a table) fails on a Taylor number; a `Dual` defines comparisons and passes. A function that calls code accepting only `Float64` fails on both, and works only in the calls that pass `Float64`, such as geometric states and [`pxform`](@ref).
 
 The function is called from every thread that queries, so it must not change shared data. Beware of closures that assign to a variable of the enclosing function, because they share it. Declare such variables `local` in the closure, or give them names that the enclosing function does not use.

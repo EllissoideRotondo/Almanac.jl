@@ -1,5 +1,8 @@
 # Kernels, contexts and the kernel pool
 
+A call that fills a container takes the container first and the context second, as
+`ckcov!(cover, ctx, ck, ...)`. Pure functions such as `vnorm` take no context.
+
 ## Contexts and errors
 
 ```@docs
