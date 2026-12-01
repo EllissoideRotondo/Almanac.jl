@@ -118,6 +118,7 @@
             """{"A": "@"}""",                       # no time
             """/* c */ {"A": 1}""",                 # block comment
             """{"A": 1, "B": 2,, }""",              # two commas
+            """{"A": 1e999}""",                     # overflow (regression: ArgumentError)
         ]
         for (k, text) in enumerate(bad)
             p = put("bad$k.json", text)

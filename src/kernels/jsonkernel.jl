@@ -151,8 +151,14 @@ function _json_number!(r::_JSONReader)::Float64
             i += 1
         end
     end
+    s = String(t[start:(i - 1)])
+    # `tryparse` gives `nothing` for a number out of range; one that underflows is
+    # rounded to zero or a subnormal, as the text kernel reader does.
+    v = tryparse(Float64, s)
+    v === nothing && (v = Float64(parse(BigFloat, s)))
+    isfinite(v) || _json_fail(r, "the number $s is too large for a double", start)
     r.pos = i
-    return parse(Float64, String(t[start:(i - 1)]))
+    return v
 end
 
 """
