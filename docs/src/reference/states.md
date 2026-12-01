@@ -21,6 +21,9 @@ pxder
 
 ## Aberration corrections
 
+A correction is a string such as `"LT+S"` or a value of the type [`Aberration`](@ref),
+which every call accepts in place of the string.
+
 ```@docs
 Aberration
 spkltc

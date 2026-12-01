@@ -725,9 +725,29 @@ the same derivatives as this call.
 
 Order 1 is the velocity of `spkezr` for a geometric state. With an `LT` correction it
 differs from that velocity, by about 1e-8 relative for the Moon seen from the Earth,
-because CSPICE approximates the rate of the light time.
-The tutorial section [Differences from `spkezr` and `sxform`](@ref "Differences from spkezr and sxform")
-gives the function that is differentiated.
+because CSPICE approximates the rate of the light time; see
+[Differences from `spkezr` and `sxform`](@ref "Differences from spkezr and sxform").
+
+With a correction, the function differentiated is, in the inertial frame centered at
+the solar system barycenter,
+
+```
+p(t) = r_targ(t + s ℓ(t)) - r_obs(t)
+P(t) = R(t + s |pc(t)| / c) * A(p(t), -s * v_obs(t))
+```
+
+- `s` is -1 for reception and +1 for transmission, and `c` is the speed of light.
+- `ℓ` is the light time. With the `LT` corrections it is the geometric light time
+  `|r_targ(t) - r_obs(t)| / c`, at which the single iteration of CSPICE evaluates the
+  target. With the `CN` corrections it solves `ℓ(t) = |p(t)| / c`, and its derivatives
+  satisfy that equation order by order.
+- `A` is the stellar aberration, the identity without `+S`. With `+S`,
+  `A(p, v) = p + |p| sinφ v̂⊥ + |p| (cosφ - 1) p̂`, where `v⊥` is the part of `v`
+  perpendicular to `p`, `v̂⊥ = v⊥ / |v⊥|` and `sinφ = |v⊥| / c`. `v_obs` is the
+  velocity of the observer relative to the solar system barycenter.
+- `R` is the rotation from J2000 to `ref`. It is constant for an inertial frame.
+  Otherwise its epoch is corrected for the light time to the center of `ref` (the Earth
+  for `IAU_EARTH`), and `pc` is `p` with that center as the target.
 
 Throws `SpiceError(:badarg)` if `N` is not an integer `>= 0`,
 `SpiceError(:invalidoption)` if `abcorr` is not valid, and the errors of

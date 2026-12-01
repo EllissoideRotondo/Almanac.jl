@@ -7,10 +7,11 @@ CSPICE writers, so that every data type is exercised. With `de440s.bsp` and all 
 aberration corrections, states and light times agree bit for bit in inertial frames and
 to 4e-15 relative in body-fixed frames, and a kernel written by Almanac.jl holds the same
 data, word for word, as the one that CSPICE writes from the same input. NAIF's test suite
-of N0067 (tspice_c, the SPICELIB tests translated to C) is also replayed against
-Almanac.jl with the correctly rounded functions of CORE-MATH on both sides, and the
-replay fails on any difference from SPICELIB in the last bit that is not in its list of
-known differences and that CSPICE does not share.
+of N0067 (tspice_c, the tests of SPICELIB, the Fortran library from which CSPICE is
+translated) is also replayed against Almanac.jl. For this replay both sides use the correctly
+rounded elementary functions of [CORE-MATH](https://core-math.gitlabpages.inria.fr/).
+The replay fails on a difference in the last bit from SPICELIB, unless the difference
+is in the list of known differences of the replay or CSPICE has it too.
 
 ## Known limits of accuracy
 
@@ -19,9 +20,9 @@ calls the C library of the platform; for about 3 % of arguments, `sin` and `cos`
 in the last bit, and so can a result. The difference grows where a computation carries
 it over a long span, as in a type 5 SPK segment propagated over six years (3e-8 km at
 2e8 km from the Sun), and where the geometry amplifies it, as at a limb point or a
-grazing intercept on a DSK shape: up to 2.5e-3 km in NAIF's test suite replayed with the
-functions of Julia, at a limb point that a change of the epoch by one unit in the last
-place moves by 3e-3 km in CSPICE itself. With the functions of CORE-MATH on both sides,
+grazing intercept on a DSK shape. In NAIF's test suite replayed with the functions of
+Julia, the largest difference was 2.5e-3 km, at a limb point that a change of the epoch
+by one unit in the last place moves by 3e-3 km in CSPICE itself. With the functions of CORE-MATH on both sides,
 these results are SPICELIB's to the last bit.
 
 Three limits come from the size of a number or from the method, and hold in CSPICE as
@@ -52,4 +53,3 @@ each case.
   do not allocate on `Float64` static-array inputs, apart from their error paths, and the
   tests measure the allocations of [`spkezr`](@ref), [`spkpos`](@ref), [`spkder`](@ref),
   [`pxform`](@ref), [`sxform`](@ref) and [`pxder`](@ref) call by call.
-- **Package hygiene:** Aqua.jl and ExplicitImports.jl.

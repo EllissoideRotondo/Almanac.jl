@@ -3,11 +3,10 @@
 DSK and EK files are DAS (direct access segregated) files. A file handle is a
 [`DASHandle`](@ref) object, not an integer.
 
-`[ctx,]` and `[ctx | ks,]` in the signatures are the optional context of
-[Contexts and threads](@ref); [`dskxv!`](@ref) takes it after its two
-output arguments.
-
 ## DAS and DLA files
+
+A DLA (DAS linked array) file is a DAS file whose segments form a doubly linked list;
+a DSK file is one. The `dla` calls walk that list.
 
 ```@docs
 DASHandle

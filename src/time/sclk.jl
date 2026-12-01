@@ -463,6 +463,11 @@ Throws `SpiceError(:invalidsclkstring)` if the string is blank, has too many fie
 has a field that is not a number, or has a field below its offset.
 Also throws the SCLK kernel errors of [`sct2e`](@ref).
 
+!!! warning "Difference from CSPICE"
+    A blank field, as in `","` or `".9"`, counts as its offset. CSPICE N0067 throws
+    `SPICE(INVALIDSCLKSTRING)` for it in a new process and, after other clock calls,
+    gives a value that depends on them.
+
 See also [`scfmt`](@ref).
 
 # References
@@ -634,6 +639,10 @@ Throws `SpiceError`:
 - `:invalidsclkstring` if the fields cannot be read (see [`sctiks`](@ref)).
 
 Also throws the SCLK kernel errors of [`sct2e`](@ref).
+
+!!! warning "Difference from CSPICE"
+    A blank field counts as its offset, as in [`sctiks`](@ref), where CSPICE N0067
+    throws or gives a value that depends on earlier calls.
 
 See also [`scdecd`](@ref), [`scs2e`](@ref).
 

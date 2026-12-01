@@ -1,6 +1,6 @@
 # Contexts and threads
 
-Every call that reads kernels takes an optional [`SpiceContext`](@ref) as its first argument, written `[ctx,]` in the reference, and uses [`default_context`](@ref) without one. In the same place it also accepts a [`KernelSet`](@ref), the immutable snapshot of a context that `KernelSet(ctx)` returns; some signatures write this `[ctx | ks,]`. A call that fills a container takes the container first and the context second, as `ckcov!(cover, ctx, ck, ...)`. Pure functions such as `vnorm` take no context. A program with one set of kernels never needs to name a context; this page is for programs with several sets, or with several threads.
+Every call that reads kernels takes an optional [`SpiceContext`](@ref) as its first argument, written `[ctx,]` in the reference, and uses [`default_context`](@ref) without one. In the same place it also accepts a [`KernelSet`](@ref), the immutable snapshot of a context that `KernelSet(ctx)` returns (a few signatures write `[ctx | ks,]`, with the same meaning); only the calls that change a context (load or unload kernels, edit the pool) or that set or read one of its settings ([`timdef`](@ref), [`gfstol`](@ref), [`dskstl`](@ref), [`dskgtl`](@ref)) refuse a snapshot. A call that fills a container takes the container first and the context second, as `ckcov!(cover, ctx, ck, ...)`. Pure functions such as `vnorm` take no context. A program with one set of kernels never needs to name a context; this page is for programs with several sets, or with several threads.
 
 ## Create a context
 
@@ -18,7 +18,7 @@ foreach(k -> furnsh(mission, k), kernels)
 
 ## Query from many threads
 
-A query reads an immutable snapshot of the context and takes no lock, so any number of threads can query one context at once. Julia uses several threads only when it starts with `--threads` or `JULIA_NUM_THREADS`:
+A query reads an immutable snapshot of the context and takes no lock, so any number of threads can query one context at once:
 
 ```@example ctx
 et = str2et(mission, "2025 MAR 01 12:00:00 UTC")
@@ -37,7 +37,7 @@ extrema(distance)                           # km
 
 ## Prepare a query for many epochs
 
-[`state_query`](@ref) and [`rotation_query`](@ref) resolve the names, the frame and the correction once, on the current snapshot. Evaluating the query, as `q(t)` for the state or `spkpos(q, t)` for the position, gives the result of [`spkezr`](@ref) or [`spkpos`](@ref) bit for bit; a rotation query gives that of [`pxform`](@ref). The query skips the name lookup at each epoch, and keeps its snapshot even if another thread loads a kernel. [`spkder`](@ref)`(q, t, Val(N))` gives the position of a query and its derivatives, and does not return the light time.
+[`state_query`](@ref) and [`rotation_query`](@ref) resolve the names, the frame and the correction once, on the current snapshot. Evaluating the query, as `q(t)` for the state or `spkpos(q, t)` for the position, gives the result of [`spkezr`](@ref) or [`spkpos`](@ref) bit for bit, a tuple `(state, lt)` or `(position, lt)` with the light time `lt` (s); a rotation query gives that of [`pxform`](@ref). The query skips the name lookup at each epoch, and keeps its snapshot even if another thread loads a kernel. [`spkder`](@ref)`(q, t, Val(N))` gives the position of a query and its derivatives, and does not return the light time.
 
 ```@example ctx
 q = state_query(mission, "MOON", "J2000", "LT+S", "EARTH")

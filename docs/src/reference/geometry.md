@@ -2,8 +2,9 @@
 
 A reception correction (`"LT"`, `"CN"`, with or without `"+S"`) gives the target as the
 observer sees it at `et`, and a transmission correction (`"XLT"`, `"XCN"`) gives it
-where a signal that the observer sends at `et` reaches it; [`Aberration`](@ref) lists
-the corrections.
+where a signal that the observer sends at `et` reaches it. The type
+[`Aberration`](@ref) lists the corrections; every call that takes a correction string
+also takes an `Aberration` value.
 
 ## Points on a body
 

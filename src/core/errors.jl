@@ -113,8 +113,9 @@ one failure. `msg` is the text for a person. The constructor returns a
 `SpiceKindError`. In the docstrings, `SpiceError(:x)` means a `SpiceError` of either
 subtype whose `kind` is `:x`.
 
-A kind is the short error message of the CSPICE routine that the call ports, in lower
-case (`:kernelvarnotfound` for `SPICE(KERNELVARNOTFOUND)`). Sibling calls can therefore
+A kind is the short error message of the CSPICE routine that the call ports (the name in
+parentheses of a CSPICE error), in lower case: `:kernelvarnotfound` for
+`SPICE(KERNELVARNOTFOUND)`. Sibling calls can therefore
 report one failure with different kinds, as in CSPICE: a file that does not exist is
 `:nosuchfile` in `furnsh` and `:filenotfound` in `spkobj`. Test the kinds that the
 docstring of the call lists. A call throws `:emptystring` for an empty string argument

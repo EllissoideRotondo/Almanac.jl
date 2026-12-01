@@ -55,9 +55,10 @@ Loaded kernels, the kernel pool and settings such as [`timdef`](@ref) belong to 
 an optional first argument, written `[ctx,]` in the reference, and uses
 [`default_context`](@ref) without one. A call that fills a container takes the context
 after it, as in `dskxv!(xptarr, fndarr, [ctx | ks,] ...)`; [`add_ephemeris!`](@ref)
-and [`add_frame!`](@ref) take their function first. `[ctx | ks,]` means that the call
+and [`add_frame!`](@ref) take their function first. Every call that reads kernel data
 also accepts a [`KernelSet`](@ref), the immutable snapshot of a context that
-`KernelSet(ctx)` returns.
+`KernelSet(ctx)` returns, whether the reference writes `[ctx,]` or `[ctx | ks,]`; the
+calls that change a context or set or read one of its settings take only a context.
 [Contexts and threads](@ref) shows contexts in use.
 
 ## Errors and `found` flags
@@ -100,6 +101,12 @@ also accepts a [`KernelSet`](@ref), the immutable snapshot of a context that
   returns the doubles of a last record that the file holds in part; CSPICE returns zeros.
 - [`dafgsr`](@ref) throws `SpiceError(:dafinvalidparams)` unless
   `1 <= first <= last <= 128`; CSPICE does not check the range and limits it to `1:128`.
+- The SPK, CK and binary PCK segment writers check the handle (`:dafnosuchhandle` for a
+  closed handle, `:dafinvalidaccess` for one open for reading) before the checks of
+  the data: the SPK and CK writers right after the checks of their strings, the binary
+  PCK writer after the frame and the times. SPICELIB checks it last,
+  when `dafbna` starts the segment, so for an input with several faults the kind can
+  differ from that of CSPICE.
 - [`dasllc`](@ref) is [`dascls`](@ref): it segregates the file of a write handle, which
   `dasllc_c` does not.
 

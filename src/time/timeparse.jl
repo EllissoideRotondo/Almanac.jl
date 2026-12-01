@@ -1384,6 +1384,10 @@ Throws `SpiceError`, with the reason in the message:
     `"238409829538 JD"` gives a wrong ET. This call throws
     `SpiceError(:valueoutofrange)` for a day number outside the 32-bit integers.
 
+    A Julian date whose sign is a separate token, as in `"- JD 2451545.0"` or
+    `"-JD1999"`, throws `SpiceError(:unparsedtime)`. CSPICE N0067 returns a value that
+    depends on the previous call.
+
 # Examples
 ```julia
 furnsh("naif0012.tls")

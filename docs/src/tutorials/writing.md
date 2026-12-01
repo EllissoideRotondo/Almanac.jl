@@ -1,8 +1,8 @@
 # Writing kernels
 
-Almanac.jl writes SPK, CK, binary PCK, DSK and EK files. From the same input, a file holds the data, word for word, of the file that CSPICE writes in a process with no earlier calls (some CSPICE output depends on earlier calls, such as the padding of a binary PCK segment summary), and its bytes differ only where CSPICE leaves them unset, such as the padding of DSK and EK records. Every writer follows the pattern open, write, close, with calls named after the kernel:
+Almanac.jl writes SPK, CK, binary PCK, DSK and EK files, with the data that CSPICE writes from the same input ([Validation](@ref)). Every writer follows the pattern open, write, close, with calls named after the kernel:
 
-- **SPK:** [`spkopn`](@ref) creates a file and [`spkopa`](@ref) opens one to append. Each data type `NN` but 14 has its writer `spkwNN`, and [`spkw10`](@ref) writes two-line elements read by [`getelm`](@ref). [`spkcls`](@ref) closes the file.
+- **SPK:** [`spkopn`](@ref) creates a file and [`spkopa`](@ref) opens one to append. The writer `spkwNN` writes data type `NN`, for the types 1, 2, 3, 5, 8, 9, 10, 12, 13, 15, 17, 18, 19, 20 and 21; [`spkw10`](@ref) writes two-line elements read by [`getelm`](@ref). [`spkcls`](@ref) closes the file.
 - **CK:** [`ckopn`](@ref), then `ckw01`, `ckw02`, `ckw03`, `ckw05` or `ckw06`, and [`ckcls`](@ref).
 - **Binary PCK:** [`pckopn`](@ref), then [`pckw02`](@ref) or [`pckw20`](@ref), and [`pckcls`](@ref).
 - **DSK:** [`dskopn`](@ref), then [`dskmi2`](@ref), which builds the spatial index of a plate model, and [`dskw02`](@ref), which writes the type 2 segment; [`dskcls`](@ref) closes the file.
@@ -105,4 +105,4 @@ spkcls(h)
 bodn2c("MY PROBE")
 ```
 
-The load takes a copy, so later writes to the handle do not change the loaded kernel. Call `furnsh` and `save_kernel` before `spkcls`: on a closed handle they throw `SpiceError(:dafnosuchhandle)`.
+The load takes a copy, so later writes to the handle do not change the loaded kernel. Call `furnsh` and `save_kernel` before `spkcls`: on a closed handle they throw a [`SpiceError`](@ref) of kind `:dafnosuchhandle`.

@@ -853,6 +853,10 @@ does not allocate.
 
 Throws `SpiceError(:badarg)` unless `dirarr`, `xptarr` and `fndarr` have one element for
 each ray of `vtxarr`, and the error kinds of [`dskxv`](@ref).
+
+# References
+
+- [NAIF documentation of `dskxv_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dskxv_c.html)
 """
 function dskxv!(
         xptarr::AbstractVector{Vec3{Float64}}, fndarr::AbstractVector{Bool},

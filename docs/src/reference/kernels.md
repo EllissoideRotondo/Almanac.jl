@@ -39,12 +39,12 @@ CSPICE does not. The extension decides the format: a JSON file with another exte
 is read as a classic text kernel, and loads nothing, because it has no `\begindata`.
 
 ```json
-// earth.json
+// probe.json
 {
-    "BODY399_RADII": [6378.1366, 6378.1366, 6356.7519],
-    "+NAIF_BODY_NAME": "SPOCK",
+    "+NAIF_BODY_NAME": "MY PROBE",
     "+NAIF_BODY_CODE": -1000,
-    "EPOCH": "@2026-NOV-11/12:00",
+    "BODY-1000_RADII": [0.002, 0.002, 0.001],
+    "MY_PROBE_LAUNCH": "@2026-NOV-11/12:00",
 }
 ```
 
