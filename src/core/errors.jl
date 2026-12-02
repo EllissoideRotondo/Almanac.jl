@@ -124,7 +124,17 @@ docstring lists this kind. A failure that CSPICE does not check has a kind of th
 package, mainly `:badarg` for an argument of the wrong size or type, or for an integer
 ID outside the 32-bit range of the `SpiceInt` of CSPICE.
 [`Almanac.ERROR_KINDS`](@ref) lists every kind; a kind that is not in the list cannot be
-constructed. A call that has a `found` flag in CSPICE returns `nothing` when nothing is found.
+constructed.
+
+A call that has a `found` flag in CSPICE returns `nothing` where CSPICE sets the flag to
+false. The exceptions are:
+
+- [`gdpool`](@ref), [`gipool`](@ref) and [`gcpool`](@ref) throw
+  `SpiceError(:kernelvarnotfound)`, as the example shows;
+- [`expool`](@ref), [`daffna`](@ref) and [`daffpa`](@ref) return `false`;
+- [`dtpool`](@ref) returns `(0, :X)`, and [`gnpool`](@ref) an empty vector;
+- [`ekgc`](@ref), [`ekgd`](@ref) and [`ekgi`](@ref) return the flag as the third element
+  of their result.
 
 # Examples
 ```jldoctest

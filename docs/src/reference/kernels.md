@@ -5,11 +5,29 @@ A call that reads kernels takes an optional [`SpiceContext`](@ref) or
 later. A call that fills a container takes the container first, as
 `ckcov!(cover, [ctx,] ck, ...)` and [`dskxv!`](@ref). [`add_ephemeris!`](@ref) and
 [`add_frame!`](@ref) take their function first. A call that reads no kernel, such as
-`vnorm`, takes no context. The calls that change a context or its settings refuse a
-`KernelSet`. [Contexts and threads](@ref) shows contexts in use.
+`vnorm`, takes no context. [Contexts and threads](@ref) shows contexts in use.
+
+These calls take a `SpiceContext` and refuse a `KernelSet`:
+
+- the calls that change a context: [`furnsh`](@ref), [`unload`](@ref), [`kclear`](@ref),
+  [`eklef`](@ref), [`ekuef`](@ref), [`load_samples!`](@ref), [`load_function!`](@ref),
+  [`add_ephemeris!`](@ref), [`add_frame!`](@ref), the calls of
+  [Changing the kernel pool](@ref) and [`boddef`](@ref);
+- the calls that set or read a setting of a context: [`timdef`](@ref),
+  [`tsetyr`](@ref), [`tparch`](@ref), [`gfstol`](@ref), [`dskstl`](@ref) and
+  [`dskgtl`](@ref);
+- [`dskw02`](@ref), which looks up the name of its frame in the context.
 
 A call that has a `found` flag in CSPICE returns `nothing` where CSPICE sets the flag to
-false.
+false, except these calls:
+
+- [`gdpool`](@ref), [`gipool`](@ref) and [`gcpool`](@ref) throw a
+  [`SpiceError`](@ref) of kind `:kernelvarnotfound`;
+- [`expool`](@ref), [`daffna`](@ref) and [`daffpa`](@ref) return `false`;
+- [`dtpool`](@ref) returns `(0, :X)`, where `:X` marks a missing variable, and
+  [`gnpool`](@ref) an empty vector;
+- [`ekgc`](@ref), [`ekgd`](@ref) and [`ekgi`](@ref) return the flag as the third
+  element of their result.
 
 ## Contexts and errors
 
@@ -49,7 +67,8 @@ spkcov!
 A file named `*.json` is read as a text kernel written as one JSON object, in the
 format of [jsonspice](https://github.com/jacobwilliams/jsonspice), which
 [PEPPER](https://github.com/jacobwilliams/pepper) also reads. [`furnsh`](@ref),
-[`ldpool`](@ref), [`unload`](@ref), [`kinfo`](@ref) and meta-kernels accept it;
+[`ldpool`](@ref), [`unload`](@ref), [`kinfo`](@ref) and meta-kernels (text kernels
+that list other kernels to load) accept it;
 CSPICE does not. The extension decides the format: a JSON file with another extension
 is read as a classic text kernel, and loads nothing, because it has no `\begindata`.
 
