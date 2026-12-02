@@ -112,7 +112,7 @@ expansion of [`chbval`](@ref), as
 `chbint_c` of CSPICE.
 
 Throws `SpiceError(:invaliddegree)` if `cp` is empty, and `SpiceError(:badarg)` if `x2s`
-does not have 2 elements.
+does not have 2 elements or `nderiv` is outside the 32-bit range.
 
 # Examples
 ```jldoctest
@@ -143,7 +143,7 @@ Element `k + 1` of the result is the derivative of order `k`. A negative `nderiv
 gives an empty result, as for [`polyds`](@ref); `chbder_c` signals no error then.
 
 Throws `SpiceError(:invaliddegree)` if `cp` is empty, and `SpiceError(:badarg)` if `x2s`
-does not have 2 elements.
+does not have 2 elements or `nderiv` is outside the 32-bit range.
 
 # Examples
 ```jldoctest
@@ -164,7 +164,7 @@ See also [`chbint`](@ref), [`polyds`](@ref).
 function chbder(cp::AbstractVector, x2s::AbstractVector, x::Real, nderiv::Integer)
     s, rad = _m_cheb_s(cp, x2s, x)
     T = typeof(s)
-    nd = Int(nderiv)
+    nd = Int(_int32_arg(nderiv, "derivative order"))
     nd < 0 && return T[]
     # The recurrence of `_clenshaw_step` for an order that is known only at run time:
     # column m+1 of `b` holds the Clenshaw terms b_k, b_{k+1}, b_{k+2} of derivative m.
@@ -453,6 +453,8 @@ Element `k + 1` of the result is the derivative of order `k`. An empty `coeffs` 
 zero polynomial. A negative `nderiv` gives an empty result, as CSPICE computes nothing
 then.
 
+Throws `SpiceError(:badarg)` if `nderiv` is outside the 32-bit range.
+
 # Examples
 ```jldoctest
 julia> polyds([1, 2, 3], 3, 2)               # 1 + 2t + 3t²
@@ -472,7 +474,7 @@ See also [`chbder`](@ref).
 function polyds(coeffs::AbstractVector, nderiv::Integer, t::Real)
     tt = _m_f(t)
     T = _m_restype(tt, coeffs)
-    nd = Int(nderiv)
+    nd = Int(_int32_arg(nderiv, "derivative order"))
     p = zeros(T, max(nd + 1, 0))
     nd < 0 && return p
     # invariant: p[i+1] is derivative i of the polynomial of the coefficients k:end

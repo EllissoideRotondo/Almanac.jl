@@ -1608,7 +1608,8 @@ Throws:
 - `SpiceError(:invalidfixref)` if `fixref` does not have its center at the target.
 - `SpiceError(:spkinvalidoption)` if `abcorr` is not known.
 - `SpiceError(:notsupported)` for another terminator type.
-- `SpiceError(:invalidsize)` if `npts < 1`.
+- `SpiceError(:invalidsize)` if `npts < 1`, and `SpiceError(:badarg)` if `npts` is
+  outside the 32-bit range.
 - `SpiceError(:objectstooclose)` if the source touches the target.
 - the kinds of [`srfrec`](@ref) if the radii of the source or the target are missing or
   not valid.
@@ -1637,6 +1638,7 @@ function edterm(
     fixref isa AbstractString && _chkfstr("edterm", "string `fixref`", fixref)
     _chkfstr("edterm", "string `abcorr`", abcorr)
     obsrvr isa AbstractString && _chkfstr("edterm", "string `obsrvr`", obsrvr)
+    npts >= 1 && _int32_arg(npts, "number of terminator points")   # `npts < 1`: below, as CSPICE
     frcode = fixref isa Integer ? Int(fixref) : _namfrm(ks, fixref)
     frcode == 0 && throw(SpiceError(:notranslation, "the frame $fixref has no frame ID code"))
     fd = frame_def(ks, frcode)

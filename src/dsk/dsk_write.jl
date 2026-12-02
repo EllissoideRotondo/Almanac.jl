@@ -350,6 +350,7 @@ Throws `SpiceError`:
 - `:workspacetoosmall` if `worksz < np + 1`, `:ptrarraytoosmall` if `voxpsz < 1`,
   `:platelisttoosmall` if `voxlsz < np + 1`, `:intindextoosmall` if `spxisz` is below
   its bound;
+- `:badarg` if `worksz`, `voxpsz`, `voxlsz` or `spxisz` is outside the 32-bit range;
 - `:cellarraytoosmall` if `worksz` cannot hold the pairs, `:barraytoosmall` if a list
   does not fit in `voxlsz` or in `worksz`;
 - `:valueoutofrange`, `:incompatiblescale` or `:coarsegridoverflow` if the voxel grid that
@@ -391,6 +392,9 @@ function dskmi2(
         :platelisttoosmall,
         "the voxel-plate list array size = $voxlsz; the size is too small"
     )
+    _int32_arg(worksz, "workspace size")
+    _int32_arg(voxpsz, "voxel-plate pointer array size")
+    _int32_arg(voxlsz, "voxel-plate list size")
     reqsiz = _DSK_IXIFIX + Int(voxpsz) + Int(voxlsz)
     vtxlsz = makvtl ? nv + 3 * np : 0
     makvtl && (reqsiz += nv + vtxlsz)
@@ -398,6 +402,7 @@ function dskmi2(
         :intindextoosmall,
         "the integer spatial index size = $spxisz; the required size is >= $reqsiz"
     )
+    _int32_arg(spxisz, "integer spatial index size")
     vf = _dsk_flat(Float64, vrtces)
     pf = _dsk_flat(Int, plates)
     _dsk_check_plates(plates, nv)

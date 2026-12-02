@@ -390,6 +390,7 @@ function _geo_limbpt(
     refvec = _dsk_vec3(refvec0)
     _m_iszero(refvec) && throw(SpiceError(:zerovector, "the reference vector is the zero vector"))
     maxn < 1 && throw(SpiceError(:invalidsize, "maxn = $maxn; it must be at least 1"))
+    _int32_arg(maxn, "maxn")
     (ncuts < 1 || ncuts > maxn) && throw(
         SpiceError(
             :invalidcount,
@@ -596,6 +597,7 @@ function _geo_termpt(
     refvec = _dsk_vec3(refvec0)
     _m_iszero(refvec) && throw(SpiceError(:zerovector, "the reference vector is the zero vector"))
     maxn < 1 && throw(SpiceError(:invalidsize, "maxn = $maxn; it must be at least 1"))
+    _int32_arg(maxn, "maxn")
     (ncuts < 0 || ncuts > maxn) && throw(
         SpiceError(
             :invalidcount,
@@ -794,7 +796,8 @@ Throws `SpiceError` with the kind
   `GUIDED` with `"ELLIPSOID LIMB"`;
 - `:zerovector` if `refvec` is zero, `:degeneratecase` if it is parallel to the line
   from the target to the observer;
-- `:invalidsize` if `maxn < 1`, `:invalidcount` unless `1 <= ncuts <= maxn`,
+- `:invalidsize` if `maxn < 1`, `:badarg` if `maxn` is outside the 32-bit range,
+  `:invalidcount` unless `1 <= ncuts <= maxn`,
   `:invalidrollstep` if `rolstp` is zero and `ncuts > 1`;
 - with a DSK method, `:invalidsearchstep` if `schstp` is not positive,
   `:invalidtolerance` if `soltol` is not positive, and, with `TANGENT`,
@@ -894,7 +897,7 @@ meaning it has in [`limbpt`](@ref). `abcorr` is `"NONE"` or a reception correcti
     where this call returns the points.
 
 Throws the kinds of [`limbpt`](@ref) for `et`, the bodies, the frame, `refvec`, `rolstp`
-and `maxn < 1`, and `SpiceError` with the kind
+and `maxn`, and `SpiceError` with the kind
 - `:invalidoption` if `abcorr` is not valid or is a transmission correction;
 - `:bodiesnotdistinct` if `target` is also the observer or the source;
 - `:invalidtermtype` if `method` has neither `TANGENT` nor `GUIDED`, `:invalidshadow`
