@@ -129,6 +129,19 @@ default_context() = DEFAULT_CONTEXT
 
 KernelSet(ctx::SpiceContext = default_context()) = @atomic ctx.ks
 
+# One line with the counts of a snapshot: the default `show` prints every field, which
+# for a few kernels is hundreds of megabytes of text.
+function _show_counts(io::IO, ks::KernelSet)
+    nseg(t) = sum(length, values(t); init = 0)
+    return print(
+        io, length(ks.loaded), " kernels, ", nseg(ks.spk), " SPK, ", nseg(ks.pck),
+        " PCK and ", nseg(ks.ck), " CK segments, ", length(ks.pool), " pool variables"
+    )
+end
+
+Base.show(io::IO, ks::KernelSet) = (print(io, "KernelSet("); _show_counts(io, ks); print(io, ")"))
+Base.show(io::IO, ctx::SpiceContext) = (print(io, "SpiceContext("); _show_counts(io, KernelSet(ctx)); print(io, ")"))
+
 """
     read_kernel(path, yearbound=1969, check=false) -> Union{DAF,DSKFile,EKFile,TextKernel}
 

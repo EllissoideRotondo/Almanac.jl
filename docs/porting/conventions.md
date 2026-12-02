@@ -100,9 +100,9 @@ calls that change a context or set or read one of its settings take only a conte
 - A loaded kernel can be opened for write, for instance by [`spkopa`](@ref). A context
   sees only the segments written before it loaded the file, so it sees new segments
   only after it loads the file again. [`dafac`](@ref) and [`dafdc`](@ref) move the data
-  of the file in place, as CSPICE does, unless a context has the file loaded; they then
-  write a copy of the file, with its mode, beside it and rename the copy over it, so the
-  context keeps the data that it loaded. [`dascls`](@ref) does the same while a read
+  of the file in place, as CSPICE does, unless a context has the file loaded or a read
+  handle of [`dafopr`](@ref) has it open; they then write a copy of the file, with its mode, beside it and rename the copy over it, so the
+  context or the reader keeps the data that it read. [`dascls`](@ref) does the same while a read
   handle or a context maps the file. The replacement needs a writable directory, and
   Windows can refuse to replace a mapped file; the call then throws
   `SpiceError(:dafwritefail)` or `SpiceError(:daswritefail)` and leaves the file as it

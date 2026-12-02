@@ -180,6 +180,20 @@ using ForwardDiff
         q = state_query(ctx, -1000, "J2000", "NONE", 399)
         @test kind(() -> q(t1 + 10)) === kind(() -> spkezr(ctx, -1000, t1 + 10, "J2000", "NONE", 399))
     end
+
+    # Regression: the default `show` printed the whole snapshot of the kernels, hundreds
+    # of megabytes for a few kernels.
+    @testset "show: one short line" begin
+        q = state_query(ctx, "PROBE", "J2000", "LT+S", "EARTH")
+        r = rotation_query(ctx, "IAU_EARTH", "J2000")
+        for x in (ctx, KernelSet(ctx), q, r)
+            s = sprint(show, x)
+            @test length(s) < 120 && !occursin('\n', s)
+        end
+        @test occursin("$(length(KernelSet(ctx).loaded)) kernels", sprint(show, ctx))
+        @test occursin("PROBE", sprint(show, q))
+        @test length(sprint(show, MIME("text/plain"), [ctx, ctx])) < 200
+    end
 end
 
 group("53. prepared queries on de440s and the binary PCK of the Moon", Kernels.FULL_SET_FILES...) do

@@ -12,6 +12,14 @@
 # `Dual`, a jet of higher order) calls the function dynamically. Both paths run the same
 # code, so the results are equal. A program compiled with `juliac --trim=safe`
 # verifies with providers as long as the epochs of its queries are `Float64`.
+#
+# The pointers are valid in one process only, and a provider can come from another one:
+# a package that adds a provider to a context at its top level is saved in a package
+# image. The provider therefore holds the type `F` (`ftype`), and the pointers are in
+# tables of the process by `F` (`_PROVIDER_JET_POINTERS`, `_PROVIDER_ROTATION_POINTERS`),
+# which `__init__` empties. A query that finds no pointers for `F` makes them with
+# `_dynamic_call`; a program compiled with `juliac --trim` cannot, and throws
+# `SpiceError(:notsupported)` for a provider of the image that it was compiled from.
 const _PROVIDER_JETS = (
     (Float64, 0), (Float64, 1), (Float64, 2), (Float64, 3),
     (Taylor{1, Float64}, 0), (Taylor{1, Float64}, 1),
@@ -20,6 +28,17 @@ const _PROVIDER_ROTATIONS = (
     Float64, Taylor{1, Float64}, Taylor{2, Float64}, Taylor{3, Float64},
     Taylor{1, Taylor{1, Float64}},
 )
+
+const _PROVIDER_JET_POINTERS = _PointerTable{NTuple{length(_PROVIDER_JETS), Ptr{Cvoid}}}()
+const _PROVIDER_ROTATION_POINTERS = _PointerTable{NTuple{length(_PROVIDER_ROTATIONS), Ptr{Cvoid}}}()
+
+"Empty the tables of C function pointers: those of an earlier process are not valid in a loaded package image."
+function __init__()
+    _pointers_reset!(_DYN_POINTERS)
+    _pointers_reset!(_PROVIDER_JET_POINTERS)
+    _pointers_reset!(_PROVIDER_ROTATION_POINTERS)
+    return nothing
+end
 
 "The pointers of `_provider_jet(p, f::F, et::T, Val(N))` for the pairs of `_PROVIDER_JETS`."
 @generated function _provider_jet_pointers(::Type{F}) where {F}
@@ -42,13 +61,43 @@ end
     return Expr(:tuple, ptrs...)
 end
 
+"Enter the pointers of the function type `F` in the tables, with the types known: the path of `add_ephemeris!` and `add_frame!`."
+_provider_register_jets(::Type{F}) where {F} =
+    (_pointers_put!(_PROVIDER_JET_POINTERS, F, _provider_jet_pointers(F)); nothing)
+_provider_register_rotations(::Type{F}) where {F} =
+    (_pointers_put!(_PROVIDER_ROTATION_POINTERS, F, _provider_rotation_pointers(F)); nothing)
+
+"The pointers of the provider `p` in the table `t` of this process, made by `make(p.ftype)` on first use (see above)."
+@inline function _provider_pointers(t::_PointerTable, make::M, p::Union{EphemerisProvider, FrameProvider}) where {M}
+    ptrs = _pointers_get(t, p.ftype)
+    return _pointers_found(ptrs) ? ptrs : _provider_pointers_slow(t, make, p)
+end
+
+@noinline function _provider_pointers_slow(t::_PointerTable{V}, make::M, p) where {V, M}
+    ptrs = try
+        _dynamic_call(make, p.ftype)::V
+    catch e
+        _dynamic_missing(e, make) || rethrow()
+        throw(
+            SpiceError(
+                :notsupported,
+                "the C functions of the provider '$(p.name)' cannot be compiled in this " *
+                    "process; in a program compiled with juliac --trim, add the provider " *
+                    "when the program runs"
+            )
+        )
+    end
+    return _pointers_put!(t, p.ftype, ptrs)
+end
+
 "`provider_jet` through the pointer of `(T, N)`, or `nothing` without one."
 @generated function _provider_jet_ccall(p::EphemerisProvider, et::T, ::Val{N}) where {T, N}
     i = findfirst(==((T, N)), _PROVIDER_JETS)
     i === nothing && return :(nothing)
     return :(
         ccall(
-            p.jets[$i], $(NTuple{N + 1, Vec3{T}}), (Any, Any, $T, Any), p, p.f, et, Val($N)
+            _provider_pointers(_PROVIDER_JET_POINTERS, _provider_jet_pointers, p)[$i], $(NTuple{N + 1, Vec3{T}}),
+            (Any, Any, $T, Any), p, p.f, et, Val($N)
         )
     )
 end
@@ -57,7 +106,12 @@ end
 @generated function _provider_rotation_ccall(p::FrameProvider, et::T) where {T}
     i = findfirst(==(T), _PROVIDER_ROTATIONS)
     i === nothing && return :(nothing)
-    return :(ccall(p.rots[$i], $(Mat3{T}), (Any, Any, $T), p, p.f, et))
+    return :(
+        ccall(
+            _provider_pointers(_PROVIDER_ROTATION_POINTERS, _provider_rotation_pointers, p)[$i], $(Mat3{T}),
+            (Any, Any, $T), p, p.f, et
+        )
+    )
 end
 
 """
@@ -179,7 +233,8 @@ other bodies, but not for `body` in the interval it covers.
 
 A program compiled with `juliac --trim=safe` may call `add_ephemeris!`. In such a
 program, a query that passes `f` a `Dual` epoch, or asks for a jet of order 4 or more,
-fails the verification of `--trim`, because `f` is then called dynamically.
+or of order 2 or more with an aberration correction, fails the verification of `--trim`,
+because `f` is then called dynamically.
 
 `body` and `center` are NAIF codes or names, and `frame` a frame name or code, all
 known to `ctx` at the call. This call has no CSPICE counterpart.
@@ -234,9 +289,8 @@ function add_ephemeris!(
             )
         )
         n = isempty(name) ? "ephemeris of body $b" : String(name)
-        p = EphemerisProvider(
-            n, b, c, fr, Float64(t0), Float64(t1), f, :SPK, kb, _provider_jet_pointers(F)
-        )
+        _provider_register_jets(F)
+        p = EphemerisProvider(n, b, c, fr, Float64(t0), Float64(t1), f, :SPK, kb, F)
         list = copy(ks.loaded)
         push!(list, Loaded(n, "", p))
         _pool_x_swap_loaded!(ctx, list, Loaded[])
@@ -316,8 +370,8 @@ made orthogonal. `f` may query `ctx` for other frames and bodies, but not for th
 frame.
 
 A program compiled with `juliac --trim=safe` may call `add_frame!`. In such a program, a
-query that passes `f` a `Dual` epoch fails the verification of `--trim`, because `f` is
-then called dynamically.
+query that passes `f` a `Dual` epoch, or a [`pxder`](@ref) of order 4 or more, fails the
+verification of `--trim`, because `f` is then called dynamically.
 
 `center` is a NAIF code or name and `relative` a frame name or ID, known to `ctx` at
 the call. This call has no CSPICE counterpart.
@@ -376,9 +430,8 @@ function add_frame!(
         frame_def(ks, r)                    # the relative frame must be defined
         p = isempty(path) ? "frame $name" : String(path)
         list = copy(ks.loaded)
-        fp = FrameProvider(
-            String(name), p, Int32(id), c, r, f, :TEXT, _provider_rotation_pointers(F)
-        )
+        _provider_register_rotations(F)
+        fp = FrameProvider(String(name), p, Int32(id), c, r, f, :TEXT, F)
         push!(list, Loaded(p, "", fp))
         _pool_x_swap_loaded!(ctx, list, Loaded[])
     end

@@ -154,7 +154,16 @@ function dynframes()
     d = pxform("J2000", "PROBE_SUN_MEAN", ET)
     e = sxform("J2000", "PROBE_SUN_MEAN", ET)
     f = spkezr("MOON", ET, "PROBE_SUN_MEAN", "LT+S", "EARTH")[1]
-    return csum(a) + csum(b) + csum(c) + csum(d) + csum(e) + csum(f)
+    # The derivative of a frame nested in another dynamic frame has a number type nested
+    # in `Taylor` twice, which a program compiled with `--trim` cannot evaluate: it
+    # throws `:recursiontoodeep` there, and Julia returns the derivative.
+    g = try
+        pxder("J2000", "PROBE_SUN_MEAN", ET, Val(1))
+        1.0
+    catch err
+        err isa SpiceError && err.kind === :recursiontoodeep ? 1.0 : 2.0
+    end
+    return csum(a) + csum(b) + csum(c) + csum(d) + csum(e) + csum(f) + g
 end
 
 # ---------------------------------------------------------------------------------------

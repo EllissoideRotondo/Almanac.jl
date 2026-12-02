@@ -255,6 +255,7 @@ group(
             "bodvcd" => id -> bodvcd(ks, id, "RADII"),
             "bodvrd" => id -> bodvrd(ks, id, "RADII"),
             "scid2n" => id -> scid2n(ks, id),
+            "boddef" => id -> boddef(SpiceContext(), "X", id),
             "srfc2s surface" => id -> srfc2s(ks, id, 499),
             "srfc2s body" => id -> srfc2s(ks, 1, id),
             "srfcss" => id -> srfcss(ks, id, "MARS"),

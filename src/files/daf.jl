@@ -45,9 +45,17 @@ end
 # when its last handle closes, even while a map of it exists, and gives the index to the
 # next new file; a rename over a mapped file deletes it in this way. On Windows `_mmap`
 # therefore keeps a handle of the file, which allows deletion, until the map goes.
+#
+# A writer that moves the bytes of a file in place first claims the file
+# (`_rewrite_claim!`): under the lock, it checks that no map exists and enters the file
+# in `_REWRITING`. `_mmap` makes the map under the same lock and waits while the file is
+# in `_REWRITING`, so no map is made between the check and the end of the writes. The
+# lock is not held during the writes.
 const _OPEN_FILES = Tuple{WeakRef, UInt64, UInt64, Bool}[]
 const _MAPPED_FILES = Dict{Tuple{UInt64, UInt64}, Threads.Atomic{Int}}()
 const _OPEN_FILES_LOCK = ReentrantLock()
+const _REWRITING = Set{Tuple{UInt64, UInt64}}()
+const _REWRITE_DONE = Threads.Condition(_OPEN_FILES_LOCK)
 
 "The device and inode of the file `x` (a path, which is followed if it is a link, or an open stream)."
 function _file_id(x::Union{AbstractString, IOStream})
@@ -65,19 +73,30 @@ end
     _mmap(io, A, dims, offset=0) -> A
 
 `Mmap.mmap(io, A, dims, offset)`, with the map counted in `_MAPPED_FILES` until its
-finalizer runs.
+finalizer runs. Waits while a writer moves the bytes of the file in place
+(`_rewrite_claim!`).
 """
 function _mmap(io::IOStream, ::Type{A}, dims::Tuple, offset::Integer = 0) where {A <: Array}
-    a = Mmap.mmap(io, A, dims, offset)
-    isempty(a) && return a                           # `Mmap.mmap` maps nothing
     id = _file_id(io)
-    pin = _pin_file(io)
-    count = lock(_OPEN_FILES_LOCK) do
-        filter!(p -> p.second[] > 0, _MAPPED_FILES)  # files without a map
-        c = get!(() -> Threads.Atomic{Int}(0), _MAPPED_FILES, id)
-        Threads.atomic_add!(c, 1)
-        c
+    lock(_OPEN_FILES_LOCK)
+    a, count = try
+        while id in _REWRITING           # invariant: the lock is held
+            wait(_REWRITE_DONE)
+        end
+        m = Mmap.mmap(io, A, dims, offset)::A
+        if isempty(m)                    # `Mmap.mmap` maps nothing
+            (m, nothing)
+        else
+            filter!(p -> p.second[] > 0, _MAPPED_FILES)  # files without a map
+            c = get!(() -> Threads.Atomic{Int}(0), _MAPPED_FILES, id)
+            Threads.atomic_add!(c, 1)
+            (m, c)
+        end
+    finally
+        unlock(_OPEN_FILES_LOCK)
     end
+    count === nothing && return a
+    pin = _pin_file(io)
     # `Mmap.mmap` puts its finalizer on the `Memory` of the array from Julia 1.11 on.
     owner = @static isdefined(Base, :Memory) ? a.ref.mem : a
     finalizer(owner) do _
@@ -106,20 +125,6 @@ else
     _pin_file(::IOStream) = nothing
 end
 _unpin_file(::Nothing) = nothing
-
-"""
-    _file_mapped(x) -> Bool
-
-Return `true` if a memory map of the file `x` (a path or an open stream) exists, or
-existed and the garbage collector has not freed it yet.
-"""
-function _file_mapped(x::Union{AbstractString, IOStream})
-    id = _file_id(x)
-    return lock(_OPEN_FILES_LOCK) do
-        c = get(_MAPPED_FILES, id, nothing)
-        c !== nothing && c[] > 0
-    end
-end
 
 # The 32-bit integer and the double at 0-based byte offset `off` of `raw`, little-endian
 # if `little`, else big-endian.

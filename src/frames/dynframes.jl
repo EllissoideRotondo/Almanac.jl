@@ -1343,14 +1343,78 @@ end
 # and the compiler does not follow the call. There is one pointer for each mode and
 # number type, made on first use.
 
-"Holder of the table of pointers; the field is atomic, so that a reader without the lock sees a complete table."
-mutable struct _DynPointerTable
-    @atomic table::IdDict{Any, Ptr{Cvoid}}
+"""
+    _PointerTable{V}
+
+A table of C function pointers (or tuples of them, of type `V`) by type, made on first
+use in a process. The field is atomic and the table is replaced, never mutated, so a
+reader without the lock sees a complete table. `__init__` empties every table: the
+pointers of an earlier process, saved in a package image, are not valid.
+"""
+mutable struct _PointerTable{V}
+    @atomic table::IdDict{Any, V}
+    const lock::ReentrantLock
+end
+_PointerTable{V}() where {V} = _PointerTable{V}(IdDict{Any, V}(), ReentrantLock())
+
+# An absent entry reads as null pointers, not as `nothing`: Enzyme 0.13.47 on Julia 1.10
+# fails to compile a function that holds a `Union{Nothing, NTuple{N, Ptr{Cvoid}}}`
+# (`_provider_pointers_slow`), and Enzyme compiles every function that the derivative
+# points can call.
+_pointers_none(::Type{Ptr{Cvoid}}) = C_NULL
+_pointers_none(::Type{NTuple{N, Ptr{Cvoid}}}) where {N} = ntuple(_ -> C_NULL, Val(N))
+_pointers_found(p::Ptr{Cvoid}) = p != C_NULL
+_pointers_found(p::NTuple{N, Ptr{Cvoid}}) where {N} = p[1] != C_NULL
+
+"The entry of `key` in `t`, or null pointers (`_pointers_found` is then `false`). No allocation."
+@inline _pointers_get(t::_PointerTable{V}, @nospecialize(key)) where {V} =
+    get(@atomic(:acquire, t.table), key, _pointers_none(V))::V
+
+"Enter `key => v` in `t`, unless `key` has an entry, and return the entry of `key`."
+function _pointers_put!(t::_PointerTable{V}, @nospecialize(key), v::V) where {V}
+    @assert _pointers_found(v)
+    return @lock t.lock begin
+        old = _pointers_get(t, key)
+        if !_pointers_found(old)
+            table = copy(@atomic(:acquire, t.table))
+            table[key] = v
+            @atomic :release t.table = table
+            old = v
+        end
+        old
+    end
 end
 
-"Pointers of `_dyn_call`, by `Tuple{mode type, number type}`. The table is replaced, never mutated."
-const _DYN_POINTERS = _DynPointerTable(IdDict{Any, Ptr{Cvoid}}())
-const _DYN_POINTER_LOCK = ReentrantLock()
+_pointers_reset!(t::_PointerTable{V}) where {V} = (@atomic :release t.table = IdDict{Any, V}(); nothing)
+
+"""
+    _dynamic_call(f, x) -> Any
+
+Return `f(x)` through a dynamic call of the runtime (`jl_apply_generic`), which
+`juliac --trim` neither compiles nor verifies; the compiler does not follow the call. A
+program compiled with `--trim` has no compiler at run time and keeps no method that it
+did not compile, so there the call throws a `MethodError` of `f` (`_dynamic_missing`)
+unless the method of `f(x)` was compiled for another reason; callers that make a C
+function pointer turn that error into a `SpiceError`.
+"""
+@noinline function _dynamic_call(f, @nospecialize(x))
+    args = Any[x]
+    return GC.@preserve args ccall(
+        :jl_apply_generic, Any, (Any, Ptr{Any}, UInt32), f, pointer(args), UInt32(1)
+    )
+end
+
+"""
+    _dynamic_missing(e, f) -> Bool
+
+Return `true` if the error `e` of `_dynamic_call(f, x)` says that the program has no
+method of `f` for `x`: a `MethodError` of `f` itself, which a program compiled with
+`juliac --trim` throws. An error that `f` throws is not one.
+"""
+_dynamic_missing(@nospecialize(e), @nospecialize(f)) = e isa MethodError && e.f === f
+
+"Pointers of `_dyn_call`, by `Tuple{mode type, number type}`."
+const _DYN_POINTERS = _PointerTable{Ptr{Cvoid}}()
 
 "C entry points of `_dyn_call`: `_dyn_eval` with the snapshot of the level `lev`."
 _dyn_entry_exact(lev::DynLevel{KernelSet}, def::DynFrame, et::T) where {T <: Real} =
@@ -1373,68 +1437,64 @@ _dyn_cfunction(::Type{Tuple{_CKState, Float64}}) = @cfunction(
     Mat3{Taylor{1, Float64}}, (Ref{DynLevel{KernelSet}}, Ref{DynFrame}, Float64)
 )
 
+# A program compiled with `juliac --trim` has no compiler at run time, so the pointer of
+# every number type that can reach the barrier is compiled ahead of time. Each level of
+# recursion may nest the number type in one more `Taylor`, and type inference gives up
+# on the cycle at the third nesting. The pointer of a number type nested in `Taylor`
+# twice or more is therefore made by `_dynamic_call`, which the compilation does not
+# follow. A program compiled with `--trim` cannot make it, and `_dyn_call` with such a
+# number type throws `SpiceError(:recursiontoodeep)` there. Without `--trim`, the depth
+# of the number type is not limited.
+_taylor_depth(::Type{Taylor{N, S}}) where {N, S} = 1 + _taylor_depth(S)
+_taylor_depth(::Type) = 0
+_dyn_deep(::Type{Tuple{M, T}}) where {M, T} = _taylor_depth(T) > 1
+
 """
     _dyn_pointer_slow(F) -> Ptr{Cvoid}
 
-Make the pointer for `F`, publish a new table that has it, and return it. The
-table is replaced under a lock, so a reader without the lock sees the old table or the
-new one, both complete. The compiler does not follow the call that makes the pointer.
-In a program compiled with `juliac --trim`, `invokelatest` is a direct call, which the
-type `F` of the method makes static.
+Make the pointer for `F` and enter it in `_DYN_POINTERS`; return `C_NULL` if the pointer
+of a deep number type (`_dyn_deep`) cannot be made, in a program compiled with
+`juliac --trim`. The compiler does not follow the call that makes the pointer: in such
+a program, `invokelatest` is a direct call, which the type `F` of the method makes
+static.
 """
 @noinline function _dyn_pointer_slow(::Type{F}) where {F}
-    return @lock _DYN_POINTER_LOCK begin
-        p = get(@atomic(:acquire, _DYN_POINTERS.table), F, C_NULL)::Ptr{Cvoid}
-        if p == C_NULL
-            p = Base.invokelatest(_dyn_cfunction, Val(F))::Ptr{Cvoid}
-            table = copy(@atomic(:acquire, _DYN_POINTERS.table))
-            table[F] = p
-            @atomic :release _DYN_POINTERS.table = table
+    if _dyn_deep(F)
+        p = try
+            _dynamic_call(_dyn_cfunction, Val(F))::Ptr{Cvoid}
+        catch e
+            _dynamic_missing(e, _dyn_cfunction) || rethrow()
+            return C_NULL
         end
-        p
+    else
+        p = Base.invokelatest(_dyn_cfunction, Val(F))::Ptr{Cvoid}
     end
+    return _pointers_put!(_DYN_POINTERS, F, p)
 end
 
 "Pointer of `_dyn_call` for `F = Tuple{mode type, number type}`. No allocation after the first use."
 @inline function _dyn_pointer(::Type{F}) where {F}
-    p = get(@atomic(:acquire, _DYN_POINTERS.table), F, C_NULL)::Ptr{Cvoid}
-    return p == C_NULL ? _dyn_pointer_slow(F) : p
+    p = _pointers_get(_DYN_POINTERS, F)
+    return _pointers_found(p) ? p : _dyn_pointer_slow(F)
 end
-
-"Forget the pointers of an earlier process (they are not valid in a loaded package image)."
-function __init__()
-    @atomic :release _DYN_POINTERS.table = IdDict{Any, Ptr{Cvoid}}()
-    return nothing
-end
-
-# A program compiled with `juliac --trim` has no compiler at run time, so the pointer of
-# every number type that can reach the barrier is compiled ahead of time. Each level of
-# recursion may nest the number type in one more `Taylor`, and type inference gives up
-# on the cycle at the third nesting. In such a program, `_dyn_call` with a number type
-# nested in `Taylor` twice or more throws `SpiceError(:recursiontoodeep)`. Without
-# `--trim`, the depth of the number type is not limited.
-_taylor_depth(::Type{Taylor{N, S}}) where {N, S} = 1 + _taylor_depth(S)
-_taylor_depth(::Type) = 0
-_dyn_trimmed() = hasfield(Base.JLOptions, :trim) && Base.JLOptions().trim != 0
 
 """
     _dyn_call(mode, lev, def, et) -> Mat3
 
-Return `_dyn_eval(mode, lev.ks, def, et)` through the typed function pointer of the mode and of the number type of `et` (see "The recursion barrier"). A number type
-that is not plain bits is evaluated with a direct call. No allocation.
+Return `_dyn_eval(mode, lev.ks, def, et)` through the typed function pointer of the mode
+and of the number type of `et` (see "The recursion barrier"). A number type that is not
+plain bits is evaluated with a direct call. No allocation.
 """
 @generated function _dyn_call(
         ::_CKExact, lev::DynLevel{KernelSet}, def::DynFrame,
         et::T
     ) where {T <: Real}
-    _dyn_trimmed() && _taylor_depth(T) > 1 && return :(_dyn_throw_depth(def))
     isbitstype(T) || return :(_dyn_eval(_CKExact(), lev.ks, def, et))
-    return :(
-        ccall(
-            _dyn_pointer(Tuple{_CKExact, $T}), $(Mat3{T}),
-            (Ref{DynLevel{KernelSet}}, Ref{DynFrame}, $T), lev, def, et
-        )
-    )
+    return quote
+        p = _dyn_pointer(Tuple{_CKExact, $T})
+        $(_dyn_deep(Tuple{_CKExact, T})) && p == C_NULL && _dyn_throw_depth(def)
+        ccall(p, $(Mat3{T}), (Ref{DynLevel{KernelSet}}, Ref{DynFrame}, $T), lev, def, et)
+    end
 end
 @inline _dyn_call(::_CKState, lev::DynLevel{KernelSet}, def::DynFrame, et::Float64) =
     ccall(
