@@ -93,12 +93,7 @@ import Random
 
     @testset "errors" begin
         ctx = SpiceContext()
-        kind(f) = try
-            f()
-            nothing
-        catch e
-            e isa SpiceError ? e.kind : rethrow()
-        end
+        kind = neo_kind
         ok(et) = probe(et)
         @test kind(() -> add_ephemeris!(ok, ctx, "NO SUCH BODY", 399, "J2000", 0, 1)) === :idcodenotfound
         @test kind(() -> add_ephemeris!(ok, ctx, -1000, 399, "NO_FRAME", 0, 1)) === :unknownframe
@@ -266,12 +261,7 @@ import Random
 
     @testset "frame errors" begin
         ctx = SpiceContext()
-        kind(f) = try
-            f()
-            nothing
-        catch e
-            e isa SpiceError ? e.kind : rethrow()
-        end
+        kind = neo_kind
         id3(et) = [1.0 0 0; 0 1 0; 0 0 1]
         @test kind(() -> add_frame!(id3, ctx, "IAU_EARTH", 1_400_001, 399, "J2000")) === :badframe
         @test kind(() -> add_frame!(id3, ctx, "X", 1, 399, "J2000")) === :badframe

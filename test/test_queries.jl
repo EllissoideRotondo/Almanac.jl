@@ -166,12 +166,7 @@ end
     end
 
     @testset "errors" begin
-        kind(f) = try
-            f()
-            nothing
-        catch e
-            e isa SpiceError ? e.kind : rethrow()
-        end
+        kind = neo_kind
         @test kind(() -> state_query(ctx, "NO SUCH BODY", "J2000", "NONE", 399)) === :idcodenotfound
         @test kind(() -> state_query(ctx, -1000, "NO_FRAME", "NONE", 399)) === :unknownframe
         @test kind(() -> state_query(ctx, -1000, 1_234_567, "NONE", 399)) === :unknownframe

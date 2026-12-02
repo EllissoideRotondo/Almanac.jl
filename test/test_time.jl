@@ -664,11 +664,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         # The error kinds are the short messages of CSPICE, for every string that both reject.
         cases = filter(!in(Set(stale)), unique(reduce(vcat, [corpus[name] for name in order])))
         for (f, cf) in ((str2et, :str2et_c), (utc2et, :utc2et_c))
-            got(s) = try
-                f(ctx, s); :none
-            catch e
-                e isa SpiceError ? e.kind : rethrow()
-            end
+            got(s) = neo_kind(() -> f(ctx, s))
             bad = [
                 (s, k, got(s)) for s in cases for k in (cspice_time_kind(cf, s),)
                     if k !== :none && got(s) !== :none && k !== got(s)
@@ -688,13 +684,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         r = compare_outcomes("str2et, malformed strings", TS_MALFORMED, SPICE.str2et, s -> str2et(ctx, s))
         @test r.mixed == 0 && r.unequal == 0
         @test r.rejected >= length(TS_MALFORMED) - 6
-        kind(s) = try
-            str2et(ctx, s); nothing
-        catch e
-            e isa SpiceError ? e.kind : rethrow()
-        end
-        bad = [(s, kind(s), cspice_time_kind(:str2et_c, s)) for s in TS_MALFORMED]
-        filter!(x -> x[2] !== nothing && x[2] !== x[3], bad)
+        bad = [(s, neo_kind(() -> str2et(ctx, s)), cspice_time_kind(:str2et_c, s)) for s in TS_MALFORMED]
+        filter!(x -> x[2] !== :none && x[2] !== x[3], bad)
         isempty(bad) || @info "malformed strings: kinds that differ from CSPICE" bad
         @test isempty(bad)
         # Regression: the day arithmetic of CSPICE `ttrans` wraps in 32-bit integers, so a Julian
