@@ -1460,7 +1460,8 @@ end
 # `::Type{S}` with a type parameter: Julia 1.10 does not specialize a closure that
 # captures a type, and the call then allocates.
 "Return the matrix `x` with each element in the number type `S` (`_dyn_lift`)."
-@inline _dyn_liftmat(::Type{S}, x::Mat3) where {S} = Mat3{S}(ntuple(i -> _dyn_lift(S, x[i]), Val(9)))
+@inline _dyn_liftmat(::Type{S}, x::Mat3) where {S} =
+    Mat3{S}(ntuple(k -> _dyn_lift(S, x[(k - 1) % 3 + 1, (k - 1) ÷ 3 + 1]), Val(9))...)
 
 "The kind of the error of the definition `def` that is not valid: that of `zzdynrot_` for a rotation, of `zzdynfrm_` for a state transformation."
 _dyn_errkind(::_CKExact, def::DynFrame) = def.errkind

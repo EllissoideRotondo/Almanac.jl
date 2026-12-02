@@ -212,6 +212,18 @@ a splat of more than 32 elements allocates.
 @inline _m_6x6(a::SMatrix{3, 3}, b::SMatrix{3, 3}, c::SMatrix{3, 3}, d::SMatrix{3, 3}) =
     vcat(hcat(a, b), hcat(c, d))
 
+"""
+    _m_smatrix(f, Val(N), Val(P)) -> SMatrix{N, P}
+
+The `N` by `P` matrix whose element `(i, j)` is `f(i, j)`, joined from its columns, each
+built from its elements: Zygote fails on the constructor from a tuple, and a splat of
+more than 32 elements allocates.
+"""
+@inline function _m_smatrix(f::F, ::Val{N}, ::Val{P}) where {F, N, P}
+    (N == 0 || P == 0) && return SMatrix{N, P}(ntuple(q -> f((q - 1) % N + 1, (q - 1) ÷ N + 1), Val(N * P)))
+    return hcat(ntuple(j -> SVector{N}(ntuple(i -> f(i, j), Val(N))...), Val(P))...)
+end
+
 "The transpose of the 3 by 3 block of the 6 by 6 matrix `m` whose first element is `m[i, j]`."
 @inline _m_blockt(m::SMatrix{6, 6}, i::Int, j::Int) =
     SMatrix{3, 3}(ntuple(k -> m[i + (k - 1) ÷ 3, j + (k - 1) % 3], Val(9))...)
@@ -392,38 +404,38 @@ end
 
 "Unit quaternion of the rotation matrix `r`, scalar part first and not negative, as `m2q_` without its rotation check."
 @inline function _m_m2q_unchecked(r::SMatrix{3, 3})
-    trace = r[1] + r[5] + r[9]
+    trace = r[1, 1] + r[2, 2] + r[3, 3]
     mtrace = 1.0 - trace
     cc4 = 1.0 + trace
-    s114 = mtrace + 2.0 * r[1]
-    s224 = mtrace + 2.0 * r[5]
-    s334 = mtrace + 2.0 * r[9]
+    s114 = mtrace + 2.0 * r[1, 1]
+    s224 = mtrace + 2.0 * r[2, 2]
+    s334 = mtrace + 2.0 * r[3, 3]
     # The first of the four squares that is at least 1/4 gives the divisor; the order
     # of the tests is the one of `m2q_`.
     if 1.0 <= primal(cc4)
         c = sqrt(cc4 * 0.25)
         factor = 1.0 / (c * 4.0)
-        s1 = (r[6] - r[8]) * factor
-        s2 = (r[7] - r[3]) * factor
-        s3 = (r[2] - r[4]) * factor
+        s1 = (r[3, 2] - r[2, 3]) * factor
+        s2 = (r[1, 3] - r[3, 1]) * factor
+        s3 = (r[2, 1] - r[1, 2]) * factor
     elseif 1.0 <= primal(s114)
         s1 = sqrt(s114 * 0.25)
         factor = 1.0 / (s1 * 4.0)
-        c = (r[6] - r[8]) * factor
-        s2 = (r[4] + r[2]) * factor
-        s3 = (r[7] + r[3]) * factor
+        c = (r[3, 2] - r[2, 3]) * factor
+        s2 = (r[1, 2] + r[2, 1]) * factor
+        s3 = (r[1, 3] + r[3, 1]) * factor
     elseif 1.0 <= primal(s224)
         s2 = sqrt(s224 * 0.25)
         factor = 1.0 / (s2 * 4.0)
-        c = (r[7] - r[3]) * factor
-        s1 = (r[4] + r[2]) * factor
-        s3 = (r[8] + r[6]) * factor
+        c = (r[1, 3] - r[3, 1]) * factor
+        s1 = (r[1, 2] + r[2, 1]) * factor
+        s3 = (r[2, 3] + r[3, 2]) * factor
     else
         s3 = sqrt(s334 * 0.25)
         factor = 1.0 / (s3 * 4.0)
-        c = (r[2] - r[4]) * factor
-        s1 = (r[7] + r[3]) * factor
-        s2 = (r[8] + r[6]) * factor
+        c = (r[2, 1] - r[1, 2]) * factor
+        s1 = (r[1, 3] + r[3, 1]) * factor
+        s2 = (r[2, 3] + r[3, 2]) * factor
     end
     l2 = c * c + s1 * s1 + s2 * s2 + s3 * s3
     if primal(l2) != 1.0

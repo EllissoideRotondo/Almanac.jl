@@ -25,6 +25,7 @@ group("allocation proof: numeric kernels (AllocCheck)") do
         # the 6 by 6 builders join 3 by 3 blocks; a splat of 36 elements allocates on 1.10
         (eul2xf, (V6, Int, Int, Int)), (xf2eul, (M6, Int, Int, Int)), (rav2xf, (M, V)),
         (xf2rav, (M6,)), (invstm, (M6,)), (xpose6, (M6,)), (twovxf, (V6, Int, V6, Int)),
+        (mxmg, (M6, M6)), (mtxmg, (M6, M6)), (mxvg, (M6, V6)),
         (reclat, (V,)), (latrec, (F, F, F)), (recsph, (V,)), (sphrec, (F, F, F)), (reccyl, (V,)),
         (cylrec, (F, F, F)), (recrad, (V,)), (radrec, (F, F, F)), (recgeo, (V, F, F)),
         (georec, (F, F, F, F, F)),

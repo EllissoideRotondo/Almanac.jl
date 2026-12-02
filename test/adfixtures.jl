@@ -76,7 +76,7 @@ geometry of `subpnt`, the time scales and the tables; and the two root solvers t
 numbers, that of `nearpt` (`subpnt` with `NEAR POINT`) and that of `prop2b`, whose
 derivative a `Float64` takes through `_ad_pin`. The full cases add the other calls of
 the list in the manual, `subslr` with `NEAR POINT`, `conics` and the 6 by 6 builders of
-the state transformations.
+the state transformations, a dynamic frame, and a body and a frame given by functions.
 """
 function ad_cases(ctx, tab, rtab, ray)
     # Prepared queries with chain plans: their own derivative points.
@@ -143,6 +143,10 @@ function ad_cases(ctx, tab, rtab, ray)
             x = eul2xf(SVector(3.0e-8 * t, 0.2, 0.3, 3.0e-8, 1.0e-3, 2.0e-3), 3, 1, 3);
             sum(W66 .* xpose6(invstm(Matrix(x)))) + sum(xf2eul(x, 3, 1, 3)[1])
         ),
+        # a dynamic frame and the two kinds of provider (`_dyn_liftmat` and the matrix
+        # of a frame provider once built a static matrix from a tuple)
+        "dynamic frame" => t -> sum(W66 .* sxform(ctx, "J2000", "AD_GSE", t)),
+        "providers" => t -> wsum(W6, spkezr(ctx, "AD_PROBE", t, "AD_SPIN", "LT+S", "EARTH")[1]),
     ]
     return default, full
 end
@@ -164,6 +168,7 @@ function ad_setup()
     ctx = neo_context([Kernels.full_set()..., Kernels.GM_TPC])    # GM_TPC for `orbit`
     epochs = record_safe_epochs(rng, nsample(1, 4); span = 3.0e8)
     t0, t1 = extrema(epochs)
+    ad_providers!(ctx, t0 - 1.0e5, t1 + 1.0e5)
     tab = ephemeris_table(ctx, "MOON", t0 - 1.0e5, t1 + 1.0e5, "J2000", "NONE", "EARTH")
     rtab = rotation_table(ctx, "J2000", "IAU_EARTH", t0 - 1.0e5, t1 + 1.0e5)
     # The ray of `sincpt` from the Moon to the centre of the Earth at each epoch: a
@@ -172,6 +177,45 @@ function ad_setup()
     dirs = [spkpos(ctx, "EARTH", t, "J2000", "NONE", "MOON")[1] for t in epochs]
     ray(t) = dirs[findfirst(==(Almanac.primal(t)), epochs)]
     return ctx, epochs, ad_cases(ctx, tab, rtab, ray)...
+end
+
+"""
+    ad_providers!(ctx, t0, t1) -> Nothing
+
+Add to `ctx` a TWO-VECTOR dynamic frame `AD_GSE` (X toward the Sun from the Earth, Y
+along the velocity of the Earth relative to the Sun), a body `AD_PROBE` that a function
+gives on a circular orbit about the Earth over `[t0, t1]`, and a frame `AD_SPIN` that a
+function gives, turning about Z relative to J2000.
+"""
+function ad_providers!(ctx, t0, t1)
+    lmpool(
+        ctx, [
+            "FRAME_AD_GSE = 1850101", "FRAME_1850101_NAME = 'AD_GSE'",
+            "FRAME_1850101_CLASS = 5", "FRAME_1850101_CLASS_ID = 1850101",
+            "FRAME_1850101_CENTER = 399", "FRAME_1850101_RELATIVE = 'J2000'",
+            "FRAME_1850101_DEF_STYLE = 'PARAMETERIZED'", "FRAME_1850101_FAMILY = 'TWO-VECTOR'",
+            "FRAME_1850101_PRI_AXIS = 'X'", "FRAME_1850101_PRI_VECTOR_DEF = 'OBSERVER_TARGET_POSITION'",
+            "FRAME_1850101_PRI_OBSERVER = 'EARTH'", "FRAME_1850101_PRI_TARGET = 'SUN'",
+            "FRAME_1850101_PRI_ABCORR = 'NONE'", "FRAME_1850101_SEC_AXIS = 'Y'",
+            "FRAME_1850101_SEC_VECTOR_DEF = 'OBSERVER_TARGET_VELOCITY'",
+            "FRAME_1850101_SEC_OBSERVER = 'SUN'", "FRAME_1850101_SEC_TARGET = 'EARTH'",
+            "FRAME_1850101_SEC_ABCORR = 'NONE'", "FRAME_1850101_SEC_FRAME = 'J2000'",
+        ]
+    )
+    # 7000 km, one turn in about 6e3 s
+    add_ephemeris!(ctx, "AD_PROBE", 399, "J2000", t0, t1; bodies = ["AD_PROBE" => -1_400_101]) do t
+        local w = 1.0e-3
+        local c = cos(w * t)
+        local sn = sin(w * t)
+        [7000.0 * c, 7000.0 * sn, 100.0, -7.0 * sn, 7.0 * c, 0.0]
+    end
+    # one turn in about 6e4 s
+    add_frame!(ctx, "AD_SPIN", 1_400_101, 399, "J2000") do t
+        local c = cos(1.0e-4 * t)
+        local sn = sin(1.0e-4 * t)
+        [c -sn 0; sn c 0; 0 0 1]
+    end
+    return nothing
 end
 
 """

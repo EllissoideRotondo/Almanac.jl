@@ -302,7 +302,7 @@ function _provider_rotation(p::FrameProvider, f::F, et::T) where {F, T <: Real}
                 "it must return a 3 x 3 rotation matrix"
         )
     )
-    return Mat3{T}(ntuple(k -> _tc(T, m[k]), Val(9)))::Mat3{T}
+    return Mat3{T}(ntuple(k -> _tc(T, m[k]), Val(9))...)::Mat3{T}
 end
 
 """
