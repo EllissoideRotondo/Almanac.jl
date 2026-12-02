@@ -169,8 +169,7 @@ function getelm(ks::KernelSet, frstyr::Integer, lines)
     epoch = _ttrans(l, _TT_YDD, _TT_TDB, _tvec(year, day))[1]
     return epoch, SVector{10, Float64}(ndt20, ndd60, bstar, incl, node0, ecc, omega, mo, no, epoch)
 end
-getelm(ctx::SpiceContext, frstyr::Integer, lines) = getelm(KernelSet(ctx), frstyr, lines)
-getelm(frstyr::Integer, lines) = getelm(default_context(), frstyr, lines)
+@_context_forms getelm(frstyr::Integer, lines)
 
 @inline function _tle_tuple(who::String, what::String, x, ::Val{N}) where {N}
     length(x) == N || throw(
@@ -228,8 +227,7 @@ function evsgp4(ks::KernelSet, et::Real, geophs, elems)
     p, v = _t10_propagate(_lsk(ks), g, e, et)
     return vcat(p, v)
 end
-evsgp4(ctx::SpiceContext, et::Real, geophs, elems) = evsgp4(KernelSet(ctx), et, geophs, elems)
-evsgp4(et::Real, geophs, elems) = evsgp4(default_context(), et, geophs, elems)
+@_context_forms evsgp4(et::Real, geophs, elems)
 
 """
     spkw10([ctx,] handle, body, center, frame, first, last, segid, consts, elems, epochs)
@@ -286,13 +284,9 @@ function spkw10(
     _daf_add_descr!(h, descr, segid, _t10_data(con, ep, packets))
     return nothing
 end
-spkw10(
-    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real,
-    last::Real, segid::AbstractString, consts, elems, epochs
-) =
-    spkw10(
-    default_context(), h, body, center, frame, first, last, segid, consts, elems,
-    epochs
+@_default_context_form spkw10(
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real, last::Real,
+    segid::AbstractString, consts, elems, epochs
 )
 
 """

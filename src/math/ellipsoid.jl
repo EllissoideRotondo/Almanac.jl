@@ -1669,13 +1669,7 @@ function edterm(
     trmpts = _m_edterm(kind == "UMBRAL", trgrad[1], trgrad[2], trgrad[3], r, srcpos, Int(npts))
     return trgepc, -trgpos, trmpts
 end
-edterm(
-    ctx::SpiceContext, trmtyp::AbstractString, source::NameOrID, target::NameOrID, et::Real,
-    fixref::NameOrID, abcorr::AbstractString, obsrvr::NameOrID, npts::Integer
-) =
-    edterm(KernelSet(ctx), trmtyp, source, target, et, fixref, abcorr, obsrvr, npts)
-edterm(
+@_context_forms edterm(
     trmtyp::AbstractString, source::NameOrID, target::NameOrID, et::Real, fixref::NameOrID,
     abcorr::AbstractString, obsrvr::NameOrID, npts::Integer
-) =
-    edterm(default_context(), trmtyp, source, target, et, fixref, abcorr, obsrvr, npts)
+)

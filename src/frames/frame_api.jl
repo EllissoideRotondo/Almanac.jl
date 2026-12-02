@@ -56,9 +56,7 @@ function pxform(ks::KernelSet, from::NameOrID, to::NameOrID, et::Real)
     _chkfstr("pxform", "string `to`", to)
     return frame_rotation(ks, frame_id(ks, from), frame_id(ks, to), check_epoch(et))
 end
-pxform(ctx::SpiceContext, from::NameOrID, to::NameOrID, et::Real) =
-    pxform(KernelSet(ctx), from, to, et)
-pxform(from::NameOrID, to::NameOrID, et::Real) = pxform(default_context(), from, to, et)
+@_context_forms pxform(from::NameOrID, to::NameOrID, et::Real)
 
 """
     pxfrm2([ctx,] from, to, etfrom, etto) -> SMatrix{3,3}
@@ -94,10 +92,7 @@ function pxfrm2(ks::KernelSet, from::NameOrID, to::NameOrID, etfrom::Real, etto:
     tj = frame_rotation(ks, Int32(1), tcode, check_epoch(etto))
     return _m_mxm(tj, jf)
 end
-pxfrm2(ctx::SpiceContext, from::NameOrID, to::NameOrID, etfrom::Real, etto::Real) =
-    pxfrm2(KernelSet(ctx), from, to, etfrom, etto)
-pxfrm2(from::NameOrID, to::NameOrID, etfrom::Real, etto::Real) =
-    pxfrm2(default_context(), from, to, etfrom, etto)
+@_context_forms pxfrm2(from::NameOrID, to::NameOrID, etfrom::Real, etto::Real)
 
 """
     pxder([ctx,] from, to, et, Val(N)) -> NTuple{N+1,SMatrix{3,3}}
@@ -142,10 +137,7 @@ function pxder(ks::KernelSet, from::NameOrID, to::NameOrID, et::Real, ::Val{N}) 
     N isa Int && N >= 0 || throw(SpiceError(:badarg, "pxder: the order must be an integer >= 0"))
     return _exact_frame_jet(ks, frame_id(ks, from), frame_id(ks, to), check_epoch(et), Val(N))
 end
-pxder(ctx::SpiceContext, from::NameOrID, to::NameOrID, et::Real, v::Val) =
-    pxder(KernelSet(ctx), from, to, et, v)
-pxder(from::NameOrID, to::NameOrID, et::Real, v::Val) =
-    pxder(default_context(), from, to, et, v)
+@_context_forms pxder(from::NameOrID, to::NameOrID, et::Real, v::Val)
 
 """
     sxform([ctx,] from, to, et) -> SMatrix{6,6}
@@ -191,6 +183,4 @@ function sxform(ks::KernelSet, from::NameOrID, to::NameOrID, et::Real)
     R, dR = frame_jet(ks, frame_id(ks, from), frame_id(ks, to), check_epoch(et), Val(1))
     return vcat(hcat(R, zero(R)), hcat(dR, R))
 end
-sxform(ctx::SpiceContext, from::NameOrID, to::NameOrID, et::Real) =
-    sxform(KernelSet(ctx), from, to, et)
-sxform(from::NameOrID, to::NameOrID, et::Real) = sxform(default_context(), from, to, et)
+@_context_forms sxform(from::NameOrID, to::NameOrID, et::Real)

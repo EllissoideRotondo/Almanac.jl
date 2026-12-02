@@ -140,8 +140,7 @@ function spksfs(ks::KernelSet, body::Integer, et::Real)
     )
     return entry.path, descr, daf.names[k]
 end
-spksfs(ctx::SpiceContext, body::Integer, et::Real) = spksfs(KernelSet(ctx), body, et)
-spksfs(body::Integer, et::Real) = spksfs(default_context(), body, et)
+@_context_forms spksfs(body::Integer, et::Real)
 
 # ---------------------------------------------------------------------------------------
 # Evaluation of one segment
@@ -339,12 +338,9 @@ function spkpvn(ks::KernelSet, file::AbstractString, descr::AbstractVector{<:Rea
     )
     return _spkpvn(ks, daf.data, descr, daf.path, 0, t)
 end
-spkpvn(
-    ctx::SpiceContext, src::Union{DAFHandle, AbstractString}, descr::AbstractVector{<:Real},
-    et::Real
-) = spkpvn(KernelSet(ctx), src, descr, et)
-spkpvn(src::Union{DAFHandle, AbstractString}, descr::AbstractVector{<:Real}, et::Real) =
-    spkpvn(default_context(), src, descr, et)
+@_context_forms spkpvn(
+    src::Union{DAFHandle, AbstractString}, descr::AbstractVector{<:Real}, et::Real
+)
 
 # ---------------------------------------------------------------------------------------
 # Subset of a segment

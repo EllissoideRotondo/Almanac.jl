@@ -92,36 +92,29 @@ function timdef(
         _timdef_get(defs, item)
     end
 end
-timdef(action::AbstractString, item::AbstractString, value::AbstractString = "") =
-    timdef(default_context(), action, item, value)
+@_default_context_form timdef(
+    action::AbstractString, item::AbstractString, value::AbstractString = ""
+)
 
 # Context and default-context forms.
-deltet(ctx::SpiceContext, epoch::Real, eptype::AbstractString) =
-    deltet(KernelSet(ctx), epoch, eptype)
-deltet(epoch::Real, eptype::AbstractString) = deltet(default_context(), epoch, eptype)
+@_context_forms deltet(epoch::Real, eptype::AbstractString)
 
-unitim(ctx::SpiceContext, epoch::Real, insys::AbstractString, outsys::AbstractString) =
-    unitim(KernelSet(ctx), epoch, insys, outsys)
-unitim(epoch::Real, insys::AbstractString, outsys::AbstractString) =
-    unitim(default_context(), epoch, insys, outsys)
+@_context_forms unitim(epoch::Real, insys::AbstractString, outsys::AbstractString)
 
 ttrans(ctx::SpiceContext, from::AbstractString, to::AbstractString, tv) =
     ttrans(KernelSet(ctx), from, to, tv)
 
 utc2et(ctx::SpiceContext, s::AbstractString) = utc2et(KernelSet(ctx), s, timedefaults(ctx))
-utc2et(s::AbstractString) = utc2et(default_context(), s)
+@_default_context_form utc2et(s::AbstractString)
 
 str2et(ctx::SpiceContext, s::AbstractString) = str2et(KernelSet(ctx), s, timedefaults(ctx))
-str2et(s::AbstractString) = str2et(default_context(), s)
+@_default_context_form str2et(s::AbstractString)
 
-et2utc(ctx::SpiceContext, et::Real, format::AbstractString, prec::Integer) =
-    et2utc(KernelSet(ctx), et, format, prec)
-et2utc(et::Real, format::AbstractString, prec::Integer) =
-    et2utc(default_context(), et, format, prec)
+@_context_forms et2utc(et::Real, format::AbstractString, prec::Integer)
 
 timout(ctx::SpiceContext, et::Real, pictur::AbstractString) =
     timout(KernelSet(ctx), et, pictur, timedefaults(ctx))
-timout(et::Real, pictur::AbstractString) = timout(default_context(), et, pictur)
+@_default_context_form timout(et::Real, pictur::AbstractString)
 
 """
     tsetyr([ctx,] year) -> Nothing
@@ -162,7 +155,7 @@ function tsetyr(ctx::SpiceContext, year::Integer)
     @assert timedefaults(ctx).yearbound > 0
     return nothing
 end
-tsetyr(year::Integer) = tsetyr(default_context(), year)
+@_default_context_form tsetyr(year::Integer)
 
 """
     tparch([ctx,] type) -> Nothing
@@ -213,12 +206,12 @@ function tparch(ctx::SpiceContext, type::AbstractString)
     end
     return nothing
 end
-tparch(type::AbstractString) = tparch(default_context(), type)
+@_default_context_form tparch(type::AbstractString)
 
 # These three need no kernel; the context forms exist so that every call has them. The
 # context form of `tparse` uses the interval of abbreviated years of the context.
 etcal(::Union{SpiceContext, KernelSet}, et::Real) = etcal(et)
 tparse(ctx::SpiceContext, s::AbstractString) = tparse(s, timedefaults(ctx))
 tparse(::KernelSet, s::AbstractString) = tparse(s, TimeDefaults())
-tparse(s::AbstractString) = tparse(default_context(), s)
+@_default_context_form tparse(s::AbstractString)
 tpictr(::Union{SpiceContext, KernelSet}, sample::AbstractString) = tpictr(sample)

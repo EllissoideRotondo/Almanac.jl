@@ -252,14 +252,10 @@ function gfoclt(
         bshape, bframe, abcorr, obsrvr, cnfine, _gf_run(step, tol; bail, report, threads)
     )
 end
-gfoclt(
+@_default_context_form gfoclt(
     occtyp::AbstractString, front::NameOrID, fshape::AbstractString, fframe::NameOrID,
     back::NameOrID, bshape::AbstractString, bframe::NameOrID, abcorr::AbcorrArg,
     obsrvr::NameOrID, step::Real, cnfine::Window; kw...
-) =
-    gfoclt(
-    default_context(), occtyp, front, fshape, fframe, back, bshape, bframe, abcorr,
-    obsrvr, step, cnfine; kw...
 )
 
 """
@@ -307,12 +303,8 @@ function gfocce(
         _gf_run(udstep, tol; refine = udrefn, bail, report, threads)
     )
 end
-gfocce(
+@_default_context_form gfocce(
     occtyp::AbstractString, front::NameOrID, fshape::AbstractString, fframe::NameOrID,
     back::NameOrID, bshape::AbstractString, bframe::NameOrID, abcorr::AbcorrArg,
     obsrvr::NameOrID, tol::Real, udstep, udrefn, cnfine::Window; kw...
-) =
-    gfocce(
-    default_context(), occtyp, front, fshape, fframe, back, bshape, bframe, abcorr,
-    obsrvr, tol, udstep, udrefn, cnfine; kw...
 )

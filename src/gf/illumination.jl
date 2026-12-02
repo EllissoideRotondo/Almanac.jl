@@ -219,22 +219,9 @@ function gfilum(
     q = GFIllumination(ks, method, angtyp, target, illmn, fixref, abcorr, obsrvr, spoint)
     return _gf_search(q, relate, refval, adjust, cnfine, run)
 end
-gfilum(
-    ctx::SpiceContext, method::AbstractString, angtyp::AbstractString, target::NameOrID,
-    illmn::NameOrID, fixref::NameOrID, abcorr::AbcorrArg, obsrvr::NameOrID,
-    spoint::AbstractVector, relate::AbstractString, refval::Real, adjust::Real, step::Real,
-    cnfine::Window; tol::Real = gfstol(ctx), kw...
-) =
-    gfilum(
-    KernelSet(ctx), method, angtyp, target, illmn, fixref, abcorr, obsrvr, spoint,
-    relate, refval, adjust, step, cnfine; tol, kw...
-)
-gfilum(
+@_context_forms gfilum(
     method::AbstractString, angtyp::AbstractString, target::NameOrID, illmn::NameOrID,
     fixref::NameOrID, abcorr::AbcorrArg, obsrvr::NameOrID, spoint::AbstractVector,
-    relate::AbstractString, refval::Real, adjust::Real, step::Real, cnfine::Window; kw...
-) =
-    gfilum(
-    default_context(), method, angtyp, target, illmn, fixref, abcorr, obsrvr, spoint,
-    relate, refval, adjust, step, cnfine; kw...
+    relate::AbstractString, refval::Real, adjust::Real, step::Real, cnfine::Window;
+    tol::Real = gfstol(ctx), kw...
 )

@@ -114,7 +114,7 @@ function furnsh(ctx::SpiceContext, h::DAFHandle; name::AbstractString, bodies = 
     end
     return nothing
 end
-furnsh(h::DAFHandle; kw...) = furnsh(default_context(), h; kw...)
+@_default_context_form furnsh(h::DAFHandle; kw...)
 
 # ---------------------------------------------------------------------------------------
 # Coverage of a handle, and saving
@@ -297,8 +297,10 @@ function load_samples!(
     end
     return nothing
 end
-load_samples!(name::AbstractString, body::NameOrID, center::NameOrID, frame::NameOrID, ets::AbstractVector{<:Real}, states; kw...) =
-    load_samples!(default_context(), name, body, center, frame, ets, states; kw...)
+@_default_context_form load_samples!(
+    name::AbstractString, body::NameOrID, center::NameOrID, frame::NameOrID,
+    ets::AbstractVector{<:Real}, states; kw...
+)
 
 """
     load_function!([ctx,] name, f, body, center, frame, t0, t1;
@@ -405,5 +407,7 @@ function load_function!(
     end
     return poserr, velerr
 end
-load_function!(name::AbstractString, f, body::NameOrID, center::NameOrID, frame::NameOrID, t0::Real, t1::Real; kw...) =
-    load_function!(default_context(), name, f, body, center, frame, t0, t1; kw...)
+@_default_context_form load_function!(
+    name::AbstractString, f, body::NameOrID, center::NameOrID, frame::NameOrID, t0::Real,
+    t1::Real; kw...
+)

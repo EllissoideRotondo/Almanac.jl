@@ -851,14 +851,10 @@ limbpt(
     KernelSet(ctx), dsktolerances(ctx), method, target, et, fixref, abcorr, corloc,
     obsrvr, refvec, rolstp, ncuts, schstp, soltol, maxn
 )
-limbpt(
+@_default_context_form limbpt(
     method::AbstractString, target::NameOrID, et::Real, fixref::NameOrID, abcorr::AbcorrArg,
     corloc::AbstractString, obsrvr::NameOrID, refvec::AbstractVector, rolstp::Real,
     ncuts::Integer, schstp::Real, soltol::Real, maxn::Integer
-) =
-    limbpt(
-    default_context(), method, target, et, fixref, abcorr, corloc, obsrvr, refvec,
-    rolstp, ncuts, schstp, soltol, maxn
 )
 
 """
@@ -959,14 +955,10 @@ termpt(
     KernelSet(ctx), dsktolerances(ctx), method, ilusrc, target,
     et, fixref, abcorr, corloc, obsrvr, refvec, rolstp, ncuts, schstp, soltol, maxn
 )
-termpt(
+@_default_context_form termpt(
     method::AbstractString, ilusrc::NameOrID, target::NameOrID, et::Real, fixref::NameOrID,
     abcorr::AbcorrArg, corloc::AbstractString, obsrvr::NameOrID, refvec::AbstractVector,
     rolstp::Real, ncuts::Integer, schstp::Real, soltol::Real, maxn::Integer
-) =
-    termpt(
-    default_context(), method, ilusrc, target, et, fixref, abcorr, corloc, obsrvr,
-    refvec, rolstp, ncuts, schstp, soltol, maxn
 )
 
 # --- tangent point of a ray -------------------------------------------------------------
@@ -1141,17 +1133,10 @@ function tangpt(
     end
     return tanpt, alt, _m_norm(stlobs - tanpt), srfpt, trgepc, srfvec
 end
-tangpt(
-    ctx::SpiceContext, method::AbstractString, target::NameOrID, et::Real, fixref::NameOrID,
-    abcorr::AbcorrArg, corloc::AbstractString, obsrvr::NameOrID, dref::NameOrID,
-    dvec::AbstractVector
-) =
-    tangpt(KernelSet(ctx), method, target, et, fixref, abcorr, corloc, obsrvr, dref, dvec)
-tangpt(
+@_context_forms tangpt(
     method::AbstractString, target::NameOrID, et::Real, fixref::NameOrID, abcorr::AbcorrArg,
     corloc::AbstractString, obsrvr::NameOrID, dref::NameOrID, dvec::AbstractVector
-) =
-    tangpt(default_context(), method, target, et, fixref, abcorr, corloc, obsrvr, dref, dvec)
+)
 
 @inline function _geo_tanloc(corloc::AbstractString)
     corloc == "TANGENT POINT" && return true

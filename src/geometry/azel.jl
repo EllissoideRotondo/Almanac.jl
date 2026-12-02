@@ -225,14 +225,7 @@ function azlcpo(
     rates = _m_mxv(dazldr(lr[1], lr[2], lr[3], azccw, elplsz), lv)
     return SVector(range, az, el, rates[1], rates[2], rates[3]), lt
 end
-azlcpo(
-    ctx::SpiceContext, method::AbstractString, target::NameOrID, et::Real,
-    abcorr::AbcorrArg, azccw::Bool, elplsz::Bool, obspos::AbstractVector, obsctr::NameOrID,
-    obsref::NameOrID
-) =
-    azlcpo(KernelSet(ctx), method, target, et, abcorr, azccw, elplsz, obspos, obsctr, obsref)
-azlcpo(
+@_context_forms azlcpo(
     method::AbstractString, target::NameOrID, et::Real, abcorr::AbcorrArg, azccw::Bool,
     elplsz::Bool, obspos::AbstractVector, obsctr::NameOrID, obsref::NameOrID
-) =
-    azlcpo(default_context(), method, target, et, abcorr, azccw, elplsz, obspos, obsctr, obsref)
+)

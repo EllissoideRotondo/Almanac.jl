@@ -272,11 +272,10 @@ function ckw01(
     _ck_add!(h, inst, refcod, 1, avflag, begtim, endtim, segid, data)
     return nothing
 end
-ckw01(
+@_default_context_form ckw01(
     h::DAFHandle, begtim::Real, endtim::Real, inst::Integer, ref::NameOrID,
     segid::AbstractString, sclkdp, quats, avvs
-) =
-    ckw01(default_context(), h, begtim, endtim, inst, ref, segid, sclkdp, quats, avvs)
+)
 
 """
     ckw02([ctx,] handle, begtim, endtim, inst, ref, segid, start, stop, quats, avvs, rates)
@@ -379,13 +378,9 @@ function ckw02(
     _ck_add!(h, inst, refcod, 2, true, begtim, endtim, segid, data)
     return nothing
 end
-ckw02(
+@_default_context_form ckw02(
     h::DAFHandle, begtim::Real, endtim::Real, inst::Integer, ref::NameOrID,
     segid::AbstractString, start, stop, quats, avvs, rates
-) =
-    ckw02(
-    default_context(), h, begtim, endtim, inst, ref, segid, start, stop, quats, avvs,
-    rates
 )
 
 """
@@ -485,13 +480,9 @@ function ckw03(
     _ck_add!(h, inst, refcod, 3, avflag, begtim, endtim, segid, data)
     return nothing
 end
-ckw03(
+@_default_context_form ckw03(
     h::DAFHandle, begtim::Real, endtim::Real, inst::Integer, ref::NameOrID,
     segid::AbstractString, sclkdp, quats, avvs, starts
-) =
-    ckw03(
-    default_context(), h, begtim, endtim, inst, ref, segid, sclkdp, quats, avvs,
-    starts
 )
 
 """
@@ -582,10 +573,10 @@ function ckw04b(
         Float64[], true
     )
 end
-ckw04b(
+@_default_context_form ckw04b(
     h::DAFHandle, begtim::Real, inst::Integer, ref::NameOrID, avflag::Bool,
     segid::AbstractString
-) = ckw04b(default_context(), h, begtim, inst, ref, avflag, segid)
+)
 
 """
     ckw04a(writer, npkts, pktsiz, pktdat, sclkdp) -> Nothing
@@ -873,14 +864,10 @@ function ckw05(
     _ck_add!(h, inst, refcod, 5, avflag, begtim, endtim, segid, data)
     return nothing
 end
-ckw05(
+@_default_context_form ckw05(
     h::DAFHandle, subtyp::Integer, degree::Integer, begtim::Real, endtim::Real,
     inst::Integer, ref::NameOrID, avflag::Bool, segid::AbstractString, sclkdp, packts,
     rate::Real, nints::Integer, starts
-) =
-    ckw05(
-    default_context(), h, subtyp, degree, begtim, endtim, inst, ref, avflag, segid,
-    sclkdp, packts, rate, nints, starts
 )
 
 # The mini-segments of CK type 6 for `_seg_minis` (see `_SPK19_MINI`). As in SPICELIB,
@@ -992,13 +979,9 @@ function ckw06(
     _ck_add!(h, inst, refcod, 6, avflag, first, last, segid, data)
     return nothing
 end
-ckw06(
+@_default_context_form ckw06(
     h::DAFHandle, inst::Integer, ref::NameOrID, avflag::Bool, first::Real, last::Real,
     segid::AbstractString, npkts::AbstractVector{<:Integer},
     subtps::AbstractVector{<:Integer}, degres::AbstractVector{<:Integer}, packts, rates,
     sclkdp, ivlbds, sellst::Bool
-) =
-    ckw06(
-    default_context(), h, inst, ref, avflag, first, last, segid, npkts, subtps,
-    degres, packts, rates, sclkdp, ivlbds, sellst
 )

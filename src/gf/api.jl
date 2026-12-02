@@ -62,9 +62,9 @@ function gfstol(ctx::SpiceContext, value::Real)
     @atomic ctx.gftol = Float64(value)
     return Float64(value)
 end
-gfstol(value::Real) = gfstol(default_context(), value)
+@_default_context_form gfstol(value::Real)
 gfstol(ctx::SpiceContext) = @atomic ctx.gftol
-gfstol() = gfstol(default_context())
+@_default_context_form gfstol()
 
 """
     gfdist([ctx,] target, abcorr, obsrvr, relate, refval, adjust, step, cnfine;
@@ -207,25 +207,11 @@ function gfrr(
 end
 
 for f in (:gfdist, :gfrr)
-    @eval begin
-        $f(
-            ctx::SpiceContext, target::NameOrID, abcorr::AbcorrArg, obsrvr::NameOrID,
-            relate::AbstractString, refval::Real, adjust::Real, step::Real, cnfine::Window;
-            tol::Real = gfstol(ctx), kw...
-        ) =
-            $f(
-            KernelSet(ctx), target, abcorr, obsrvr, relate, refval, adjust, step, cnfine;
-            tol, kw...
-        )
-        $f(
-            target::NameOrID, abcorr::AbcorrArg, obsrvr::NameOrID, relate::AbstractString,
-            refval::Real, adjust::Real, step::Real, cnfine::Window; kw...
-        ) =
-            $f(
-            default_context(), target, abcorr, obsrvr, relate, refval, adjust, step,
-            cnfine; kw...
-        )
-    end
+    @eval @_context_forms $f(
+        target::NameOrID, abcorr::AbcorrArg, obsrvr::NameOrID, relate::AbstractString,
+        refval::Real, adjust::Real, step::Real, cnfine::Window;
+        tol::Real = gfstol(ctx), kw...
+    )
 end
 
 """
@@ -277,24 +263,11 @@ function gfsep(
     q = GFSeparation(ks, targ1, shape1, frame1, targ2, shape2, frame2, abcorr, obsrvr)
     return _gf_search(q, relate, refval, adjust, cnfine, run)
 end
-gfsep(
-    ctx::SpiceContext, targ1::NameOrID, shape1::AbstractString, frame1::NameOrID,
-    targ2::NameOrID, shape2::AbstractString, frame2::NameOrID, abcorr::AbcorrArg,
-    obsrvr::NameOrID, relate::AbstractString, refval::Real, adjust::Real, step::Real,
-    cnfine::Window; tol::Real = gfstol(ctx), kw...
-) =
-    gfsep(
-    KernelSet(ctx), targ1, shape1, frame1, targ2, shape2, frame2, abcorr, obsrvr,
-    relate, refval, adjust, step, cnfine; tol, kw...
-)
-gfsep(
+@_context_forms gfsep(
     targ1::NameOrID, shape1::AbstractString, frame1::NameOrID, targ2::NameOrID,
     shape2::AbstractString, frame2::NameOrID, abcorr::AbcorrArg, obsrvr::NameOrID,
-    relate::AbstractString, refval::Real, adjust::Real, step::Real, cnfine::Window; kw...
-) =
-    gfsep(
-    default_context(), targ1, shape1, frame1, targ2, shape2, frame2, abcorr, obsrvr,
-    relate, refval, adjust, step, cnfine; kw...
+    relate::AbstractString, refval::Real, adjust::Real, step::Real, cnfine::Window;
+    tol::Real = gfstol(ctx), kw...
 )
 
 """
@@ -335,22 +308,10 @@ function gfpa(
     q = GFPhase(ks, target, illmn, abcorr, obsrvr)
     return _gf_search(q, relate, refval, adjust, cnfine, run)
 end
-gfpa(
-    ctx::SpiceContext, target::NameOrID, illmn::NameOrID, abcorr::AbcorrArg,
-    obsrvr::NameOrID, relate::AbstractString, refval::Real, adjust::Real, step::Real,
-    cnfine::Window; tol::Real = gfstol(ctx), kw...
-) =
-    gfpa(
-    KernelSet(ctx), target, illmn, abcorr, obsrvr, relate, refval, adjust, step,
-    cnfine; tol, kw...
-)
-gfpa(
+@_context_forms gfpa(
     target::NameOrID, illmn::NameOrID, abcorr::AbcorrArg, obsrvr::NameOrID,
-    relate::AbstractString, refval::Real, adjust::Real, step::Real, cnfine::Window; kw...
-) =
-    gfpa(
-    default_context(), target, illmn, abcorr, obsrvr, relate, refval, adjust, step,
-    cnfine; kw...
+    relate::AbstractString, refval::Real, adjust::Real, step::Real, cnfine::Window;
+    tol::Real = gfstol(ctx), kw...
 )
 
 """
@@ -463,24 +424,10 @@ function gfposc(
     q = _gf_position_coordinate(ks, target, frame, abcorr, obsrvr, crdsys, coord)
     return _gf_search(q, relate, refval, adjust, cnfine, run)
 end
-gfposc(
-    ctx::SpiceContext, target::NameOrID, frame::NameOrID, abcorr::AbcorrArg,
-    obsrvr::NameOrID, crdsys::AbstractString, coord::AbstractString,
-    relate::AbstractString, refval::Real, adjust::Real, step::Real, cnfine::Window;
-    tol::Real = gfstol(ctx), kw...
-) =
-    gfposc(
-    KernelSet(ctx), target, frame, abcorr, obsrvr, crdsys, coord, relate, refval,
-    adjust, step, cnfine; tol, kw...
-)
-gfposc(
+@_context_forms gfposc(
     target::NameOrID, frame::NameOrID, abcorr::AbcorrArg, obsrvr::NameOrID,
     crdsys::AbstractString, coord::AbstractString, relate::AbstractString, refval::Real,
-    adjust::Real, step::Real, cnfine::Window; kw...
-) =
-    gfposc(
-    default_context(), target, frame, abcorr, obsrvr, crdsys, coord, relate, refval,
-    adjust, step, cnfine; kw...
+    adjust::Real, step::Real, cnfine::Window; tol::Real = gfstol(ctx), kw...
 )
 
 """
@@ -544,16 +491,10 @@ function gfuds(
     run = _gf_run(step, tol; bail, report, threads)
     return _gf_search(GFFunction(udfuns, udqdec), relate, refval, adjust, cnfine, run)
 end
-gfuds(
-    ctx::SpiceContext, udfuns::F, udqdec::D, relate::AbstractString, refval::Real,
-    adjust::Real, step::Real, cnfine::Window; tol::Real = gfstol(ctx), kw...
-) where {F, D} =
-    gfuds(KernelSet(ctx), udfuns, udqdec, relate, refval, adjust, step, cnfine; tol, kw...)
-gfuds(
-    udfuns::F, udqdec::D, relate::AbstractString, refval::Real, adjust::Real,
-    step::Real, cnfine::Window; kw...
-) where {F, D} =
-    gfuds(default_context(), udfuns, udqdec, relate, refval, adjust, step, cnfine; kw...)
+@_context_forms gfuds(
+    udfuns::F, udqdec::D, relate::AbstractString, refval::Real, adjust::Real, step::Real,
+    cnfine::Window; tol::Real = gfstol(ctx), kw...
+) where {F, D}
 
 """
     gfudb([ctx,] udfunb, step, cnfine; tol=gfstol(ctx), bail=nothing, report=nothing,
@@ -599,12 +540,9 @@ function gfudb(
     _gf_repf(run)
     return result
 end
-gfudb(
-    ctx::SpiceContext, udfunb::F, step::Real, cnfine::Window; tol::Real = gfstol(ctx),
-    kw...
-) where {F} = gfudb(KernelSet(ctx), udfunb, step, cnfine; tol, kw...)
-gfudb(udfunb::F, step::Real, cnfine::Window; kw...) where {F} =
-    gfudb(default_context(), udfunb, step, cnfine; kw...)
+@_context_forms gfudb(
+    udfunb::F, step::Real, cnfine::Window; tol::Real = gfstol(ctx), kw...
+) where {F}
 
 # --- gfevnt ------------------------------------------------------------------------------
 
@@ -807,24 +745,9 @@ function gfevnt(
     )
     return _gf_search(q, op, refval, adjust, cnfine, run)
 end
-gfevnt(
-    ctx::SpiceContext, udstep, udrefn, gquant::AbstractString,
-    qpnams::AbstractVector{<:AbstractString}, qcpars::AbstractVector{<:AbstractString},
-    qdpars::AbstractVector{<:Real}, qipars::AbstractVector{<:Integer},
-    qlpars::AbstractVector{Bool}, op::AbstractString, refval::Real, tol::Real,
-    adjust::Real, cnfine::Window; kw...
-) =
-    gfevnt(
-    KernelSet(ctx), udstep, udrefn, gquant, qpnams, qcpars, qdpars, qipars, qlpars,
-    op, refval, tol, adjust, cnfine; kw...
-)
-gfevnt(
+@_context_forms gfevnt(
     udstep, udrefn, gquant::AbstractString, qpnams::AbstractVector{<:AbstractString},
     qcpars::AbstractVector{<:AbstractString}, qdpars::AbstractVector{<:Real},
     qipars::AbstractVector{<:Integer}, qlpars::AbstractVector{Bool}, op::AbstractString,
     refval::Real, tol::Real, adjust::Real, cnfine::Window; kw...
-) =
-    gfevnt(
-    default_context(), udstep, udrefn, gquant, qpnams, qcpars, qdpars, qipars,
-    qlpars, op, refval, tol, adjust, cnfine; kw...
 )

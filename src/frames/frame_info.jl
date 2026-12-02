@@ -702,26 +702,13 @@ end
 
 # Context and default-context forms.
 for f in (:frinfo, :cidfrm, :tkfram)
-    @eval begin
-        $f(ctx::SpiceContext, code::Integer) = $f(KernelSet(ctx), code)
-        $f(code::Integer) = $f(default_context(), code)
-    end
+    @eval @_context_forms $f(code::Integer)
 end
-cnmfrm(ctx::SpiceContext, cname::AbstractString) = cnmfrm(KernelSet(ctx), cname)
-cnmfrm(cname::AbstractString) = cnmfrm(default_context(), cname)
-ccifrm(ctx::SpiceContext, frclss::Integer, clssid::Integer) = ccifrm(KernelSet(ctx), frclss, clssid)
-ccifrm(frclss::Integer, clssid::Integer) = ccifrm(default_context(), frclss, clssid)
+@_context_forms cnmfrm(cname::AbstractString)
+@_context_forms ccifrm(frclss::Integer, clssid::Integer)
 for f in (:tipbod, :tisbod)
-    @eval begin
-        $f(ctx::SpiceContext, ref::NameOrID, body::Integer, et::Real) =
-            $f(KernelSet(ctx), ref, body, et)
-        $f(ref::NameOrID, body::Integer, et::Real) = $f(default_context(), ref, body, et)
-    end
+    @eval @_context_forms $f(ref::NameOrID, body::Integer, et::Real)
 end
-bodfnd(ctx::SpiceContext, body::Integer, item::AbstractString) = bodfnd(KernelSet(ctx), body, item)
-bodfnd(body::Integer, item::AbstractString) = bodfnd(default_context(), body, item)
-bodvcd(ctx::SpiceContext, bodyid::Integer, item::AbstractString) =
-    bodvcd(KernelSet(ctx), bodyid, item)
-bodvcd(bodyid::Integer, item::AbstractString) = bodvcd(default_context(), bodyid, item)
-kplfrm(ctx::SpiceContext, frmcls::Integer) = kplfrm(KernelSet(ctx), frmcls)
-kplfrm(frmcls::Integer) = kplfrm(default_context(), frmcls)
+@_context_forms bodfnd(body::Integer, item::AbstractString)
+@_context_forms bodvcd(bodyid::Integer, item::AbstractString)
+@_context_forms kplfrm(frmcls::Integer)

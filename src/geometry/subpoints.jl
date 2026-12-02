@@ -332,10 +332,9 @@ for (f, g) in ((:subpnt, :_geo_subpnt), (:subslr, :_geo_subslr))
                 KernelSet(ctx), dsktolerances(ctx), method, target, et, fixref, abcorr, obsrvr
             )
         end
-        $f(
+        @_default_context_form $f(
             method::AbstractString, target::NameOrID, et::Real, fixref::NameOrID,
             abcorr::AbcorrArg, obsrvr::NameOrID
-        ) =
-            $f(default_context(), method, target, et, fixref, abcorr, obsrvr)
+        )
     end
 end

@@ -354,6 +354,6 @@ function kclear(ctx::SpiceContext)
     return nothing
 end
 
-furnsh(path::AbstractString) = furnsh(default_context(), path)
-unload(path::AbstractString) = unload(default_context(), path)
-kclear() = kclear(default_context())
+@_default_context_form furnsh(path::AbstractString)
+@_default_context_form unload(path::AbstractString)
+@_default_context_form kclear()

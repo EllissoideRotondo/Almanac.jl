@@ -810,22 +810,8 @@ function dskw02(
     dlaens(h)
     return nothing
 end
-dskw02(
-    ctx::SpiceContext, h::DASHandle, center::Integer, surfid::Integer, dclass::Integer,
-    frame::NameOrID, corsys::Integer, corpar, mncor1::Real, mxcor1::Real, mncor2::Real,
-    mxcor2::Real, mncor3::Real, mxcor3::Real, first::Real, last::Real, vrtces, plates, spaixd,
-    spaixi
-) =
-    dskw02(
-    KernelSet(ctx), h, center, surfid, dclass, frame, corsys, corpar, mncor1, mxcor1,
-    mncor2, mxcor2, mncor3, mxcor3, first, last, vrtces, plates, spaixd, spaixi
-)
-dskw02(
+@_context_forms dskw02(
     h::DASHandle, center::Integer, surfid::Integer, dclass::Integer, frame::NameOrID,
     corsys::Integer, corpar, mncor1::Real, mxcor1::Real, mncor2::Real, mxcor2::Real,
     mncor3::Real, mxcor3::Real, first::Real, last::Real, vrtces, plates, spaixd, spaixi
-) =
-    dskw02(
-    default_context(), h, center, surfid, dclass, frame, corsys, corpar, mncor1, mxcor1,
-    mncor2, mxcor2, mncor3, mxcor3, first, last, vrtces, plates, spaixd, spaixi
 )

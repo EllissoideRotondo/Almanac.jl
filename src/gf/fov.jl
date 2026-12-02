@@ -105,22 +105,10 @@ function gftfov(
     run = _gf_run(step, tol; bail, report, threads)
     return _gf_fove(ks, inst, tshape, _GF_ZERO3, target, tframe, abcorr, obsrvr, cnfine, run)
 end
-gftfov(
-    ctx::SpiceContext, inst::NameOrID, target::NameOrID, tshape::AbstractString,
-    tframe::NameOrID, abcorr::AbcorrArg, obsrvr::NameOrID, step::Real, cnfine::Window;
-    tol::Real = gfstol(ctx), kw...
-) =
-    gftfov(
-    KernelSet(ctx), inst, target, tshape, tframe, abcorr, obsrvr, step, cnfine;
-    tol, kw...
-)
-gftfov(
+@_context_forms gftfov(
     inst::NameOrID, target::NameOrID, tshape::AbstractString, tframe::NameOrID,
-    abcorr::AbcorrArg, obsrvr::NameOrID, step::Real, cnfine::Window; kw...
-) =
-    gftfov(
-    default_context(), inst, target, tshape, tframe, abcorr, obsrvr, step, cnfine;
-    kw...
+    abcorr::AbcorrArg, obsrvr::NameOrID, step::Real, cnfine::Window;
+    tol::Real = gfstol(ctx), kw...
 )
 
 """
@@ -161,17 +149,10 @@ function gfrfov(
     run = _gf_run(step, tol; bail, report, threads)
     return _gf_fove(ks, inst, "RAY", _dsk_vec3(raydir), 0, rframe, abcorr, obsrvr, cnfine, run)
 end
-gfrfov(
-    ctx::SpiceContext, inst::NameOrID, raydir::AbstractVector, rframe::NameOrID,
-    abcorr::AbcorrArg, obsrvr::NameOrID, step::Real, cnfine::Window; tol::Real = gfstol(ctx),
-    kw...
-) =
-    gfrfov(KernelSet(ctx), inst, raydir, rframe, abcorr, obsrvr, step, cnfine; tol, kw...)
-gfrfov(
+@_context_forms gfrfov(
     inst::NameOrID, raydir::AbstractVector, rframe::NameOrID, abcorr::AbcorrArg,
-    obsrvr::NameOrID, step::Real, cnfine::Window; kw...
-) =
-    gfrfov(default_context(), inst, raydir, rframe, abcorr, obsrvr, step, cnfine; kw...)
+    obsrvr::NameOrID, step::Real, cnfine::Window; tol::Real = gfstol(ctx), kw...
+)
 
 """
     gffove([ctx,] inst, tshape, raydir, target, tframe, abcorr, obsrvr, tol, udstep,
@@ -211,21 +192,8 @@ function gffove(
         cnfine, run
     )
 end
-gffove(
-    ctx::SpiceContext, inst::NameOrID, tshape::AbstractString, raydir::AbstractVector,
-    target::NameOrID, tframe::NameOrID, abcorr::AbcorrArg, obsrvr::NameOrID, tol::Real,
-    udstep, udrefn, cnfine::Window; kw...
-) =
-    gffove(
-    KernelSet(ctx), inst, tshape, raydir, target, tframe, abcorr, obsrvr, tol,
-    udstep, udrefn, cnfine; kw...
-)
-gffove(
+@_context_forms gffove(
     inst::NameOrID, tshape::AbstractString, raydir::AbstractVector, target::NameOrID,
     tframe::NameOrID, abcorr::AbcorrArg, obsrvr::NameOrID, tol::Real, udstep, udrefn,
     cnfine::Window; kw...
-) =
-    gffove(
-    default_context(), inst, tshape, raydir, target, tframe, abcorr, obsrvr, tol,
-    udstep, udrefn, cnfine; kw...
 )

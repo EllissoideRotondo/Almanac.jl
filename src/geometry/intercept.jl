@@ -249,11 +249,10 @@ function sincpt(
         dref, dvec
     )
 end
-sincpt(
+@_default_context_form sincpt(
     method::AbstractString, target::NameOrID, et::Real, fixref::NameOrID, abcorr::AbcorrArg,
     obsrvr::NameOrID, dref::NameOrID, dvec::AbstractVector
-) =
-    sincpt(default_context(), method, target, et, fixref, abcorr, obsrvr, dref, dvec)
+)
 
 """
     srfrec([ctx,] body, lon, lat) -> SVector{3}
@@ -284,6 +283,4 @@ function srfrec(ks::KernelSet, body::NameOrID, lon::Real, lat::Real)
     a, b, c = _positive_radii(ks, _body_id(ks, body, "body"))
     return edpnt(_m_latrec(1.0, float(lon), float(lat)), a, b, c)
 end
-srfrec(ctx::SpiceContext, body::NameOrID, lon::Real, lat::Real) =
-    srfrec(KernelSet(ctx), body, lon, lat)
-srfrec(body::NameOrID, lon::Real, lat::Real) = srfrec(default_context(), body, lon, lat)
+@_context_forms srfrec(body::NameOrID, lon::Real, lat::Real)

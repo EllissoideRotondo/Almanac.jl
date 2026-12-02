@@ -548,3 +548,91 @@ mutable struct SpiceContext
     SpiceContext(ks::KernelSet, lock::ReentrantLock) =
         new(ks, lock, TimeDefaults(), PoolWatch(), DSKTolerances(), 1.0e-6)
 end
+
+"""
+    @_context_forms f(args...; kws...) [where {...}]
+    @_context_forms begin ... end
+
+Define the forms of `f` on a context and on the default context, which forward to the
+method of `f` on a `KernelSet`:
+
+    f(ctx::SpiceContext, args...; kws...) = f(KernelSet(ctx), args...; kws...)
+    f(args...; kw...) = f(default_context(), args...; kw...)
+
+The positional arguments keep their types and default values, and a `where` clause
+applies to both forms. The keywords as written belong to the form on a context, where a
+default value may use `ctx`; the form on the default context passes its keywords on as
+`kw...`. A block defines the forms of each signature in it. A docstring above the macro
+call documents the form on the default context. The arguments must not be named `ctx`
+or `kw`.
+"""
+macro _context_forms(ex)
+    return esc(_context_forms_expr(ex, __source__, true))
+end
+
+"""
+    @_default_context_form f(args...; kws...) [where {...}]
+    @_default_context_form begin ... end
+
+Define `f(args...; kws...) = f(default_context(), args...; kws...)`: the form on the
+default context of a call whose form on a context is written by hand. The signature,
+keywords included, is the one written.
+"""
+macro _default_context_form(ex)
+    return esc(_context_forms_expr(ex, __source__, false))
+end
+
+# The names that a call forwards: `x` for `x`, `x::T` and `x::T = v`; `x...` for a
+# vararg; `k = k` for a keyword `k`.
+function _forwarded_name(a)
+    a isa Expr && a.head === :kw && (a = a.args[1])
+    vararg = a isa Expr && a.head === :...
+    vararg && (a = a.args[1])
+    a isa Expr && a.head === :(::) && length(a.args) == 2 && (a = a.args[1])
+    a isa Symbol || throw(ArgumentError("call forms: unnamed argument in the signature"))
+    return vararg ? Expr(:..., a) : a
+end
+_forwarded_keyword(a) = (n = _forwarded_name(a); n isa Symbol ? Expr(:kw, n, n) : n)
+
+function _context_forms_expr(ex, line, both::Bool)
+    if ex isa Expr && ex.head === :block
+        block = Expr(:block)
+        for e in ex.args
+            e isa LineNumberNode && (line = e)
+            push!(block.args, e isa LineNumberNode ? e : _context_forms_expr(e, line, both))
+        end
+        return block
+    end
+    call, wheres = ex, Any[]
+    while call isa Expr && call.head === :where
+        append!(wheres, call.args[2:end])
+        call = call.args[1]
+    end
+    call isa Expr && call.head === :call ||
+        throw(ArgumentError("call forms: expected a signature, got $ex"))
+    f, args = call.args[1], call.args[2:end]
+    kws = !isempty(args) && args[1] isa Expr && args[1].head === :parameters ?
+        popfirst!(args).args : Any[]
+    names = map(_forwarded_name, args)
+    @assert !any(n -> n in (:ctx, :kw, :(ctx...), :(kw...)), names) "call forms: the \
+        argument names `ctx` and `kw` are reserved"
+    forms = Expr(:block)
+    signed(c) = isempty(wheres) ? c : Expr(:where, c, wheres...)
+    define(sig, body) = push!(forms.args, Expr(:(=), signed(sig), Expr(:block, line, body)))
+    params = isempty(kws) ? () : (Expr(:parameters, kws...),)
+    passed = isempty(kws) ? () : (Expr(:parameters, map(_forwarded_keyword, kws)...),)
+    if both
+        ks = Expr(:call, GlobalRef(@__MODULE__, :KernelSet), :ctx)
+        define(
+            Expr(:call, f, params..., :(ctx::$SpiceContext), args...),
+            Expr(:call, f, passed..., ks, names...)
+        )
+        params = passed = isempty(kws) ? () : (Expr(:parameters, Expr(:..., :kw)),)
+    end
+    dc = Expr(:call, GlobalRef(@__MODULE__, :default_context))
+    define(Expr(:call, f, params..., args...), Expr(:call, f, passed..., dc, names...))
+    # A docstring written above the macro call documents the form on the default context.
+    doc = GlobalRef(Base, Symbol("@__doc__"))
+    forms.args[end] = Expr(:macrocall, doc, line, forms.args[end])
+    return forms
+end

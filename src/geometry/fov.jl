@@ -199,9 +199,7 @@ See also [`getfvn`](@ref), [`fovtrg`](@ref), [`fovray`](@ref).
 """
 getfov(ks::KernelSet, instid::Integer, room::Integer = _GEO_MAXVRT) =
     _geo_getfov(ks, _int32_arg(instid), room)
-getfov(ctx::SpiceContext, instid::Integer, room::Integer = _GEO_MAXVRT) =
-    getfov(KernelSet(ctx), instid, room)
-getfov(instid::Integer, room::Integer = _GEO_MAXVRT) = getfov(default_context(), instid, room)
+@_context_forms getfov(instid::Integer, room::Integer = _GEO_MAXVRT)
 
 """
     getfvn([ctx,] inst, room=10000) -> (shape, frame, bsight, bounds)
@@ -224,9 +222,7 @@ function getfvn(ks::KernelSet, inst::AbstractString, room::Integer = _GEO_MAXVRT
     _chkfstr("getfvn", "string `inst`", inst)        # CHKFSTR of getfvn_c
     return _geo_getfov(ks, _body_id(ks, inst, "instrument"), room)
 end
-getfvn(ctx::SpiceContext, inst::AbstractString, room::Integer = _GEO_MAXVRT) =
-    getfvn(KernelSet(ctx), inst, room)
-getfvn(inst::AbstractString, room::Integer = _GEO_MAXVRT) = getfvn(default_context(), inst, room)
+@_context_forms getfvn(inst::AbstractString, room::Integer = _GEO_MAXVRT)
 
 # --- axis of a polygonal field of view --------------------------------------------------
 
@@ -876,16 +872,10 @@ function fovtrg(
         abcorr, obsrvr, et
     )
 end
-fovtrg(
-    ctx::SpiceContext, inst::NameOrID, target::NameOrID, tshape::AbstractString,
-    tframe::NameOrID, abcorr::AbcorrArg, obsrvr::NameOrID, et::Real
-) =
-    fovtrg(KernelSet(ctx), inst, target, tshape, tframe, abcorr, obsrvr, et)
-fovtrg(
+@_context_forms fovtrg(
     inst::NameOrID, target::NameOrID, tshape::AbstractString, tframe::NameOrID,
     abcorr::AbcorrArg, obsrvr::NameOrID, et::Real
-) =
-    fovtrg(default_context(), inst, target, tshape, tframe, abcorr, obsrvr, et)
+)
 
 """
     fovray([ctx,] inst, raydir, rframe, abcorr, obsrvr, et) -> Bool
@@ -932,13 +922,7 @@ function fovray(
     _chkfstr("fovray", "string `obsrvr`", obsrvr)
     return _geo_fovvis(ks, inst, _GEO_FOV_RAY, _dsk_vec3(raydir), 0, rframe, abcorr, obsrvr, et)
 end
-fovray(
-    ctx::SpiceContext, inst::NameOrID, raydir::AbstractVector, rframe::NameOrID,
-    abcorr::AbcorrArg, obsrvr::NameOrID, et::Real
-) =
-    fovray(KernelSet(ctx), inst, raydir, rframe, abcorr, obsrvr, et)
-fovray(
+@_context_forms fovray(
     inst::NameOrID, raydir::AbstractVector, rframe::NameOrID, abcorr::AbcorrArg,
     obsrvr::NameOrID, et::Real
-) =
-    fovray(default_context(), inst, raydir, rframe, abcorr, obsrvr, et)
+)

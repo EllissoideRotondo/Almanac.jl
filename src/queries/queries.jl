@@ -75,10 +75,7 @@ function state_query(ks::KernelSet, targ::NameOrID, ref::NameOrID, abcorr, obs::
     frame_def(ks, f)                         # the frame must be defined
     return StateQuery(ks, t, o, f, corr)
 end
-state_query(ctx::SpiceContext, targ::NameOrID, ref::NameOrID, abcorr, obs::NameOrID) =
-    state_query(KernelSet(ctx), targ, ref, abcorr, obs)
-state_query(targ::NameOrID, ref::NameOrID, abcorr, obs::NameOrID) =
-    state_query(default_context(), targ, ref, abcorr, obs)
+@_context_forms state_query(targ::NameOrID, ref::NameOrID, abcorr, obs::NameOrID)
 
 # The type of the plan selects the method, so the code of a query holds one path: an AD
 # package that compiles every branch (Enzyme) does not compile the general path for a
@@ -183,9 +180,7 @@ function rotation_query(ks::KernelSet, from::NameOrID, to::NameOrID)
     frame_def(ks, t)
     return RotationQuery(ks, f, t)
 end
-rotation_query(ctx::SpiceContext, from::NameOrID, to::NameOrID) =
-    rotation_query(KernelSet(ctx), from, to)
-rotation_query(from::NameOrID, to::NameOrID) = rotation_query(default_context(), from, to)
+@_context_forms rotation_query(from::NameOrID, to::NameOrID)
 
 # As for a `StateQuery`, the type of the plan selects the method.
 pxform(q::RotationQuery, et::Real) = pxform(q.ks, q.from, q.to, et)

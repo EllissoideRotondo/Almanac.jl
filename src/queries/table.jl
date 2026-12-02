@@ -505,16 +505,10 @@ function ephemeris_table(
     @assert lo <= a && b <= hi + 1.0e-9 * tab.dt "the table does not cover the request"
     return tab
 end
-ephemeris_table(
-    ctx::SpiceContext, targ::NameOrID, t0::Real, t1::Real, ref::NameOrID,
-    abcorr::Union{AbstractString, Aberration}, obs::NameOrID; kw...
-) =
-    ephemeris_table(KernelSet(ctx), targ, t0, t1, ref, abcorr, obs; kw...)
-ephemeris_table(
+@_context_forms ephemeris_table(
     targ::NameOrID, t0::Real, t1::Real, ref::NameOrID,
     abcorr::Union{AbstractString, Aberration}, obs::NameOrID; kw...
-) =
-    ephemeris_table(default_context(), targ, t0, t1, ref, abcorr, obs; kw...)
+)
 
 # ---------------------------------------------------------------------------------
 # Export of a table as an SPK segment
@@ -571,11 +565,10 @@ function table_to_spk(
     )
     return nothing
 end
-table_to_spk(
+@_default_context_form table_to_spk(
     h::DAFHandle, tab::EphemerisTable, segid::AbstractString;
     first::Real = table_span(tab)[1], last::Real = table_span(tab)[2]
-) =
-    table_to_spk(default_context(), h, tab, segid; first = first, last = last)
+)
 
 # ---------------------------------------------------------------------------------
 # Rotation tables
@@ -739,7 +732,4 @@ function rotation_table(
     @assert table_span(tab)[1] == a && abs(table_span(tab)[2] - b) <= 1.0e-9 * (b - a)
     return tab
 end
-rotation_table(ctx::SpiceContext, from::NameOrID, to::NameOrID, t0::Real, t1::Real; kw...) =
-    rotation_table(KernelSet(ctx), from, to, t0, t1; kw...)
-rotation_table(from::NameOrID, to::NameOrID, t0::Real, t1::Real; kw...) =
-    rotation_table(default_context(), from, to, t0, t1; kw...)
+@_context_forms rotation_table(from::NameOrID, to::NameOrID, t0::Real, t1::Real; kw...)
