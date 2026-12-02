@@ -236,12 +236,16 @@ end
 
 # --- light time ---------------------------------------------------------------------
 
+"The barycentric state of the target of `_ltc` at `et` in `iref`: here of a body."
+@inline _ltc_target(ks::KernelSet, targ::Int32, et, iref::Int32) = _ssb(ks, targ, et, iref)
+
 """
     _ltc(ks, targ, et, iref, corr, robs, vobs) -> (; r, v, lt, dlt, ltprev, k)
 
 The computation of `spkltc`: state `(r, v)` of `targ` relative to an observer whose
 barycentric state at `et` is `(robs, vobs)`, in the inertial frame `iref`, corrected
-for light time as `corr` says; the light time `lt` and its rate `dlt`.
+for light time as `corr` says; the light time `lt` and its rate `dlt`. `targ` is a body
+ID, or a point fixed in a frame (`_GeoFixed`, the target of `zzspkflt`).
 
 `iref` must be inertial. `LT` forms make one iteration, `CN` forms at most five,
 which stop when the light time changes by less than `1e-17 * max(1, |epoch|)`. `r` is
@@ -250,8 +254,8 @@ the target position at `et + ltsign * ltprev` minus `robs`, and
 to the light time; `ltprev` and `k` are zero when no iteration is made. Stellar
 aberration is not applied.
 """
-function _ltc(ks::KernelSet, targ::Int32, et, iref::Int32, corr::Aberration, robs, vobs)
-    rt, vt = _ssb(ks, targ, et, iref)
+function _ltc(ks::KernelSet, targ, et, iref::Int32, corr::Aberration, robs, vobs)
+    rt, vt = _ltc_target(ks, targ, et, iref)
     r = rt - robs
     v = vt - vobs
     dist = _m_norm(r)
@@ -268,7 +272,7 @@ function _ltc(ks::KernelSet, targ::Int32, et, iref::Int32, corr::Aberration, rob
     # are at the epoch `et + s * ltprev`
     while i < numitr && lterr > 1.0e-17
         epoch = et + s * lt
-        rt, vt = _ssb(ks, targ, epoch, iref)
+        rt, vt = _ltc_target(ks, targ, epoch, iref)
         r = rt - robs
         v = vt - vobs
         ltprev = lt

@@ -42,45 +42,8 @@ end
     return r + rc, v + vc
 end
 
-"""
-    _geo_flt(ks, f, et, iref, corr, robs, vobs) -> (; r, v, lt, dlt)
-
-`zzspkflt`: the state of the fixed target `f` relative to an observer with the
-barycentric state `(robs, vobs)` at `et`, in the inertial frame `iref`, corrected for
-light time as `corr` says, the light time and its rate. The iteration is that of
-`spkltc`, with the barycentric state of the target from `_geo_cvx_ssb`.
-"""
-function _geo_flt(ks::KernelSet, f::_GeoFixed, et, iref::Int32, corr::Aberration, robs, vobs)
-    rt, vt = _geo_cvx_ssb(ks, f, et, iref)
-    r = rt - robs
-    v = vt - vobs
-    dist = _m_norm(r)
-    lt = dist / CLIGHT
-    primal(lt) == 0 && return (; r, v, lt, dlt = zero(lt))
-    corr.uselt || return (; r, v, lt, dlt = _m_dot(r, v) / (dist * CLIGHT))
-    s = _ltsign(corr)
-    numitr = corr.converged ? 5 : 1
-    lterr = 1.0
-    i = 0
-    # invariant: `lt` is the light time after `i` iterations
-    while i < numitr && lterr > 1.0e-17
-        epoch = et + s * lt
-        rt, vt = _geo_cvx_ssb(ks, f, epoch, iref)
-        r = rt - robs
-        v = vt - vobs
-        prvlt = lt
-        lt = _m_norm(r) / CLIGHT
-        lterr = abs(primal(lt) - primal(prvlt)) / max(1.0, abs(primal(epoch)))
-        i += 1
-    end
-    a = 1 / (CLIGHT * _m_norm(r))
-    b = _m_dot(r, v)
-    c = _m_dot(r, vt)
-    primal(s * c * a) > 1 - 1.0e-10 && _throw_range_rate()
-    dlt = a * b / (1 - s * c * a)
-    v = (1 + s * dlt) * vt - vobs
-    return (; r, v, lt, dlt)
-end
+# `_ltc` of a fixed target is `zzspkflt`.
+@inline _ltc_target(ks::KernelSet, f::_GeoFixed, et, iref::Int32) = _geo_cvx_ssb(ks, f, et, iref)
 
 """
     _geo_fa(ks, f::_GeoFixed, et, iref, corr, obs) -> (; r, v, lt, dlt)
@@ -94,8 +57,8 @@ The acceleration of the observer is the central difference of its velocity over 
         obs::Int32
     )
     robs, vobs, accobs = _obs_state(ks, obs, et, iref, corr)
-    q = _geo_flt(ks, f, et, iref, corr, robs, vobs)
-    corr.stellar || return q
+    q = _ltc(ks, f, et, iref, corr, robs, vobs)
+    corr.stellar || return (; q.r, q.v, q.lt, q.dlt)
     scorr, dscorr = _zzstelab(corr.transmit, accobs, vobs, q.r, q.v)
     return (; r = q.r + scorr, v = q.v + dscorr, q.lt, q.dlt)
 end
