@@ -209,32 +209,26 @@ function _require_binary_kernel(who::AbstractString, path::AbstractString, kind:
     return nothing
 end
 
-"""
-    _each_summary(f, path) -> Nothing
-
-Call `f(dc, ic, handle)` for the unpacked summary of every array of the DAF `path`, in
-file order, on a read handle that is closed afterwards.
-"""
-function _each_summary(f, path::AbstractString)
-    h = dafopr(path)
-    try
-        dafbfs(h)
-        while daffna(h)                  # invariant: f was called for every array before this one
-            dc, ic = dafus(dafgs(h), h.nd, h.ni)
-            f(dc, ic, h)
-        end
-    finally
-        dafcls(h)
-    end
-    return nothing
-end
-
 "Add the IDs `new` to the set `ids`, which is sorted and without duplicates on return."
 function _add_ids!(ids::AbstractVector{<:Integer}, new::AbstractVector{<:Integer})
     append!(ids, new)
     sort!(unique!(ids))
     @assert issorted(ids) && allunique(ids)
     return ids
+end
+
+"`spkobj!` and `pckfrm!`: add the targets of the segments of the `kind` kernel `src` to `ids`."
+_kernel_ids!(ids::AbstractVector{<:Integer}, src, who::AbstractString, kind::Symbol) =
+    _open_kernel(daf -> _add_ids!(ids, Int[s.target for s in daf.segments]), src, who, kind)
+
+"`spkcov!` and `pckcov!`: add the spans of the segments of `idcode`, in file order, to `cover`."
+function _kernel_cover!(cover::Window, src, idcode::Integer, who::AbstractString, kind::Symbol)
+    return _open_kernel(src, who, kind) do daf
+        for s in daf.segments    # invariant: `cover` holds the spans of the segments before s
+            s.target == idcode && wninsd!(cover, s.t0, s.t1)
+        end
+        cover
+    end
 end
 
 """
@@ -255,15 +249,8 @@ Throws the errors of [`spkobj`](@ref).
 
 - [NAIF documentation of `spkobj_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/spkobj_c.html)
 """
-function spkobj!(ids::AbstractVector{<:Integer}, path::AbstractString)
-    _require_binary_kernel("spkobj", path, "SPK")
-    sort!(unique!(ids))
-    _each_summary(path) do dc, ic, h
-        k = searchsortedfirst(ids, ic[1])
-        (k <= length(ids) && ids[k] == ic[1]) || insert!(ids, k, ic[1])
-    end
-    return ids
-end
+spkobj!(ids::AbstractVector{<:Integer}, path::AbstractString) =
+    _kernel_ids!(ids, path, "spkobj", :SPK)
 
 """
     spkobj(path) -> Vector{Int}
@@ -314,14 +301,8 @@ The result is the union of the old content of `cover` with the new intervals. Se
 
 - [NAIF documentation of `spkcov_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/spkcov_c.html)
 """
-function spkcov!(cover::Window, path::AbstractString, idcode::Integer)
-    idcode = _int32_arg(idcode)
-    _require_binary_kernel("spkcov", path, "SPK")
-    _each_summary(path) do dc, ic, h
-        ic[1] == idcode && wninsd!(cover, dc[1], dc[2])
-    end
-    return cover
-end
+spkcov!(cover::Window, path::AbstractString, idcode::Integer) =
+    _kernel_cover!(cover, path, _int32_arg(idcode), "spkcov", :SPK)
 
 """
     spkcov(path, idcode) -> Window

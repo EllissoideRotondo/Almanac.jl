@@ -311,20 +311,22 @@ end
 # --- contents of a CK file ----------------------------------------------------------------
 
 """
-    _ck_open(f, path, who) -> f(daf)
+    _open_kernel(f, path, who, kind) -> f(daf)
 
-Open `path` as a CK file, with the checks of `_require_binary_kernel`, and return
-`f(daf)`. The map of the file is removed when `f` returns, so the result of `f` must not
-refer to `daf.data`. Throws `SpiceError(:invalidfiletype)` for another DAF kernel.
+Open `path` as a binary kernel of `kind` (`:SPK`, `:PCK` or `:CK`), with the checks of
+`_require_binary_kernel`, and return `f(daf)`. The map of the file is removed when `f`
+returns, so the result of `f` must not refer to `daf.data`. Throws
+`SpiceError(:invalidfiletype)` for another DAF kernel. An open `DAFHandle` can take the
+place of `path` (`memkernels.jl`).
 """
-function _ck_open(f, path::AbstractString, who::AbstractString)
-    _require_binary_kernel(who, path, "CK")
+function _open_kernel(f, path::AbstractString, who::AbstractString, kind::Symbol)
+    _require_binary_kernel(who, path, String(kind))
     daf = open_daf(path)
     try
-        daf.kind === :CK || throw(
+        daf.kind === kind || throw(
             SpiceError(
                 :invalidfiletype,
-                "the file $path is a binary $(daf.kind) kernel; a CK file is needed"
+                "$who: the file $path is a binary $(daf.kind) kernel; a $kind file is needed"
             )
         )
         return f(daf)
@@ -359,7 +361,7 @@ See also [`ckcov`](@ref), [`ckobj!`](@ref).
 - [NAIF documentation of `ckobj_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/ckobj_c.html)
 """
 ckobj(ck) =
-    _ck_open(daf -> sort!(unique!(Int[s.inst for s in daf.cksegments])), ck, "ckobj")
+    _open_kernel(daf -> sort!(unique!(Int[s.inst for s in daf.cksegments])), ck, "ckobj", :CK)
 
 """
     ckobj!(ids, ck) -> ids
@@ -525,7 +527,7 @@ function ckcov!(
         )
     )
     raw = NTuple{2, Float64}[]
-    _ck_open(ck, "ckcov") do daf
+    _open_kernel(ck, "ckcov", :CK) do daf
         for seg in daf.cksegments
             (seg.inst == id && (seg.avflag || !needav)) || continue
             if lev == "SEGMENT"
