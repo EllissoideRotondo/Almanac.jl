@@ -43,17 +43,7 @@ spkobj(path)                                 # the bodies in the file
 spkcov(path, -77)
 ```
 
-SPK, CK and binary PCK files are in the DAF (double precision array file) format, and the DAF calls reach their segments directly. The summary of an SPK segment holds 2 doubles (the coverage) and 6 integers (body, center, frame, type and two addresses).
-
-```@example write
-daf = dafopr(path)
-dafbfs(daf)                                  # begin a forward search
-while daffna(daf)                            # move to the next segment
-    doubles, integers = dafus(dafgs(daf), 2, 6)
-    println(dafgn(daf), ": body ", integers[1], ", center ", integers[2], ", type ", integers[4])
-end
-dafcls(daf)
-```
+SPK, CK and binary PCK files are in the DAF (double precision array file) format; [DAF files and SPK segments](@ref) shows how the DAF calls list the segments of a file.
 
 After [`furnsh`](@ref) loads the file, queries read it. A body without a name is given by its ID code, as an integer or as a string. The epoch is a number, so no leap-seconds kernel is needed.
 

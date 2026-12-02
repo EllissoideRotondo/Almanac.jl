@@ -93,7 +93,7 @@ wncard(fast)                                # intervals with a speed above 1.05 
 
 ## Find when the Moon is above the horizon
 
-[`azlcpo`](@ref) gives the range, azimuth and elevation of a target seen from a site on a body, and their rates. Its elevation rate tells whether the elevation decreases, so [`gfuds`](@ref) needs no numerical derivative. The site below is at 35.25° N, 116.79° W, 1 km above the ellipsoid of the Earth, and the search finds when the Moon is more than 10° above its horizon:
+[`azlcpo`](@ref) gives the range, azimuth and elevation of a target seen from a site on a body, and their rates. Its elevation rate tells whether the elevation decreases, so [`gfuds`](@ref) needs no numerical derivative. The site below is at 35.25° N, 116.79° W, 1 km above the ellipsoid of the Earth, the flags `false, true` measure the azimuth from north toward east and the elevation upward from the horizon, and the search finds when the Moon is more than 10° above its horizon:
 
 ```@example gf
 radii = bodvrd("EARTH", "RADII")

@@ -10,6 +10,28 @@ the state of the search.
 The identifier of an SPK or CK segment (`segid`, `ident`) is the name of its DAF array,
 which [`dafgn`](@ref) returns.
 
+The summary of an SPK segment holds 2 doubles (the coverage) and 6 integers (body,
+center, frame, type, and the first and last addresses of the data). This example writes
+an SPK with one segment and lists the segments of the file:
+
+```@example daf
+using Almanac
+
+path = joinpath(mktempdir(), "example.bsp")
+h = spkopn(path, "example", 0)
+states = [[7000.0, 0, 0, 0, 7.5, 0], [7000.0, 450.0, 0, 0, 7.5, 0]]   # km, km/s
+spkw09(h, -77, 399, "J2000", 0.0, 60.0, "probe", 1, states, [0.0, 60.0])
+spkcls(h)
+
+daf = dafopr(path)
+dafbfs(daf)                                  # begin a forward search
+while daffna(daf)                            # move to the next segment
+    doubles, integers = dafus(dafgs(daf), 2, 6)
+    println(dafgn(daf), ": body ", integers[1], ", center ", integers[2], ", type ", integers[4])
+end
+dafcls(daf)
+```
+
 ## DAF files
 
 ```@docs
