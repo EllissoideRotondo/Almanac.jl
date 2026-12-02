@@ -1,6 +1,6 @@
-# Running an encoded EK query on a `KernelSet`: the search of `eksrch` (`ekqmgr.c`), made on the row sets
-# of the snapshot, so that it runs on many threads. The five CSPICE differences that `compat`
-# reproduces are in docs/porting/cspice_defects.md, "EK queries".
+# Running an encoded EK query on a `KernelSet`: the search of `eksrch` (`ekqmgr.c`), made on
+# the row sets of the snapshot, so that it runs on many threads. The five CSPICE differences
+# that `compat` reproduces are in docs/porting/cspice_defects.md, "EK queries".
 
 # The operator codes `_EKQ_*` of `query_parse.jl` are also the codes of a comparison result.
 const _EK_MAXSTR = 1024           # characters of a string that take part in a comparison

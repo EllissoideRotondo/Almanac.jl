@@ -1,6 +1,7 @@
-# Geometry finder, illumination angles at a surface point: the quantity `ILLUMINATION ANGLE` of `gfevnt` and
-# `gfilum` (`zzgfilu`). The value is the angle of `illumg`; "is decreasing" uses the rate of `zzilusta`, the
-# formula of CSPICE and not the exact derivative, so the brackets match.
+# Geometry finder, illumination angles at a surface point: the quantity `ILLUMINATION ANGLE`
+# of `gfevnt` and `gfilum` (`zzgfilu`). The value is the angle of `illumg`; "is decreasing"
+# uses the rate of `zzilusta`, the formula of CSPICE and not the exact derivative, so the
+# brackets match.
 
 "Names of the illumination angles, in the order of `zzgfilu`."
 const _GF_ANGNMS = ("PHASE", "INCIDENCE", "EMISSION")

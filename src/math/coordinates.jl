@@ -1,6 +1,7 @@
-# Coordinate conversions of CSPICE, their Jacobians, state conversion and unit conversion. Angles are in radians
-# and the tuple orders are the argument orders of CSPICE (latitudinal (radius, lon, lat), right ascension, spherical,
-# cylindrical, geodetic, planetographic). A Jacobian has `J[i, j] = d out_i / d in_j`.
+# Coordinate conversions of CSPICE, their Jacobians, state conversion and unit conversion.
+# Angles are in radians and the tuple orders are the argument orders of CSPICE (latitudinal
+# (radius, lon, lat), right ascension, spherical, cylindrical, geodetic, planetographic). A
+# Jacobian has `J[i, j] = d out_i / d in_j`.
 
 
 # --- rectangular, latitudinal, right ascension ----------------------------------------

@@ -1,6 +1,7 @@
-# Aberration corrections: one-way light time and stellar aberration for reception and transmission, as CSPICE
-# applies them (`spkez`, `spkacs`, `spkaps`, `spkltc`, `spkapo`, `stelab`), and the time derivatives of any order of
-# the corrected position. Pure functions of the `KernelSet`, without allocation; discrete decisions use `primal`.
+# Aberration corrections: one-way light time and stellar aberration for reception and
+# transmission, as CSPICE applies them (`spkez`, `spkacs`, `spkaps`, `spkltc`, `spkapo`,
+# `stelab`), and the time derivatives of any order of the corrected position. Pure functions
+# of the `KernelSet`, without allocation; discrete decisions use `primal`.
 
 # --- the correction as a plain-bits value -------------------------------------------
 

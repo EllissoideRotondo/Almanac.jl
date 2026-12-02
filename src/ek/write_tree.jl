@@ -1,6 +1,7 @@
-# Writing an EK file, part 1: pages and trees, as the page allocator (`zzekpage.c`) and the B*-tree operations
-# (`zzektr*.c`) of CSPICE, with the layouts of `file.jl`. It follows the C source statement by statement, so
-# the words of a file equal those of CSPICE; a tree page uses `_ekw_Page` with 0-based offsets.
+# Writing an EK file, part 1: pages and trees, as the page allocator (`zzekpage.c`) and the
+# B*-tree operations (`zzektr*.c`) of CSPICE, with the layouts of `file.jl`. It follows the
+# C source statement by statement, so the words of a file equal those of CSPICE; a tree page
+# uses `_ekw_Page` with 0-based offsets.
 
 "Data words of a page of type 1 (character), 2 (double), 3 (integer)."
 const _ekw_DSIZE = (_EK_CPSIZE, _EK_DPSIZE, _EK_IPSIZE)

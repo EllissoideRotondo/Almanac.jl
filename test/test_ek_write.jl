@@ -506,8 +506,9 @@ end
 
 group("EK write: fast trees of depth 3 whose middle nodes have the fewest children") do
     # 5167 rows (the smallest count of depth 3): a middle node of 2583 keys gets 42 children
-    # (`reqsiz <= maxsiz` of `zzektr1s`); 5600 and 6000 rows take the other branch. CSPICE gives those
-    # children overlapping keys, so its file cannot be read; Almanac writes a valid tree.
+    # (`reqsiz <= maxsiz` of `zzektr1s`); 5600 and 6000 rows take the other branch. CSPICE
+    # gives those children overlapping keys, so its file cannot be read; Almanac writes a
+    # valid tree.
     dir = mktempdir()
     rng = MersenneTwister(SEED + 9)
     cols = [EKColSpec("K", :INT; indexed = true)]
@@ -805,7 +806,8 @@ group("EK write: edits of fast-loaded segments and of cut strings, which fail in
     end
     @test arrfile(EKW_C, "c_arr.bes") != fill(2, 200)                 # the defect of CSPICE
     @test arrfile(EKW_N, "n_arr.bes") == fill(2, 200)
-    # 5. Random edits by Almanac of fast-loaded segments; CSPICE reads the result and uses the indexes.
+    # 5. Random edits by Almanac of fast-loaded segments; CSPICE reads the result and uses
+    #   the indexes.
     rng = MersenneTwister(SEED + 8)
     segs = [
         ek_random_segment(rng, "KEYS", EKW_KEY_COLS, 6000; fast = true, keyrange = 1:60),
@@ -965,10 +967,11 @@ group("EK write: input checks give the errors of CSPICE") do
     hn = Almanac.ekopw(pn)
     checked = 0
     mismatch = String[]
-    # Both engines must fail with the same kind. The call is `w.fname(h, args...)` (without `h` for
-    # `handle=false`), given as data because 100 closures took 2.3 s to compile. `oracle=false` omits
-    # the CSPICE call and takes `expect`: `ekacei_` and `ekucei_` read a segment descriptor that
-    # `zzeksdsc_` did not set for a bad segment number, and the search took 525 s.
+    # Both engines must fail with the same kind. The call is `w.fname(h, args...)` (without
+    # `h` for `handle=false`), given as data because 100 closures took 2.3 s to compile.
+    # `oracle=false` omits the CSPICE call and takes `expect`: `ekacei_` and `ekucei_` read
+    # a segment descriptor that `zzeksdsc_` did not set for a bad segment number, and the
+    # search took 525 s.
     function same(
             name, fname::Symbol, @nospecialize(args...); expect = nothing, handle::Bool = true,
             oracle::Bool = true
@@ -1154,8 +1157,9 @@ group("EK write: input checks give the errors of CSPICE") do
     for (fname, args) in calls
         same("$fname with a read handle", fname, args...; expect = :dasinvalidaccess)
     end
-    # Regression: the add calls checked the write access first. CSPICE meets the access at the first
-    # write, after the checks of `zzekad01` to `zzekad06`, and the C wrapper checks the column name first.
+    # Regression: the add calls checked the write access first. CSPICE meets the access at
+    # the first write, after the checks of `zzekad01` to `zzekad06`, and the C wrapper
+    # checks the column name first.
     same("ekacei null without nulls, read handle", :ekacei, 1, 1, "I", [0], true; expect = :badattribute)
     same("ekacei full entry, read handle", :ekacei, 1, 1, "I", [5], false; expect = :nonemptyentry)
     same("ekacei wrong entry size, read handle", :ekacei, 1, 1, "IA", [1, 2], false; expect = :invalidcount)
@@ -1219,9 +1223,10 @@ group("EK write: input checks give the errors of CSPICE") do
     # The refused record changes left the segment with fixed-count columns as it was.
     @test c_ekssum(hr, 2).nrows == 2 && c_ekrcei(hr, 2, 1, "K") == ([7], false)
     c_ekcls(hr)
-    # Regression: an entry size below 1 (non-null numeric SIZE = VARIABLE row) or below 0 (character
-    # or null row) threw a BoundsError. CSPICE stops with BADSUBSCRIPT in `zzekac04` and `zzekac05` and
-    # signals OUTOFRANGE in `zzekac06`, so the kinds are not compared live.
+    # Regression: an entry size below 1 (non-null numeric SIZE = VARIABLE row) or below 0
+    # (character or null row) threw a BoundsError. CSPICE stops with BADSUBSCRIPT in
+    # `zzekac04` and `zzekac05` and signals OUTOFRANGE in `zzekac06`, so the kinds are not
+    # compared live.
     hv = Almanac.ekopn(joinpath(dir, "sizes.bes"), "OWN")
     sv, rv = Almanac.ekifld(
         hv, "V", 3, ["I", "D", "C"],

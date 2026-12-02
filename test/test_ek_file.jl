@@ -71,8 +71,9 @@ group("EK files: segments, summaries and column entries through a handle") do
         nk(f) = neo_kind(f)
         @test nk(() -> ekssum(hn, 0)) == ck(() -> c_ekssum(hc, 0)) == :indexoutofrange
         @test nk(() -> ekssum(hn, 99)) == ck(() -> c_ekssum(hc, 99))
-        # No oracle call for a missing segment: `ekrcei_c` reads the segment tree before it checks the
-        # segment number, and the search through undefined pages took up to 10 minutes.
+        # No oracle call for a missing segment: `ekrcei_c` reads the segment tree before it
+        # checks the segment number, and the search through undefined pages took up to 10
+        # minutes.
         @test nk(() -> ekrcei(hn, 9, 1, "ID")) == :invalidindex
         @test nk(() -> ekrcei(hn, 1, 1, "NAME")) == ck(() -> c_ekrcei(hc, 1, 1, "NAME")) == :wrongdatatype
         @test nk(() -> ekrced(hn, 1, 1, "ID")) == ck(() -> c_ekrced(hc, 1, 1, "ID")) == :wrongdatatype

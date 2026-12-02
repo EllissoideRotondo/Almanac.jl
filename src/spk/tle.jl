@@ -1,6 +1,7 @@
-# Two-line element sets: `getelm`, `evsgp4` (state in TEME) and `spkw10` (SPK type 10 segment), as in
-# CSPICE. `geophs` is the vector J2, J3, J4, KE, QO, SO, ER, AE, which `bodvrd(399, name)` gives for each
-# name. `getelm` and `evsgp4` need the leap seconds of a kernel set.
+# Two-line element sets: `getelm`, `evsgp4` (state in TEME) and `spkw10` (SPK type 10
+# segment), as in CSPICE. `geophs` is the vector J2, J3, J4, KE, QO, SO, ER, AE, which
+# `bodvrd(399, name)` gives for each name. `getelm` and `evsgp4` need the leap seconds of a
+# kernel set.
 
 "The terms of a two-line element set in the order in which `zzgetelm` parses them: name, line, first and last character."
 const _TLE_TERMS = (

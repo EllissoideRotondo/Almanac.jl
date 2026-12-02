@@ -167,8 +167,9 @@ function compare_xsi(ctx, ks, target, srf, et, fixref, v, d)
     fixfid = Almanac.namfrm(ctx, fixref)
     inframe = seg.dskdsc.frmcde == fixfid
     if same && plid != cp
-        # CSPICE returns the plate of the last searched segment with an intercept, not always the
-        # closest one; Almanac must match the plate of `dskx02` in the segment that both engines return.
+        # CSPICE returns the plate of the last searched segment with an intercept, not
+        # always the closest one; Almanac must match the plate of `dskx02` in the segment
+        # that both engines return.
         sv, sd = v, d
         body = Int32(seg.dskdsc.center)
         segs = ks.dsk[body]
@@ -191,8 +192,8 @@ function dsk_part_1(env)
     (; rng, dir, tk, spk, specs_a, specs_b, specs_c, files, wctx, comments) = env
     nident = 0
     for (name, specs) in ((:a, specs_a), (:b, specs_b), (:c, specs_c))
-        # The file comparison holds the spatial index of every segment; `dskmi2` is compared directly on
-        # the first segment of each file (every segment in the exhaustive run).
+        # The file comparison holds the spatial index of every segment; `dskmi2` is compared
+        # directly on the first segment of each file (every segment in the exhaustive run).
         for s in (FULL ? specs : specs[1:1]), makvtl in (true, false)
             z = index_sizes(s)
             cd, ci = c_dskmi2(s; makvtl)
@@ -209,7 +210,8 @@ function dsk_part_1(env)
             )
             @test bits_equal(md, nd) && mi == ni
         end
-        # The coordinate system is the branch of `dskrb2`; the shapes of file `a` are the default sample.
+        # The coordinate system is the branch of `dskrb2`; the shapes of file `a` are the
+        # default sample.
         for s in (FULL || name === :a ? specs : specs[1:1]), (corsys, corpar) in (
                     (1, zeros(10)), (3, zeros(10)),
                     (4, [3.0, 1 / 3, 0, 0, 0, 0, 0, 0, 0, 0]), (4, [2.0, -0.4, 0, 0, 0, 0, 0, 0, 0, 0]),
@@ -516,9 +518,10 @@ function dsk_part_4(env)
         @test nfound == 0
         @test nplate == 0
         @test maxerr == 0.0          # the segment that wins has the frame of the ray
-        # The ray is rotated into the segment frame, so the rays differ by rounding: the intercepts agree
-        # to `tol` across the ray, and along it the difference grows with the reciprocal of the angle to
-        # the plate (measured 9e-15 km across, 8e-12 km along, on 65,000 rays).
+        # The ray is rotated into the segment frame, so the rays differ by rounding: the
+        # intercepts agree to `tol` across the ray, and along it the difference grows with
+        # the reciprocal of the angle to the plate (measured 9e-15 km across, 8e-12 km
+        # along, on 65,000 rays).
         @test maxacr <= tol / 100
         @test maxrot <= 100 * tol
         return @test nhit > n ÷ 50          # CSPICE finds no intercept from a vertex below the inner radius bound
@@ -988,9 +991,10 @@ function dsk_part_10(env)
     @test neo_kind(() -> dskxsi(c2, false, 499, (), 0.0, "IAU_MARS", v, -v)) === :nodsksegments
     kclear(c2)
     @test ktotal(c2, "DSK") == 0
-    # Regression: segments with equal entry distances were searched in list order; `zzdskbux` uses
-    # `orderd`, a Shell sort that is not stable. Four boxes hold the same square at x = 5 and the ray
-    # enters them at (b, a, a, c), ordered 3, 2, 1, 4; the first segment searched wins: surface 13.
+    # Regression: segments with equal entry distances were searched in list order;
+    # `zzdskbux` uses `orderd`, a Shell sort that is not stable. Four boxes hold the same
+    # square at x = 5 and the ray enters them at (b, a, a, c), ordered 3, 2, 1, 4; the first
+    # segment searched wins: surface 13.
     sq = [V3(5.0, -0.5, -0.5), V3(5.0, 0.5, -0.5), V3(5.0, 0.5, 0.5), V3(5.0, -0.5, 0.5)]
     sqp = [P3(1, 2, 3), P3(1, 3, 4)]
     box(srf, xmax) = DskSpec(
@@ -1093,9 +1097,9 @@ function dsk_part_11(env)
         )
         @test (item, start, neo_kind(() -> dski02(h, d, item, start, room))) == (item, start, c_i02_kind(item, start, room))
     end
-    # Item 1 (the number of vertices) has one element. For a start index above 1 CSPICE gives
-    # INDEXOUTOFRANGE, DASNOSUCHADDRESS or no error, depending on earlier calls; Almanac always gives
-    # the first, and CSPICE is not asked.
+    # Item 1 (the number of vertices) has one element. For a start index above 1 CSPICE
+    # gives INDEXOUTOFRANGE, DASNOSUCHADDRESS or no error, depending on earlier calls;
+    # Almanac always gives the first, and CSPICE is not asked.
     @test neo_kind(() -> dski02(h, d, 1, 2, 1)) === :indexoutofrange
     for (item, start, room) in (
             (19, 1, 0), (14, 1, 1), (20, 1, 1), (19, 0, 1), (19, 3 * nv + 1, 1),
@@ -1248,7 +1252,8 @@ function dsk_part_12(env)
         )
     ) === :dasinvalidaccess
     dascls(h)
-    # Regression: the handle was checked before the inputs; `dskw02` checks it in `dlabns`, after them.
+    # Regression: the handle was checked before the inputs; `dskw02` checks it in `dlabns`,
+    # after them.
     ro = joinpath(dir, "readonly.bds")
     cp(files[:a][1], ro; force = true)
     h = dasopr(ro)

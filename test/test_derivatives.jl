@@ -147,8 +147,9 @@ group("3. derivatives", Kernels.FULL_SET_FILES...) do
         probe = spkpos(ctx, 301, ForwardDiff.Dual(epochs[1], 1.0), "J2000", "NONE", 399)[1]
         @test eltype(probe) <: ForwardDiff.Dual
         @test ForwardDiff.value.(probe) == spkpos(ctx, 301, epochs[1], "J2000", "NONE", 399)[1]
-        # Regression: the light time of a Dual epoch has the value of the plain call (it was sqrt(r.r) / c
-        # in the output frame, which can differ in the last bit). "LT+S" takes that path; "NONE" is a guard.
+        # Regression: the light time of a Dual epoch has the value of the plain call (it was
+        # sqrt(r.r) / c in the output frame, which can differ in the last bit). "LT+S" takes
+        # that path; "NONE" is a guard.
         for et in epochs, (ref, ab) in (("J2000", "NONE"), ("IAU_EARTH", "LT+S"))
             d = ForwardDiff.Dual(et, 1.0)
             @test ForwardDiff.value(spkpos(ctx, 301, d, ref, ab, 399)[2]) == spkpos(ctx, 301, et, ref, ab, 399)[2]
@@ -196,8 +197,9 @@ group("3. derivatives", Kernels.FULL_SET_FILES...) do
             R, dR = pxder(ctx, from, to, et, Val(1))
             X = sxform(ctx, from, to, et)
             @test isapprox(R, pxform(ctx, from, to, et); atol = 4eps())
-            # `sxform` takes the PCK frame rate with the arithmetic of `tisbod_`, `pxder` the derivative of
-            # the evaluated matrix: the same function, rounded differently (6e-16 relative).
+            # `sxform` takes the PCK frame rate with the arithmetic of `tisbod_`, `pxder`
+            # the derivative of the evaluated matrix: the same function, rounded differently
+            # (6e-16 relative).
             @test der_reldiff(dR, X[SVector(4, 5, 6), SOneTo(3)]) <= 2.0e-15
             Xc = SPICE.sxform(from, to, et)
             worst = max(worst, der_reldiff(dR, Xc[4:6, 1:3]))
@@ -254,8 +256,9 @@ group("3. derivatives", Kernels.FULL_SET_FILES...) do
         jp = pxder(ctx, "J2000", "IAU_EARTH", et, Val(3))
         @test all(ForwardDiff.value.(jd[k]) == jp[k] for k in 1:3)
         @test all(ForwardDiff.partials.(jd[k], 1) == jp[k + 1] for k in 1:3)
-        # Regression: `sxform` with a Dual epoch has the value of the plain `sxform` (rate block as in
-        # `tisbod_`); it was the exact derivative. The partials of the rotation block are order 1 of `pxder`.
+        # Regression: `sxform` with a Dual epoch has the value of the plain `sxform` (rate
+        # block as in `tisbod_`); it was the exact derivative. The partials of the rotation
+        # block are order 1 of `pxder`.
         Xd = sxform(ctx, "J2000", "IAU_EARTH", ForwardDiff.Dual(et, 1.0))
         @test ForwardDiff.value.(Xd) == sxform(ctx, "J2000", "IAU_EARTH", et)
         @test ForwardDiff.partials.(Xd[SOneTo(3), SOneTo(3)], 1) == jp[2]
@@ -264,8 +267,9 @@ group("3. derivatives", Kernels.FULL_SET_FILES...) do
     end
 
     @apart @testset "calls without derivatives refuse a Dual epoch" begin
-        # Regression: limbpt, termpt, tangpt, occult, et2lst and fovtrg threw a MethodError for a Dual
-        # epoch; they take a plain epoch, so a Dual epoch throws SpiceError(:badarg).
+        # Regression: limbpt, termpt, tangpt, occult, et2lst and fovtrg threw a MethodError
+        # for a Dual epoch; they take a plain epoch, so a Dual epoch throws
+        # SpiceError(:badarg).
         t = ForwardDiff.Dual(epochs[1], 1.0)
         z = [0.0, 0.0, 1.0]
         calls = (

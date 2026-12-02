@@ -180,7 +180,8 @@ group("11. DAS files and DLA segment lists") do
         @test SPICE.getfat(path) == ("DAS", "TEST") == getfat(path)
         @test neo_das_data(path) == (ints, dps, chars) || bits_equal(neo_das_data(path)[2], dps)
 
-        # A scratch file (`dasops`) holds its data in memory: it has no path and its close writes no file.
+        # A scratch file (`dasops`) holds its data in memory: it has no path and its close
+        # writes no file.
         before = Set(readdir(dir))
         hs = dasops()
         @test isopen(hs) && dashfn(hs) == "" && dasrfr(hs)[1] == "DAS/SCR"
@@ -369,7 +370,8 @@ group("11. DAS files and DLA segment lists") do
         @test SPICE.dlabfs(ch) === nothing
         c_dascls(ch)
         @test dskobj(e) == Int[]
-        # `dlaens` stores the sizes of the data appended since `dlabns`; CSPICE reads the same descriptors.
+        # `dlaens` stores the sizes of the data appended since `dlabns`; CSPICE reads the
+        # same descriptors.
         g = joinpath(dir, "two_segments.dla")
         h = dlaopn(g, "DLA", "two segments", 0)
         for (ni, nd) in ((3, 2), (1, 5))
@@ -458,8 +460,9 @@ group("11. DAS files and DLA segment lists") do
             @test neo_kind(() -> f(h)) === :dasnosuchhandle
         end
         @test neo_kind(() -> dasrdi(h, 1, 1)) === :dasnosuchhandle
-        # Regression: the updates checked the addresses against the emptied address spaces of the closed
-        # handle (`invalidaddress`); `dasudd` calls `daslla` first, which signals DASNOSUCHHANDLE.
+        # Regression: the updates checked the addresses against the emptied address spaces
+        # of the closed handle (`invalidaddress`); `dasudd` calls `daslla` first, which
+        # signals DASNOSUCHHANDLE.
         @test neo_kind(() -> dasudd(h, 1, 1, [1.0])) === :dasnosuchhandle
         @test neo_kind(() -> dasudi(h, 1, 1, Cint[1])) === :dasnosuchhandle
         @test neo_kind(() -> dasudc(h, 1, 1, "a")) === :dasnosuchhandle
@@ -490,8 +493,8 @@ group("11. DAS files and DLA segment lists") do
         @test neo_kind(() -> dasac(w, String[])) === :invalidargument
         @test neo_kind(() -> dasac(w, ["tab\there"])) === :illegalcharacter
         @test neo_kind(() -> dasudd(w, 1, 2, [1.0, 2.0])) === :invalidaddress
-        # Regression: `dasadi` appended the values before one that does not fit in 32 bits, then threw
-        # `InexactError`.
+        # Regression: `dasadi` appended the values before one that does not fit in 32 bits,
+        # then threw `InexactError`.
         dasadi(w, [7, 8])
         @test neo_kind(() -> dasadi(w, [1, 2^40])) === :valueoutofrange
         @test neo_kind(() -> dasudi(w, 1, 2, [3, 2^40])) === :valueoutofrange
@@ -500,9 +503,9 @@ group("11. DAS files and DLA segment lists") do
         @test occursin("write", sprint(show, w))
         dascls(w)
 
-        # Updates outside the address spaces, against CSPICE (regression: `dasudd` and `dasudi` threw
-        # `:dasnosuchaddress` and accepted an empty range outside the file); then the same inside, with
-        # `dasudc`, on two copies of one file.
+        # Updates outside the address spaces, against CSPICE (regression: `dasudd` and
+        # `dasudi` threw `:dasnosuchaddress` and accepted an empty range outside the file);
+        # then the same inside, with `dasudc`, on two copies of one file.
         cp(joinpath(dir, "generic.das"), joinpath(dir, "upd_c.das"))
         cp(joinpath(dir, "generic.das"), joinpath(dir, "upd_a.das"))
         ch = c_dasopw(joinpath(dir, "upd_c.das"))
@@ -558,9 +561,10 @@ group("11. DAS files and DLA segment lists") do
     end
 
     @apart @testset "(h) a closed file can be deleted" begin
-        # Regression (Windows CI, `rm` of a DSK file: EACCES): `dascls` of a read handle kept the memory
-        # maps until garbage collection, and Windows cannot delete a mapped file. `file_held` (Linux
-        # only) reads the open files and maps; on Windows `rm` is the check.
+        # Regression (Windows CI, `rm` of a DSK file: EACCES): `dascls` of a read handle
+        # kept the memory maps until garbage collection, and Windows cannot delete a mapped
+        # file. `file_held` (Linux only) reads the open files and maps; on Windows `rm` is
+        # the check.
         path = joinpath(dir, "released.bds")
         dskcls(dskopn(path, "released", 0))
         @test !file_held(path)

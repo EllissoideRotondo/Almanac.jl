@@ -739,8 +739,8 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
     end
 
     ek_part("ekpsel: the SELECT clause") do
-        # `ek_parse` compares the analysis of every corpus query with `ekpsel_c`; here: the public call
-        # on the catalogue of Almanac.
+        # `ek_parse` compares the analysis of every corpus query with `ekpsel_c`; here: the
+        # public call on the catalogue of Almanac.
         for q in [
                 "select  e.id ,g.gname, G.T0, EVENTS.VAL, ivec  from events e, groups g where e.grp = g.gid order by e.id",
                 "SELECT FOO FROM EVENTS",
@@ -924,9 +924,9 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
     end
 
     ek_part("a number of a query: correctly rounded in ekfind, as nparsd in the compatibility mode") do
-        # `nparsd` (zzekscan.c line 900) reads "2.756" as the next double, so in CSPICE a row with the
-        # value 2.756 is not equal to the query number; the compatibility mode keeps that and the public
-        # search does not. Seed 777 has such a row.
+        # `nparsd` (zzekscan.c line 900) reads "2.756" as the next double, so in CSPICE a
+        # row with the value 2.756 is not equal to the query number; the compatibility mode
+        # keeps that and the public search does not. Seed 777 has such a row.
         x = ekq_number("2.756")
         @test x === nextfloat(2.756)
         @test Almanac._nparsd("2.756") === x
@@ -1029,8 +1029,9 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         ivec = ekcolumn(res, 5)
         @test all(i -> ismissing(ivec[i]) ? ekgi(res, 5, i)[2] : length(ivec[i]) == eknelt(res, 5, i), 1:n)
         @test neo_kind(() -> ekcolumn(res, 7)) == :invalidindex
-        # A query with an error gives an empty result and does not throw. CSPICE can stop the program
-        # for a non-scalar column in WHERE or ORDER BY when it builds the message, so those are not sent.
+        # A query with an error gives an empty result and does not throw. CSPICE can stop
+        # the program for a non-scalar column in WHERE or ORDER BY when it builds the
+        # message, so those are not sent.
         for q2 in (
                 "SELECT ID FROM EVENTS WHERE VEC < 3.0", "SELECT ID FROM EVENTS ORDER BY VEC",
                 "SELECT ID FROM EVENTS WHERE ID < 3 AND TAGS = 'a'", " ",
@@ -1090,8 +1091,9 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         other = copy(EK_LINK_COLS)
         other[2] = EKColSpec("GID", :DP)
         retyped = c_ek_write(joinpath(d2, "retyped.bes"), [ek_random_segment(rng2, "LINKS", other, 5)])
-        # Regression: the duplicate column names of a later segment were reported first; `eklef` checks
-        # one segment completely before the next, so the missing column of segment 1 comes first.
+        # Regression: the duplicate column names of a later segment were reported first;
+        # `eklef` checks one segment completely before the next, so the missing column of
+        # segment 1 comes first.
         other = copy(EK_LINK_COLS)
         other[2] = EKColSpec("OTHER", :INT)
         dup = [EKColSpec("A", :INT), EKColSpec("A", :INT)]

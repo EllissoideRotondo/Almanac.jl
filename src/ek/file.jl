@@ -1,6 +1,7 @@
-# The EK file layer: pages, trees, segment and column descriptors. A paged DAS has pages of 1024 characters,
-# 128 doubles or 256 integers, each ending in a forward pointer and a link count; integer page 1 holds the
-# root of the B*-tree of segments. The functions read from a store (`chars`, `dps`, `ints`).
+# The EK file layer: pages, trees, segment and column descriptors. A paged DAS has pages of
+# 1024 characters, 128 doubles or 256 integers, each ending in a forward pointer and a link
+# count; integer page 1 holds the root of the B*-tree of segments. The functions read from a
+# store (`chars`, `dps`, `ints`).
 
 const _EK_ARCH = 8                # architecture code at integer address 1
 const _EK_SDSCSZ = 24             # size of a segment descriptor

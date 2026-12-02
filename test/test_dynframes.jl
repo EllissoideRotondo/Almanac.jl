@@ -99,9 +99,10 @@ const DF_TOL = Dict(
     "DT_SWITCH_TIME" => (5.0e-14, 5.0e-9, 5.0e-14, 5.0e-10),
     "DT_SWITCH_NEST" => (5.0e-14, 5.0e-9, 5.0e-14, 5.0e-10),
     "DT_PRODUCT" => (5.0e-14, 5.0e-9, 5.0e-14, 5.0e-10),
-    # A velocity given in a dynamic frame: CSPICE differentiates a quantity that already holds a
-    # numerical derivative. The residual of a cubic fit of the `pxform` elements over 20 s is 1.1e-11
-    # in both engines (7e-16 for `DT_GSE`), and they differ by up to 8e-12.
+    # A velocity given in a dynamic frame: CSPICE differentiates a quantity that already
+    # holds a numerical derivative. The residual of a cubic fit of the `pxform` elements
+    # over 20 s is 1.1e-11 in both engines (7e-16 for `DT_GSE`), and they differ by up to
+    # 8e-12.
     "DT_TWOVEC_IN_DYN" => (5.0e-10, 5.0e-4, 5.0e-10, 5.0e-4),
 )
 
@@ -267,11 +268,11 @@ group(
         @test ds <= 5.0e-15
     end
 
-    # Regression: the state transformations of the of-date frames come, as in `zzdynfrm_`, from the
-    # angles and analytic rates of `zzeprc76_`, `zzenut80_` and `zzmobliq_` through `eul2xf_`. The
-    # f2c routines are called directly. `zzmobliq_` has no sine or cosine and is compared to the last
-    # bit; the others use `sin` and `cos`, which differ in the last bit between Julia and the C
-    # library on some arguments. Own random stream.
+    # Regression: the state transformations of the of-date frames come, as in `zzdynfrm_`,
+    # from the angles and analytic rates of `zzeprc76_`, `zzenut80_` and `zzmobliq_` through
+    # `eul2xf_`. The f2c routines are called directly. `zzmobliq_` has no sine or cosine and
+    # is compared to the last bit; the others use `sin` and `cos`, which differ in the last
+    # bit between Julia and the C library on some arguments. Own random stream.
     @apart @testset "of-date rates as zzeprc76_, zzenut80_, zzmobliq_" begin
         r3 = MersenneTwister(SEED + 1702)
         n = 200
@@ -321,8 +322,9 @@ group(
         for _ in 1:400
             a, b = rand(rng, names), rand(rng, names)
             et = (2 * rand(rng) - 1) * 2.9e8
-            # `DT_TWOVEC_IN_DYN` has rounding noise of about 1e-11 in both engines (see `DF_TOL`) on one
-            # side of about 8 percent of the pairs; these pairs are a sample with the limit of that frame.
+            # `DT_TWOVEC_IN_DYN` has rounding noise of about 1e-11 in both engines (see
+            # `DF_TOL`) on one side of about 8 percent of the pairs; these pairs are a
+            # sample with the limit of that frame.
             noisy = (a == "DT_TWOVEC_IN_DYN") != (b == "DT_TWOVEC_IN_DYN")
             push!(noisy ? dxl : dx, maximum(abs.(pxform(ctx, a, b, et) .- SPICE.pxform(a, b, et))))
         end
@@ -376,10 +378,11 @@ group(
                     check!(fails, iszero(sx), "inertial: zero sxform rate", name, et)
                     check!(fails, !iszero(dR), "inertial: nonzero derivative", name, et)
                 else
-                    # The floor is 1e-12 rad/s: the derivative of a true-of-date frame passes near zero where the
-                    # nutation rate cancels the precession rate, and the difference between `sxform` and `pxder` does
-                    # not (at most 2.6e-17 rad/s: nutation coefficients that the rates of `zzwahr_` omit), so a
-                    # quotient has no bound there.
+                    # The floor is 1e-12 rad/s: the derivative of a true-of-date frame
+                    # passes near zero where the nutation rate cancels the precession rate,
+                    # and the difference between `sxform` and `pxder` does not (at most
+                    # 2.6e-17 rad/s: nutation coefficients that the rates of `zzwahr_`
+                    # omit), so a quotient has no bound there.
                     es = max(es, df_rel(sx, dR, 1.0e-12))
                 end
             end
@@ -552,8 +555,9 @@ group(
     end
 
     @apart @testset "angle units, a switch frame with frame IDs and time strings, type and size of an item" begin
-        # Forms of a definition that the kernel of `DynFix` does not use: each angle unit has its own
-        # factor in the code, and the bases of a switch frame can be frame IDs and its bounds time strings.
+        # Forms of a definition that the kernel of `DynFix` does not use: each angle unit
+        # has its own factor in the code, and the bases of a switch frame can be frame IDs
+        # and its bounds time strings.
         units = (
             ("ARCMINUTES", 600.0), ("ARCSECONDS", 36000.0), ("HOURANGLE", 1.5),
             ("MINUTEANGLE", 90.0), ("SECONDANGLE", 5400.0),
@@ -658,8 +662,9 @@ group(
         tk = CKFix.ticks_tdb()
         t0 = sct2e(c, CKFix.SC_TDB, tk[1]) - 300.0
         t1 = sct2e(c, CKFix.SC_TDB, tk[end]) + 300.0
-        # CSPICE keeps the segment of the last CK search of an instrument (see `test_ck.jl`); a search
-        # far outside the coverage clears it before each oracle query.
+        # CSPICE keeps the segment of the last CK search of an instrument (see
+        # `test_ck.jl`); a search far outside the coverage clears it before each oracle
+        # query.
         reset() = foreach(
             i -> (@assert SPICE.ckgp(i, 1.0e11, 0.0, "J2000") === nothing),
             (-77001, -77002, -77003, -77013)

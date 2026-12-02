@@ -1,6 +1,7 @@
-# Layouts of the SPK types 10, 14 and 19 and binary PCK type 3, whose evaluator reads the places of its parts
-# from meta data at the end of the segment. `_daf_parse` checks them once (`_segment_layout`); when the checks
-# fail the layout stays zero and the evaluator repeats them and throws at each call, as CSPICE does.
+# Layouts of the SPK types 10, 14 and 19 and binary PCK type 3, whose evaluator reads the
+# places of its parts from meta data at the end of the segment. `_daf_parse` checks them
+# once (`_segment_layout`); when the checks fail the layout stays zero and the evaluator
+# repeats them and throws at each call, as CSPICE does.
 
 @noinline _badsegment(seg::Segment, msg::String) = throw(
     SpiceError(

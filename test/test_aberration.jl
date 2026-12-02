@@ -1,6 +1,7 @@
-# Group 9: aberration corrections against CSPICE, as the relative norm of the difference from the CSPICE vector.
-# The agreement is near 1e-13: a light-time corrected state is the difference of two barycentric vectors, and one
-# ulp of a barycentric coordinate is 8e-14 of the Earth-Moon distance.
+# Group 9: aberration corrections against CSPICE, as the relative norm of the difference
+# from the CSPICE vector. The agreement is near 1e-13: a light-time corrected state is the
+# difference of two barycentric vectors, and one ulp of a barycentric coordinate is 8e-14 of
+# the Earth-Moon distance.
 
 # The default run compiles the test code of this group at `@optlevel 0` (until the end of the
 # file), because compilation is most of its run time.
@@ -126,9 +127,10 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
         @test throws_kind(() -> spkezr(ctx, 301, 0.0, "J2000", "RL+S", 399), :invalidoption)
         @test throws_kind(() -> spkpos(ctx, 301, 0.0, "J2000", "RL+S", 399), :spkinvalidoption)
         @test throws_kind(() -> spkder(ctx, 301, 0.0, "J2000", "RL+S", 399, Val(1)), :invalidoption)
-        # Regression: the correction was checked first. CSPICE checks the strings, then the body names,
-        # then in `spkezr` the correction, and in `spkpos` the frame and observer data before it.
-        # Short error kind of `spkezr_c` or `spkpos_c` (SPICE.jl gives the long message only).
+        # Regression: the correction was checked first. CSPICE checks the strings, then the
+        # body names, then in `spkezr` the correction, and in `spkpos` the frame and
+        # observer data before it. Short error kind of `spkezr_c` or `spkpos_c` (SPICE.jl
+        # gives the long message only).
         function ckind(call, targ, ref, ab, obs)
             out, lt = zeros(6), Ref(0.0)
             if call === :spkezr
@@ -260,7 +262,8 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
             check!(fails, all(all(iszero, d) for d in spkder(ctx, 399, 1.0e8, ref, ab, 399, Val(2))), "spkder self", ab, ref)
         end
         @test isempty(fails)
-        # Reception and transmission differ; the Sun seen from the Earth moves by about 20 arc seconds.
+        # Reception and transmission differ; the Sun seen from the Earth moves by about 20
+        # arc seconds.
         geo = spkpos(ctx, 10, 0.0, "J2000", "NONE", 399)[1]
         app = spkpos(ctx, 10, 0.0, "J2000", "LT+S", 399)[1]
         xmt = spkpos(ctx, 10, 0.0, "J2000", "XLT+S", 399)[1]
@@ -283,7 +286,8 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
     end
 
     @apart @testset "low-level calls against CSPICE" begin
-        # Every correction through every low-level call (about 1100 checks); three epochs in the default run.
+        # Every correction through every low-level call (about 1100 checks); three epochs in
+        # the default run.
         epochs = random_epochs(rng, nsample(3, 15), span...)
         worst = Dict{String, Float64}()
         fails = Failures()
@@ -352,8 +356,8 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
         for name in sort!(collect(keys(worst)))
             measured(@sprintf("  %-58s max=%.3e", name * ", relative", worst[name]))
         end
-        # Short error kinds of CSPICE N0067: a non-inertial frame is BADFRAME, and a bad correction is
-        # reported before it.
+        # Short error kinds of CSPICE N0067: a non-inertial frame is BADFRAME, and a bad
+        # correction is reported before it.
         st = spkssb(ctx, 399, 0.0, "J2000")
         @test throws_kind(() -> spkltc(ctx, 301, 0.0, "IAU_EARTH", "LT", st), :badframe)
         @test throws_kind(() -> spkaps(ctx, 301, 0.0, "IAU_EARTH", "LT", st, zeros(3)), :badframe)
@@ -448,8 +452,8 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
                 )
             )
             @test w0 <= 1.0e-12
-            # `CN`: rounding. `LT`: CSPICE takes the light-time rate of the converged equation, a relative
-            # difference of order (v/c) * (range rate/c).
+            # `CN`: rounding. `LT`: CSPICE takes the light-time rate of the converged
+            # equation, a relative difference of order (v/c) * (range rate/c).
             @test w1i <= (occursin("CN", ab) ? 5.0e-12 : 1.0e-6)
             @test w1b <= (occursin("CN", ab) ? 5.0e-11 : 1.0e-5)
         end
@@ -493,8 +497,9 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
                 pos(t) = spkpos(ctx, targ, t, ref, ab, obs)[1]
                 ad = ab_ad_jet(pos, et)
                 jet = spkder(ctx, targ, et, ref, ab, obs, Val(3))
-                # Order 0 is the position of spkezr. In CSPICE spkezr and spkpos differ for converged forms:
-                # spkltc may stop after one iteration, spkapo always makes three (up to 2.0e-11 relative).
+                # Order 0 is the position of spkezr. In CSPICE spkezr and spkpos differ for
+                # converged forms: spkltc may stop after one iteration, spkapo always makes
+                # three (up to 2.0e-11 relative).
                 ezr = spkezr(ctx, targ, et, ref, ab, obs)[1][SOneTo(3)]
                 worst[1] = max(worst[1], ab_reldiff(jet[1], ezr))
                 worst[2:4] .= max.(worst[2:4], [ab_reldiff(jet[k], ad[k]) for k in 2:4])

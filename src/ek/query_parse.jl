@@ -1,6 +1,7 @@
-# The query parser of the EK subsystem: the part of `ekfind_c` that runs before the search, and `ekpsel_c`,
-# in the six steps of CSPICE (`zzekscan` to `zzeksemc`). The encoded query keeps the layout of CSPICE
-# (`_EKQEnc`), which fixes the limits and the item order; differences are listed at `_ek_encode_query`.
+# The query parser of the EK subsystem: the part of `ekfind_c` that runs before the search,
+# and `ekpsel_c`, in the six steps of CSPICE (`zzekscan` to `zzeksemc`). The encoded query
+# keeps the layout of CSPICE (`_EKQEnc`), which fixes the limits and the item order;
+# differences are listed at `_ek_encode_query`.
 
 # --- Limits and codes ---
 

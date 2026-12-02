@@ -8,7 +8,8 @@ using ADTypes: AutoReverseDiff, AutoTracker
 
 group("ad tracked", Kernels.FULL_SET_FILES..., Kernels.GM_TPC) do
     ctx, epochs, default, full = ad_setup()
-    # Tracker has no arithmetic between a `Dual` and a `TrackedReal`: ForwardDiff runs over ReverseDiff only.
+    # Tracker has no arithmetic between a `Dual` and a `TrackedReal`: ForwardDiff runs over
+    # ReverseDiff only.
     for (bname, backend, nested) in (
             ("ReverseDiff", AutoReverseDiff(), true),
             ("Tracker", AutoTracker(), false),

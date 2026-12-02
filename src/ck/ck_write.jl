@@ -1,6 +1,6 @@
-# CK writers: `ckopn`, `ckcls` and `ckw01` to `ckw06`, with the input checks of the SPICELIB routine in the same
-# order and data equal bit for bit to those of CSPICE. Quaternions are scalar first; `spk_write.jl` has the frame
-# argument, `ctx` and the error kinds.
+# CK writers: `ckopn`, `ckcls` and `ckw01` to `ckw06`, with the input checks of the SPICELIB
+# routine in the same order and data equal bit for bit to those of CSPICE. Quaternions are
+# scalar first; `spk_write.jl` has the frame argument, `ctx` and the error kinds.
 
 """
     ckopn(path, ifname, ncomch=0) -> DAFHandle

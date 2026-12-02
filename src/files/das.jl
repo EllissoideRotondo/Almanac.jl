@@ -1,6 +1,7 @@
-# The DAS container, the file architecture under DSK files: 1024-byte records with address spaces of
-# characters, doubles and 32-bit integers, held by a `DASHandle` as plain arrays (memory-mapped for a read
-# handle on a native-order file). A write handle works in memory. One handle is not safe for concurrent use.
+# The DAS container, the file architecture under DSK files: 1024-byte records with address
+# spaces of characters, doubles and 32-bit integers, held by a `DASHandle` as plain arrays
+# (memory-mapped for a read handle on a native-order file). A write handle works in memory.
+# One handle is not safe for concurrent use.
 
 const _DAS_RECLEN = 1024
 const _DAS_NW = (1024, 128, 256)          # words in a record of type 1 (char), 2 (dp), 3 (int)

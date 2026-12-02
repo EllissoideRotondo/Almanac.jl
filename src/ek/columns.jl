@@ -1,6 +1,7 @@
-# Reading column entries of an EK segment, nine classes: 1-3 one value (INT, DP/TIME, CHR), 4-6 an array,
-# 7-9 one value of a fixed layout (segment type 2); the rest are type 1, where a row is a record at
-# `recptr` (status, companion pointer, one data pointer per column) and an entry may continue at the forward pointer.
+# Reading column entries of an EK segment, nine classes: 1-3 one value (INT, DP/TIME, CHR),
+# 4-6 an array, 7-9 one value of a fixed layout (segment type 2); the rest are type 1, where
+# a row is a record at `recptr` (status, companion pointer, one data pointer per column) and
+# an entry may continue at the forward pointer.
 
 const _EK_DPTBAS = 2              # the data pointers of a record follow two integers
 

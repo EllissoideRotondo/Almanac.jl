@@ -1,6 +1,7 @@
-# Vector and matrix calls: three-dimensional and general-dimension (`g`) forms, derivatives of vector functions
-# of a state, and frame construction, with the arithmetic of the CSPICE source (the `_c` file where CSPICE has
-# native C code, else the f2c file). Discrete decisions use `primal`. Private helpers have the prefix `_m_`.
+# Vector and matrix calls: three-dimensional and general-dimension (`g`) forms, derivatives
+# of vector functions of a state, and frame construction, with the arithmetic of the CSPICE
+# source (the `_c` file where CSPICE has native C code, else the f2c file). Discrete
+# decisions use `primal`. Private helpers have the prefix `_m_`.
 
 # --- three-dimensional vectors -----------------------------------------------------
 

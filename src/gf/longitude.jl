@@ -1,6 +1,7 @@
-# Geometry finder, coordinate searches: the solver for a coordinate of a vector (`zzgfcslv`) and the azimuthal
-# coordinates (`zzgflong`), whose values jump at a branch cut. Proxy functions avoid the jump: an equality is
-# solved for the sine or cosine, an inequality or extremum region by region of the unit circle.
+# Geometry finder, coordinate searches: the solver for a coordinate of a vector (`zzgfcslv`)
+# and the azimuthal coordinates (`zzgflong`), whose values jump at a branch cut. Proxy
+# functions avoid the jump: an equality is solved for the sine or cosine, an inequality or
+# extremum region by region of the unit circle.
 
 "A coordinate with the vector of `q`, in the system `sys`, at the place `idx`; for the systems without radii."
 _gf_proxy(q::GFCoordinate, sys::Int, idx::Int) =
@@ -236,10 +237,10 @@ function _gf_long(
         while i <= 3 && !found
             region, uselon = regions[i]
             qp = uselon ? qlon : qra
-            # CSPICE passes the cosine of the coordinate as the value, with the test "is decreasing" of
-            # the coordinate itself (`zzgfcocg` with `zzgfcodc`): the candidate epochs are the local
-            # extrema of the coordinate, and the one with the most extreme cosine is taken. Kept, so
-            # that the window is that of CSPICE.
+            # CSPICE passes the cosine of the coordinate as the value, with the test "is
+            # decreasing" of the coordinate itself (`zzgfcocg` with `zzgfcodc`): the
+            # candidate epochs are the local extrema of the coordinate, and the one with the
+            # most extreme cosine is taken. Kept, so that the window is that of CSPICE.
             result = _gf_relx(
                 et -> _gf_cosvalue(qp, et), et -> _gf_decreasing(qp, et),
                 op, 0.0, 0.0, region, run, (_gf_pass(tmplat, total + 1), " "), "done."

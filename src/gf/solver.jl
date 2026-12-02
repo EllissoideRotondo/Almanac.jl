@@ -1,6 +1,7 @@
-# Geometry finder, solver core: the step-and-bracket search (`zzgfsolv`), the relation driver (`zzgfrel`),
-# `zzgfwsts`, `gfrefn` and `uddf`/`uddc`. A search is two functions of the epoch, the value and "is decreasing"
-# (`quantities.jl`); the saved variables of CSPICE are in a `_GFRun` built for one search.
+# Geometry finder, solver core: the step-and-bracket search (`zzgfsolv`), the relation
+# driver (`zzgfrel`), `zzgfwsts`, `gfrefn` and `uddf`/`uddc`. A search is two functions of
+# the epoch, the value and "is decreasing" (`quantities.jl`); the saved variables of CSPICE
+# are in a `_GFRun` built for one search.
 
 "Default convergence tolerance of the geometry finder in seconds (`CNVTOL` of CSPICE)."
 const _GF_CNVTOL = 1.0e-6

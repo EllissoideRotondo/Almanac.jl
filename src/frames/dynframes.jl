@@ -1,6 +1,7 @@
-# Dynamic frames (class 5): the families of `zzdynfrm.c` and `zzdynrot.c`, parsed once with the snapshot.
-# `_CKExact()` is the rotation of `pxform`; `_CKState()` is the state transformation of `zzdynfrm_` with
-# the derivative block of `sxform`. A frame is evaluated with `ks.inner`; the innermost throws `:recursiontoodeep`.
+# Dynamic frames (class 5): the families of `zzdynfrm.c` and `zzdynrot.c`, parsed once with
+# the snapshot. `_CKExact()` is the rotation of `pxform`; `_CKState()` is the state
+# transformation of `zzdynfrm_` with the derivative block of `sxform`. A frame is evaluated
+# with `ks.inner`; the innermost throws `:recursiontoodeep`.
 
 "Family codes of `DynFrame.family`."
 const _DYN_MEAN_EQ = Int8(1)

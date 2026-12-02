@@ -1,6 +1,7 @@
-# SPK segments named by a file and a descriptor: `spksfs`, `spkpvn`, `spkuds` and `spksub` (with `_spksNN`).
-# A loaded file has no handle, so `spksfs` returns its path. The `_spksNN` follow the C code line by line
-# (`_cint`, `_nint`), so the new segment equals that of CSPICE double for double.
+# SPK segments named by a file and a descriptor: `spksfs`, `spkpvn`, `spkuds` and `spksub`
+# (with `_spksNN`). A loaded file has no handle, so `spksfs` returns its path. The `_spksNN`
+# follow the C code line by line (`_cint`, `_nint`), so the new segment equals that of
+# CSPICE double for double.
 
 # --- Descriptors ---
 

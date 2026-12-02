@@ -1,5 +1,5 @@
-# Almanac.jl verification suite; CSPICE (through SPICE.jl) is the oracle.
-# Commands and environment variables: AGENTS.md. A group name is a file name without `test_` and `.jl`.
+# Almanac.jl verification suite; CSPICE (through SPICE.jl) is the oracle. Commands and
+# environment variables: AGENTS.md. A group name is a file name without `test_` and `.jl`.
 
 include("helpers.jl")
 Kernels.fetch_kernels()

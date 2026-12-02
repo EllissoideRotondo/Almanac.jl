@@ -1,6 +1,7 @@
-# Group 10: orientation kernels (CK types 1 to 6) and CK frames (class 3) against CSPICE. Errors are absolute for
-# matrices and relative to `CK_RATE` for rates. CSPICE keeps state between CK queries that changes its answers,
-# so `oracle_ck_reset` clears it before each oracle query.
+# Group 10: orientation kernels (CK types 1 to 6) and CK frames (class 3) against CSPICE.
+# Errors are absolute for matrices and relative to `CK_RATE` for rates. CSPICE keeps state
+# between CK queries that changes its answers, so `oracle_ck_reset` clears it before each
+# oracle query.
 
 # The default run compiles the test code at `@optlevel 0` (until the end of the file), because
 # compilation is most of its run time.
@@ -348,8 +349,9 @@ group(
             end
             @test ok
         end
-        # Saved interval of `ckr05_` (see `oracle_ck_reset`): two requests in the gaps before two
-        # successive intervals. CSPICE finds no pointing for the second one unless reset; Almanac does.
+        # Saved interval of `ckr05_` (see `oracle_ck_reset`): two requests in the gaps
+        # before two successive intervals. CSPICE finds no pointing for the second one
+        # unless reset; Almanac does.
         tk = CKFix.ticks_tdb()
         ia, ib = CKFix.START_INDEX[end - 1], CKFix.START_INDEX[end]
         ta = tk[ia] - 0.25 * (tk[ia] - tk[ia - 1])
@@ -381,7 +383,8 @@ group(
         # Inside the two later segments: `ckgp` takes the one with the highest priority.
         t = tk[150] + 100.0
         @test ckgp(ctx, inst, t, 0.0, 1)[1] == Almanac._ck_eval(data(withav), withav, t, 0.0, false)[2]
-        # In the later segment without angular velocity only: `ckgp` takes it, `ckgpav` passes over it.
+        # In the later segment without angular velocity only: `ckgp` takes it, `ckgpav`
+        # passes over it.
         t = tk[125] + 100.0
         @test ckgp(ctx, inst, t, 0.0, 1)[1] == Almanac._ck_eval(data(noav), noav, t, 0.0, false)[2]
         @test ckgpav(ctx, inst, t, 0.0, 1)[1] == Almanac._ck_eval(data(base), base, t, 0.0, true)[2]
@@ -462,8 +465,8 @@ group(
             @test agree_avail
             @test structure_ok
             if case.dtype == 1
-                # Tolerance zero: a type 1 frame exists at the pointing instances only, so `navail` has no
-                # fixed bound; no rotation exists away from a time tag.
+                # Tolerance zero: a type 1 frame exists at the pointing instances only, so
+                # `navail` has no fixed bound; no rotation exists away from a time tag.
                 @test navail_off == 0
                 continue
             end
@@ -483,9 +486,10 @@ group(
     end
 
     @apart @testset "chains meet at the reference frame of the CK segment" begin
-        # zzrefch0_ and zzfrmch0_ follow the chain of the first frame through the frame of its CK
-        # segment, so the result is the C-matrix alone, without a round trip through J2000. At the time
-        # tags the interpolation angle is zero, so the results are equal to the last bit.
+        # zzrefch0_ and zzfrmch0_ follow the chain of the first frame through the frame of
+        # its CK segment, so the result is the C-matrix alone, without a round trip through
+        # J2000. At the time tags the interpolation angle is zero, so the results are equal
+        # to the last bit.
         tags = CKFix.ticks_tdb()
         same = true
         for i in 1:13:length(tags)
@@ -535,7 +539,8 @@ group(
             (case.dtype == 1 || !case.av) && continue
             tags = ck_tags(case)
             tdt = case.sc == CKFix.SC_TDT
-            # Two ranges of tags: the clock runs at its nominal rate in the first, 1e-5 faster in the second.
+            # Two ranges of tags: the clock runs at its nominal rate in the first, 1e-5
+            # faster in the second.
             ranges = tdt ? (2:28, 31:78) : (2:35, 181:225)
             h = 0.05
             fd1 = Float64[]; fd2 = Float64[]
@@ -568,11 +573,12 @@ group(
                     case.label, maximum(dav[1]), maximum(dav[2])
                 )
             )
-            # The derivatives differ by the interpolation error of the data type, less than 1 percent.
+            # The derivatives differ by the interpolation error of the data type, less than
+            # 1 percent.
             @test max(maximum(dav[1]), maximum(dav[2])) <= 1.0e-2
             if case.dtype == 2 || case.label in ("type 5 subtype 0", "type 5 subtype 1")
-                # The CSPICE angular velocity is the derivative with respect to the nominal clock, so the two
-                # agree where the clock runs at the nominal rate.
+                # The CSPICE angular velocity is the derivative with respect to the nominal
+                # clock, so the two agree where the clock runs at the nominal rate.
                 @test maximum(dav[1]) <= 1.0e-9
                 @test 1.0e-6 <= maximum(dav[2]) <= 2.0e-5
             end
@@ -735,7 +741,8 @@ group(
 
     @apart @testset "CSPICE answers that depend on the call history" begin
         tk = CKFix.ticks_tdb()
-        # 1. `ckr06` keeps the mini-segment of the last call: after a request in a gap moves to the
+        # 1. `ckr06` keeps the mini-segment of the last call: after a request in a gap moves
+        #   to the
         #    next mini-segment it rounds that clock rate to 0 and keeps it, so the next request there
         #    has wrong derivatives. Almanac has no state and gives the answer of a fresh CSPICE.
         t = tk[192] + 0.4 * (tk[193] - tk[192])
@@ -752,7 +759,8 @@ group(
                 maximum(abs.(stale[1] .- fresh[1]))
             )
         )
-        # 2. `ckbsr` keeps the segment of the last search: after a search that needs angular velocity,
+        # 2. `ckbsr` keeps the segment of the last search: after a search that needs angular
+        #   velocity,
         #    one that does not takes that segment though a higher-priority one covers the request.
         t = tk[125] + 100.0
         oracle_ck_reset(-77003)
@@ -944,9 +952,9 @@ group(
         @test throws_kind(() -> ckgr01(h1, d1, n1 + 1), :cknonexistrec)
         dafcls(h1)
         @test throws_kind(() -> ckgr01(h1, d1, 1), :dafnosuchhandle)
-        # Segments that the writers do not make, copied with one word changed: meta data of 14, 15 and
-        # 16 items (type 4), a subtype 7 (types 5 and 6), and a type 4 segment of fixed-size packets
-        # that `ckgr04` reads as `sgfpkt` does.
+        # Segments that the writers do not make, copied with one word changed: meta data of
+        # 14, 15 and 16 items (type 4), a subtype 7 (types 5 and 6), and a type 4 segment of
+        # fixed-size packets that `ckgr04` reads as `sgfpkt` does.
         words(t) = (ic = dafus(d[t], 2, 6)[2]; dafgda(h, ic[5], ic[6]))
         w4, w5, w6 = words(4), words(5), words(6)
         nint6 = Int(w6[end])

@@ -1,6 +1,7 @@
-# Writing an EK file, part 3: the public calls (`ekopn`, `ekopw`, `ekbseg`, `ekappr`, `ekinsr`, `ekdelr`, `ekac*`,
-# `ekuc*` and the fast writers `ekifld` to `ekffld`); `ekcls` is in `api.jl`. Numbers start at 1, as in the Fortran
-# interface. The backup of changed records (`ekshdw`, `zzekrbck`) is not ported: `ekshdw` returns false in CSPICE.
+# Writing an EK file, part 3: the public calls (`ekopn`, `ekopw`, `ekbseg`, `ekappr`,
+# `ekinsr`, `ekdelr`, `ekac*`, `ekuc*` and the fast writers `ekifld` to `ekffld`); `ekcls`
+# is in `api.jl`. Numbers start at 1, as in the Fortran interface. The backup of changed
+# records (`ekshdw`, `zzekrbck`) is not ported: `ekshdw` returns false in CSPICE.
 
 # --- Opening a file for write ---
 

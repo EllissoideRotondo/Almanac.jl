@@ -1,6 +1,7 @@
-# SPK type 10: two-line element sets in a generic segment, propagated with SGP4/SDP4 and turned from TEME to
-# J2000, as `spkr10.f`, `spke10.f` and `zzteme.f` of CSPICE. This is the only type that needs a leap-second
-# kernel, so `spk_eval`, which has none, cannot evaluate it.
+# SPK type 10: two-line element sets in a generic segment, propagated with SGP4/SDP4 and
+# turned from TEME to J2000, as `spkr10.f`, `spke10.f` and `zzteme.f` of CSPICE. This is the
+# only type that needs a leap-second kernel, so `spk_eval`, which has none, cannot evaluate
+# it.
 
 # --- the generic segment ------------------------------------------------------------------
 

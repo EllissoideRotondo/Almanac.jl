@@ -469,7 +469,8 @@ function write_type_kernel(path::AbstractString, rng::AbstractRNG)
         add!("type 17, h $hh, k $kk", 17, epoch - 1.0e5, epoch + 2.0e5, [epoch], 1.0e-2)
     end
 
-    # Type 3: separate position and velocity series; last, so that earlier cases keep their random data.
+    # Type 3: separate position and velocity series; last, so that earlier cases keep their
+    # random data.
     t0 = -2000.0
     body -= 1
     t1 = write_type3!(rng, h, body, J, 9, 12, t0, 900.0)

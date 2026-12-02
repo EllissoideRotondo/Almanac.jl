@@ -1,6 +1,7 @@
-# Reader of the DAF container (binary SPK, binary PCK and CK kernels): 1024-byte records, record 1
-# the file record, and summary records in a doubly linked list from record FWARD, each with three
-# control doubles (next, previous, count) and the packed summaries. Data are doubles addressed from 1.
+# Reader of the DAF container (binary SPK, binary PCK and CK kernels): 1024-byte records,
+# record 1 the file record, and summary records in a doubly linked list from record FWARD,
+# each with three control doubles (next, previous, count) and the packed summaries. Data are
+# doubles addressed from 1.
 
 const _DAF_RECLEN = 1024
 const _DAF_RECWORDS = 128

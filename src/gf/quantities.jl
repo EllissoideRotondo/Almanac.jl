@@ -1,6 +1,7 @@
-# Geometry finder, quantities: for each scalar quantity of `gfevnt` the value and the test "is decreasing", as
-# the utility packages of CSPICE compute them (`zzgfdiu`, `zzgfspu`, `zzgfrru`, `zzgfpau`, `zzgfcou`), so the
-# brackets are the same. The methods to define for a new quantity are in AGENTS.md.
+# Geometry finder, quantities: for each scalar quantity of `gfevnt` the value and the test
+# "is decreasing", as the utility packages of CSPICE compute them (`zzgfdiu`, `zzgfspu`,
+# `zzgfrru`, `zzgfpau`, `zzgfcou`), so the brackets are the same. The methods to define for
+# a new quantity are in AGENTS.md.
 
 "A scalar quantity of the geometry finder; see the head of `gf/quantities.jl`."
 abstract type GFQuantity end

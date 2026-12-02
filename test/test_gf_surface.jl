@@ -1,6 +1,7 @@
-# Group: `gfsubc` and `gfsntc` against CSPICE, and the matching vector definitions of `gfevnt`. End points agree
-# within 2e-6 s (1 s where the coordinate is almost stationary, 2e-5 s for a ray near the limb); coordinates
-# constant to rounding are only checked for acceptance.
+# Group: `gfsubc` and `gfsntc` against CSPICE, and the matching vector definitions of
+# `gfevnt`. End points agree within 2e-6 s (1 s where the coordinate is almost stationary,
+# 2e-5 s for a ray near the limb); coordinates constant to rounding are only checked for
+# acceptance.
 
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")
 isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")

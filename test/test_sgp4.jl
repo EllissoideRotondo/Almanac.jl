@@ -1,6 +1,7 @@
-# Group: two-line elements (SGP4 and SDP4) and SPK segments of type 10 against CSPICE, on the 29 verification
-# sets of Vallado et al. (2006). The last bit of sin and cos differs between Julia and the C library and the
-# Kepler equation amplifies it by about 1/(1 - e)^2, which sets `SGP4_RTOL` and `SGP4_RTOL_E97`.
+# Group: two-line elements (SGP4 and SDP4) and SPK segments of type 10 against CSPICE, on
+# the 29 verification sets of Vallado et al. (2006). The last bit of sin and cos differs
+# between Julia and the C library and the Kepler equation amplifies it by about 1/(1 - e)^2,
+# which sets `SGP4_RTOL` and `SGP4_RTOL_E97`.
 
 # Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
 # until the end of the file).

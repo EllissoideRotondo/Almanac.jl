@@ -1,6 +1,7 @@
-# Low-level access to DAF files: open for read, array search, summaries, names, data, the comment area and
-# `getfat`. The `DAFHandle` belongs to the caller and is not safe for concurrent use. `furnsh` a written
-# file only after it is closed; a loaded map does not see segments added later.
+# Low-level access to DAF files: open for read, array search, summaries, names, data, the
+# comment area and `getfat`. The `DAFHandle` belongs to the caller and is not safe for
+# concurrent use. `furnsh` a written file only after it is closed; a loaded map does not see
+# segments added later.
 
 const _DAF_CRECLEN = 1000                 # characters of a comment record or name record
 const _DAF_NATIVE_LITTLE = ENDIAN_BOM == 0x04030201

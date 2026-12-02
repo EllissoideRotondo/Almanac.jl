@@ -244,7 +244,8 @@ end
         z = [0.0, 0.0, 1.0]
         T = "TANGENT/ELLIPSOID"
         D = "TANGENT/DSK/UNPRIORITIZED"
-        # (method, target, fixref, abcorr, corloc, obsrvr, refvec, rolstp, ncuts, schstp, soltol, maxn)
+        # (method, target, fixref, abcorr, corloc, obsrvr, refvec, rolstp, ncuts, schstp,
+        # soltol, maxn)
         for (m, t, fix, cor, loc, o, ref, rol, nc, sch, sol, mx) in (
                 (T, "MOON", "IAU_MOON", "FOO", "CENTER", "EARTH", z, 0.1, 3, 1.0e-4, 1.0e-7, 10),
                 (T, "NOBODY", "IAU_MOON", "LT", "CENTER", "EARTH", z, 0.1, 3, 1.0e-4, 1.0e-7, 10),
@@ -287,7 +288,8 @@ end
         )
         U = "UMBRAL/TANGENT/ELLIPSOID"
         UD = "UMBRAL/TANGENT/DSK/UNPRIORITIZED"
-        # (method, ilusrc, target, fixref, abcorr, corloc, obsrvr, refvec, rolstp, ncuts, schstp, soltol, maxn)
+        # (method, ilusrc, target, fixref, abcorr, corloc, obsrvr, refvec, rolstp, ncuts,
+        # schstp, soltol, maxn)
         for (m, src, t, fix, cor, loc, o, ref, rol, nc, sch, sol, mx) in (
                 (U, "SUN", "MOON", "IAU_MOON", "FOO", "CENTER", "EARTH", z, 0.1, 3, 1.0e-4, 1.0e-7, 10),
                 (U, "SUN", "MOON", "IAU_MOON", "XLT", "CENTER", "EARTH", z, 0.1, 3, 1.0e-4, 1.0e-7, 10),

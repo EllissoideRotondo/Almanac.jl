@@ -1,6 +1,7 @@
-# Geometry finder, public interface: `gfdist`, `gfsep`, `gfposc`, `gfrr`, `gfpa`, `gfuds`, `gfudb`, `gfevnt`
-# and `gfstol`. The differences from CSPICE (a `Window` result, `tol`, `bail` and `report` keywords) are in
-# docs/porting/conventions.md. Every call has the forms on a `KernelSet`, a `SpiceContext` and the default.
+# Geometry finder, public interface: `gfdist`, `gfsep`, `gfposc`, `gfrr`, `gfpa`, `gfuds`,
+# `gfudb`, `gfevnt` and `gfstol`. The differences from CSPICE (a `Window` result, `tol`,
+# `bail` and `report` keywords) are in docs/porting/conventions.md. Every call has the forms
+# on a `KernelSet`, a `SpiceContext` and the default.
 
 """
     gfstol([ctx,] value) -> Float64

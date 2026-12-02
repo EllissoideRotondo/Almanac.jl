@@ -1,6 +1,7 @@
-# Kernel-pool write calls (`pdpool`, `pcpool`, `pipool`, `dvpool`, `lmpool`, `ldpool`, `clpool`), the read calls
-# that `pool_api.jl` lacks, `boddef` and the watchers. An edit builds a new pool and `KernelSet` under the
-# lock of the context and swaps it in, as `furnsh` does; what an edit survives is in the docstrings.
+# Kernel-pool write calls (`pdpool`, `pcpool`, `pipool`, `dvpool`, `lmpool`, `ldpool`,
+# `clpool`), the read calls that `pool_api.jl` lacks, `boddef` and the watchers. An edit
+# builds a new pool and `KernelSet` under the lock of the context and swaps it in, as
+# `furnsh` does; what an edit survives is in the docstrings.
 
 # The sizes of `szpool`: the parameters of `pool.c`.
 const _POOL_X_SIZES = (

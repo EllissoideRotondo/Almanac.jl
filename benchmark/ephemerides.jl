@@ -1,8 +1,10 @@
-# Benchmark against Ephemerides.jl: Almanac, Ephemerides.jl and CSPICE (SPICE.jl), one link per case.
+# Benchmark against Ephemerides.jl: Almanac, Ephemerides.jl and CSPICE (SPICE.jl), one link
+# per case.
 #     julia --startup-file=no --project=benchmark benchmark/ephemerides.jl
-# Each segment is compared with CSPICE first; a case where Ephemerides.jl throws or differs by more
-# than `EPH_RTOL` is timed without it. Run with one thread (Ephemerides.jl 1.2.1 indexes its caches
-# by `Threads.threadid()`). Ephemerides.jl is not in `benchmark/Project.toml`; add it before a run:
+# Each segment is compared with CSPICE first; a case where Ephemerides.jl throws or differs
+# by more than `EPH_RTOL` is timed without it. Run with one thread (Ephemerides.jl 1.2.1
+# indexes its caches by `Threads.threadid()`). Ephemerides.jl is not in
+# `benchmark/Project.toml`; add it before a run:
 #     julia --project=benchmark -e 'using Pkg; Pkg.add("Ephemerides")'
 
 include("common.jl")

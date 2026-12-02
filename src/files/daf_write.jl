@@ -1,6 +1,7 @@
-# Write access to DAF files: create, open for update, add arrays, change summaries and names, and grow or
-# delete the comment area, as `dafah.f` and the routines of SPICELIB, so a file has the bytes of CSPICE. Files
-# are native byte order and never shrink; an array is in place before its summary, so a reader sees a valid DAF.
+# Write access to DAF files: create, open for update, add arrays, change summaries and
+# names, and grow or delete the comment area, as `dafah.f` and the routines of SPICELIB, so
+# a file has the bytes of CSPICE. Files are native byte order and never shrink; an array is
+# in place before its summary, so a reader sees a valid DAF.
 
 # --- Record output ---
 

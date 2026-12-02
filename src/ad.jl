@@ -1,6 +1,7 @@
-# Derivative rules for automatic differentiation packages other than ForwardDiff; the derivative points
-# are in AGENTS.md ("Automatic differentiation"). For SPK type 3 the derivative of the position is the
-# stored velocity; with a CK, dynamic or switch frame the derivative of a rotation is the exact one.
+# Derivative rules for automatic differentiation packages other than ForwardDiff; the
+# derivative points are in AGENTS.md ("Automatic differentiation"). For SPK type 3 the
+# derivative of the position is the stored velocity; with a CK, dynamic or switch frame the
+# derivative of a rotation is the exact one.
 
 """
 Functions on the way from a public call to a derivative point whose results do not

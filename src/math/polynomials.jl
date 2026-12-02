@@ -1,6 +1,7 @@
-# Polynomial calls: Chebyshev expansions, Lagrange and Hermite interpolation, polynomial and numerical derivatives,
-# roots of a quadratic and diagonalization of a symmetric 2 by 2 matrix, with the recurrences of the SPK and CK
-# evaluators. A work vector is `similar` to the input, so a static input allocates nothing.
+# Polynomial calls: Chebyshev expansions, Lagrange and Hermite interpolation, polynomial and
+# numerical derivatives, roots of a quadratic and diagonalization of a symmetric 2 by 2
+# matrix, with the recurrences of the SPK and CK evaluators. A work vector is `similar` to
+# the input, so a static input allocates nothing.
 
 # --- shared input handling --------------------------------------------------------------
 

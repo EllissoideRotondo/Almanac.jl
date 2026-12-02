@@ -1,6 +1,7 @@
-# Spacecraft clocks (SCLK), type 1, as `sc01.f` and its callers. An encoded value ("ticks") counts the ticks of
-# the least significant field from the start of the first partition; a piecewise linear function relates ticks
-# to TDB or TDT. The data of every clock are read from the pool once, when the `KernelSet` is built.
+# Spacecraft clocks (SCLK), type 1, as `sc01.f` and its callers. An encoded value ("ticks")
+# counts the ticks of the least significant field from the start of the first partition; a
+# piecewise linear function relates ticks to TDB or TDT. The data of every clock are read
+# from the pool once, when the `KernelSet` is built.
 
 "Delimiters that separate the fields of a clock string on input (`sctk01`)."
 const _SCLK_DELIMS = ".:-, "

@@ -1,6 +1,7 @@
-# Groups `ad_enzyme`, `ad_mooncake`, `ad_zygote` and `ad_tracked`: the derivatives of the AD backends other than
-# ForwardDiff equal the ForwardDiff derivatives, to the rounding of the chain rule; `subpnt` and `sincpt` amplify
-# it by about 60 and order 2 more, so those cases have looser tolerances.
+# Groups `ad_enzyme`, `ad_mooncake`, `ad_zygote` and `ad_tracked`: the derivatives of the AD
+# backends other than ForwardDiff equal the ForwardDiff derivatives, to the rounding of the
+# chain rule; `subpnt` and `sincpt` amplify it by about 60 and order 2 more, so those cases
+# have looser tolerances.
 
 import ForwardDiff
 import DifferentiationInterface as DI
@@ -55,7 +56,8 @@ function ad_cases(ctx, tab, rtab, ray)
         "spkder LT order 2" => t -> wsum(W3, spkder(ctx, "MOON", t, "J2000", "LT", "EARTH", Val(2))[3]),
         "spkder NONE order 2" => t -> wsum(W3, spkder(ctx, "MOON", t, "J2000", "EARTH", Val(2))[3]),
         "pxform MOON_PA" => t -> sum(W33 .* pxform(ctx, "J2000", "MOON_PA", t)),
-        # pxfrm2: `_m_mxm` after two derivative points (Zygote failed on the SMatrix tuple constructor)
+        # pxfrm2: `_m_mxm` after two derivative points (Zygote failed on the SMatrix tuple
+        # constructor)
         "pxfrm2" => t -> sum(W33 .* pxfrm2(ctx, "IAU_EARTH", "J2000", t, t - 2.0)),
         "pxder order 1" => t -> sum(W33 .* pxder(ctx, "J2000", "IAU_EARTH", t, Val(1))[2]),
         "state_query NONE" => t -> (s = qs(t); wsum(W6, s[1]) + 1.0e6 * s[2]),

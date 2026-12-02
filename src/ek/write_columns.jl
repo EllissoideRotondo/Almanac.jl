@@ -1,6 +1,7 @@
-# Writing an EK file, part 2: data pages of a segment, column entries and indexes. For classes 1 to 6 it
-# ports the routines that add, update and delete an entry and keep the index tree in order, and for all
-# classes the fast-writer `zzekac0n`, with the page allocations and words of CSPICE.
+# Writing an EK file, part 2: data pages of a segment, column entries and indexes. For
+# classes 1 to 6 it ports the routines that add, update and delete an entry and keep the
+# index tree in order, and for all classes the fast-writer `zzekac0n`, with the page
+# allocations and words of CSPICE.
 
 # Positions of the last data page and of its last word in use, by page type.
 @inline _ekw_lcp(t::Int) = _EK_LCPIDX + t - 1

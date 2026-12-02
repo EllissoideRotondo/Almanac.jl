@@ -381,7 +381,8 @@ function ekq_compare(fx, query::String; guard_not::Bool = false, skip_casts::Boo
     (n.error && stopped) && return :fixed, "CSPICE stops its check at IS NULL: " * n.errmsg
     n.error == c.error || return :diff_flag, "Almanac $(n.error) [$(n.errmsg)], CSPICE " *
         "$(c.error) [$(c.errmsg)]"
-    # So the constraints after IS NULL that CSPICE skipped are valid, and ekfind_c meets no SPICE(BUG).
+    # So the constraints after IS NULL that CSPICE skipped are valid, and ekfind_c meets no
+    # SPICE(BUG).
     f = (n.error || n.q.i[7] == 1) ? ekq_c_find(query) : (error = false, errmsg = "", kind = nothing)
     (f.error == c.error && f.errmsg == c.errmsg && f.kind === nothing) ||
         return :diff_ekfind, "ekfind_c: $(f.error) $(f.kind) [$(f.errmsg)]; zzekencd_: [$(c.errmsg)]"
@@ -1250,8 +1251,9 @@ group("ek_parse: EK query parser against CSPICE", Kernels.LSK) do
             nums = "SELECT ICOL FROM ALPHA WHERE TCOL > '2000 JAN 1' AND (" *
                 join(("ICOL = $k" for k in 1:100), " OR ") * ")"
             @test ekq_compare(fx, nums) == (:signal, "buffertoosmall")
-            # A qualified order-by column before FROM, WHERE or SELECT: CSPICE writes no sense, shifts the
-            # SELECT columns and signals a bug in name resolution; Almanac throws before the search.
+            # A qualified order-by column before FROM, WHERE or SELECT: CSPICE writes no
+            # sense, shifts the SELECT columns and signals a bug in name resolution; Almanac
+            # throws before the search.
             ectx = neo_context([ekpath])
             for query in (
                     "SELECT ICOL FROM ALPHA ORDER BY ALPHA.ICOL WHERE ICOL > 1",
@@ -1282,9 +1284,10 @@ group("ek_parse: EK query parser against CSPICE", Kernels.LSK) do
                 nothing, true,
                 "Every query must contain a FROM clause. The FROM keyword was not found.",
             )
-            # A non-scalar column on the left of the first constraint, or in ORDER BY without a constraint
-            # before it: CSPICE prints the query up to an undefined position; Almanac prints the column name.
-            # After IS NULL CSPICE has stopped its check, and Almanac checks on.
+            # A non-scalar column on the left of the first constraint, or in ORDER BY
+            # without a constraint before it: CSPICE prints the query up to an undefined
+            # position; Almanac prints the column name. After IS NULL CSPICE has stopped its
+            # check, and Almanac checks on.
             for (query, msg) in (
                     "SELECT ICOL FROM ALPHA WHERE IARR = 1" =>
                         "Non-scalar column <IARR> having size 3 found in query constraint.",
@@ -1299,8 +1302,8 @@ group("ek_parse: EK query parser against CSPICE", Kernels.LSK) do
                 @test msg == "" ? !r[2] : r == (nothing, true, msg)
                 @test ekq_compare(fx, query)[1] === (msg == "" ? :valid : :unsafe)
             end
-            # Regression: CSPICE does not check the constraints and order-by columns after IS NULL and
-            # accepts these queries; Almanac refuses them.
+            # Regression: CSPICE does not check the constraints and order-by columns after
+            # IS NULL and accepts these queries; Almanac refuses them.
             for (q, status) in (
                     "SELECT ICOL FROM ALPHA WHERE ICOL IS NULL AND CCOL = 5" => :fixed,
                     "SELECT ICOL FROM ALPHA WHERE ICOL IS NULL ORDER BY IARR" => :unsafe,

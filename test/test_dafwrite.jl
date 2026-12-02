@@ -818,9 +818,10 @@ function gen_w19(rng, k; nintvl::Integer = rand(rng, 1:4))
         sub = rand(rng, 0:2)
         deg = sub == 1 ? rand(rng, 1:2:27) : rand(rng, (3, 7, 11, 15, 19, 23, 27))
         ep = inc_epochs(rng, n; t0 = ivlbds[end] - (rand(rng) < 0.5 ? 0.0 : 5.0))
-        # The first epoch can be 5 s before the start of the interval and a step can be 1 s, so a short
-        # mini-segment can end before its interval starts; `spkw19` requires strictly increasing interval
-        # bounds (SPICE(BOUNDSOUTOFORDER)), so such epochs are drawn again.
+        # The first epoch can be 5 s before the start of the interval and a step can be 1 s,
+        # so a short mini-segment can end before its interval starts; `spkw19` requires
+        # strictly increasing interval bounds (SPICE(BOUNDSOUTOFORDER)), so such epochs are
+        # drawn again.
         while ep[end] - 0.5 <= ivlbds[end]
             ep = inc_epochs(rng, n; t0 = ivlbds[end] - (rand(rng) < 0.5 ? 0.0 : 5.0))
         end
@@ -1643,7 +1644,8 @@ group("9. DAF access, SPK and CK writers") do
     sclk = write_sclk(dir)
 
     @apart @testset "writers: data area, descriptors, names and read-back against CSPICE" begin
-        # Three files of one to three segments reach each layout branch of each writer in the default run.
+        # Three files of one to three segments reach each layout branch of each writer in
+        # the default run.
         ntrial = nsample(3, 6)
         measured(
             @sprintf(
@@ -1763,7 +1765,8 @@ group("9. DAF access, SPK and CK writers") do
         SPICE.spkcls(hc)
         SPICE.unload(fk)
         @test read(pc) == read(p)
-        # Regression: a segment of one record got the angular velocity zero when `avvs` was left out.
+        # Regression: a segment of one record got the angular velocity zero when `avvs` was
+        # left out.
         p1 = joinpath(dir, "ck_avvs_nothing.bc")
         h = ckopn(p1, "AVVS", 0)
         q1 = [1.0, 0.0, 0.0, 0.0]
@@ -1783,8 +1786,9 @@ group("9. DAF access, SPK and CK writers") do
         for c in WRITER_CASES
             @testset "$(c.name)" begin
                 a = c.gen(rng, 1)
-                # A case with at least three records, so that every variant can be built; the writers of types 8
-                # and 12 have no epoch vector, so their record count is the column count of `states`.
+                # A case with at least three records, so that every variant can be built;
+                # the writers of types 8 and 12 have no epoch vector, so their record count
+                # is the column count of `states`.
                 while !all(v -> !(v isa AbstractVector{Float64}) || length(v) >= 3, values(a)) ||
                         (hasproperty(a, :states) && size(a.states, 2) < 3) ||
                         (hasproperty(a, :starts) && length(a.starts) < 2)
@@ -1840,8 +1844,8 @@ group("9. DAF access, SPK and CK writers") do
         end
     end
 
-    # A CK type 6 mini-segment may end before its interval (a coverage gap, as the header of SPICELIB
-    # `ckw06` states); the file equals the one CSPICE writes. Own random stream.
+    # A CK type 6 mini-segment may end before its interval (a coverage gap, as the header of
+    # SPICELIB `ckw06` states); the file equals the one CSPICE writes. Own random stream.
     @apart @testset "ckw06: a mini-segment that ends before its interval" begin
         r2 = MersenneTwister(SEED + 1206)
         a = gen_ckw06(r2, 1; nmini = 1)
@@ -1854,9 +1858,10 @@ group("9. DAF access, SPK and CK writers") do
         @test padless(pn) == padless(pc)
     end
 
-    # Regression: the sign check of the Hermite quaternions of `ckw06` compared sums of squares, which
-    # underflow at magnitude 1e-200; `vdistg_` scales first, so CSPICE finds (-1e-200, 0, 0, 0) farther
-    # from (1e-200, 0, 0, 0) than its negative. Own random stream.
+    # Regression: the sign check of the Hermite quaternions of `ckw06` compared sums of
+    # squares, which underflow at magnitude 1e-200; `vdistg_` scales first, so CSPICE finds
+    # (-1e-200, 0, 0, 0) farther from (1e-200, 0, 0, 0) than its negative. Own random
+    # stream.
     @apart @testset "ckw06: the sign check of tiny quaternions" begin
         r2 = MersenneTwister(SEED + 1207)
         a = gen_ckw06(r2, 1; nmini = 1)
@@ -1951,9 +1956,10 @@ group("9. DAF access, SPK and CK writers") do
     end
 
     @apart @testset "ckw04a: several packets in one call" begin
-        # CSPICE defect: `ckw04a_` packs the packets of one call in place and copies the midpoint and
-        # radius of packet k >= 2 after the coefficients overwrote them. Almanac stores what the caller
-        # gave; with one packet per call both write the same file.
+        # CSPICE defect: `ckw04a_` packs the packets of one call in place and copies the
+        # midpoint and radius of packet k >= 2 after the coefficients overwrote them.
+        # Almanac stores what the caller gave; with one packet per call both write the same
+        # file.
         a = writer_case("ckw04").gen(rng, 1)
         while length(a.sclkdp) < 2
             a = writer_case("ckw04").gen(rng, 1)
@@ -1987,9 +1993,9 @@ group("9. DAF access, SPK and CK writers") do
     @apart @testset "many segments in one file: past one summary record, and appending" begin
         c13 = writer_case("spkw13")
         c03 = writer_case("ckw03")
-        # A summary record holds 25 summaries. Default run: a full record, one summary in the second
-        # record and one in the third; the CK files have the same summary format, so one count shows that
-        # `ckcls` closes such a file.
+        # A summary record holds 25 summaries. Default run: a full record, one summary in
+        # the second record and one in the third; the CK files have the same summary format,
+        # so one count shows that `ckcls` closes such a file.
         plan = FULL ? ((c13, (24, 25, 26, 50, 51, 77)), (c03, (25, 26, 60))) : ((c13, (25, 26, 51)), (c03, (26,)))
         for (c, counts) in plan
             for nseg in counts
@@ -2048,8 +2054,8 @@ group("9. DAF access, SPK and CK writers") do
         seg(k) = merge(c.gen(rng, k), (states = rand_states(rng, 30), epochs = collect(0.0:29.0), first = 0.0, last = 29.0, degree = 3))
         nbytes = 0
         nfiles = 0
-        # Comment sizes (a record holds 1000 characters): none, one full record, one character in the
-        # second, several records; the exhaustive run adds more.
+        # Comment sizes (a record holds 1000 characters): none, one full record, one
+        # character in the second, several records; the exhaustive run adds more.
         cases = [
             (0, true, false), (1000, true, false), (1001, true, false), (2500, true, false),
             (0, false, false), (0, false, true),
@@ -2226,9 +2232,10 @@ group("9. DAF access, SPK and CK writers") do
         for (neo, c) in openers, p in ("", "  ")
             @test nkind(() -> neo(p)) === ckind(() -> c(p))
         end
-        # Regression: a DAF or DAS file that the process may not read gave a SystemError, where dafopr_c
-        # and dasopr_c give FILEOPENFAILED. CSPICE opens a read-only file for write (the f2c library falls
-        # back to read) and fails at the first write; Almanac refuses at the open (cspice_defects.md).
+        # Regression: a DAF or DAS file that the process may not read gave a SystemError,
+        # where dafopr_c and dasopr_c give FILEOPENFAILED. CSPICE opens a read-only file for
+        # write (the f2c library falls back to read) and fails at the first write; Almanac
+        # refuses at the open (cspice_defects.md).
         if !Sys.iswindows() && ccall(:geteuid, Cuint, ()) != 0
             pdaf, pdas = joinpath(dir, "perm.bsp"), joinpath(dir, "perm.das")
             dafcls(dafonw(pdaf, "SPK", 2, 6, "X", 0))
@@ -2267,19 +2274,20 @@ group("9. DAF access, SPK and CK writers") do
         @test throws_kind(() -> Almanac.dafonw(joinpath(dir, "p.daf"), "SPK", 124, 6, "X", 0), :dafinvalidparams)
         @test throws_kind(() -> Almanac.dafonw(joinpath(dir, "p.daf"), "SPK", 2, 6, "X", -1), :dafnoresv)
         @test !ispath(joinpath(dir, "p.daf"))
-        # Regression: a blank name was refused before the other checks; `dafonw` checks the file type
-        # first and the name in `zzddhopn`.
+        # Regression: a blank name was refused before the other checks; `dafonw` checks the
+        # file type first and the name in `zzddhopn`.
         @test throws_kind(() -> Almanac.dafonw("  ", " ", 2, 6, "X", 0), :blankfiletype)
-        # `dafonw` has no C wrapper: the f2c routine takes every argument by reference and the string
-        # lengths at the end.
+        # `dafonw` has no C wrapper: the f2c routine takes every argument by reference and
+        # the string lengths at the end.
         ccall(
             (:dafonw_, SPICE.libcspice), Cint,
             (Cstring, Cstring, Ref{Cint}, Ref{Cint}, Cstring, Ref{Cint}, Ref{Cint}, Cint, Cint, Cint),
             "  ", " ", 2, 6, "X", 0, Ref{Cint}(0), 2, 1, 1
         )
         @test cspice_kind() === :blankfiletype
-        # Regression: dafopw or spkopa of a file that a handle had open gave a second handle, and arrays
-        # that the two handles added overwrote each other; CSPICE signals FILEOPENCONFLICT.
+        # Regression: dafopw or spkopa of a file that a handle had open gave a second
+        # handle, and arrays that the two handles added overwrote each other; CSPICE signals
+        # FILEOPENCONFLICT.
         pw = joinpath(dir, "empty_n_spk_0.bsp")
         hw = dafopw(pw)
         symlink(pw, joinpath(dir, "alias.bsp"))
@@ -2516,16 +2524,16 @@ group("9. DAF access, SPK and CK writers") do
                 SPICE.unload(pz)
             end
         end
-        # `zzckspk` on the first summary of an old file with NI = 6, past the first three tests (angvel 1,
-        # center not 0). Size 10: no SPK type 1 record fits (`zzsizeok`), so CK. Size 73: not a CK type 2
-        # size, so SPK. Size 3313 (3 CK directory values): the doubles at `last - 3` and the next decide,
-        # CK if they decrease.
+        # `zzckspk` on the first summary of an old file with NI = 6, past the first three
+        # tests (angvel 1, center not 0). Size 10: no SPK type 1 record fits (`zzsizeok`),
+        # so CK. Size 73: not a CK type 2 size, so SPK. Size 3313 (3 CK directory values):
+        # the doubles at `last - 3` and the next decide, CK if they decrease.
         ckspk_word(w) = a -> w[a]
         ckspk_ic(first, last) = Int32.((1, 1, 2, 1, first, last))
         @test Almanac._daf_ckspk(ckspk_word(Dict{Int, Float64}()), ckspk_ic(1, 10)) === :CK
         @test Almanac._daf_ckspk(ckspk_word(Dict(73 => 1.0)), ckspk_ic(1, 73)) === :SPK
-        # Size 1081 (below 201 CK type 2 packets): the double at `first + 14 * 71` against the one at
-        # `last - 15` decides, SPK if it is larger.
+        # Size 1081 (below 201 CK type 2 packets): the double at `first + 14 * 71` against
+        # the one at `last - 15` decides, SPK if it is larger.
         for (w1, w2, want) in ((2.0, 1.0, :SPK), (1.0, 2.0, :CK))
             w = Dict(1081 => 15.0, 995 => w1, 1066 => w2)
             @test Almanac._daf_ckspk(ckspk_word(w), ckspk_ic(1, 1081)) === want
@@ -2691,9 +2699,9 @@ group("9. DAF access, SPK and CK writers") do
         @test kinfo(spk1) == ("SPK", "", 0) && kdata(1) == kdata(1, "ALL")
         kclear()
 
-        # A context that loaded the file before it is appended to does not see the new segment. `dafac`
-        # replaces the file, which Windows may refuse while a map exists, so there the appended file is a
-        # copy that no context has loaded.
+        # A context that loaded the file before it is appended to does not see the new
+        # segment. `dafac` replaces the file, which Windows may refuse while a map exists,
+        # so there the appended file is a copy that no context has loaded.
         ctx2 = neo_context([spk1])
         before = [spkgeo(ctx2, -501, et, "J2000", 399) for et in random_epochs(MersenneTwister(1), 10, seg2.first, seg2.last)]
         unload(ctx2, spk1)
@@ -2714,8 +2722,9 @@ group("9. DAF access, SPK and CK writers") do
     end
 
     @apart @testset "a segment without data loads, as in CSPICE" begin
-        # Found by the tspice replay (F_PCKBSR): DAFBNA then DAFENA with no DAFADA gives a segment whose
-        # end address is its begin address minus one; CSPICE loads such a file, and an evaluation fails.
+        # Found by the tspice replay (F_PCKBSR): DAFBNA then DAFENA with no DAFADA gives a
+        # segment whose end address is its begin address minus one; CSPICE loads such a
+        # file, and an evaluation fails.
         p = joinpath(dir, "empty_segment.bpc")
         h = pckopn(p, "EMPTY")
         dafbna(h, dafps([0.0, 1.0e6], [3000, 1, 2, 0, 0]), "EMPTY")
@@ -2759,11 +2768,12 @@ group("9. DAF access, SPK and CK writers") do
             SPICE.kclear()
         end
         measured(@sprintf("  %-58s rot=%.3e xform rel=%.3e", "Almanac reads its binary PCK: pxform, sxform", drot, dxf))
-        # Measured: 1.1e-16 (rotation and state transformation), a last-bit difference of one element.
+        # Measured: 1.1e-16 (rotation and state transformation), a last-bit difference of
+        # one element.
         @test drot <= 1.0e-15
         @test dxf <= 1.0e-15
-        # Type 2: the base frame by ID, and by a name with blanks and in lower case, as `irfnum_` compares
-        # names; a frame ID outside the inertial frames is rejected.
+        # Type 2: the base frame by ID, and by a name with blanks and in lower case, as
+        # `irfnum_` compares names; a frame ID outside the inertial frames is rejected.
         if type == 2
             a = segs[1]
             paths = String[]
@@ -2780,9 +2790,10 @@ group("9. DAF access, SPK and CK writers") do
             @test throws_kind(() -> c.neo(h, merge(a, (frame = 0,))), :invalidrefframe)
             dafcls(h)
         end
-        # Type 3: the derivative of `sxform` comes from the angular velocity series, as in `pcke03_`; for
-        # an AD epoch it is that of the angle series. W = 10 + 30 s degrees on 50 ± 50 s; the angular
-        # velocity series is (0, 0, 0.6) degrees/s for 301 and zero for 499.
+        # Type 3: the derivative of `sxform` comes from the angular velocity series, as in
+        # `pcke03_`; for an AD epoch it is that of the angle series. W = 10 + 30 s degrees
+        # on 50 ± 50 s; the angular velocity series is (0, 0, 0.6) degrees/s for 301 and
+        # zero for 499.
         if type == 3
             p = joinpath(dir, "pck03_rates.bpc")
             h = pckopn(p, "RATES")
@@ -2879,9 +2890,10 @@ group("9. DAF access, SPK and CK writers") do
                 dn = dafgs(hn)
                 @test spkuds(dn) == SPICE.spkuds(dc)
                 furnsh(ctxs, src)
-                # Type 17: the evaluator differs by 8.9e-15 relative at most. Types 5 and 15: the two-body
-                # propagation takes `cos` and `sin` from Julia and CSPICE from the C library, which differ in the
-                # last bit for some arguments (type 5: 2.2e-16 relative; type 15: 4.1e-16, two ulps).
+                # Type 17: the evaluator differs by 8.9e-15 relative at most. Types 5 and
+                # 15: the two-body propagation takes `cos` and `sin` from Julia and CSPICE
+                # from the C library, which differ in the last bit for some arguments (type
+                # 5: 2.2e-16 relative; type 15: 4.1e-16, two ulps).
                 rtol = c.name == "spkw17" ? 1.0e-14 : c.name in ("spkw05", "spkw15") ? 1.0e-15 : 0.0
                 fails = Failures()
                 for et in (a.first, a.last, x)
@@ -3005,9 +3017,9 @@ group("9. DAF access, SPK and CK writers") do
         end
     end
 
-    # Regressions of spkpvn and spkgeo against CSPICE: the type was checked after the time bounds, a
-    # type 14 record larger than the buffer of `spkpvn` was read, and the observer chain went on past
-    # the barycenter.
+    # Regressions of spkpvn and spkgeo against CSPICE: the type was checked after the time
+    # bounds, a type 14 record larger than the buffer of `spkpvn` was read, and the observer
+    # chain went on past the barycenter.
     @apart @testset "spkpvn and spkgeo: the checks of CSPICE" begin
         r2 = MersenneTwister(SEED + 1208)                   # own stream
         # Kind of the error of `spkpvn_c` on the first segment of `p` at `et`, after
@@ -3070,9 +3082,9 @@ group("9. DAF access, SPK and CK writers") do
         finally
             dafcls(hn)
         end
-        # A segment of the barycenter (0) relative to a body without other data: CSPICE ends the observer
-        # chain at 0, so the state is not found and the segment is not used (body and center of a type 13
-        # segment changed to 0 and -77001).
+        # A segment of the barycenter (0) relative to a body without other data: CSPICE ends
+        # the observer chain at 0, so the state is not found and the segment is not used
+        # (body and center of a type 13 segment changed to 0 and -77001).
         c13 = writer_case("spkw13")
         p0 = joinpath(dir, "pvn_target0.bsp")
         h = spkopn(p0, "CHECK", 0)
@@ -3090,9 +3102,10 @@ group("9. DAF access, SPK and CK writers") do
     end
 
     @apart @testset "a closed or unloaded file can be deleted" begin
-        # Regression (Windows CI, `rm` of a CK file: EBUSY): Windows cannot delete a file that the process
-        # has open or mapped. `file_held` (Linux only) reads the open files and maps; on Windows `rm` is
-        # the check. No garbage collection until the last part, about `unload`.
+        # Regression (Windows CI, `rm` of a CK file: EBUSY): Windows cannot delete a file
+        # that the process has open or mapped. `file_held` (Linux only) reads the open files
+        # and maps; on Windows `rm` is the check. No garbage collection until the last part,
+        # about `unload`.
         bsp = joinpath(dir, "released.bsp")
         h = spkopn(bsp, "released", 0)
         spkw02(h, 499, 4, "J2000", 0.0, 100.0, "released", 100.0, [[1.0, 0.5, 2.0, 0.0, 3.0, 0.0]], 0.0)
@@ -3153,9 +3166,10 @@ group("9. DAF access, SPK and CK writers") do
         rm.(files)
     end
 
-    # CSPICE defect (`dafarr`): the records that extend the file are written from a buffer that is
-    # never set, so a character record (comment or name) that lands on one keeps bytes 1001 to 1024 of
-    # that buffer ("DAF/SPK " or other bytes). Almanac writes zeros; only its file is read.
+    # CSPICE defect (`dafarr`): the records that extend the file are written from a buffer
+    # that is never set, so a character record (comment or name) that lands on one keeps
+    # bytes 1001 to 1024 of that buffer ("DAF/SPK " or other bytes). Almanac writes zeros;
+    # only its file is read.
     @apart @testset "dafac: the records that extend the file are zeros" begin
         p = joinpath(dir, "dafarr_zeros.bsp")
         dafcls(spkopn(p, "DAFARR", 0))
@@ -3172,10 +3186,10 @@ group("9. DAF access, SPK and CK writers") do
         @test all(r -> all(iszero, b[((r - 1) * 1024 + 1001):(r * 1024)]), [2:5; 7])
     end
 
-    # Regression: `dafac` and `dafdc` moved the records in place, so a context that had loaded the
-    # file read other bytes through its map with no error. Windows may refuse to replace a mapped
-    # file: the call then throws and leaves the file as it was. Either way the context reads the data
-    # that it loaded.
+    # Regression: `dafac` and `dafdc` moved the records in place, so a context that had
+    # loaded the file read other bytes through its map with no error. Windows may refuse to
+    # replace a mapped file: the call then throws and leaves the file as it was. Either way
+    # the context reads the data that it loaded.
     @apart @testset "dafac and dafdc keep the data of a loaded file" begin
         p = joinpath(dir, "loaded_moves.bsp")
         h = spkopn(p, "MOVES", 0)
@@ -3311,8 +3325,9 @@ group("9. DAF access, SPK and CK writers") do
         unload(ctx, replaced)
     end
 
-    # Regression: `dafac` and `dafdc` moved the records in place while a `dafopr` handle had the file
-    # open, and the handle then read the moved records. It keeps reading the file that it opened.
+    # Regression: `dafac` and `dafdc` moved the records in place while a `dafopr` handle had
+    # the file open, and the handle then read the moved records. It keeps reading the file
+    # that it opened.
     @apart @testset "dafac and dafdc keep the data of an open read handle" begin
         p = moves_spk(joinpath(dir, "reader_moves.bsp"))
         h = dafopw(p)
@@ -3384,8 +3399,9 @@ group("9. DAF access, SPK and CK writers") do
         dafcls(r)
     end
 
-    # CSPICE N0067 cuts a path to 255 characters (`zzddhopn`, `rdker`, `rdtext`), so files whose paths
-    # share the first 255 characters are confused; Almanac keeps the whole path. CSPICE is not called.
+    # CSPICE N0067 cuts a path to 255 characters (`zzddhopn`, `rdker`, `rdtext`), so files
+    # whose paths share the first 255 characters are confused; Almanac keeps the whole path.
+    # CSPICE is not called.
     @apart @testset "paths longer than 255 characters" begin
         if Sys.iswindows()
             skip_notice("9. paths longer than 255 characters", "Windows limits a path to 260 characters")

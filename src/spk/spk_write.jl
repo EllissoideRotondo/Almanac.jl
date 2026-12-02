@@ -1,6 +1,7 @@
-# SPK writers: `spkopn`, `spkopa`, `spkcls` and the segment writers `spkwNN`, with the input checks of the
-# SPICELIB routine in the same order and the layout of CSPICE, so the data area equals that of CSPICE bit for
-# bit. Argument lists follow SPICE.jl; the frame is a name resolved against the kernel set of `ctx`, or an ID.
+# SPK writers: `spkopn`, `spkopa`, `spkcls` and the segment writers `spkwNN`, with the input
+# checks of the SPICELIB routine in the same order and the layout of CSPICE, so the data
+# area equals that of CSPICE bit for bit. Argument lists follow SPICE.jl; the frame is a
+# name resolved against the kernel set of `ctx`, or an ID.
 
 "Where a segment writer resolves a frame name."
 const SegContext = Union{SpiceContext, KernelSet}

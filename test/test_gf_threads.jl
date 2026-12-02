@@ -102,7 +102,8 @@ end
             )
             @test collect(a) == collect(b)
         end
-        # (`gfuds` and `gfudb` with the keyword: group gf_solver, "threads keyword: the same window")
+        # (`gfuds` and `gfudb` with the keyword: group gf_solver, "threads keyword: the same
+        # window")
     end
 
     if Threads.nthreads() < 2
