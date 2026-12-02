@@ -95,7 +95,7 @@ const ERROR_KINDS = (
 
 # The check is not inlined, so that a throw site in a numeric kernel stays one call.
 @noinline function _check_kind(kind::Symbol)
-    kind in ERROR_KINDS || throw(ArgumentError("$(repr(kind)) is not in Almanac.ERROR_KINDS"))
+    kind in ERROR_KINDS || throw(ArgumentError(":$(String(kind)) is not in Almanac.ERROR_KINDS"))
     return kind
 end
 
