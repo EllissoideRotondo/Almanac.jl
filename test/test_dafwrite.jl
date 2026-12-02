@@ -3333,7 +3333,10 @@ group("9. DAF access, SPK and CK writers") do
     # Regression: `dafac` replaced every file by a copy, which needs a writable
     # directory; CSPICE writes a file that is not loaded in place.
     @apart @testset "dafac in place: a file in a read-only directory" begin
-        if Sys.isunix() && ccall(:geteuid, UInt32, ()) == 0
+        if Sys.iswindows()
+            # `chmod` of a directory on Windows makes the files in it read-only too.
+            skip_notice("9. dafac in a read-only directory", "Windows has no read-only directories")
+        elseif ccall(:geteuid, UInt32, ()) == 0
             skip_notice("9. dafac in a read-only directory", "root may write in any directory")
         else
             ro = mktempdir(dir)
