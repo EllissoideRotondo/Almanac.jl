@@ -40,6 +40,10 @@ Use `julia-docstrings`, `julia-manual` and `julia-readme` for documentation,
   share it.
 - Every public call that needs kernel data has three forms: `f(ks::KernelSet, ...)`,
   `f(ctx::SpiceContext, ...)`, and `f(...)` on `default_context()`.
+  `@_context_forms f(args...)` (`core/types.jl`) defines the two forwarding forms;
+  `@_default_context_form` defines only the last, where the form on a context does more
+  than forward. The group `static` checks that every public call on a `KernelSet` has
+  both forms.
 - Hot paths allocate nothing and return StaticArrays values.
 - Errors: `throw(SpiceError(kind, msg))`, where `kind` is the CSPICE short message in
   lower case (`:invaliddegree` for SPICE(INVALIDDEGREE)). A new kind must be added to

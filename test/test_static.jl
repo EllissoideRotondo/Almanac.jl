@@ -1,6 +1,7 @@
 # Group: static checks of the package code, with no kernel. Aqua: method ambiguities,
 # unbound type parameters, undefined exports, stale dependencies, compat bounds, type
-# piracy, persistent tasks. ExplicitImports: every imported name is explicit, owned by
+# piracy, persistent tasks. The forms on a context and on the default context of every
+# public call on a `KernelSet`. ExplicitImports: every imported name is explicit, owned by
 # the module it comes from, and public. The extensions are checked with the package, as
 # far as the AD backends are loaded; the public-name checks cover the names taken from
 # Base and the dependencies, since an extension uses the internals of Almanac and of its
@@ -37,5 +38,26 @@ group("static checks: Aqua and ExplicitImports") do
             Almanac; from = deps,
             ignore = (:broadcastable, :RefValue, :setindex, :open, :indexed_iterate, :IOError, :StringVector, :literal_pow)
         ) === nothing
+    end
+    @testset "every public call on a KernelSet has a form on a context and one without" begin
+        # A method with a `TimeDefaults` argument is the one that the form on a context
+        # calls with `timedefaults(ctx)`; it has no forms of its own.
+        missing = String[]
+        for n in names(Almanac)
+            f = getfield(Almanac, n)
+            f isa Function || continue
+            sigs = [m.sig for m in methods(f)]
+            for m in methods(f)
+                ps = collect(Base.unwrap_unionall(m.sig).parameters)
+                i = findfirst(==(Almanac.KernelSet), ps)
+                (i === nothing || Almanac.TimeDefaults in ps) && continue
+                before, after = ps[1:(i - 1)], ps[(i + 1):end]
+                for form in (Tuple{before..., SpiceContext, after...}, Tuple{before..., after...})
+                    sig = Base.rewrap_unionall(form, m.sig)
+                    any(s -> sig <: s, sigs) || push!(missing, string(sig))
+                end
+            end
+        end
+        @test isempty(missing)
     end
 end
