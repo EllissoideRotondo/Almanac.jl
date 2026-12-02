@@ -80,6 +80,9 @@ calls that change a context or set or read one of its settings take only a conte
 - A [`furnsh`](@ref) that fails leaves the context unchanged. When a file of a
   meta-kernel fails, CSPICE keeps the meta-kernel, the files loaded before that one,
   and the variables `KERNELS_TO_LOAD`, `PATH_SYMBOLS` and `PATH_VALUES` in the pool.
+- [`furnsh`](@ref) checks the segment addresses of an SPK, PCK or CK file at the load
+  and throws `SpiceError(:baddaf)` for addresses that are reversed or outside the file.
+  CSPICE loads such a file and reads the addresses only at a query.
 - Because each kind is that of the routine a call ports, two calls can report one
   failure with different kinds, as in CSPICE; [`SpiceError`](@ref) gives examples.
 - Missing SPK data throw the subtype [`SpkInsufficientDataError`](@ref), whose fields

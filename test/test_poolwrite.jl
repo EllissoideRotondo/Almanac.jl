@@ -569,6 +569,41 @@ group(
         @test poolversion(c2) < v7
     end
 
+    @apart @testset "furnsh notifies the watchers of the meta-kernel variables it deletes" begin
+        # Regression: `dvpool` of the meta-kernel variables notifies their watchers, and
+        # the deletion is a change of the pool version.
+        oracle_load(String[])
+        ctx = SpiceContext()
+        kt = pw_kernel("kt.tpc", ["PW_X = 1", "PATH_VALUES = ( 'q'"])
+        mk = pw_kernel("s.tm", ["KERNELS_TO_LOAD = ( '$(Kernels.LSK)' )"])
+        agents = ("PW_KTL" => "KERNELS_TO_LOAD", "PW_VAL" => "PATH_VALUES")
+        for (agent, name) in agents
+            pw_both(() -> SPICE.swpool(agent, [name]), () -> swpool(ctx, agent, [name]))
+        end
+        pw_both(() -> SPICE.furnsh(kt), () -> furnsh(ctx, kt))
+        @test all(((agent, _),) -> cvpool(ctx, agent) == SPICE.cvpool(agent), agents)
+        v = poolversion(ctx)
+        pw_both(() -> SPICE.furnsh(mk), () -> furnsh(ctx, mk))
+        @test [cvpool(ctx, a) for (a, _) in agents] == [SPICE.cvpool(a) for (a, _) in agents] == [true, true]
+        @test poolversion(ctx) > v
+        @test isempty(pw_pool_differences(ctx))
+    end
+
+    @apart @testset "an empty vector left open at the end deletes the variable" begin
+        # Regression: `zzrvar` deletes the values of `A = (` before it reaches the end of
+        # the file and notifies no watcher. CSPICE is not called: it leaves a damaged
+        # name entry, and its next `kclear` signals an error (cspice_defects.md).
+        for load! in ((ctx, lines) -> furnsh(ctx, pw_kernel("open_empty.tpc", lines)), lmpool)
+            ctx = SpiceContext()
+            pdpool(ctx, "PW_A", [5.0])
+            swpool(ctx, "PW_AGENT", ["PW_A"])
+            cvpool(ctx, "PW_AGENT")
+            v = poolversion(ctx)
+            load!(ctx, ["PW_A = ("])
+            @test (expool(ctx, "PW_A"), cvpool(ctx, "PW_AGENT"), poolversion(ctx) > v) == (false, false, true)
+        end
+    end
+
     @apart @testset "errors" begin
         ctx = SpiceContext()
         @test throws_kind(() -> pdpool(ctx, "   ", [1.0]), :badvarname)

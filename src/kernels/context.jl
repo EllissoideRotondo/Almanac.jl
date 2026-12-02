@@ -7,9 +7,9 @@ empty_kernelset() = build_kernelset(Loaded[])
     build_kernelset(loaded, edited=nothing, bodydefs=[]) -> KernelSet
 
 Build the snapshot of the load list `loaded` (load order) from the contents of its
-entries, without reading a file. `edited` is a pool with direct edits that takes the
-place of the pool of the text kernels (`nothing` for none), and `bodydefs` are the name
-and code pairs of `boddef`.
+entries, without reading a file. `edited` is a pool that takes the place of the pool of
+the text kernels (`nothing` for none): one with direct edits, or the reload of `unload`.
+`bodydefs` are the name and code pairs of `boddef`.
 """
 function build_kernelset(
         loaded::Vector{Loaded},
@@ -20,7 +20,6 @@ function build_kernelset(
     spk = Dict{Int32, Vector{Segment}}()
     pck = Dict{Int32, Vector{Segment}}()
     ck = Dict{Int32, Vector{CKSegment}}()
-    pool = Dict{String, PoolValue}()
     dskfiles = DSKFile[]
     ekfiles = EKFile[]
     filenumber = zeros(Int, length(loaded))
@@ -33,20 +32,9 @@ function build_kernelset(
             push!(dskfiles, content)
         elseif content isa EKFile
             any(f -> f.path == content.path, ekfiles) || push!(ekfiles, content)
-        elseif content isa EphemerisProvider || content isa FrameProvider
-            nothing                          # added to the tables below
-        elseif edited === nothing
-            apply_assignments!(pool, content)
-            # `furnsh` deletes the meta-kernel variables after a meta-kernel and its
-            # files; a text kernel that is no meta-kernel keeps a vector left open.
-            if is_metakernel(content) || !isempty(entry.source)
-                for name in METAKERNEL_VARIABLES
-                    delete!(pool, name)
-                end
-            end
         end
     end
-    edited === nothing || (pool = edited)
+    pool = edited === nothing ? _text_pool(loaded, false) : edited
     for i in length(loaded):-1:1
         content = loaded[i].content
         if content isa EphemerisProvider
@@ -102,6 +90,29 @@ function build_kernelset(
         ),
         edited !== nothing, bodydefs
     )
+end
+
+"""
+    _text_pool(loaded, reload) -> Dict{String, PoolValue}
+
+Return the pool of the text kernels of `loaded`, applied in load order. The meta-kernel
+variables are deleted as `keeper.c` deletes them: `furnsh` after the files of a
+meta-kernel (`reload` false), the reload of `unload` right after each meta-kernel, so
+that a vector that a file of it leaves open stays (`reload` true).
+"""
+function _text_pool(loaded::Vector{Loaded}, reload::Bool)
+    pool = Dict{String, PoolValue}()
+    for entry in loaded
+        content = entry.content
+        content isa TextKernel || continue
+        apply_assignments!(pool, content)
+        if is_metakernel(content) || (!reload && !isempty(entry.source))
+            for name in METAKERNEL_VARIABLES
+                delete!(pool, name)
+            end
+        end
+    end
+    return pool
 end
 
 _segment_lists(t::Dict{Int32, Vector{S}}) where {S} =
@@ -238,6 +249,13 @@ CSPICE.
     A load that fails leaves `ctx` unchanged. When a file of a meta-kernel fails,
     CSPICE keeps the meta-kernel, the files loaded before that one, and the variables
     `KERNELS_TO_LOAD`, `PATH_SYMBOLS` and `PATH_VALUES` in the pool.
+
+    A segment whose addresses are reversed or outside the file throws `:baddaf` at the
+    load. CSPICE loads the file and reads the addresses only at a query.
+
+    A vector left open at the end with no value, as in `A = (`, deletes `A` and notifies no
+    watcher. CSPICE deletes the values but leaves a damaged entry of the name, which
+    `gnpool` of CSPICE returns and on which later calls can signal an error.
 
 Throws `SpiceError(:emptystring)` if `path` is empty, `SpiceError(:blankfilename)` if it
 holds only blanks, `SpiceError(:nosuchfile)` if the file (or a file that a meta-kernel

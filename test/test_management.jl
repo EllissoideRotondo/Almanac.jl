@@ -252,6 +252,32 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
         end
     end
 
+    @apart @testset "unload loads the text kernels again as keeper.c" begin
+        # Regression: the reload after an unload deletes the meta-kernel variables only
+        # after a meta-kernel, so a file of the meta-kernel keeps a vector left open.
+        oracle_load(String[])
+        ctx = SpiceContext()
+        mktempdir() do tmp
+            sub = joinpath(tmp, "sub.tpc")
+            write(sub, "KPL/PCK\n\\begindata\nZ = 1\nKERNELS_TO_LOAD = ( 'q'\n")
+            mk = joinpath(tmp, "g.tm")
+            write(mk, "KPL/MK\n\\begindata\nKERNELS_TO_LOAD = ( '$sub' )\n")
+            w = joinpath(tmp, "w.tpc")
+            write(w, "KPL/PCK\n\\begindata\nW = 1\n")
+            x = joinpath(tmp, "x.tpc")
+            write(x, "KPL/PCK\n\\begindata\nX = 1\n")
+            steps = (
+                () -> (SPICE.furnsh(mk); furnsh(ctx, mk)), () -> (SPICE.furnsh(w); furnsh(ctx, w)),
+                () -> (SPICE.unload(w); unload(ctx, w)), () -> (SPICE.furnsh(x); furnsh(ctx, x)),
+            )
+            @test all(steps) do step
+                step()
+                gnpool(ctx, "*") == sort!(oracle_names("*"))
+            end
+            @test gcpool(ctx, "KERNELS_TO_LOAD") == ["q"]
+        end
+    end
+
     @apart @testset "errors" begin
         ctx = neo_context(Kernels.full_set())
         lo, hi = -4.734072e9, 4.735368e9

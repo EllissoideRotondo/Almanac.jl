@@ -288,13 +288,15 @@ end
     _daf_ckspk(data, ic, nwords) -> Symbol
 
 Return `:SPK` or `:CK` for an old `NAIF/DAF` file with ND = 2 and NI = 6, from the
-integer part `ic` of its first summary, as `zzckspk_` decides it.
+integer part `ic` of its first summary, as `zzckspk_` decides it and as `getfat` does
+through `dafgda`. Throws `SpiceError(:filereadfailed)` if a word that the test reads is
+not in the file.
 """
 function _daf_ckspk(data::Vector{Float64}, ic::NTuple{6, Int32}, nwords::Int)
-    # The segment bounds matter only after the first three tests.
-    early = ic[4] == 0 || ic[4] > 1 || ic[2] == 0
-    early || (1 <= Int(ic[5]) <= Int(ic[6]) <= nwords) || return :SPK
-    return _daf_ckspk(a -> data[a], ic)
+    word(a) = 1 <= a <= nwords ? data[a] : throw(
+            SpiceError(:filereadfailed, "the address $a of the first summary is not inside the file")
+        )
+    return _daf_ckspk(word, ic)
 end
 
 """
@@ -461,7 +463,7 @@ function _daf_parse(io::IO, raw::Vector{UInt8}, path::AbstractString, native)
                     )
                     ic = ntuple(j -> _daf_i32(raw, off + 16 + 4 * (j - 1), little), 6)
                     push!(names, _daf_name(raw, rec, i, ss))
-                    if idword == "NAIF/DAF" && ni == 6 && visited == 1 && i == 1
+                    if idword == "NAIF/DAF" && ni == 6 && length(names) == 1
                         kind = _daf_ckspk(data, ic, nwords)
                     end
                     if kind === :CK

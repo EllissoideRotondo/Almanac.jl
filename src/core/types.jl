@@ -184,7 +184,7 @@ DAF(path, kind, data, segments::Vector{Segment}, cksegments::Vector{CKSegment}, 
 "Value of a kernel-pool variable: numeric or character, always a vector."
 const PoolValue = Union{Vector{Float64}, Vector{String}}
 
-"One assignment of a text kernel: `name = value` or, if `append`, `name += value`."
+"One assignment of a text kernel: `name = value` or, if `append`, `name += value`. An empty `value` without `append` deletes `name`."
 struct Assignment
     name::String
     append::Bool
@@ -391,8 +391,9 @@ end
 # - `loaded`: the load list, in load order. `daf`: data of the DAF files; `Segment.file`
 #   indexes it.
 # - `spk`, `pck`, `ck`, `dsk`: segments in CSPICE search order, as `SegmentList`s.
-# - `pool`: kernel-pool variables, in load order. `pooledited`: true if `pool` has direct
-#   edits.
+# - `pool`: kernel-pool variables, in load order. `pooledited`: true if `pool` is not the
+#   pool that `furnsh` gives from the text kernels of `loaded`: it has direct edits, or
+#   it is the reload of `unload`.
 # - `name2code`, `code2name`: body names of the pool (the built-in table comes after these).
 # - `frames`, `framename2id`: frames of the pool (the built-in table comes before these).
 # - `tk`: fixed-offset frames by ID. `bodyrot`: text-PCK constants. `lsk`: leap seconds.

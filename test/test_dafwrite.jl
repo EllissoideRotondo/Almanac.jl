@@ -2541,6 +2541,27 @@ group("9. DAF access, SPK and CK writers") do
             @test throws_kind(() -> neo_context([p]), :unknownkerneltype)
             @test_throws SPICE.SpiceError SPICE.furnsh(p)
         end
+        # Regression: `furnsh` takes the type of an old file from the same `zzckspk` test
+        # as `getfat`: with `ic[5] > ic[6]` the size test fails, so CK. Almanac refuses
+        # the reversed addresses at the load, where CSPICE loads the file (conventions.md).
+        p = joinpath(dir, "old_ck.bin")
+        h = spkopn(p, "X", 0)
+        spkw08(h, 1000, 10, "J2000", 0.0, 9.0, "S", 3, [Float64[i, 0, 0, 0, 0, 0] for i in 1:10], 0.0, 1.0)
+        spkcls(h)
+        h = dafopr(p)
+        fward = dafrfr(h)[4]
+        dafcls(h)
+        bytes = read(p)
+        bytes[1:8] = codeunits("NAIF/DAF")
+        off = (fward - 1) * 1024 + 40                   # integer part of the first summary
+        ic = collect(reinterpret(Int32, bytes[(off + 1):(off + 24)]))
+        ic[4], ic[5], ic[6] = 1, ic[6], ic[5]
+        bytes[(off + 1):(off + 24)] = reinterpret(UInt8, ic)
+        write(p, bytes)
+        nwords = length(bytes) ÷ 8
+        @test getfat(p) == SPICE.getfat(p) == ("DAF", "CK")
+        @test Almanac._daf_ckspk(zeros(nwords), Tuple(ic), nwords) === :CK
+        @test throws_kind(() -> neo_context([p]), :baddaf)
         # Without the string, a DAF without summaries has no byte order.
         pe = joinpath(dir, "no_bff_empty.bsp")
         dafcls(spkopn(pe, "EMPTY", 0))

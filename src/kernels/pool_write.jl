@@ -98,15 +98,31 @@ function _pool_x_open_kept(e::Loaded)
     return !(is_metakernel(c) && c.assignments[end].name in METAKERNEL_VARIABLES)
 end
 
-"Return the names that the text kernels among `entries` assign, without the meta-kernel variables."
-function _pool_x_assigned(entries::Vector{Loaded})
+"""
+    _pool_x_assigned(entries, pool) -> Vector{String}
+
+Return the names whose watchers the load of `entries` over the pool `pool` notifies: the
+names that their text kernels assign and, after a meta-kernel, the meta-kernel variables
+that `furnsh` deletes (`dvpool` notifies the watchers of a variable that exists).
+"""
+function _pool_x_assigned(entries::Vector{Loaded}, pool::Dict{String, PoolValue})
     names = String[]
+    meta = false
     for e in entries
         c = e.content
         c isa TextKernel || continue
+        meta |= is_metakernel(c)
         for a in notified_assignments(c)
-            a.name in METAKERNEL_VARIABLES || push!(names, a.name)
+            push!(names, a.name)
         end
+    end
+    meta || return names
+    for name in METAKERNEL_VARIABLES
+        exists = haskey(pool, name) || any(entries) do e
+            c = e.content
+            c isa TextKernel && any(a -> a.name == name, c.assignments)
+        end
+        exists && push!(names, name)
     end
     return names
 end
@@ -146,7 +162,7 @@ function _pool_x_swap_loaded!(ctx::SpiceContext, list::Vector{Loaded}, entries::
     end
     ks = build_kernelset(list, pool, old.bodydefs)
     @atomic ctx.ks = ks
-    _pool_x_notify!(ctx, _pool_x_assigned(entries), any(_pool_x_open_kept, entries))
+    _pool_x_notify!(ctx, _pool_x_assigned(entries, old.pool), any(_pool_x_open_kept, entries))
     return nothing
 end
 
@@ -154,14 +170,20 @@ end
     _pool_x_swap_unloaded!(ctx, list) -> Nothing
 
 Swap in the snapshot of the new load list `list`. If a text kernel was removed, the pool
-is built again from the text kernels of `list` and every watcher is notified, as
-`unload_c` does; otherwise the old pool is kept. Call it under the lock of `ctx`.
+is built again from the text kernels of `list` as `unload_c` reloads them, and every
+watcher is notified; otherwise the old pool is kept. Call it under the lock of `ctx`.
 """
 function _pool_x_swap_unloaded!(ctx::SpiceContext, list::Vector{Loaded})
     old = KernelSet(ctx)
     ntext(l) = count(e -> e.content isa TextKernel, l)
     textgone = ntext(list) != ntext(old.loaded)
     pool = (old.pooledited && !textgone) ? old.pool : nothing
+    if textgone
+        # The reload can keep a vector that a file of a meta-kernel left open; `furnsh`
+        # deletes it, so such a pool is stored as an edited one.
+        reloaded = _text_pool(list, true)
+        reloaded == _text_pool(list, false) || (pool = reloaded)
+    end
     ks = build_kernelset(list, pool, old.bodydefs)
     @atomic ctx.ks = ks
     textgone && _pool_x_notify!(ctx, :all)
@@ -368,6 +390,11 @@ string. The variables are direct edits of the pool, with the rules of
 Throws the errors of a malformed assignment that [`ldpool`](@ref) lists; the pool is
 then unchanged.
 
+!!! warning "Difference from CSPICE"
+    A vector left open at the end with no value, as in `A = (`, deletes `A` and notifies no
+    watcher. CSPICE deletes the values but leaves a damaged entry of the name, which
+    `gnpool` of CSPICE returns and on which later calls can signal an error.
+
 # Examples
 ```jldoctest
 julia> ctx = SpiceContext();
@@ -410,6 +437,11 @@ Throws `SpiceError`:
   a name of more than 32 characters, `:typemismatch` for strings and numbers in one
   variable or an empty string, `:numberexpected` for a value that is not a number, and
   `:badtimespec` for an `@` time that cannot be parsed. A JSON kernel throws `:badkernel`.
+
+!!! warning "Difference from CSPICE"
+    A vector left open at the end with no value, as in `A = (`, deletes `A` and notifies no
+    watcher. CSPICE deletes the values but leaves a damaged entry of the name, which
+    `gnpool` of CSPICE returns and on which later calls can signal an error.
 
 # References
 

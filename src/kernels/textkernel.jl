@@ -584,9 +584,13 @@ function parse_text_lines(
         end
     end
     # `zzrvar_` stores the values of a vector that is open at the end of the file, and
-    # returns before its caller notifies the watchers of the variable.
+    # returns before its caller notifies the watchers of the variable. `A = (` with no
+    # value has deleted A: an empty value deletes the variable (`apply_assignments!`).
     n = length(out)
-    invec && _tk_finish!(out, kind, name, append, strs, nums)
+    if invec
+        kind == 0 && !append ? push!(out, Assignment(name, false, Float64[])) :
+            _tk_finish!(out, kind, name, append, strs, nums)
+    end
     return TextKernel(String(path), out, length(out) > n)
 end
 
@@ -639,13 +643,15 @@ end
     apply_assignments!(pool, tk) -> pool
 
 Apply the assignments of `tk` to `pool` in order: `=` replaces a variable and `+=`
-appends to it. A stored vector is never mutated, because older snapshots share it.
+appends to it; `=` of an empty value (a vector left open with no value) deletes it. A stored vector is never mutated, because older snapshots share it.
 Throws `SpiceError(:typemismatch)` when `+=` mixes numeric and string values.
 """
 function apply_assignments!(pool::Dict{String, PoolValue}, tk::TextKernel)
     for a in tk.assignments
         old = a.append ? get(pool, a.name, nothing) : nothing
-        if old === nothing
+        if !a.append && isempty(a.value)
+            delete!(pool, a.name)
+        elseif old === nothing
             pool[a.name] = a.value
         elseif old isa Vector{Float64} && a.value isa Vector{Float64}
             pool[a.name] = vcat(old, a.value)
