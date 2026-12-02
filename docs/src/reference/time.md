@@ -1,13 +1,13 @@
 # Time
 
-A call that needs the leap-second kernel and finds none throws a `SpiceError` whose
-`kind` is the short message (the name in parentheses of a CSPICE error, such as
-`SPICE(NOLEAPSECONDS)`) of the CSPICE routine that fails inside the call, in lower case:
-`:kernelvarnotfound` from
-[`deltet`](@ref), `:noleapseconds` from [`str2et`](@ref), [`utc2et`](@ref) and
-[`et2utc`](@ref) with the format `"J"`, and `:missingtimeinfo` from [`et2utc`](@ref) with
-the other formats, [`timout`](@ref), [`unitim`](@ref) and the spacecraft clock calls such
-as [`sct2e`](@ref).
+A call that needs the leap-second kernel and finds none throws a [`SpiceError`](@ref).
+Its kind is that of the CSPICE routine that fails inside the call:
+
+- `:kernelvarnotfound` from [`deltet`](@ref);
+- `:noleapseconds` from [`str2et`](@ref), [`utc2et`](@ref), and [`et2utc`](@ref) with the
+  format `"J"`;
+- `:missingtimeinfo` from [`et2utc`](@ref) with the other formats, [`timout`](@ref),
+  [`unitim`](@ref) and the spacecraft clock calls such as [`sct2e`](@ref).
 
 ## Conversion and formatting
 

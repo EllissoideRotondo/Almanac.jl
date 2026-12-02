@@ -1,10 +1,10 @@
 # Time derivatives
 
-CSPICE gives a position and its velocity. Almanac.jl gives derivatives of any order, either from a direct call or by automatic differentiation of the ordinary calls. The two agree to rounding.
+CSPICE gives a position and its velocity. Almanac.jl gives derivatives of any order, either from a direct call or by automatic differentiation of the ordinary calls. The direct calls and automatic differentiation agree to rounding.
 
 ## Differentiate with `spkder` and `pxder`
 
-[`spkder`](@ref) returns a position and its first `N` derivatives, and [`pxder`](@ref) a rotation and its first `N` derivatives. The order is passed as `Val(N)`, so the result is a tuple of static arrays and the call does not allocate.
+[`spkder`](@ref) returns a position and its first `N` derivatives with respect to the epoch, in seconds past J2000 TDB, and [`pxder`](@ref) a rotation and its first `N` derivatives. The order is passed as `Val(N)`, so the result is a tuple of static arrays and the call does not allocate.
 
 ```@example der
 using Almanac, SPICEKernels
@@ -33,14 +33,14 @@ rate[1, 1]                                  # 1/s
 
 With ForwardDiff.jl loaded, the epoch can be a `ForwardDiff.Dual` in these calls:
 
-- states: `spkezr`, `spkpos`, `spkgeo`, `spkssb`, `spkez`, `spkezp` and `spkgps` (which take only integer IDs, where `spkezr` takes names or IDs), `spkltc`, `spkaps`, `spkapo`, `spkacs`, `spkcpo`, `spkcpt`, `spkcvo`, `spkcvt`;
+- states: `spkezr`, `spkpos`, `spkgeo`, `spkssb`, `spkez`, `spkezp` and `spkgps`, `spkltc`, `spkaps`, `spkapo`, `spkacs`, `spkcpo`, `spkcpt`, `spkcvo`, `spkcvt`;
 - rotations: `pxform`, `sxform`, `pxfrm2`;
 - `spkder`, `pxder`, and the evaluation of an [`EphemerisTable`](@ref) or a [`RotationTable`](@ref);
 - surface calls: `subpnt`, `subslr`, `sincpt`, `ilumin`, `illumg`, `illumf`, `phaseq`, `azlcpo`;
 - time conversions: `unitim`, `deltet` (its derivative is 0: as in CSPICE, `deltet` rounds the epoch to the nearest second before it evaluates the periodic term);
 - ellipsoid and conic calls: `nearpt` with a dual point or semi-axes, `prop2b` and `conics` with a dual time.
 
-The other calls (`limbpt`, `termpt`, `tangpt`, `occult`, `fovtrg`, `et2lst`, ...) throw a [`SpiceError`](@ref) of kind `:badarg` for a `Dual`. Event searches take windows of `Float64` epochs.
+The other calls (`limbpt`, `termpt`, `tangpt`, `occult`, `fovtrg`, `et2lst`, ...) throw a [`SpiceError`](@ref) of kind `:badarg` for a `Dual`. An event search cannot be differentiated: its windows hold `Float64` epochs.
 
 A function built from these calls can be differentiated as a whole. The derivative below includes the change of the light time:
 
@@ -53,7 +53,7 @@ ForwardDiff.derivative(apparent, et)        # km/s in the rotating frame
 
 ## Differentiate with other AD packages
 
-The same calls can be differentiated with Enzyme.jl, Mooncake.jl, Zygote.jl (and other users of ChainRulesCore.jl), ReverseDiff.jl and Tracker.jl. Loading the package is enough: an extension gives it the analytical derivatives, and every package returns the derivative that ForwardDiff returns. [DifferentiationInterface.jl](https://github.com/JuliaDiff/DifferentiationInterface.jl) selects a package by its backend type:
+The same calls can be differentiated with Enzyme.jl, Mooncake.jl, Zygote.jl (and other users of ChainRulesCore.jl), ReverseDiff.jl and Tracker.jl. Loading the package is enough: a package extension of Almanac.jl, code that Julia loads when both packages are loaded, gives it the analytical derivatives, and every package returns the derivative that ForwardDiff returns. [DifferentiationInterface.jl](https://github.com/JuliaDiff/DifferentiationInterface.jl) selects a package by its backend type:
 
 ```julia
 import DifferentiationInterface as DI
@@ -66,11 +66,11 @@ DI.gradient(ts -> sum(range_km, ts), AutoZygote(), [et, et + 3600])
 DI.second_derivative(range_km, DI.SecondOrder(AutoForwardDiff(), AutoZygote()), et)  # km/s²
 ```
 
-Reverse mode pays off when one number depends on many epochs, as in the gradient over two epochs above. For a second derivative, as in the last line, run ForwardDiff over one of Zygote, ReverseDiff or Enzyme in forward mode; Mooncake, Tracker and Enzyme in reverse mode cannot be the inner backend, because they do not take dual numbers. ReverseDiff must run without a compiled tape, which is the default of `AutoReverseDiff()`, because a compiled tape keeps the segment and the record of its first epoch.
+Reverse mode is faster when one number depends on many epochs, as in the gradient over two epochs above. For a second derivative, as in the last line, ForwardDiff differentiates the first derivative that another package computes, and that package must accept dual numbers: Zygote, ReverseDiff or Enzyme in forward mode, but not Mooncake, Tracker or Enzyme in reverse mode. ReverseDiff must record the operations again at each call, which `AutoReverseDiff()` does by default. A tape that it records once and compiles (`AutoReverseDiff(compile = true)`) repeats the operations of the first epoch at every later epoch, with the same segment (the block of data of one body or frame over one time span in a kernel) and the same record (a set of coefficients or states for one time step of a segment), and so gives wrong values at an epoch in another record.
 
 ## Differences from `spkezr` and `sxform`
 
-Order 0 of [`spkder`](@ref) and [`pxder`](@ref) is the result of `spkpos` and `pxform`, and each higher order is the derivative of that result with respect to the epoch, except for the SPK types that store the velocity separately, such as type 9: there order 1 of a geometric position is the stored velocity, as in `spkezr` and in the derivative that ForwardDiff returns for a dual-number epoch, and the higher orders are its derivatives. The docstring of [`spkder`](@ref) gives the function that is differentiated for each aberration correction.
+Order 0 of [`spkder`](@ref) and [`pxder`](@ref) is the result of `spkpos` and `pxform`, and each higher order is the derivative of that result with respect to the epoch, except for the SPK types that store the velocity separately, such as type 9: there order 1 of a geometric position is the stored velocity, as in `spkezr`, and the higher orders are its derivatives. The docstring of [`spkder`](@ref) gives the function that is differentiated for each aberration correction.
 
 Where CSPICE approximates a rate, its result differs from order 1. With the `LT` corrections, CSPICE takes the rate of the light time from the converged light-time equation, although it does not iterate to convergence, so the velocity of `spkezr` differed from order 1 by up to 8e-9 relative in inertial frames and 7e-8 in body-fixed frames with `de440s.bsp`; with `+S`, it takes the acceleration of the observer from a difference of velocities 1 s apart, which gave less than 1e-13 relative. The derivative block of `sxform` follows the rates of CSPICE for CK frames, some dynamic frames and switch frames, which the docstring of [`pxder`](@ref) lists.
 
@@ -78,4 +78,4 @@ Where CSPICE approximates a rate, its result differs from order 1. With the `LT`
 
 For polynomial data (SPK types 2, 3, 8, 9, 12, 13, 14, 18, 20 and binary PCK), every order is the exact derivative of a polynomial of the segment: of the position polynomial, or, for the types that store the velocity separately, of the velocity polynomial from order 1 on. For other types and for frames defined by formulas, the algorithm is evaluated on truncated Taylor series, which gives its derivatives without finite differences.
 
-Either way, a derivative is only as smooth as the data. At the boundary between two SPK records (the time spans of two sets of coefficients or states), the geometric position is continuous to rounding, and higher derivatives can jump. Aberration-corrected positions also have small steps there; see [Known limits of accuracy](@ref).
+Either way, a derivative is only as smooth as the data. At the boundary between two SPK records, the geometric position is continuous to rounding, and higher derivatives can jump. Aberration-corrected positions also have small steps there; see [Known limits of accuracy](@ref).

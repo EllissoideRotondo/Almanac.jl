@@ -10,7 +10,7 @@ These rules hold for every call on the Mathematics pages:
 - A sum of products is evaluated term by term in index order, as in CSPICE, so a
   `Float64` input gives the result of CSPICE. The `*` of StaticArrays can round
   differently.
-- An input of the wrong size throws `SpiceError(:badarg)`.
+- An input of the wrong size throws a [`SpiceError`](@ref) of kind `:badarg`.
 
 ## Vectors
 

@@ -86,7 +86,9 @@ result cell, a workspace and an interval count; this call needs none.
 - `relate`: `"<"`, `"="`, `">"`, `"LOCMIN"`, `"LOCMAX"`, `"ABSMIN"` or `"ABSMAX"`, in any
   case.
 - `refval`: reference value in the unit of the quantity.
-- `adjust`: zero, except for `"ABSMIN"` and `"ABSMAX"`.
+- `adjust`: zero, except for `"ABSMIN"` and `"ABSMAX"`. With `adjust > 0` the result
+  holds the epochs at which the quantity is within `adjust` of its absolute minimum or
+  maximum.
 - `step`: step of the search in seconds, positive; it must be shorter than the shortest
   interval on which the quantity is monotone.
 - `cnfine`: the `Window` to search in. For `"="` the quantity is also evaluated up to
