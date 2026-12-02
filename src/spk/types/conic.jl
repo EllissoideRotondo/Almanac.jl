@@ -124,8 +124,9 @@ function _prop2b(
     pcdot = -(qovr0 / br) * xt * c1
     vcdot = 1.0 - bq / br * x2 * c2
     pf, vf = pc * pos + vc * vel, pcdot * pos + vcdot * vel
-    # dt = 0: CSPICE returns the initial state (the formulas can change the sign of a zero)
-    T === Float64 && t == 0.0 && return (
+    # dt = 0 or NaN: CSPICE returns the initial state (the formulas can change the sign
+    # of a zero, and give NaN for a NaN dt)
+    T === Float64 && !(t < 0.0 || t > 0.0) && return (
         SVector(_ad_pin(pf[1], pos[1]), _ad_pin(pf[2], pos[2]), _ad_pin(pf[3], pos[3])),
         SVector(_ad_pin(vf[1], vel[1]), _ad_pin(vf[2], vel[2]), _ad_pin(vf[3], vel[3])),
     )
@@ -136,7 +137,7 @@ end
     _prop2b_root(t, f, br0, b2rv, bq, bound, kind) -> x
 
 The universal variable `x` of `prop2b` for the plain time `t`: the root of the Kepler
-function, by the bracketing and bisection of CSPICE (0 for `t == 0`). The AD extensions
+function, by the bracketing and bisection of CSPICE (0 for `t` zero or NaN). The AD extensions
 treat it as a constant (`_AD_CONSTANT`); `_prop2b` takes the derivatives of the root by
 a Newton step.
 """
@@ -144,7 +145,7 @@ function _prop2b_root(
         t::Float64, f::Float64, br0::Float64, b2rv::Float64, bq::Float64,
         bound::Float64, kind::Symbol
     )
-    t == 0.0 && return 0.0
+    (t < 0.0 || t > 0.0) || return 0.0     # neither branch of `prop2b`
     x = clamp(t / bq, -bound, bound)
     _, c1, c2, c3 = _stumpff(f * x * x, kind)
     kfun = _kfun_grouped(x, br0, b2rv, bq, c1, c2, c3)

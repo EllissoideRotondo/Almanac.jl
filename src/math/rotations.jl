@@ -201,10 +201,11 @@ function eul2xf(eulang::AbstractVector, axisa::Integer, axisb::Integer, axisc::I
     sa, ca = _m_sincos(a1)
     s2, c2 = _m_sincos(a2)
     u, v = axisa == axisc ? (c2, d * s2) : (-d * s2, c2)
-    # domega = solutn * rates, with the matrix `solutn` of `eul2xf_`
-    w1 = -d * d1 + (-d * u) * d3
-    w2 = (-d * ca) * d2 + (-sa * v) * d3
-    w3 = sa * d2 + (-d * ca * v) * d3
+    # domega = solutn * rates, with the matrix `solutn` of `eul2xf_` and every product of
+    # `mxv_`: a zero element times an infinite rate is NaN, as in CSPICE.
+    w1 = -d * d1 + 0.0 * d2 + (-d * u) * d3
+    w2 = 0.0 * d1 + (-d * ca) * d2 + (-sa * v) * d3
+    w3 = 0.0 * d1 + sa * d2 + (-d * ca * v) * d3
     z = zero(w1)
     drdtrt = SMatrix{3, 3}(
         ntuple(Val(9)) do k

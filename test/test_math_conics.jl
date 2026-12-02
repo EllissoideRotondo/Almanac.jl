@@ -206,6 +206,15 @@ group("16. math: conics") do
         @test throws_kind(() -> conics(setindex(el, 0.0, 1), 0.0), :badperiapsevalue)
         @test throws_kind(() -> conics(setindex(el, 0.0, 8), 0.0), :badgm)
         @test throws_kind(() -> conics([1.0, 2.0], 0.0), :badarg)
+        # A NaN passes the tests of `conics_`, and `prop2b_` returns the initial state for
+        # an interval that is NaN (an infinite or NaN `m0` or epoch makes one).
+        for (i, x, ecc, et) in (
+                (1, NaN, 0.1, 100.0), (2, NaN, 0.1, NaN), (8, NaN, 1.5, 100.0),
+                (6, Inf, 0.1, 100.0), (6, NaN, 1.0, 100.0), (7, 0.0, 0.1, NaN),
+            )
+            e = setindex(setindex(el, ecc, 2), x, i)
+            @test isequal(collect(conics(e, et)), collect(CS.conics(e, et)))
+        end
         d = ForwardDiff.derivative(τ -> conics(el, τ), 2000.0)
         q = conics(el, 2000.0)
         @test d[SVector(1, 2, 3)] ≈ q[SVector(4, 5, 6)] rtol = 1.0e-12
