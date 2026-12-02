@@ -99,8 +99,7 @@ function ktotal(ks::KernelSet, kind::AbstractString = "ALL")
     _chkfstr("ktotal", "kind", kind)                # CHKFSTR of ktotal_c
     return length(_kernels_of_kind(ks, kind))
 end
-ktotal(ctx::SpiceContext, kind::AbstractString = "ALL") = ktotal(KernelSet(ctx), kind)
-ktotal(kind::AbstractString = "ALL") = ktotal(default_context(), kind)
+@_context_forms ktotal(kind::AbstractString = "ALL")
 
 """
     kdata([ctx,] which, kind="ALL") -> Union{Nothing,Tuple{String,String,String,Int}}
@@ -141,9 +140,7 @@ function kdata(ks::KernelSet, which::Integer, kind::AbstractString = "ALL")
     e = list[which]
     return e.path, kernel_filetype(e), e.source, 0
 end
-kdata(ctx::SpiceContext, which::Integer, kind::AbstractString = "ALL") =
-    kdata(KernelSet(ctx), which, kind)
-kdata(which::Integer, kind::AbstractString = "ALL") = kdata(default_context(), which, kind)
+@_context_forms kdata(which::Integer, kind::AbstractString = "ALL")
 
 """
     kinfo([ctx,] file) -> Union{Nothing,Tuple{String,String,Int}}
@@ -171,8 +168,7 @@ function kinfo(ks::KernelSet, file::AbstractString)
     e = ks.loaded[i]
     return kernel_filetype(e), e.source, 0
 end
-kinfo(ctx::SpiceContext, file::AbstractString) = kinfo(KernelSet(ctx), file)
-kinfo(file::AbstractString) = kinfo(default_context(), file)
+@_context_forms kinfo(file::AbstractString)
 
 # ---------------------------------------------------------------------------------------
 # Bodies and coverage of an SPK file

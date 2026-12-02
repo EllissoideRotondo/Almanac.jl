@@ -278,8 +278,7 @@ See also [`ektnam`](@ref), [`eklef`](@ref).
 - [NAIF documentation of `ekntab_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/ekntab_c.html)
 """
 ekntab(ks::KernelSet) = length(ks.ektables)
-ekntab(ctx::SpiceContext) = ekntab(KernelSet(ctx))
-ekntab() = ekntab(default_context())
+@_context_forms ekntab()
 
 """
     eklef([ctx,] path) -> String
@@ -321,7 +320,7 @@ function eklef(ctx::SpiceContext, path::AbstractString)::String
     furnsh(ctx, p)
     return p
 end
-eklef(path::AbstractString) = eklef(default_context(), path)
+@_default_context_form eklef(path::AbstractString)
 
 """
     ekuef([ctx,] path) -> Nothing
@@ -338,7 +337,7 @@ earlier [`ekfind`](@ref) stays readable after the call.
 - [NAIF documentation of `ekuef_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/ekuef_c.html)
 """
 ekuef(ctx::SpiceContext, path::AbstractString) = unload(ctx, path)
-ekuef(path::AbstractString) = ekuef(default_context(), path)
+@_default_context_form ekuef(path::AbstractString)
 
 """
     ektnam([ctx,] n) -> String
@@ -366,8 +365,7 @@ function ektnam(ks::KernelSet, n::Integer)
     )
     return ks.ektables[n].name
 end
-ektnam(ctx::SpiceContext, n::Integer) = ektnam(KernelSet(ctx), n)
-ektnam(n::Integer) = ektnam(default_context(), n)
+@_context_forms ektnam(n::Integer)
 
 function _ek_table(ks::KernelSet, table::AbstractString)
     name = _ucase(strip(table, ' '))
@@ -396,8 +394,7 @@ function ekccnt(ks::KernelSet, table::AbstractString)
     _chkfstr("ekccnt", "string `table`", table)       # CHKFSTR of ekccnt_c
     return length(_ek_table(ks, table).cnames)
 end
-ekccnt(ctx::SpiceContext, table::AbstractString) = ekccnt(KernelSet(ctx), table)
-ekccnt(table::AbstractString) = ekccnt(default_context(), table)
+@_context_forms ekccnt(table::AbstractString)
 
 """
     ekcii([ctx,] table, cindex) -> (column::String, attdsc::EKColumnAttr)
@@ -429,8 +426,7 @@ function ekcii(ks::KernelSet, table::AbstractString, cindex::Integer)
     )
     return t.cnames[cindex], t.attrs[cindex]
 end
-ekcii(ctx::SpiceContext, table::AbstractString, cindex::Integer) = ekcii(KernelSet(ctx), table, cindex)
-ekcii(table::AbstractString, cindex::Integer) = ekcii(default_context(), table, cindex)
+@_context_forms ekcii(table::AbstractString, cindex::Integer)
 
 # ---------------------------------------------------------------------------------------
 # Queries
@@ -466,7 +462,7 @@ end
 ekpsel(ks::KernelSet, query::AbstractString) = ekpsel(ks, TimeDefaults(), query)
 ekpsel(ctx::SpiceContext, query::AbstractString) =
     ekpsel(KernelSet(ctx), timedefaults(ctx), query)
-ekpsel(query::AbstractString) = ekpsel(default_context(), query)
+@_default_context_form ekpsel(query::AbstractString)
 
 """
     ekfind([ctx | ks,] query) -> (result::EKResult, failed::Bool, errmsg::String)
@@ -581,7 +577,7 @@ end
 ekfind(ks::KernelSet, query::AbstractString) = ekfind(ks, TimeDefaults(), query)
 ekfind(ctx::SpiceContext, query::AbstractString) =
     ekfind(KernelSet(ctx), timedefaults(ctx), query)
-ekfind(query::AbstractString) = ekfind(default_context(), query)
+@_default_context_form ekfind(query::AbstractString)
 
 # The checks are in the order of CSPICE: the row, the element, the SELECT column.
 @inline function _ek_result_entry(

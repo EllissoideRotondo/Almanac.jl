@@ -425,44 +425,19 @@ function spkcpt(
 end
 
 # Context and default-context forms.
-spkcvo(
-    ctx::SpiceContext, target::NameOrID, et::Real, outref::NameOrID, refloc::AbstractString,
-    abcorr::AbcorrArg, obssta::AbstractVector, obsepc::Real, obsctr::NameOrID, obsref::NameOrID
-) =
-    spkcvo(KernelSet(ctx), target, et, outref, refloc, abcorr, obssta, obsepc, obsctr, obsref)
-spkcvo(
+@_context_forms spkcvo(
     target::NameOrID, et::Real, outref::NameOrID, refloc::AbstractString, abcorr::AbcorrArg,
     obssta::AbstractVector, obsepc::Real, obsctr::NameOrID, obsref::NameOrID
-) =
-    spkcvo(default_context(), target, et, outref, refloc, abcorr, obssta, obsepc, obsctr, obsref)
-spkcpo(
-    ctx::SpiceContext, target::NameOrID, et::Real, outref::NameOrID, refloc::AbstractString,
-    abcorr::AbcorrArg, obspos::AbstractVector, obsctr::NameOrID, obsref::NameOrID
-) =
-    spkcpo(KernelSet(ctx), target, et, outref, refloc, abcorr, obspos, obsctr, obsref)
-spkcpo(
+)
+@_context_forms spkcpo(
     target::NameOrID, et::Real, outref::NameOrID, refloc::AbstractString, abcorr::AbcorrArg,
     obspos::AbstractVector, obsctr::NameOrID, obsref::NameOrID
-) =
-    spkcpo(default_context(), target, et, outref, refloc, abcorr, obspos, obsctr, obsref)
-spkcvt(
-    ctx::SpiceContext, trgsta::AbstractVector, trgepc::Real, trgctr::NameOrID,
-    trgref::NameOrID, et::Real, outref::NameOrID, refloc::AbstractString, abcorr::AbcorrArg,
-    obsrvr::NameOrID
-) =
-    spkcvt(KernelSet(ctx), trgsta, trgepc, trgctr, trgref, et, outref, refloc, abcorr, obsrvr)
-spkcvt(
+)
+@_context_forms spkcvt(
     trgsta::AbstractVector, trgepc::Real, trgctr::NameOrID, trgref::NameOrID, et::Real,
     outref::NameOrID, refloc::AbstractString, abcorr::AbcorrArg, obsrvr::NameOrID
-) =
-    spkcvt(default_context(), trgsta, trgepc, trgctr, trgref, et, outref, refloc, abcorr, obsrvr)
-spkcpt(
-    ctx::SpiceContext, trgpos::AbstractVector, trgctr::NameOrID, trgref::NameOrID, et::Real,
-    outref::NameOrID, refloc::AbstractString, abcorr::AbcorrArg, obsrvr::NameOrID
-) =
-    spkcpt(KernelSet(ctx), trgpos, trgctr, trgref, et, outref, refloc, abcorr, obsrvr)
-spkcpt(
+)
+@_context_forms spkcpt(
     trgpos::AbstractVector, trgctr::NameOrID, trgref::NameOrID, et::Real, outref::NameOrID,
     refloc::AbstractString, abcorr::AbcorrArg, obsrvr::NameOrID
-) =
-    spkcpt(default_context(), trgpos, trgctr, trgref, et, outref, refloc, abcorr, obsrvr)
+)

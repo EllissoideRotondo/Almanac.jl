@@ -945,41 +945,28 @@ poolversion(ctx::SpiceContext) = @atomic ctx.watch.version
 # Context and default-context forms
 # ---------------------------------------------------------------------------------------
 
-pdpool(name::AbstractString, values::AbstractVector{<:Real}) = pdpool(default_context(), name, values)
-pipool(name::AbstractString, ivals::AbstractVector{<:Integer}) = pipool(default_context(), name, ivals)
-pcpool(name::AbstractString, cvals::AbstractVector{<:AbstractString}) =
-    pcpool(default_context(), name, cvals)
-dvpool(name::AbstractString) = dvpool(default_context(), name)
-clpool() = clpool(default_context())
-lmpool(cvals::AbstractVector{<:AbstractString}) = lmpool(default_context(), cvals)
-ldpool(fname::AbstractString) = ldpool(default_context(), fname)
-boddef(name::AbstractString, code::Integer) = boddef(default_context(), name, code)
-swpool(agent::AbstractString, names::AbstractVector{<:AbstractString}) =
-    swpool(default_context(), agent, names)
-cvpool(agent::AbstractString) = cvpool(default_context(), agent)
-dwpool(agent::AbstractString) = dwpool(default_context(), agent)
-poolversion() = poolversion(default_context())
+@_default_context_form pdpool(name::AbstractString, values::AbstractVector{<:Real})
+@_default_context_form pipool(name::AbstractString, ivals::AbstractVector{<:Integer})
+@_default_context_form pcpool(name::AbstractString, cvals::AbstractVector{<:AbstractString})
+@_default_context_form dvpool(name::AbstractString)
+@_default_context_form clpool()
+@_default_context_form lmpool(cvals::AbstractVector{<:AbstractString})
+@_default_context_form ldpool(fname::AbstractString)
+@_default_context_form boddef(name::AbstractString, code::Integer)
+@_default_context_form swpool(
+    agent::AbstractString, names::AbstractVector{<:AbstractString}
+)
+@_default_context_form cvpool(agent::AbstractString)
+@_default_context_form dwpool(agent::AbstractString)
+@_default_context_form poolversion()
 for f in (:expool, :dtpool)
-    @eval begin
-        $f(ctx::SpiceContext, name::AbstractString) = $f(KernelSet(ctx), name)
-        $f(name::AbstractString) = $f(default_context(), name)
-    end
+    @eval @_context_forms $f(name::AbstractString)
 end
-gnpool(ctx::SpiceContext, name::AbstractString, start::Integer = 1, room::Integer = typemax(Int)) =
-    gnpool(KernelSet(ctx), name, start, room)
-gnpool(name::AbstractString, start::Integer = 1, room::Integer = typemax(Int)) =
-    gnpool(default_context(), name, start, room)
-stpool(ctx::SpiceContext, item::AbstractString, nth::Integer, contin::AbstractString) =
-    stpool(KernelSet(ctx), item, nth, contin)
-stpool(item::AbstractString, nth::Integer, contin::AbstractString) =
-    stpool(default_context(), item, nth, contin)
-badkpv(
-    ctx::SpiceContext, caller::AbstractString, name::AbstractString, comp::AbstractString,
-    size::Integer, divby::Integer, type::AbstractChar
-) =
-    badkpv(KernelSet(ctx), caller, name, comp, size, divby, type)
-badkpv(
+@_context_forms gnpool(
+    name::AbstractString, start::Integer = 1, room::Integer = typemax(Int)
+)
+@_context_forms stpool(item::AbstractString, nth::Integer, contin::AbstractString)
+@_context_forms badkpv(
     caller::AbstractString, name::AbstractString, comp::AbstractString, size::Integer,
     divby::Integer, type::AbstractChar
-) =
-    badkpv(default_context(), caller, name, comp, size, divby, type)
+)

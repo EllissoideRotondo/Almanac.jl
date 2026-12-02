@@ -608,26 +608,13 @@ ckcov(
 
 # --- forms on a context and on the default context ---------------------------------------
 
-ckgp(ctx::SpiceContext, inst::Integer, sclkdp::Real, tol::Real, ref::NameOrID) =
-    ckgp(KernelSet(ctx), inst, sclkdp, tol, ref)
-ckgp(inst::Integer, sclkdp::Real, tol::Real, ref::NameOrID) =
-    ckgp(default_context(), inst, sclkdp, tol, ref)
-ckgpav(ctx::SpiceContext, inst::Integer, sclkdp::Real, tol::Real, ref::NameOrID) =
-    ckgpav(KernelSet(ctx), inst, sclkdp, tol, ref)
-ckgpav(inst::Integer, sclkdp::Real, tol::Real, ref::NameOrID) =
-    ckgpav(default_context(), inst, sclkdp, tol, ref)
-ckmeta(ctx::SpiceContext, ckid::Integer, meta::AbstractString) =
-    ckmeta(KernelSet(ctx), ckid, meta)
-ckmeta(ckid::Integer, meta::AbstractString) = ckmeta(default_context(), ckid, meta)
-ckcov(
-    ctx::SpiceContext, ck, idcode::Integer, needav::Bool,
-    level::AbstractString, tol::Real, timsys::AbstractString
-) =
-    ckcov(KernelSet(ctx), ck, idcode, needav, level, tol, timsys)
-ckcov(
+@_context_forms ckgp(inst::Integer, sclkdp::Real, tol::Real, ref::NameOrID)
+@_context_forms ckgpav(inst::Integer, sclkdp::Real, tol::Real, ref::NameOrID)
+@_context_forms ckmeta(ckid::Integer, meta::AbstractString)
+@_context_forms ckcov(
     ck, idcode::Integer, needav::Bool, level::AbstractString, tol::Real,
     timsys::AbstractString
-) = ckcov(default_context(), ck, idcode, needav, level, tol, timsys)
+)
 ckcov!(
     cover::Window, ctx::SpiceContext, ck, idcode::Integer, needav::Bool,
     level::AbstractString, tol::Real, timsys::AbstractString
@@ -638,7 +625,5 @@ ckcov!(
     level::AbstractString, tol::Real, timsys::AbstractString
 ) =
     ckcov!(cover, default_context(), ck, idcode, needav, level, tol, timsys)
-ckfrot(ctx::SpiceContext, inst::Integer, et::Real) = ckfrot(KernelSet(ctx), inst, et)
-ckfrot(inst::Integer, et::Real) = ckfrot(default_context(), inst, et)
-ckfxfm(ctx::SpiceContext, inst::Integer, et::Real) = ckfxfm(KernelSet(ctx), inst, et)
-ckfxfm(inst::Integer, et::Real) = ckfxfm(default_context(), inst, et)
+@_context_forms ckfrot(inst::Integer, et::Real)
+@_context_forms ckfxfm(inst::Integer, et::Real)

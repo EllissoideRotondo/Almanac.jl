@@ -347,10 +347,7 @@ function spkder(
         body_code(ks, obs), Val(N)
     )
 end
-spkder(ctx::SpiceContext, targ::NameOrID, et::Real, ref::NameOrID, obs::NameOrID, v::Val) =
-    spkder(KernelSet(ctx), targ, et, ref, obs, v)
-spkder(targ::NameOrID, et::Real, ref::NameOrID, obs::NameOrID, v::Val) =
-    spkder(default_context(), targ, et, ref, obs, v)
+@_context_forms spkder(targ::NameOrID, et::Real, ref::NameOrID, obs::NameOrID, v::Val)
 
 """
     spkgeo([ctx,] targ::Integer, et, ref, obs::Integer) -> (state, lt)
@@ -387,10 +384,7 @@ function spkgeo(ks::KernelSet, targ::Integer, et::Real, ref::NameOrID, obs::Inte
     r, v = spk_jet(ks, t, check_epoch(et), frame_id(ks, ref), o, Val(1))
     return vcat(r, v), _m_norm(r) / CLIGHT
 end
-spkgeo(ctx::SpiceContext, targ::Integer, et::Real, ref::NameOrID, obs::Integer) =
-    spkgeo(KernelSet(ctx), targ, et, ref, obs)
-spkgeo(targ::Integer, et::Real, ref::NameOrID, obs::Integer) =
-    spkgeo(default_context(), targ, et, ref, obs)
+@_context_forms spkgeo(targ::Integer, et::Real, ref::NameOrID, obs::Integer)
 
 """
     spkgps([ctx,] targ::Integer, et, ref, obs::Integer) -> (pos, lt)
@@ -416,10 +410,7 @@ function spkgps(ks::KernelSet, targ::Integer, et::Real, ref::NameOrID, obs::Inte
     (r,) = spk_jet(ks, t, check_epoch(et), frame_id(ks, ref), o, Val(0))
     return r, _m_norm(r) / CLIGHT
 end
-spkgps(ctx::SpiceContext, targ::Integer, et::Real, ref::NameOrID, obs::Integer) =
-    spkgps(KernelSet(ctx), targ, et, ref, obs)
-spkgps(targ::Integer, et::Real, ref::NameOrID, obs::Integer) =
-    spkgps(default_context(), targ, et, ref, obs)
+@_context_forms spkgps(targ::Integer, et::Real, ref::NameOrID, obs::Integer)
 
 """
     spkezr([ctx,] targ, et, ref, abcorr, obs) -> (state, lt)
@@ -485,12 +476,9 @@ function spkezr(
     t, o = body_code(ks, targ), body_code(ks, obs)
     return _spkezr(ks, t, et, ref, Aberration(abcorr), o)
 end
-spkezr(
-    ctx::SpiceContext, targ::NameOrID, et::Real, ref::NameOrID, abcorr::AbstractString,
-    obs::NameOrID
-) = spkezr(KernelSet(ctx), targ, et, ref, abcorr, obs)
-spkezr(targ::NameOrID, et::Real, ref::NameOrID, abcorr::AbstractString, obs::NameOrID) =
-    spkezr(default_context(), targ, et, ref, abcorr, obs)
+@_context_forms spkezr(
+    targ::NameOrID, et::Real, ref::NameOrID, abcorr::AbstractString, obs::NameOrID
+)
 
 """
     spkpos([ctx,] targ, et, ref, abcorr, obs) -> (pos, lt)
@@ -531,10 +519,9 @@ function spkpos(
     corr = f == 0xff ? _spkpos_abcorr(ks, et, ref, abcorr, o) : _aberration(f)
     return _spkpos(ks, t, et, ref, corr, o)
 end
-spkpos(
-    ctx::SpiceContext, targ::NameOrID, et::Real, ref::NameOrID, abcorr::AbstractString,
-    obs::NameOrID
-) = spkpos(KernelSet(ctx), targ, et, ref, abcorr, obs)
+@_context_forms spkpos(
+    targ::NameOrID, et::Real, ref::NameOrID, abcorr::AbstractString, obs::NameOrID
+)
 
 """
     _spkpos_abcorr(ks, et, ref, abcorr, o) -> Aberration
@@ -557,5 +544,3 @@ the frame `ref`, then the SPK data of the observer `o` at `et`.
     spk_jet(ks, o, primal(e), Int32(1), Int32(0), Val(0))
     return _spk_abcorr(abcorr)
 end
-spkpos(targ::NameOrID, et::Real, ref::NameOrID, abcorr::AbstractString, obs::NameOrID) =
-    spkpos(default_context(), targ, et, ref, abcorr, obs)

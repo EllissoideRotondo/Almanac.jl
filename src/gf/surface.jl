@@ -474,24 +474,10 @@ function gfsubc(
     )
     return _gf_search(q, relate, refval, adjust, cnfine, run)
 end
-gfsubc(
-    ctx::SpiceContext, target::NameOrID, fixref::NameOrID, method::AbstractString,
-    abcorr::AbcorrArg, obsrvr::NameOrID, crdsys::AbstractString, coord::AbstractString,
-    relate::AbstractString, refval::Real, adjust::Real, step::Real, cnfine::Window;
-    tol::Real = gfstol(ctx), kw...
-) =
-    gfsubc(
-    KernelSet(ctx), target, fixref, method, abcorr, obsrvr, crdsys, coord, relate,
-    refval, adjust, step, cnfine; tol, kw...
-)
-gfsubc(
+@_context_forms gfsubc(
     target::NameOrID, fixref::NameOrID, method::AbstractString, abcorr::AbcorrArg,
     obsrvr::NameOrID, crdsys::AbstractString, coord::AbstractString, relate::AbstractString,
-    refval::Real, adjust::Real, step::Real, cnfine::Window; kw...
-) =
-    gfsubc(
-    default_context(), target, fixref, method, abcorr, obsrvr, crdsys, coord, relate,
-    refval, adjust, step, cnfine; kw...
+    refval::Real, adjust::Real, step::Real, cnfine::Window; tol::Real = gfstol(ctx), kw...
 )
 
 """
@@ -555,23 +541,9 @@ function gfsntc(
     )
     return _gf_search(q, relate, refval, adjust, cnfine, run)
 end
-gfsntc(
-    ctx::SpiceContext, target::NameOrID, fixref::NameOrID, method::AbstractString,
-    abcorr::AbcorrArg, obsrvr::NameOrID, dref::NameOrID, dvec::AbstractVector,
-    crdsys::AbstractString, coord::AbstractString, relate::AbstractString, refval::Real,
-    adjust::Real, step::Real, cnfine::Window; tol::Real = gfstol(ctx), kw...
-) =
-    gfsntc(
-    KernelSet(ctx), target, fixref, method, abcorr, obsrvr, dref, dvec, crdsys,
-    coord, relate, refval, adjust, step, cnfine; tol, kw...
-)
-gfsntc(
+@_context_forms gfsntc(
     target::NameOrID, fixref::NameOrID, method::AbstractString, abcorr::AbcorrArg,
     obsrvr::NameOrID, dref::NameOrID, dvec::AbstractVector, crdsys::AbstractString,
     coord::AbstractString, relate::AbstractString, refval::Real, adjust::Real, step::Real,
-    cnfine::Window; kw...
-) =
-    gfsntc(
-    default_context(), target, fixref, method, abcorr, obsrvr, dref, dvec, crdsys,
-    coord, relate, refval, adjust, step, cnfine; kw...
+    cnfine::Window; tol::Real = gfstol(ctx), kw...
 )

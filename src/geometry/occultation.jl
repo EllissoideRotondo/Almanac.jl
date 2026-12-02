@@ -568,8 +568,7 @@ occult(
     KernelSet(ctx), dsktolerances(ctx), targ1,
     shape1, frame1, targ2, shape2, frame2, abcorr, obsrvr, et
 )
-occult(
+@_default_context_form occult(
     targ1::NameOrID, shape1::AbstractString, frame1::NameOrID, targ2::NameOrID,
     shape2::AbstractString, frame2::NameOrID, abcorr::AbcorrArg, obsrvr::NameOrID, et::Real
-) =
-    occult(default_context(), targ1, shape1, frame1, targ2, shape2, frame2, abcorr, obsrvr, et)
+)

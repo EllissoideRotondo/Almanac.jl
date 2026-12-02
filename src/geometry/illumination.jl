@@ -214,11 +214,10 @@ for (f, g) in ((:illumg, :_geo_illumg), (:illumf, :_geo_illumf))
             KernelSet(ctx), dsktolerances(ctx), method, target,
             ilusrc, et, fixref, abcorr, obsrvr, spoint
         )
-        $f(
+        @_default_context_form $f(
             method::AbstractString, target::NameOrID, ilusrc::NameOrID, et::Real,
             fixref::NameOrID, abcorr::AbcorrArg, obsrvr::NameOrID, spoint::AbstractVector
-        ) =
-            $f(default_context(), method, target, ilusrc, et, fixref, abcorr, obsrvr, spoint)
+        )
     end
 end
 
@@ -264,11 +263,10 @@ ilumin(
     KernelSet(ctx), dsktolerances(ctx), method, target, 10, et, fixref, abcorr,
     obsrvr, spoint
 )
-ilumin(
+@_default_context_form ilumin(
     method::AbstractString, target::NameOrID, et::Real, fixref::NameOrID, abcorr::AbcorrArg,
     obsrvr::NameOrID, spoint::AbstractVector
-) =
-    ilumin(default_context(), method, target, et, fixref, abcorr, obsrvr, spoint)
+)
 
 """
     phaseq([ctx,] et, target, illmn, obsrvr, abcorr) -> phase
@@ -337,12 +335,9 @@ between the position of `targ` seen from `obs` and the position of `illum` seen 
     pv2, _ = _geo_spkezp(ks, illum, corr.geometric ? et : et - lt, _J2000_FRAME, corr, targ)
     return pi - vsep(pv1, pv2)
 end
-phaseq(
-    ctx::SpiceContext, et::Real, target::NameOrID, illmn::NameOrID, obsrvr::NameOrID,
-    abcorr::AbcorrArg
-) = phaseq(KernelSet(ctx), et, target, illmn, obsrvr, abcorr)
-phaseq(et::Real, target::NameOrID, illmn::NameOrID, obsrvr::NameOrID, abcorr::AbcorrArg) =
-    phaseq(default_context(), et, target, illmn, obsrvr, abcorr)
+@_context_forms phaseq(
+    et::Real, target::NameOrID, illmn::NameOrID, obsrvr::NameOrID, abcorr::AbcorrArg
+)
 
 """
     _geo_sepshape(s) -> UInt8
@@ -465,14 +460,7 @@ function trgsep(
     ang2 = _geo_angrad(r2, vnorm(pv2), obsrvr, targ2, 2)
     return vsep(pv1, pv2) - ang1 - ang2
 end
-trgsep(
-    ctx::SpiceContext, et::Real, targ1::NameOrID, shape1::AbstractString, frame1::NameOrID,
-    targ2::NameOrID, shape2::AbstractString, frame2::NameOrID, obsrvr::NameOrID,
-    abcorr::AbcorrArg
-) =
-    trgsep(KernelSet(ctx), et, targ1, shape1, frame1, targ2, shape2, frame2, obsrvr, abcorr)
-trgsep(
+@_context_forms trgsep(
     et::Real, targ1::NameOrID, shape1::AbstractString, frame1::NameOrID, targ2::NameOrID,
     shape2::AbstractString, frame2::NameOrID, obsrvr::NameOrID, abcorr::AbcorrArg
-) =
-    trgsep(default_context(), et, targ1, shape1, frame1, targ2, shape2, frame2, obsrvr, abcorr)
+)

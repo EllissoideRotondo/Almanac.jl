@@ -825,17 +825,9 @@ function dpgrdr(ks::KernelSet, body::NameOrID, x::Real, y::Real, z::Real, re::Re
 end
 
 # Context and default-context forms of the planetographic calls.
-recpgr(ctx::SpiceContext, body::NameOrID, rectan::AbstractVector, re::Real, f::Real) =
-    recpgr(KernelSet(ctx), body, rectan, re, f)
-recpgr(body::NameOrID, rectan::AbstractVector, re::Real, f::Real) =
-    recpgr(default_context(), body, rectan, re, f)
+@_context_forms recpgr(body::NameOrID, rectan::AbstractVector, re::Real, f::Real)
 for fn in (:pgrrec, :drdpgr, :dpgrdr)
-    @eval begin
-        $fn(ctx::SpiceContext, body::NameOrID, a::Real, b::Real, c::Real, re::Real, f::Real) =
-            $fn(KernelSet(ctx), body, a, b, c, re, f)
-        $fn(body::NameOrID, a::Real, b::Real, c::Real, re::Real, f::Real) =
-            $fn(default_context(), body, a, b, c, re, f)
-    end
+    @eval @_context_forms $fn(body::NameOrID, a::Real, b::Real, c::Real, re::Real, f::Real)
 end
 
 # --- state between coordinate systems -------------------------------------------------
@@ -1020,12 +1012,9 @@ function xfmsta(
     _m_xfm_overflow(jac, ivel)
     return _m_state(opos, _m_mxv(jac, ivel))
 end
-xfmsta(
-    ctx::SpiceContext, istate::AbstractVector, icosys::AbstractString, ocosys::AbstractString,
-    body::NameOrID
-) = xfmsta(KernelSet(ctx), istate, icosys, ocosys, body)
-xfmsta(istate::AbstractVector, icosys::AbstractString, ocosys::AbstractString, body::NameOrID) =
-    xfmsta(default_context(), istate, icosys, ocosys, body)
+@_context_forms xfmsta(
+    istate::AbstractVector, icosys::AbstractString, ocosys::AbstractString, body::NameOrID
+)
 
 # --- units (the table `_M_UNITS` is in `math/kernels.jl`) -----------------------------
 

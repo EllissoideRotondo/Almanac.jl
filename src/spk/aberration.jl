@@ -616,12 +616,9 @@ function _spkezr(ks::KernelSet, t::Int32, et::Real, ref::NameOrID, corr::Aberrat
     end
     return abcorr_state(ks, t, e, f, corr, o)
 end
-spkezr(
-    ctx::SpiceContext, targ::NameOrID, et::Real, ref::NameOrID, corr::Aberration,
-    obs::NameOrID
-) = spkezr(KernelSet(ctx), targ, et, ref, corr, obs)
-spkezr(targ::NameOrID, et::Real, ref::NameOrID, corr::Aberration, obs::NameOrID) =
-    spkezr(default_context(), targ, et, ref, corr, obs)
+@_context_forms spkezr(
+    targ::NameOrID, et::Real, ref::NameOrID, corr::Aberration, obs::NameOrID
+)
 
 function spkpos(
         ks::KernelSet, targ::NameOrID, et::Real, ref::NameOrID, corr::Aberration,
@@ -641,12 +638,9 @@ function _spkpos(ks::KernelSet, t::Int32, et::Real, ref::NameOrID, corr::Aberrat
     end
     return abcorr_position(ks, t, e, f, corr, o)
 end
-spkpos(
-    ctx::SpiceContext, targ::NameOrID, et::Real, ref::NameOrID, corr::Aberration,
-    obs::NameOrID
-) = spkpos(KernelSet(ctx), targ, et, ref, corr, obs)
-spkpos(targ::NameOrID, et::Real, ref::NameOrID, corr::Aberration, obs::NameOrID) =
-    spkpos(default_context(), targ, et, ref, corr, obs)
+@_context_forms spkpos(
+    targ::NameOrID, et::Real, ref::NameOrID, corr::Aberration, obs::NameOrID
+)
 
 """
     spkez([ctx,] targ::Integer, et, ref, abcorr, obs::Integer) -> (state, lt)
@@ -673,8 +667,9 @@ spkez(
     ctx::SpiceContext, targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg,
     obs::Integer
 ) = spkezr(KernelSet(ctx), targ, et, ref, abcorr, obs)
-spkez(targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg, obs::Integer) =
-    spkez(default_context(), targ, et, ref, abcorr, obs)
+@_default_context_form spkez(
+    targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg, obs::Integer
+)
 
 """
     spkezp([ctx,] targ::Integer, et, ref, abcorr, obs::Integer) -> (pos, lt)
@@ -701,8 +696,9 @@ spkezp(
     ctx::SpiceContext, targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg,
     obs::Integer
 ) = spkpos(KernelSet(ctx), targ, et, ref, abcorr, obs)
-spkezp(targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg, obs::Integer) =
-    spkezp(default_context(), targ, et, ref, abcorr, obs)
+@_default_context_form spkezp(
+    targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg, obs::Integer
+)
 
 """
     spkder([ctx,] targ, et, ref, obs, Val(N)) -> NTuple{N+1,SVector{3}}
@@ -776,12 +772,9 @@ function spkder(
         Aberration(abcorr), body_code(ks, obs), Val(N)
     )
 end
-spkder(
-    ctx::SpiceContext, targ::NameOrID, et::Real, ref::NameOrID, abcorr::AbcorrArg,
-    obs::NameOrID, v::Val
-) = spkder(KernelSet(ctx), targ, et, ref, abcorr, obs, v)
-spkder(targ::NameOrID, et::Real, ref::NameOrID, abcorr::AbcorrArg, obs::NameOrID, v::Val) =
-    spkder(default_context(), targ, et, ref, abcorr, obs, v)
+@_context_forms spkder(
+    targ::NameOrID, et::Real, ref::NameOrID, abcorr::AbcorrArg, obs::NameOrID, v::Val
+)
 
 """
     spkssb([ctx,] targ::Integer, et, ref) -> SVector{6}
@@ -806,9 +799,7 @@ function spkssb(ks::KernelSet, targ::Integer, et::Real, ref::NameOrID)
     r, v = spk_jet(ks, t, check_epoch(et), frame_id(ks, ref), Int32(0), Val(1))
     return vcat(r, v)
 end
-spkssb(ctx::SpiceContext, targ::Integer, et::Real, ref::NameOrID) =
-    spkssb(KernelSet(ctx), targ, et, ref)
-spkssb(targ::Integer, et::Real, ref::NameOrID) = spkssb(default_context(), targ, et, ref)
+@_context_forms spkssb(targ::Integer, et::Real, ref::NameOrID)
 
 """
     spkltc([ctx,] targ::Integer, et, ref, abcorr, stobs) -> (state, lt, dlt)
@@ -861,12 +852,9 @@ function spkltc(
     )
     return vcat(q.r, q.v), q.lt, q.dlt
 end
-spkltc(
-    ctx::SpiceContext, targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg,
-    stobs::AbstractVector
-) = spkltc(KernelSet(ctx), targ, et, ref, abcorr, stobs)
-spkltc(targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg, stobs::AbstractVector) =
-    spkltc(default_context(), targ, et, ref, abcorr, stobs)
+@_context_forms spkltc(
+    targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg, stobs::AbstractVector
+)
 
 """
     spkaps([ctx,] targ::Integer, et, ref, abcorr, stobs, accobs) -> (state, lt, dlt)
@@ -909,15 +897,10 @@ function spkaps(
     )
     return vcat(q.r, q.v), q.lt, q.dlt
 end
-spkaps(
-    ctx::SpiceContext, targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg,
-    stobs::AbstractVector, accobs::AbstractVector
-) =
-    spkaps(KernelSet(ctx), targ, et, ref, abcorr, stobs, accobs)
-spkaps(
+@_context_forms spkaps(
     targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg, stobs::AbstractVector,
     accobs::AbstractVector
-) = spkaps(default_context(), targ, et, ref, abcorr, stobs, accobs)
+)
 
 """
     spkacs([ctx,] targ::Integer, et, ref, abcorr, obs::Integer) -> (state, lt, dlt)
@@ -954,12 +937,9 @@ function spkacs(
     q = _aps(ks, t, e, iref, corr, robs, vobs, accobs)
     return vcat(q.r, q.v), q.lt, q.dlt
 end
-spkacs(
-    ctx::SpiceContext, targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg,
-    obs::Integer
-) = spkacs(KernelSet(ctx), targ, et, ref, abcorr, obs)
-spkacs(targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg, obs::Integer) =
-    spkacs(default_context(), targ, et, ref, abcorr, obs)
+@_context_forms spkacs(
+    targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg, obs::Integer
+)
 
 """
     spkapo([ctx,] targ::Integer, et, ref, sobs, abcorr) -> (pos, lt)
@@ -1005,12 +985,9 @@ function spkapo(
         corr, robs, vobs
     )
 end
-spkapo(
-    ctx::SpiceContext, targ::Integer, et::Real, ref::NameOrID, sobs::AbstractVector,
-    abcorr::AbcorrArg
-) = spkapo(KernelSet(ctx), targ, et, ref, sobs, abcorr)
-spkapo(targ::Integer, et::Real, ref::NameOrID, sobs::AbstractVector, abcorr::AbcorrArg) =
-    spkapo(default_context(), targ, et, ref, sobs, abcorr)
+@_context_forms spkapo(
+    targ::Integer, et::Real, ref::NameOrID, sobs::AbstractVector, abcorr::AbcorrArg
+)
 
 """
     ltime([ctx,] etobs, obs::Integer, dir, targ::Integer) -> (ettarg, elapsd)
@@ -1053,10 +1030,7 @@ function ltime(ks::KernelSet, etobs::Real, obs::Integer, dir::AbstractString, ta
     end
     return ettarg, elapsd
 end
-ltime(ctx::SpiceContext, etobs::Real, obs::Integer, dir::AbstractString, targ::Integer) =
-    ltime(KernelSet(ctx), etobs, obs, dir, targ)
-ltime(etobs::Real, obs::Integer, dir::AbstractString, targ::Integer) =
-    ltime(default_context(), etobs, obs, dir, targ)
+@_context_forms ltime(etobs::Real, obs::Integer, dir::AbstractString, targ::Integer)
 
 """
     stelab(pobj, vobs) -> SVector{3}

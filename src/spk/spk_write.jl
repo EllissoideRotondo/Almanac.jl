@@ -274,10 +274,9 @@ function spkpds(
     )
     return dafps(Float64[first, last], Int[body, center, refcod, type, 0, 0])
 end
-spkpds(
-    body::Integer, center::Integer, frame::NameOrID, type::Integer, first::Real,
-    last::Real
-) = spkpds(default_context(), body, center, frame, type, first, last)
+@_default_context_form spkpds(
+    body::Integer, center::Integer, frame::NameOrID, type::Integer, first::Real, last::Real
+)
 
 function _spk_add!(
         h::DAFHandle, body::Integer, center::Integer, refcod::Int, dtype::Int,
@@ -756,11 +755,10 @@ spkw02(
     first::Real, last::Real, segid::AbstractString, intlen::Real, cdata, btime::Real
 ) =
     _spk_cheby("spkw02", 2, 3, h, body, center, frame, first, last, segid, intlen, cdata, btime, ctx)
-spkw02(
+@_default_context_form spkw02(
     h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real, last::Real,
     segid::AbstractString, intlen::Real, cdata, btime::Real
-) =
-    spkw02(default_context(), h, body, center, frame, first, last, segid, intlen, cdata, btime)
+)
 
 """
     spkw03([ctx,] handle, body, center, frame, first, last, segid, intlen, cdata, btime)
@@ -783,11 +781,10 @@ spkw03(
     first::Real, last::Real, segid::AbstractString, intlen::Real, cdata, btime::Real
 ) =
     _spk_cheby("spkw03", 3, 6, h, body, center, frame, first, last, segid, intlen, cdata, btime, ctx)
-spkw03(
+@_default_context_form spkw03(
     h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real, last::Real,
     segid::AbstractString, intlen::Real, cdata, btime::Real
-) =
-    spkw03(default_context(), h, body, center, frame, first, last, segid, intlen, cdata, btime)
+)
 
 """
     spkw20([ctx,] handle, body, center, frame, first, last, segid, intlen, cdata, dscale,
@@ -886,14 +883,10 @@ function _seg_cheb20(
     data = append!(cd, (scale, tscale, initjd, initfr, intlen, Float64(ninrec), Float64(n)))
     return refcod, data
 end
-spkw20(
-    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real,
-    last::Real, segid::AbstractString, intlen::Real, cdata, dscale::Real, tscale::Real,
-    initjd::Real, initfr::Real
-) =
-    spkw20(
-    default_context(), h, body, center, frame, first, last, segid, intlen, cdata,
-    dscale, tscale, initjd, initfr
+@_default_context_form spkw20(
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real, last::Real,
+    segid::AbstractString, intlen::Real, cdata, dscale::Real, tscale::Real, initjd::Real,
+    initfr::Real
 )
 
 # ---------------------------------------------------------------------------------------
@@ -952,13 +945,9 @@ function spkw05(
     _spk_add!(h, body, center, refcod, 5, first, last, segid, data)
     return nothing
 end
-spkw05(
-    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real,
-    last::Real, segid::AbstractString, gm::Real, states, epochs
-) =
-    spkw05(
-    default_context(), h, body, center, frame, first, last, segid, gm, states,
-    epochs
+@_default_context_form spkw05(
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real, last::Real,
+    segid::AbstractString, gm::Real, states, epochs
 )
 
 """
@@ -1005,13 +994,9 @@ function spkw08(
     _spk_add!(h, body, center, refcod, 8, first, last, segid, data)
     return nothing
 end
-spkw08(
-    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real,
-    last::Real, segid::AbstractString, degree::Integer, states, epoch1::Real, step::Real
-) =
-    spkw08(
-    default_context(), h, body, center, frame, first, last, segid, degree, states,
-    epoch1, step
+@_default_context_form spkw08(
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real, last::Real,
+    segid::AbstractString, degree::Integer, states, epoch1::Real, step::Real
 )
 
 """
@@ -1057,13 +1042,9 @@ function spkw09(
     _spk_add!(h, body, center, refcod, 9, first, last, segid, data)
     return nothing
 end
-spkw09(
-    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real,
-    last::Real, segid::AbstractString, degree::Integer, states, epochs
-) =
-    spkw09(
-    default_context(), h, body, center, frame, first, last, segid, degree, states,
-    epochs
+@_default_context_form spkw09(
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real, last::Real,
+    segid::AbstractString, degree::Integer, states, epochs
 )
 
 """
@@ -1112,13 +1093,9 @@ function spkw12(
     _spk_add_pds!(h, body, center, frame, 12, first, last, segid, data, ctx)
     return nothing
 end
-spkw12(
-    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real,
-    last::Real, segid::AbstractString, degree::Integer, states, epoch1::Real, step::Real
-) =
-    spkw12(
-    default_context(), h, body, center, frame, first, last, segid, degree, states,
-    epoch1, step
+@_default_context_form spkw12(
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real, last::Real,
+    segid::AbstractString, degree::Integer, states, epoch1::Real, step::Real
 )
 
 """
@@ -1166,13 +1143,9 @@ function spkw13(
     _spk_add_pds!(h, body, center, frame, 13, first, last, segid, data, ctx)
     return nothing
 end
-spkw13(
-    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real,
-    last::Real, segid::AbstractString, degree::Integer, states, epochs
-) =
-    spkw13(
-    default_context(), h, body, center, frame, first, last, segid, degree, states,
-    epochs
+@_default_context_form spkw13(
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real, last::Real,
+    segid::AbstractString, degree::Integer, states, epochs
 )
 
 "Subtype code of an SPK type 18 segment from the code or the SPICE.jl symbol `:S18TP0`, `:S18TP1`."
@@ -1262,13 +1235,9 @@ function spkw18(
     _spk_add!(h, body, center, refcod, 18, first, last, segid, data)
     return nothing
 end
-spkw18(
+@_default_context_form spkw18(
     h::DAFHandle, subtyp::Union{Integer, Symbol}, body::Integer, center::Integer,
     frame::NameOrID, first::Real, last::Real, segid::AbstractString, degree::Integer,
-    packts, epochs
-) =
-    spkw18(
-    default_context(), h, subtyp, body, center, frame, first, last, segid, degree,
     packts, epochs
 )
 
@@ -1341,14 +1310,10 @@ function spkw15(
     _spk_add_pds!(h, body, center, frame, 15, first, last, segid, record, ctx)
     return nothing
 end
-spkw15(
-    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real,
-    last::Real, segid::AbstractString, epoch::Real, tp, pa, p::Real, ecc::Real, j2flg::Real,
-    pv, gm::Real, j2::Real, radius::Real
-) =
-    spkw15(
-    default_context(), h, body, center, frame, first, last, segid, epoch, tp, pa, p,
-    ecc, j2flg, pv, gm, j2, radius
+@_default_context_form spkw15(
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real, last::Real,
+    segid::AbstractString, epoch::Real, tp, pa, p::Real, ecc::Real, j2flg::Real, pv,
+    gm::Real, j2::Real, radius::Real
 )
 
 """
@@ -1412,13 +1377,9 @@ function spkw17(
     _spk_add_pds!(h, body, center, frame, 17, first, last, segid, record, ctx)
     return nothing
 end
-spkw17(
-    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real,
-    last::Real, segid::AbstractString, epoch::Real, eqel, rapol::Real, decpol::Real
-) =
-    spkw17(
-    default_context(), h, body, center, frame, first, last, segid, epoch, eqel,
-    rapol, decpol
+@_default_context_form spkw17(
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real, last::Real,
+    segid::AbstractString, epoch::Real, eqel, rapol::Real, decpol::Real
 )
 
 # ---------------------------------------------------------------------------------------
@@ -1474,11 +1435,10 @@ function spkw01(
     _spk_add_pds!(h, body, center, frame, 1, first, last, segid, data, ctx)
     return nothing
 end
-spkw01(
-    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real,
-    last::Real, segid::AbstractString, dlines, epochs
-) =
-    spkw01(default_context(), h, body, center, frame, first, last, segid, dlines, epochs)
+@_default_context_form spkw01(
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real, last::Real,
+    segid::AbstractString, dlines, epochs
+)
 
 """
     spkw21([ctx,] handle, body, center, frame, first, last, segid, dlines, epochs)
@@ -1558,11 +1518,10 @@ function spkw21(
     _spk_add_pds!(h, body, center, frame, 21, first, last, segid, data, ctx)
     return nothing
 end
-spkw21(
-    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real,
-    last::Real, segid::AbstractString, dlines, epochs
-) =
-    spkw21(default_context(), h, body, center, frame, first, last, segid, dlines, epochs)
+@_default_context_form spkw21(
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real, last::Real,
+    segid::AbstractString, dlines, epochs
+)
 
 # ---------------------------------------------------------------------------------------
 # Type 19: mini-segments (ESOC/DDID, piecewise)
@@ -1798,15 +1757,11 @@ function spkw19(
     _spk_add!(h, body, center, refcod, 19, first, last, segid, data)
     return nothing
 end
-spkw19(
-    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real,
-    last::Real, segid::AbstractString, npkts::AbstractVector{<:Integer},
+@_default_context_form spkw19(
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real, last::Real,
+    segid::AbstractString, npkts::AbstractVector{<:Integer},
     subtps::AbstractVector{<:Integer}, degres::AbstractVector{<:Integer}, packts, epochs,
     ivlbds, sellst::Bool
-) =
-    spkw19(
-    default_context(), h, body, center, frame, first, last, segid, npkts, subtps,
-    degres, packts, epochs, ivlbds, sellst
 )
 
 """
@@ -1909,11 +1864,10 @@ function spk14b(
     _seg_idchars(who, segid, :nonprintingchars)     # the kind of `sgbwfs`
     return SPK14Writer(h, descr, String(segid), Int(chbdeg) + 1, Float64[], Float64[], true)
 end
-spk14b(
+@_default_context_form spk14b(
     h::DAFHandle, segid::AbstractString, body::Integer, center::Integer, frame::NameOrID,
     first::Real, last::Real, chbdeg::Integer
-) =
-    spk14b(default_context(), h, segid, body, center, frame, first, last, chbdeg)
+)
 
 """
     spk14a(writer, ncsets, coeffs, epochs) -> Nothing

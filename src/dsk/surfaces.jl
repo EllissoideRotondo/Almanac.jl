@@ -211,15 +211,10 @@ function srfs2c(ks::KernelSet, srfstr::AbstractString, bodstr::AbstractString)
     return srfscc(ks, srfstr, bodyid)
 end
 
-srfc2s(ctx::SpiceContext, code::Integer, bodyid::Integer) = srfc2s(KernelSet(ctx), code, bodyid)
-srfc2s(code::Integer, bodyid::Integer) = srfc2s(default_context(), code, bodyid)
-srfcss(ctx::SpiceContext, code::Integer, bodstr::AbstractString) = srfcss(KernelSet(ctx), code, bodstr)
-srfcss(code::Integer, bodstr::AbstractString) = srfcss(default_context(), code, bodstr)
-srfscc(ctx::SpiceContext, srfstr::AbstractString, bodyid::Integer) = srfscc(KernelSet(ctx), srfstr, bodyid)
-srfscc(srfstr::AbstractString, bodyid::Integer) = srfscc(default_context(), srfstr, bodyid)
-srfs2c(ctx::SpiceContext, srfstr::AbstractString, bodstr::AbstractString) =
-    srfs2c(KernelSet(ctx), srfstr, bodstr)
-srfs2c(srfstr::AbstractString, bodstr::AbstractString) = srfs2c(default_context(), srfstr, bodstr)
+@_context_forms srfc2s(code::Integer, bodyid::Integer)
+@_context_forms srfcss(code::Integer, bodstr::AbstractString)
+@_context_forms srfscc(srfstr::AbstractString, bodyid::Integer)
+@_context_forms srfs2c(srfstr::AbstractString, bodstr::AbstractString)
 
 # ---------------------------------------------------------------------------------------
 # Computation method strings
@@ -526,8 +521,9 @@ latsrf(
     ctx::SpiceContext, method::AbstractString, target::NameOrID, et::Real, fixref::NameOrID,
     lonlat
 ) = _dsk_latsrf(KernelSet(ctx), dsktolerances(ctx), method, target, et, fixref, lonlat)
-latsrf(method::AbstractString, target::NameOrID, et::Real, fixref::NameOrID, lonlat) =
-    latsrf(default_context(), method, target, et, fixref, lonlat)
+@_default_context_form latsrf(
+    method::AbstractString, target::NameOrID, et::Real, fixref::NameOrID, lonlat
+)
 
 function _dsk_latsrf(
         ks::KernelSet, tols::DSKTolerances, method::AbstractString, target, et::Real,
@@ -608,8 +604,9 @@ srfnrm(
     ctx::SpiceContext, method::AbstractString, target::NameOrID, et::Real, fixref::NameOrID,
     srfpts
 ) = _dsk_srfnrm(KernelSet(ctx), dsktolerances(ctx), method, target, et, fixref, srfpts)
-srfnrm(method::AbstractString, target::NameOrID, et::Real, fixref::NameOrID, srfpts) =
-    srfnrm(default_context(), method, target, et, fixref, srfpts)
+@_default_context_form srfnrm(
+    method::AbstractString, target::NameOrID, et::Real, fixref::NameOrID, srfpts
+)
 
 function _dsk_srfnrm(
         ks::KernelSet, tols::DSKTolerances, method::AbstractString, target, et::Real,

@@ -389,13 +389,10 @@ function pckw20(
     _daf_add_array!(h, Float64[first, last], Int[clssid, refcod, 20, 0, 0], segid, data)
     return nothing
 end
-pckw20(
+@_default_context_form pckw20(
     h::DAFHandle, clssid::Integer, frame::NameOrID, first::Real, last::Real,
     segid::AbstractString, intlen::Real, cdata, ascale::Real, tscale::Real, initjd::Real,
     initfr::Real
-) = pckw20(
-    default_context(), h, clssid, frame, first, last, segid, intlen,
-    cdata, ascale, tscale, initjd, initfr
 )
 
 """

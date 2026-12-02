@@ -789,14 +789,11 @@ end
 # --- forms on a context and on the default context ---------------------------------------
 
 for f in (:sct2e, :sce2c, :sce2t, :sce2s, :scdecd, :scfmt)
-    @eval $f(ctx::SpiceContext, sc::Integer, x::Real) = $f(KernelSet(ctx), sc, x)
-    @eval $f(sc::Integer, x::Real) = $f(default_context(), sc, x)
+    @eval @_context_forms $f(sc::Integer, x::Real)
 end
 for f in (:scs2e, :scencd, :sctiks)
-    @eval $f(ctx::SpiceContext, sc::Integer, s::AbstractString) = $f(KernelSet(ctx), sc, s)
-    @eval $f(sc::Integer, s::AbstractString) = $f(default_context(), sc, s)
+    @eval @_context_forms $f(sc::Integer, s::AbstractString)
 end
 for f in (:scpart, :sctype)
-    @eval $f(ctx::SpiceContext, sc::Integer) = $f(KernelSet(ctx), sc)
-    @eval $f(sc::Integer) = $f(default_context(), sc)
+    @eval @_context_forms $f(sc::Integer)
 end

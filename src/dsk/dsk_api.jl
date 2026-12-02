@@ -48,7 +48,7 @@ function dskgtl(ctx::SpiceContext, keywrd::Integer)
     )
     return getfield(dsktolerances(ctx), Int(keywrd))::Float64
 end
-dskgtl(keywrd::Integer) = dskgtl(default_context(), keywrd)
+@_default_context_form dskgtl(keywrd::Integer)
 
 """
     dskstl([ctx,] keywrd, dpval) -> Nothing
@@ -92,7 +92,7 @@ function dskstl(ctx::SpiceContext, keywrd::Integer, dpval::Real)
     end
     return nothing
 end
-dskstl(keywrd::Integer, dpval::Real) = dskstl(default_context(), keywrd, dpval)
+@_default_context_form dskstl(keywrd::Integer, dpval::Real)
 
 # ---------------------------------------------------------------------------------------
 # Input conversion
@@ -515,22 +515,12 @@ dskd02(ks::KernelSet, seg::DSKSegment, item::Integer, start::Integer, room::Inte
     _dsk_d02(_dsk_file(ks, seg).dps, seg, item, start, room)
 
 for f in (:dskp02, :dskv02)
-    @eval begin
-        $f(ctx::SpiceContext, seg::DSKSegment, start::Integer, room::Integer) =
-            $f(KernelSet(ctx), seg, start, room)
-        $f(seg::DSKSegment, start::Integer, room::Integer) = $f(default_context(), seg, start, room)
-    end
+    @eval @_context_forms $f(seg::DSKSegment, start::Integer, room::Integer)
 end
 for f in (:dski02, :dskd02)
-    @eval begin
-        $f(ctx::SpiceContext, seg::DSKSegment, item::Integer, start::Integer, room::Integer) =
-            $f(KernelSet(ctx), seg, item, start, room)
-        $f(seg::DSKSegment, item::Integer, start::Integer, room::Integer) =
-            $f(default_context(), seg, item, start, room)
-    end
+    @eval @_context_forms $f(seg::DSKSegment, item::Integer, start::Integer, room::Integer)
 end
-dskn02(ctx::SpiceContext, seg::DSKSegment, plid::Integer) = dskn02(KernelSet(ctx), seg, plid)
-dskn02(seg::DSKSegment, plid::Integer) = dskn02(default_context(), seg, plid)
+@_context_forms dskn02(seg::DSKSegment, plid::Integer)
 
 """
     dskx02(handle, dladsc, vertex, raydir) -> Union{Nothing,Tuple{Int,SVector{3,Float64}}}
@@ -588,7 +578,7 @@ dskx02(ks::KernelSet, seg::DSKSegment, vertex, raydir) =
     _dsk_x02_loaded(ks, _DSK_DEFAULT_TOLS, seg, vertex, raydir)
 dskx02(ctx::SpiceContext, seg::DSKSegment, vertex, raydir) =
     _dsk_x02_loaded(KernelSet(ctx), dsktolerances(ctx), seg, vertex, raydir)
-dskx02(seg::DSKSegment, vertex, raydir) = dskx02(default_context(), seg, vertex, raydir)
+@_default_context_form dskx02(seg::DSKSegment, vertex, raydir)
 
 # ---------------------------------------------------------------------------------------
 # Bodies and surfaces of a file
@@ -817,8 +807,9 @@ function dskxsi(
         vertex, raydir
     )
 end
-dskxsi(pri::Bool, target::NameOrID, srflst, et::Real, fixref::NameOrID, vertex, raydir) =
-    dskxsi(default_context(), pri, target, srflst, et, fixref, vertex, raydir)
+@_default_context_form dskxsi(
+    pri::Bool, target::NameOrID, srflst, et::Real, fixref::NameOrID, vertex, raydir
+)
 
 @inline function _dsk_xsi(
         ks::KernelSet, tols::DSKTolerances, pri::Bool, target, srflst,
@@ -948,8 +939,9 @@ function dskxv(
         srflst, et, fixref, vtxarr, dirarr
     )
 end
-dskxv(pri::Bool, target::NameOrID, srflst, et::Real, fixref::NameOrID, vtxarr, dirarr) =
-    dskxv(default_context(), pri, target, srflst, et, fixref, vtxarr, dirarr)
+@_default_context_form dskxv(
+    pri::Bool, target::NameOrID, srflst, et::Real, fixref::NameOrID, vtxarr, dirarr
+)
 
 # ---------------------------------------------------------------------------------------
 # Plate utilities
