@@ -45,10 +45,16 @@ Throws `SpiceError`, with the checks in this order, as in CSPICE after the first
 - `:missingdata`, for `"PLANETOGRAPHIC"`, if `BODY<body>_PGR_POSITIVE_LON` and
   `BODY<body>_PM` are both absent and the body is not the Earth;
 - `:unknownsystem` if `type` is not one of the two;
+- `:badarg` if `lon` is infinite or NaN and the body is not the Sun;
 - `:cantfindframe` if the body has no body-fixed frame;
 - the kinds of [`spkezr`](@ref);
 - `:cantgetrotationtype` if `BODY<body>_PM` is absent or is not a numeric variable of
   two or more values.
+
+!!! warning "Difference from CSPICE"
+    CSPICE returns a meaningless time for an infinite or NaN `lon`, such as
+    `**:**:**` or the time of an arbitrary longitude; Almanac throws
+    `SpiceError(:badarg)`.
 
 # Examples
 ```julia
@@ -68,7 +74,7 @@ function et2lst(ks::KernelSet, et::Real, body::Integer, lon::Real, type::Abstrac
     system = strip(type)
     if _eqci(system, "PLANETOGRAPHIC", true)
         g = _m_pgrsense(ks, body) * Float64(lon)    # the sense of `pgrrec_`
-        y, x = sincos(g)
+        y, x = _m_sincos(g)
         mylong = (x == 0.0 && y == 0.0) ? 0.0 : atan(y, x)
     elseif _eqci(system, "PLANETOCENTRIC", true)
         mylong = Float64(lon)
@@ -82,6 +88,7 @@ function et2lst(ks::KernelSet, et::Real, body::Integer, lon::Real, type::Abstrac
         )
     end
     body == 10 && return 12, 0, 0, "12:00:00", "12:00:00 P.M."
+    isfinite(mylong) || throw(SpiceError(:badarg, "et2lst: the longitude $lon is not finite"))
     fix = cidfrm(ks, body)
     fix === nothing && throw(
         SpiceError(
@@ -89,7 +96,7 @@ function et2lst(ks::KernelSet, et::Real, body::Integer, lon::Real, type::Abstrac
                 "associated with body $body could not be determined"
         )
     )
-    state, _ = spkezr(ks, 10, et, fix[1], Aberration("LT+S"), body)
+    state, _ = spkezr(ks, 10, Float64(et), fix[1], Aberration("LT+S"), body)
     slong = (state[1] == 0.0 && state[2] == 0.0) ? 0.0 : atan(state[2], state[1])
     _, angle = _rmaind(mylong - slong, _TWOPI)
     angle > pi && (angle -= _TWOPI)

@@ -30,11 +30,13 @@ group("static checks: Aqua and ExplicitImports") do
         # `IOError`, the error of a failed write to a `Filesystem.File`, which the
         # writers report as a `SpiceError` (`_io_failure`); `StringVector`, bytes that
         # become a `String` without a copy; `JLOptions`, the only way to tell a
-        # compilation with `juliac --trim` (`_dyn_trimmed`). Julia 1.10 has no `public`
+        # compilation with `juliac --trim` (`_dyn_trimmed`); `literal_pow`, the call of a
+        # literal power `x^-3`, which `Taylor` defines so that its value is that of the
+        # plain number. Julia 1.10 has no `public`
         # declaration, so names such as `Base.tail` count as internal there.
         @test VERSION < v"1.11" || EI.check_all_qualified_accesses_are_public(
             Almanac; from = deps,
-            ignore = (:broadcastable, :RefValue, :setindex, :open, :indexed_iterate, :IOError, :StringVector, :JLOptions)
+            ignore = (:broadcastable, :RefValue, :setindex, :open, :indexed_iterate, :IOError, :StringVector, :JLOptions, :literal_pow)
         ) === nothing
     end
 end

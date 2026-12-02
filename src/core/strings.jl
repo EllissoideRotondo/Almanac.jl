@@ -7,8 +7,13 @@
 @inline _lower(c::UInt8) = (UInt8('A') <= c <= UInt8('Z')) ? c + 0x20 : c
 @inline _isdigit(c::UInt8) = UInt8('0') <= c <= UInt8('9')
 
+# `ucase_`: the ASCII letters in upper case, every other character unchanged. The
+# `uppercase` of Base changes other letters too, and some of them to ASCII ('ı' to 'I').
+_ucase(c::AbstractChar) = 'a' <= c <= 'z' ? c - 32 : c
+_ucase(s::AbstractString) = map(_ucase, String(s))
+
 # `cmprss_` with zero blanks, then `ucase_`.
-_squeeze(s::AbstractString) = uppercase(replace(s, ' ' => ""))
+_squeeze(s::AbstractString) = _ucase(replace(s, ' ' => ""))
 
 """
     _cut_bytes(s, n) -> SubString

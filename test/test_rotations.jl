@@ -92,6 +92,11 @@ group("2. rotations against CSPICE", Kernels.TEXT_SET_FILES..., Kernels.MOON_BPC
             pxform(ctx, "MOON_PA", "MOON_ME", et),
             SPICE.pxform("MOON_PA", "MOON_ME", et); atol = 1.0e-15
         )
+        # Regression: an epoch narrower than Float64 threw a `TypeError` for a PCK frame.
+        for e in (Float32(et), Float16(1000))
+            @test pxform(ctx, "J2000", "IAU_EARTH", e) == pxform(ctx, "J2000", "IAU_EARTH", Float64(e))
+            @test sxform(ctx, "J2000", "IAU_EARTH", e) == sxform(ctx, "J2000", "IAU_EARTH", Float64(e))
+        end
     end
 
     # The same frames near J2000, where the angle W is small: this isolates the model

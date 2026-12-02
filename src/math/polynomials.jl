@@ -589,9 +589,10 @@ See also [`rquad`](@ref).
 """
 function diags2(symmat::AbstractMatrix)
     size(symmat) == (2, 2) || _m_baddim("a symmetric matrix", "2 by 2")
-    @inbounds s11, s12, s22 = promote(
+    # The 0.0 widens a narrower type such as Float32 to Float64, the type of the constants.
+    @inbounds s11, s12, s22, _ = promote(
         _m_f(symmat[begin, begin]), _m_f(symmat[begin, begin + 1]),
-        _m_f(symmat[begin + 1, begin + 1])
+        _m_f(symmat[begin + 1, begin + 1]), 0.0
     )
     d1, d2, r = _m_diags2(s11, s12, s22)
     z = zero(d1)

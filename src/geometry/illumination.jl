@@ -364,7 +364,7 @@ function _geo_sepshape(s::AbstractString)
         (k == 0 && c == ' ') && continue
         k += 1
         k > 6 && break
-        u = uppercase(c)
+        u = _ucase(c)
         point &= k <= 5 ? u == "POINT"[k] : u == ' '
         sphere &= u == "SPHERE"[k]
     end

@@ -571,6 +571,12 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         @test nexact >= n - 3
         @test et2lst(ctx, 0.0, 10, 1.0, "PLANETOCENTRIC") == SPICE.et2lst(0.0, 10, 1.0, "PLANETOCENTRIC")
         @test throws_kind(() -> et2lst(ctx, 0.0, 399, 0.0, "GEODETIC"), :unknownsystem)
+        # Regression: a longitude that is not finite threw an `InexactError` or a
+        # `DomainError` (CSPICE returns a meaningless time).
+        @test throws_kind(() -> et2lst(ctx, 0.0, 399, NaN, "PLANETOCENTRIC"), :badarg)
+        @test throws_kind(() -> et2lst(ctx, 0.0, 399, Inf, "PLANETOGRAPHIC"), :badarg)
+        # Regression: a BigFloat epoch threw a `MethodError`.
+        @test et2lst(ctx, big(1.0e8), 399, 0.3, "PLANETOCENTRIC") == et2lst(ctx, 1.0e8, 399, 0.3, "PLANETOCENTRIC")
         # `BODY<id>_PGR_POSITIVE_LON` sets the sense of a planetographic longitude.
         # Regression: `pgrrec_` compares the first four characters without blanks, in
         # upper case (`ljucrs_`), so "EASTERN" is east.

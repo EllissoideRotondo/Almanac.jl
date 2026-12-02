@@ -237,7 +237,7 @@ function _ekw_pdec(decl::AbstractString)
     pardsc = zeros(Int32, _EK_CDSCSZ)
     # A token is the item of `lparsm` in 32 characters, so it is cut before the blanks
     # at its end are dropped.
-    tokens = String[uppercase(String(rstrip(first(t, 32), ' '))) for t in _lparsm(decl, ",=", 20)]
+    tokens = String[_ucase(String(rstrip(first(t, 32), ' '))) for t in _lparsm(decl, ",=", 20)]
     n = length(tokens)
     keys = ("DATATYPE", "SIZE", "INDEXED", "NULLS_OK", "FIXED_COUNT")
     attloc = zeros(Int, 5)
@@ -410,14 +410,14 @@ function _ekw_bs(
     segdsc[_EK_LCWIDX + 1] = _EK_DPSIZE
     segdsc[_EK_LCWIDX + 2] = _EK_IPSIZE
     segdsc[_EK_NMLIDX] = cbase + _EK_TNAMSZ
-    tname = Vector{UInt8}(codeunits(uppercase(String(lstrip(tabnam, ' ')))))
+    tname = Vector{UInt8}(codeunits(_ucase(String(lstrip(tabnam, ' ')))))
     _ekw_putc!(h.chars, cbase + 1, tname, 1, _EK_TNAMSZ)
     for i in 1:ncols                     # invariant: the columns before i are in the file
         coldsc = cdscrs[i]
         coldsc[_EK_ORDIDX] = i
         nambas = cbase + _EK_TNAMSZ + (i - 1) * _EK_CNAMSZ
         coldsc[_EK_NAMIDX] = nambas
-        cname = Vector{UInt8}(codeunits(uppercase(String(cnames[i]))))
+        cname = Vector{UInt8}(codeunits(_ucase(String(cnames[i]))))
         _ekw_putc!(h.chars, nambas + 1, cname, 1, _EK_CNAMSZ)
         if stype == 1 && coldsc[_EK_IXTIDX] != -1
             coldsc[_EK_IXTIDX] = 1       # `zzekcix1`

@@ -370,7 +370,7 @@ ektnam(ctx::SpiceContext, n::Integer) = ektnam(KernelSet(ctx), n)
 ektnam(n::Integer) = ektnam(default_context(), n)
 
 function _ek_table(ks::KernelSet, table::AbstractString)
-    name = uppercase(strip(table, ' '))
+    name = _ucase(strip(table, ' '))
     k = findfirst(t -> t.name == name, ks.ektables)
     k === nothing && throw(SpiceError(:tablenotloaded, "The table $table is not currently loaded."))
     return ks.ektables[k]

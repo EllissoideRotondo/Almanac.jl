@@ -248,6 +248,9 @@ import Random
             "exp10" => (exp10, 0.3), "log" => (log, 0.7), "log1p" => (log1p, 0.7),
             "log2" => (log2, 0.7), "log10" => (log10, 0.7), "x^1.5" => (x -> x^1.5, 0.7),
             "x^(1//3)" => (x -> x^(1 // 3), 0.7), "x^-2" => (x -> x^-2, 0.7),
+            # Regression: a literal power below -2 went through `inv(x)^-p` and its
+            # order 0 differed from the plain power by one ulp.
+            "x^-3" => (x -> x^-3, 1.3), "x^-4" => (x -> x^-4, 1.3),
             "cbrt" => (cbrt, -0.7), "abs" => (abs, -0.7), "deg2rad" => (x -> sin(deg2rad(x)), 30.0), "float" => (x -> sin(float(x)), 0.3),
             "tan" => (tan, 0.3), "sinpi" => (sinpi, 0.3), "cospi" => (cospi, 0.3),
             "asin" => (asin, 0.3), "acos" => (acos, 0.3), "atan" => (atan, 0.3),

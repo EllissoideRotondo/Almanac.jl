@@ -297,7 +297,7 @@ julia> ckmeta(-77000, "SCLK"), ckmeta(5, "SPK")
 function ckmeta(ks::KernelSet, ckid::Integer, meta::AbstractString)
     id = _int32_arg(ckid)
     _chkfstr("ckmeta", "string `meta`", meta)       # CHKFSTR of ckmeta_c
-    item = uppercase(strip(meta))
+    item = _ucase(strip(meta))
     k = item == "SCLK" ? 1 : item == "SPK" ? 2 : throw(
             SpiceError(
                 :unknownckmeta,
@@ -510,14 +510,14 @@ function ckcov!(
     _chkfstr("ckcov", "string `level`", level)
     _chkfstr("ckcov", "string `timsys`", timsys)
     tolf = _ck_check_tol(tol)
-    lev = uppercase(strip(level))
+    lev = _ucase(strip(level))
     lev in ("SEGMENT", "INTERVAL") || throw(
         SpiceError(
             :invalidoption,
             "allowed values of the level are SEGMENT and INTERVAL; the value was '$level'"
         )
     )
-    sys = uppercase(strip(timsys))
+    sys = _ucase(strip(timsys))
     sys in ("SCLK", "TDB") || throw(
         SpiceError(
             :notsupported,

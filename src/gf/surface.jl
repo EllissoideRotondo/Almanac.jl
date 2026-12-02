@@ -367,7 +367,7 @@ function _gf_surface_coordinate(
     rad = _positive_radii(ks, center)
     re, f, sense = (sys == _GF_GEODETIC || sys == _GF_PLANETOGRAPHIC) ?
         _gf_geodetic(ks, center, frame, sys, rad) : (0.0, 0.0, 0)
-    meth = uppercase(lstrip(method, ' '))
+    meth = _ucase(lstrip(method, ' '))
     if !intercept
         near = _eqstr(meth, "Near point: ellipsoid") ? Int8(1) :
             _eqstr(meth, "Intercept: ellipsoid") ? Int8(0) : Int8(-1)

@@ -917,6 +917,9 @@ function _et2utc_format(format::AbstractString)
     return 0
 end
 
+@noinline _et2utc_nonfinite(x) =
+    throw(SpiceError(:valueoutofrange, "et2utc: the epoch $x is not finite"))
+
 """
     et2utc([ctx,] et, format, prec) -> String63
 
@@ -948,7 +951,12 @@ Throws `SpiceError`:
 - `:invalidtimeformat` if it is not one of the five;
 - `:noleapseconds` (format `"J"`) or `:missingtimeinfo` (the other formats) if no
   leap-second kernel is loaded, as in CSPICE;
+- `:valueoutofrange` if `et` is infinite or NaN;
 - `:yearoutofrange` if the year is before 1 A.D. in an ISO format.
+
+!!! warning "Difference from CSPICE"
+    CSPICE returns a string of an arbitrary epoch for an infinite or NaN `et`, such as
+    `1971-12-31T00:00:00.000`; Almanac throws `SpiceError(:valueoutofrange)`.
 
 # Examples
 ```julia
@@ -976,6 +984,7 @@ function et2utc(ks::KernelSet, et::Real, format::AbstractString, prec::Integer):
     l = _lsk(ks, fmt == 3 ? :noleapseconds : :missingtimeinfo)
     p = Int(clamp(prec, 0, 14))
     x = primal(et)
+    isfinite(x) || _et2utc_nonfinite(x)
     buf = _ByteBuf()
     if fmt == 3                                            # J
         jd = _ttrans(l, _TT_TDB, _TT_JDUTC, _tvec(x))[1]

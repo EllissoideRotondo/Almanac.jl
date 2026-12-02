@@ -837,7 +837,7 @@ See also [`rotate`](@ref), [`rotmat`](@ref), [`vrotv`](@ref).
 """
 function rotvec(v1::AbstractVector, angle::Real, iaxis::Integer)
     v = _m_v3(v1)
-    s, c = sincos(_m_f(angle))
+    s, c = _m_sincos(_m_f(angle))
     i1, i2, i3 = _m_axes(iaxis)
     a = v[i1] - zero(c)
     b = c * v[i2] + s * v[i3]

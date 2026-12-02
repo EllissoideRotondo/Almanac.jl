@@ -287,6 +287,33 @@ group("14. math: coordinates", Kernels.PCK11) do
         )
     end
 
+    # Regression: an infinite angle threw a `DomainError` from `sincos`; the sine and
+    # cosine of the C library are NaN there, and so are the results of CSPICE. One call
+    # per caller of the sine and cosine of an input angle.
+    @apart @testset "infinite angles give the NaN results of CSPICE" begin
+        cases = [
+            (cylrec, (1.0, Inf, 0.2)), (latrec, (1.0, 0.3, Inf)), (sphrec, (1.0, Inf, 0.2)),
+            (georec, (Inf, 0.2, 1.0, 6378.0, 0.003)), (pgrrec, ("MARS", 0.3, Inf, 1.0, 3396.0, 0.006)),
+            (drdcyl, (1.0, Inf, 0.2)), (drdgeo, (0.3, Inf, 1.0, 6378.0, 0.003)),
+            (drdlat, (1.0, Inf, 0.2)), (drdpgr, ("MARS", Inf, 0.2, 1.0, 3396.0, 0.006)),
+            (drdsph, (1.0, 0.3, Inf)), (srfrec, (399, Inf, 0.2)),
+            (eul2m, (0.3, Inf, 0.1, 3, 1, 3)), (axisar, ([0.0, 0, 1], Inf)), (rotate, (Inf, 3)),
+            (rotmat, ([1.0 0 0; 0 1 0; 0 0 1], Inf, 1)), (rotvec, ([1.0, 2, 3], Inf, 3)),
+            (vrotv, ([1.0, 2, 3], [0.0, 0, 1], Inf)),
+            (conics, ([7000.0, 0.1, Inf, 0.2, 0.1, 0.5, 0.0, 398600.0], 100.0)),
+            (eqncpv, (1.0e5, 0.0, [7000.0, 0.01, 0.02, 0.3, 0.1, 0.2, 1.0e-6, 1.0e-3, 2.0e-6], Inf, 0.4)),
+        ]
+        for (f, args) in cases
+            want = getfield(SPICE, nameof(f))(args...)
+            got = f in (pgrrec, drdpgr, srfrec) ? f(ctx, args...) : f(args...)
+            @test isequal(collect(got), collect(want))
+        end
+        # `azlrec` and `drdazl` have no wrapper in SPICE.jl; their results are those of
+        # `latrec` and `drdlat`.
+        @test all(isnan, azlrec(1.0, Inf, 0.2, true, true)[1:2])
+        @test all(isnan, drdazl(1.0, 0.3, Inf, true, true)[:, 1])
+    end
+
     @apart @testset "inferred types and no allocation for static arguments" begin
         p = SVector(3100.0, -4200.0, 2500.0)
         re, f = 6378.1366, 1 / 298.25642

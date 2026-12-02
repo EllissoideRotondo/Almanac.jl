@@ -158,7 +158,7 @@ end
     for ch in s
         ch == ' ' && continue
         (isascii(ch) && n < 5) || _throw_abcorr(s, "is not recognized")
-        code = (code << 8) | UInt64(UInt8(uppercase(ch)))
+        code = (code << 8) | UInt64(UInt8(_ucase(ch)))
         n += 1
     end
     f = _abcorr_flags(code)

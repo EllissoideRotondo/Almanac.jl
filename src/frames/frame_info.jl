@@ -162,13 +162,13 @@ See also [`cidfrm`](@ref).
 function cnmfrm(ks::KernelSet, cname::AbstractString)
     _chkfstr("cnmfrm", "string `cname`", cname)
     name = String(strip(cname))
-    v = get(ks.pool, uppercase("OBJECT_$(name)_FRAME"), nothing)
+    v = get(ks.pool, _ucase("OBJECT_$(name)_FRAME"), nothing)
     if v === nothing
         code = _body_name_code(ks.name2code, name)       # `bodn2c_`, without the check of `bodn2c_c`
         code === nothing || (v = get(ks.pool, "OBJECT_$(code)_FRAME", nothing))
     end
     v === nothing || return _frame_of_object(ks, v)
-    frname = uppercase("IAU_" * name)
+    frname = _ucase("IAU_" * name)
     code = get(BUILTIN_FRAMENAME2ID, normalize_name(frname), nothing)
     return code === nothing ? nothing : (Int(code), frname)
 end

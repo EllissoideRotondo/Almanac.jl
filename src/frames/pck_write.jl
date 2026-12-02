@@ -14,7 +14,7 @@ as `irfnum_` compares it: letter case and blanks do not count.
 """
 function _pck_irfnum(frame::SegFrame)
     frame isa Integer && return 1 <= frame <= N_INERTIAL_FRAMES ? Int(frame) : 0
-    key = uppercase(replace(frame, ' ' => ""))
+    key = _ucase(replace(frame, ' ' => ""))
     for (i, def) in enumerate(INERTIAL_FRAME_DEFS)   # invariant: no frame before i has the name
         def[1] == key && return i
     end

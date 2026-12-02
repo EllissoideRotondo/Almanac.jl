@@ -870,6 +870,11 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         @test throws_kind(() -> timout(ctx, 0.0, ""), cspice_kind())
         @test throws_kind(() -> timout(Almanac.empty_kernelset(), 0.0, ""), :emptystring)
         @test throws_kind(() -> et2utc(ctx, -7.0e10, "ISOC", 0), :yearoutofrange)
+        # Regression: an epoch that is not finite threw an `InexactError` or a
+        # `DomainError` (CSPICE returns an arbitrary epoch).
+        for (x, f) in ((NaN, "J"), (Inf, "C"), (-Inf, "ISOD"))
+            @test throws_kind(() -> et2utc(ctx, x, f, 3), :valueoutofrange)
+        end
         # Trailing blanks of the format are ignored.
         for f in ("C ", "isoc ", "J   ")
             @test et2utc(ctx, 8.0e8, f, 3) == SPICE.et2utc(8.0e8, f, 3)
@@ -1014,6 +1019,11 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         @test throws_kind(() -> unitim(ctx, 0.0, "TDB", "XYZ"), :badtimetype)
         @test throws_kind(() -> unitim(Almanac.empty_kernelset(), 0.0, "TDB", "TAI"), :missingtimeinfo)
         @test oracle_outcome(() -> SPICE.unitim(0.0, "UTC", "TDB")) === nothing
+        # Regression: an infinite epoch threw a `DomainError` from `sin`; CSPICE gives NaN.
+        for x in (Inf, -Inf)
+            @test isequal(unitim(ctx, x, "TDT", "TDB"), SPICE.unitim(x, "TDT", "TDB"))
+            @test isequal(deltet(ctx, x, "ET"), SPICE.deltet(x, "ET"))
+        end
         # No allocation, for `unitim` and for `deltet`.
         f1(k, t) = unitim(k, t, "TDB", "TAI")
         f2(k, t) = unitim(k, t, "TDT", "JED")

@@ -61,7 +61,7 @@ function _geo_getfov(ks::KernelSet, instid::Integer, room::Integer)
         :shapemissing,
         "the variable INS$(instid)_FOV_SHAPE is not in the kernel pool"
     )
-    shape = uppercase(String(strip(shape0, ' ')))
+    shape = _ucase(String(strip(shape0, ' ')))
     shape in ("CIRCLE", "ELLIPSE", "POLYGON", "RECTANGLE") || _throw_spice(
         :shapenotsupported,
         "the field of view shape <$shape0> of the instrument $instid is not supported"

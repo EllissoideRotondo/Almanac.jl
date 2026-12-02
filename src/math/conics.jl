@@ -155,9 +155,9 @@ function conics(elts::AbstractVector, et::Real)
     ecc >= 0.0 || throw(SpiceError(:badeccentricity, "the eccentricity is $ecc; it must not be negative"))
     rp > 0.0 || throw(SpiceError(:badperiapsevalue, "the perifocal distance is $rp; it must be positive"))
     mu > 0.0 || throw(SpiceError(:badgm, "the gravitational parameter is $mu; it must be positive"))
-    sini, cosi = sincos(inc)
-    sinn, cosn = sincos(lnode)
-    sinw, cosw = sincos(argp)
+    sini, cosi = _m_sincos(inc)
+    sinn, cosn = _m_sincos(lnode)
+    sinw, cosw = _m_sincos(argp)
     snci = sinn * cosi
     cnci = cosn * cosi
     basisp = SVector(cosn * cosw - snci * sinw, sinn * cosw + cnci * sinw, sini * sinw)
@@ -234,7 +234,7 @@ end
     perix = primal(ecc) == 0.0 ? _m_hat(n) : _m_hat(e)
     periy = _m_ucrss(h, perix)
     nu = atan(_m_dot(r, periy), _m_dot(r, perix))
-    snu, cnu = sincos(nu)
+    snu, cnu = _m_sincos(nu)
     if primal(ecc) < 1.0
         cosea = (ecc + cnu) / (ecc * cnu + 1.0)
         sinea = rmag / rp * sqrt((1.0 - ecc) / (ecc + 1.0)) * snu

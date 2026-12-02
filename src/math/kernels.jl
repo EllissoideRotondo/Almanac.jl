@@ -24,6 +24,11 @@ const _JD2000 = 2451545.0
 @inline _m_f(x::AbstractIrrational) = Float64(x)
 @inline _m_f(x::Real) = x
 
+# `sincos` and `sin` of an angle as the C library gives them: NaN for an infinite angle,
+# where those of Base throw a `DomainError`. The value is unchanged for a finite angle.
+@inline _m_sincos(x::Real) = sincos(ifelse(isinf(primal(x)), x - x, x))
+@inline _m_sin(x::Real) = sin(ifelse(isinf(primal(x)), x - x, x))
+
 @noinline _m_baddim(what::String, n) =
     throw(SpiceError(:badarg, "$what must have $n elements"))
 
@@ -144,7 +149,7 @@ end
     p = _m_proj(v, x, false)
     v1 = v - p
     v2 = _m_cross(x, v1)
-    s, c = sincos(theta)
+    s, c = _m_sincos(theta)
     return (c * v1 + s * v2) + p
 end
 
@@ -247,7 +252,7 @@ end
 end
 
 @inline function _m_rotate(angle::T, iaxis::Integer) where {T <: Real}
-    s, c = sincos(angle)
+    s, c = _m_sincos(angle)
     i1, i2, i3 = _m_axes(iaxis)
     z = zero(s)
     o = one(s)
@@ -261,7 +266,7 @@ end
 end
 
 @inline function _m_rotmat(m::SMatrix{3, 3}, angle::Real, iaxis::Integer)
-    s, c = sincos(angle)
+    s, c = _m_sincos(angle)
     i1, i2, i3 = _m_axes(iaxis)
     return SMatrix{3, 3}(
         ntuple(Val(9)) do k
@@ -519,13 +524,13 @@ has the longitude pi/2 in `reclat_` and 0 in `reclat_c`).
 end
 
 @inline function _m_latrec(radius, lon, lat)
-    slon, clon = sincos(lon)
-    slat, clat = sincos(lat)
+    slon, clon = _m_sincos(lon)
+    slat, clat = _m_sincos(lat)
     return SVector(radius * clon * clat, radius * slon * clat, radius * slat)
 end
 
 @inline function _m_cylrec(r, clon, z)
-    s, c = sincos(clon)
+    s, c = _m_sincos(clon)
     return SVector(r * c, r * s, z - zero(r * c))
 end
 
@@ -546,8 +551,8 @@ end
     primal(re) > 0.0 || _m_badre(re)
     primal(f) < 1.0 || _m_badflat(f)
     rp = re - f * re
-    sphi, cphi = sincos(lat)
-    slmbda, clmbda = sincos(lon)
+    sphi, cphi = _m_sincos(lat)
+    slmbda, clmbda = _m_sincos(lon)
     big = max(abs(primal(re * cphi)), abs(primal(rp * sphi)))
     x = re * cphi / big
     y = rp * sphi / big

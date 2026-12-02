@@ -394,14 +394,14 @@ function _eqn_state(
         p0::Float64, q0::Float64, dlpdt::Float64, mldt::Float64, nodedt::Float64,
         rapol::Float64, decpol::Float64
     ) where {T <: Real}
-    sa, ca = sincos(rapol)
-    sd, cd = sincos(decpol)
+    sa, ca = _m_sincos(rapol)
+    sd, cd = _m_sincos(decpol)
     dt = et - epoch
     # Elements at `et`: H, K turn with the periapsis, P, Q with the node.
-    san, can = sincos(dt * dlpdt)
+    san, can = _m_sincos(dt * dlpdt)
     h = h0 * can + k0 * san
     k = k0 * can - h0 * san
-    sn, cn = sincos(dt * nodedt)
+    sn, cn = _m_sincos(dt * nodedt)
     p = p0 * cn + q0 * sn
     q = q0 * cn - p0 * sn
     prate = dlpdt - nodedt
@@ -421,7 +421,7 @@ function _eqn_state(
     )
     # Eccentric longitude: ml plus the root of the Kepler equation in the elements
     # turned by ml (`kepleq`).
-    sml, cml = sincos(ml)
+    sml, cml = _m_sincos(ml)
     ev1 = -h * cml + k * sml
     ev2 = h * sml + k * cml
     x = convert(T, _kepler_equinoctial(primal(ev1), primal(ev2)))

@@ -397,6 +397,7 @@ function _geo_limbpt(
             "ncuts = $ncuts; it must be in 1:$maxn"
         )
     )
+    nc = Int(ncuts)
     rolstp, schstp, soltol = Float64(rolstp0), Float64(schstp0), Float64(soltol0)
     if m.dsk
         schstp <= 0.0 && throw(
@@ -412,7 +413,7 @@ function _geo_limbpt(
             )
         )
     end
-    (ncuts > 1 && rolstp == 0.0) && throw(
+    (nc > 1 && rolstp == 0.0) && throw(
         SpiceError(
             :invalidrollstep,
             "the roll step is zero and more than one cutting half plane is asked for"
@@ -422,7 +423,7 @@ function _geo_limbpt(
     radii = (!m.dsk || loccde == _GEO_LOC_ELLIPSOID || !tangent) ?
         _radii3(ks, trgcde, :badradiuscount) : (0.0, 0.0, 0.0)
     et = Float64(check_epoch(et0))
-    npts = zeros(Int, ncuts)
+    npts = zeros(Int, nc)
     points = Vec3{Float64}[]
     epochs = Float64[]
     tangts = Vec3{Float64}[]
@@ -448,7 +449,7 @@ function _geo_limbpt(
         center = zero(Vec3{Float64})
         enorml = zero(Vec3{Float64})
         (!m.dsk || !tangent) && ((center, enorml) = _geo_limb_frame(radii, axis))
-        for i in 1:ncuts                 # invariant: the cuts 1 .. i-1 are in the outputs
+        for i in 1:nc                 # invariant: the cuts 1 .. i-1 are in the outputs
             plnvec = _m_vrotv(refvec, axis, (i - 1) * rolstp)
             cutnml = _m_ucrss(axis, plnvec)
             if m.dsk && tangent
@@ -486,7 +487,7 @@ function _geo_limbpt(
     robs, vobs = _ssb(ks, obscde, et, Int32(1))
     vstl = corr.transmit ? -vobs : vobs
     stloff = zero(Vec3{Float64})
-    for i in 1:ncuts                     # invariant: the cuts 1 .. i-1 are in the outputs
+    for i in 1:nc                     # invariant: the cuts 1 .. i-1 are in the outputs
         roll = (i - 1) * rolstp
         local axis, plnvec, epoint, epoch
         if corr.uselt
@@ -604,8 +605,9 @@ function _geo_termpt(
             "ncuts = $ncuts; it must be in 0:$maxn"
         )
     )
+    nc = Int(ncuts)
     rolstp, schstp, soltol = Float64(rolstp0), Float64(schstp0), Float64(soltol0)
-    (ncuts > 1 && rolstp == 0.0) && throw(
+    (nc > 1 && rolstp == 0.0) && throw(
         SpiceError(
             :invalidrollstep,
             "the roll step is zero and more than one cutting half plane is asked for"
@@ -617,7 +619,7 @@ function _geo_termpt(
     trad = (!m.dsk || loccde == _GEO_LOC_ELLIPSOID || !tangent) ?
         _radii3(ks, trgcde, :badradiuscount) : (0.0, 0.0, 0.0)
     et = Float64(check_epoch(et0))
-    npts = zeros(Int, ncuts)
+    npts = zeros(Int, nc)
     points = Vec3{Float64}[]
     epochs = Float64[]
     trmvcs = Vec3{Float64}[]
@@ -640,7 +642,7 @@ function _geo_termpt(
                 "the reference vector is parallel to the target-source vector"
             )
         )
-        for i in 1:ncuts                 # invariant: the cuts 1 .. i-1 are in the outputs
+        for i in 1:nc                 # invariant: the cuts 1 .. i-1 are in the outputs
             plnvec = _m_vrotv(refvec, axis, (i - 1) * rolstp)
             if m.dsk && tangent
                 n = _geo_tangnt!(
@@ -679,7 +681,7 @@ function _geo_termpt(
     robs, vobs = _ssb(ks, obscde, et, Int32(1))
     stloff = zero(Vec3{Float64})
     epoint = zero(Vec3{Float64})
-    for i in 1:ncuts                     # invariant: the cuts 1 .. i-1 are in the outputs
+    for i in 1:nc                     # invariant: the cuts 1 .. i-1 are in the outputs
         roll = (i - 1) * rolstp
         local axis, epoch
         if corr.uselt
