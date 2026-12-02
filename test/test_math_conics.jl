@@ -23,12 +23,12 @@ const PROP2B_LIMIT = 1.0e-13
 """
     prop2b_scale(mu, s, dt) -> Float64
 
-Scale of the limit of `prop2b` for one case where `ORACLE_LIBM_EXACT` is false, from the
+Scale of the limit of `prop2b` for one case where `ORACLE_LIBM_ACCURATE` is false, from the
 conditioning of the case: the largest relative change of the result when one input moves
 by one unit in the last place. The case may differ from CSPICE by 16 times that change
 or by `PROP2B_LIMIT * ORACLE_LIBM_FACTOR`, whichever is larger.
 
-The errors of the C library of CSPICE on Windows (see `ORACLE_LIBM_EXACT`) enter through
+The errors of the C library of CSPICE on Windows (see `ORACLE_LIBM_ACCURATE`) enter through
 `sin`, `cos`, `sinh` and `cosh` in the Stumpff functions. A copy of `prop2b` that adds
 errors of that size, with random signs, changed the results of the 202 cases of the
 default seed by at most 2.7e-8 (`dt = -2.8e19` s on an ellipse, where Windows CI measured
@@ -37,7 +37,7 @@ place of an input. One unit of that `dt` is 4096 s, so the result is fixed only 
 relative 3e-2.
 """
 function prop2b_scale(mu, s, dt)
-    ORACLE_LIBM_EXACT && return 1.0
+    ORACLE_LIBM_ACCURATE && return 1.0
     y = outcome(() -> prop2b(mu, s, dt))
     y isa Symbol && return 1.0
     change = 0.0

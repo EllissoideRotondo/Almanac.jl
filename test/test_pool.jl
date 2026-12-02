@@ -352,6 +352,37 @@ group(
         end
     end
 
+    # (regression: a count of 2^40 threw `OutOfMemoryError`.) A count that sets the size
+    # of a result, and that CSPICE holds in a 32-bit `SpiceInt`, throws the kind of the
+    # check of CSPICE where one rejects it, and `SpiceError(:badarg)` otherwise.
+    @apart @testset "counts outside 32 bits" begin
+        ks = KernelSet(ctx)
+        dir = mktempdir()
+        spk = joinpath(dir, "empty.bsp")
+        dafcls(spkopn(spk, "x", 0))
+        daf = dafopr(spk)
+        ek = ekops()
+        verts = [[0.0, 0, 0], [1.0, 0, 0], [0.0, 1, 0], [0.0, 0, 1]]
+        plates = [[1, 3, 2], [1, 2, 4], [1, 4, 3], [2, 3, 4]]
+        n = 2^40
+        cases = [
+            ("chbder", () -> chbder([1.0, 2.0], [0.0, 1.0], 0.5, n), :badarg),
+            ("polyds", () -> polyds([1.0, 2.0], n, 0.5), :badarg),
+            ("edterm", () -> edterm(ks, "UMBRAL", 10, 301, 0.0, "IAU_MOON", "NONE", 399, n), :badarg),
+            ("limbpt maxn", () -> limbpt(ks, "TANGENT/ELLIPSOID", 301, 0.0, "IAU_MOON", "NONE", "CENTER", 399, [0.0, 0, 1], 0.1, 1, 1.0e-4, 1.0e-7, n), :badarg),
+            ("limbpt ncuts", () -> limbpt(ks, "TANGENT/ELLIPSOID", 301, 0.0, "IAU_MOON", "NONE", "CENTER", 399, [0.0, 0, 1], 0.1, n, 1.0e-4, 1.0e-7, 10), :invalidcount),
+            ("termpt maxn", () -> termpt(ks, "UMBRAL/TANGENT/ELLIPSOID", 10, 301, 0.0, "IAU_MOON", "NONE", "CENTER", 399, [0.0, 0, 1], 0.1, 1, 1.0e-4, 1.0e-7, n), :badarg),
+            ("dafgda", () -> dafgda(daf, 1, n), :badarg),
+            ("dskmi2 worksz", () -> dskmi2(verts, plates, 1.0, 1, n, 100, 100, false, 200000), :badarg),
+            ("dskmi2 spxisz", () -> dskmi2(verts, plates, 1.0, 1, 100, 100, 100, false, n), :badarg),
+            ("ekopn", () -> ekopn(joinpath(dir, "x.bes"), "x", n), :badarg),
+            ("ekifld", () -> ekifld(ek, "T", n, ["ID"], ["DATATYPE = INTEGER"]), :badarg),
+        ]
+        bad = [name for (name, f, kind) in cases if !throws_kind(f, kind)]
+        @test isempty(bad)
+        dafcls(daf)
+    end
+
     @apart @testset "no leap-second kernel" begin
         empty = SpiceContext()
         @test_throws Almanac.SpiceError utc2et(empty, "2000-01-01T12:00:00")

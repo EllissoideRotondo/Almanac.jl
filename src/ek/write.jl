@@ -30,8 +30,9 @@ reserve. The new file holds no segment: start one with [`ekbseg`](@ref) or
 `ekcls` returns.
 
 Throws `SpiceError(:emptystring)` if `path` or `ifname` is empty,
-`SpiceError(:invalidcount)` if `ncomch < 0`, and `SpiceError(:fileopenfail)` if
-`path` exists or cannot be created.
+`SpiceError(:invalidcount)` if `ncomch < 0`, `SpiceError(:badarg)` if `ncomch` is
+outside the 32-bit range, and `SpiceError(:fileopenfail)` if `path` exists or cannot be
+created.
 
 # Examples
 Write a segment with two rows record by record, then read it back. Segment and row
@@ -104,6 +105,7 @@ function ekopn(path::AbstractString, ifname::AbstractString, ncomch::Integer = 0
                 "characters must be non-negative but was $ncomch."
         )
     )
+    _int32_arg(ncomch, "number of comment characters")
     return _ekw_init!(dasonw(path, "EK", ifname, (Int(ncomch) + 1023) ÷ 1024))
 end
 
@@ -1024,8 +1026,8 @@ Other segments of the file can be changed meanwhile, which CSPICE does not allow
 If the columns are declared with `FIXED_COUNT = TRUE`, the number of rows is fixed:
 [`ekappr`](@ref), [`ekinsr`](@ref) and [`ekdelr`](@ref) refuse the segment.
 
-Throws `SpiceError(:invalidcount)` if `nrows < 1`, and the errors of
-[`ekbseg`](@ref).
+Throws `SpiceError(:invalidcount)` if `nrows < 1`, `SpiceError(:badarg)` if `nrows` is
+outside the 32-bit range, and the errors of [`ekbseg`](@ref).
 
 # Examples
 A scalar column needs no entry sizes, and a column that does not allow nulls needs no
@@ -1063,6 +1065,7 @@ function ekifld(
     )
     _chkfstr("ekifld", "string `tabnam`", tabnam)       # CHKFSTR of ekifld_c
     nrows < 1 && throw(SpiceError(:invalidcount, "Number of rows must be > 0, was $nrows. "))
+    _int32_arg(nrows, "number of rows")
     segno = ekbseg(h, tabnam, cnames, decls)
     _, mbase = _ek_mloc(h, segno)
     h.ints[mbase + _EK_NRIDX] = nrows

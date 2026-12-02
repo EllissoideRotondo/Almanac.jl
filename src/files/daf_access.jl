@@ -926,8 +926,9 @@ Return the doubles at the DAF addresses `first:last`, as
 `dafgda_c`. Addresses start at 1,
 as in CSPICE.
 
-Throws `SpiceError(:dafnegaddr)` if `first < 1`, `:dafbeggtend` if `first > last`, and
-`:filereadfailed` if the range is not inside the file.
+Throws `SpiceError(:dafnegaddr)` if `first < 1`, `:dafbeggtend` if `first > last`,
+`:badarg` if `last` is outside the 32-bit range, and `:filereadfailed` if the range is
+not inside the file.
 
 !!! warning "Difference from CSPICE"
     - A range that is not inside the file throws. CSPICE returns zeros without an error.
@@ -941,14 +942,14 @@ Throws `SpiceError(:dafnegaddr)` if `first < 1`, `:dafbeggtend` if `first > last
 function dafgda(h::DAFHandle, first::Integer, last::Integer)
     _daf_check_open(h, "dafgda")
     _daf_check_range("dafgda", first, last)
-    n = Int(last) - Int(first) + 1
-    data = Vector{Float64}(undef, n)
+    _int32_arg(last, "address")
     8 * Int(last) <= _daf_size(h) || throw(
         SpiceError(
             :filereadfailed,
             "dafgda: the addresses $first:$last are not inside the file $(h.path)"
         )
     )
+    data = Vector{Float64}(undef, Int(last) - Int(first) + 1)
     seek(h.io, 8 * (Int(first) - 1))
     read!(h.io, data)
     if h.swap

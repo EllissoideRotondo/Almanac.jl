@@ -59,8 +59,9 @@ The same calls can be differentiated with Enzyme.jl, Mooncake.jl, Zygote.jl (and
 import DifferentiationInterface as DI
 using ADTypes: AutoEnzyme, AutoForwardDiff, AutoZygote
 import Enzyme, ForwardDiff, Zygote
+using LinearAlgebra: norm
 
-range_km(t) = sum(abs2, spkpos("MOON", t, "J2000", "LT+S", "EARTH")[1]) |> sqrt
+range_km(t) = norm(spkpos("MOON", t, "J2000", "LT+S", "EARTH")[1])
 DI.derivative(range_km, AutoEnzyme(), et)   # km/s
 DI.gradient(ts -> sum(range_km, ts), AutoZygote(), [et, et + 3600])
 DI.second_derivative(range_km, DI.SecondOrder(AutoForwardDiff(), AutoZygote()), et)  # km/s²
@@ -76,6 +77,6 @@ Where CSPICE approximates a rate, its result differs from order 1. With the `LT`
 
 ### Smoothness at record boundaries
 
-For polynomial data (SPK types 2, 3, 8, 9, 12, 13, 14, 18, 20 and binary PCK), every order is the exact derivative of a polynomial of the segment: of the position polynomial, or, for the types that store the velocity separately, of the velocity polynomial from order 1 on. For other types and for frames defined by formulas, the algorithm is evaluated on truncated Taylor series, which gives its derivatives without finite differences.
+For polynomial data (SPK types 2, 3, 8, 9, 12, 13, 14, 18, 19, 20 and binary PCK), every order is the exact derivative of a polynomial of the segment: of the position polynomial, or, for the types that store the velocity separately, of the velocity polynomial from order 1 on. For other types and for frames defined by formulas, the algorithm is evaluated on truncated Taylor series, which gives its derivatives without finite differences.
 
 Either way, a derivative is only as smooth as the data. At the boundary between two SPK records, the geometric position is continuous to rounding, and higher derivatives can jump. Aberration-corrected positions also have small steps there; see [Known limits of accuracy](@ref).

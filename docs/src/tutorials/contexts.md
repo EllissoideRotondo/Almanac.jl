@@ -1,6 +1,6 @@
 # Contexts and threads
 
-Every call that reads kernels takes an optional [`SpiceContext`](@ref) as its first argument, written `[ctx,]` in the reference, and uses [`default_context`](@ref) without one. In the same place it also accepts a [`KernelSet`](@ref), the immutable snapshot of a context that `KernelSet(ctx)` returns. The calls that change a context (load or unload kernels, edit the pool) or that set or read one of its settings ([`timdef`](@ref), [`gfstol`](@ref), [`dskstl`](@ref), [`dskgtl`](@ref)) refuse a snapshot. A program with one set of kernels never needs to name a context; this page is for programs with several sets, or with several threads.
+Every call that reads kernels takes an optional [`SpiceContext`](@ref) as its first argument, or after the function in [`add_ephemeris!`](@ref) and [`add_frame!`](@ref) so that a `do` block can give the function, written `[ctx,]` in the reference, and uses [`default_context`](@ref) without one. In the same place it also accepts a [`KernelSet`](@ref), the immutable snapshot of a context that `KernelSet(ctx)` returns. The calls that change a context (load or unload kernels, edit the pool) or that set or read one of its settings ([`timdef`](@ref), [`gfstol`](@ref), [`dskstl`](@ref), [`dskgtl`](@ref)) refuse a snapshot. A program with one set of kernels never needs to name a context; this page is for programs with several sets, or with several threads.
 
 ## Create a context
 
