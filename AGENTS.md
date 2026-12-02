@@ -146,6 +146,9 @@ an atomic reference to one of them is a single word.
   (`_daf_detach!`) and `dascls` (`_das_write_image`) write in place, as CSPICE, unless
   `_file_mapped` is true; then they write a copy beside the file (the resolved path
   `file` of the handle, with its mode) and rename it over the file with `_rename_over`.
+  On Windows `_mmap` also holds a handle of the file until the map goes: NTFS gives the
+  index of a deleted file to a new file when its last handle closes, even while a map of
+  it exists, and the new file would then count as mapped.
 - **Writers.** Each writer makes the SPICELIB checks in the same order, and the data it
   writes are equal word for word to what CSPICE writes from the same input. Bytes go
   in before their summary, so a reader always sees a valid file.

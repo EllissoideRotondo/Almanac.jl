@@ -3356,8 +3356,15 @@ group("9. DAF access, SPK and CK writers") do
     end
 
     # Regression: the copy of `dafac` split a hard link; the other name kept the file
-    # without the comments.
+    # without the comments. First a loaded file is replaced while a context maps it:
+    # NTFS gave its index to the next new file, which then counted as mapped.
     @apart @testset "dafac in place: both names of a hard link see the comments" begin
+        replaced = moves_spk(joinpath(dir, "hard_replaced.bsp"))
+        ctx = SpiceContext()
+        furnsh(ctx, replaced)
+        h = dafopw(replaced)
+        made_or_writefail(() -> dafac(h, MOVES_LINES))
+        dafcls(h)
         p = moves_spk(joinpath(dir, "hard_a.bsp"))
         q = joinpath(dir, "hard_b.bsp")
         hardlink(p, q)
@@ -3367,6 +3374,7 @@ group("9. DAF access, SPK and CK writers") do
         h = dafopr(p)
         @test dafec(h) == MOVES_LINES
         dafcls(h)
+        unload(ctx, replaced)
     end
 
     # CSPICE N0067 cuts a path to 255 characters (`zzddhopn`, `rdker`, `rdtext`), so two

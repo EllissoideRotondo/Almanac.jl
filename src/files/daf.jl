@@ -36,7 +36,13 @@ end
 # leaves the table when the garbage collector frees it. `_MAPPED_FILES` counts the live
 # memory maps of each file (device, inode): `_mmap` adds one, and the finalizer of the
 # map, which `_unmap!` or the garbage collector runs, takes it away. The finalizer
-# changes an atomic counter and takes no lock.
+# changes an atomic counter and closes a handle; it takes no lock.
+#
+# A device and inode name one file only while the file exists. On Linux and macOS a map
+# keeps the inode of a deleted file allocated. NTFS frees the index of a deleted file
+# when its last handle closes, even while a map of it exists, and gives the index to the
+# next new file; a rename over a mapped file deletes it in this way. On Windows `_mmap`
+# therefore keeps a handle of the file, which allows deletion, until the map goes.
 const _OPEN_FILES = WeakKeyDict{Any, Tuple{UInt64, UInt64, Bool}}()
 const _MAPPED_FILES = Dict{Tuple{UInt64, UInt64}, Threads.Atomic{Int}}()
 const _OPEN_FILES_LOCK = ReentrantLock()
@@ -63,6 +69,7 @@ function _mmap(io::IOStream, ::Type{A}, dims::Tuple, offset::Integer = 0) where 
     a = Mmap.mmap(io, A, dims, offset)
     isempty(a) && return a                           # `Mmap.mmap` maps nothing
     id = _file_id(io)
+    pin = _pin_file(io)
     count = lock(_OPEN_FILES_LOCK) do
         filter!(p -> p.second[] > 0, _MAPPED_FILES)  # files without a map
         c = get!(() -> Threads.Atomic{Int}(0), _MAPPED_FILES, id)
@@ -71,9 +78,32 @@ function _mmap(io::IOStream, ::Type{A}, dims::Tuple, offset::Integer = 0) where 
     end
     # `Mmap.mmap` puts its finalizer on the `Memory` of the array from Julia 1.11 on.
     owner = @static isdefined(Base, :Memory) ? a.ref.mem : a
-    finalizer(_ -> (Threads.atomic_sub!(count, 1); nothing), owner)
+    finalizer(owner) do _
+        Threads.atomic_sub!(count, 1)
+        _unpin_file(pin)
+        return nothing
+    end
     return a
 end
+
+@static if Sys.iswindows()
+    # A second handle of the file of `io`, with read access to its attributes only, that
+    # allows reading, writing and deletion by others; `nothing` if Windows refuses it.
+    function _pin_file(io::IOStream)
+        x = fd(io)
+        crt = x isa Integer ? Cint(x) : reinterpret(Cint, x)
+        h = ccall(:_get_osfhandle, Ptr{Cvoid}, (Cint,), crt)
+        pin = ccall(
+            (:ReOpenFile, "kernel32"), stdcall, Ptr{Cvoid}, (Ptr{Cvoid}, UInt32, UInt32, UInt32),
+            h, 0x00000080, 0x00000007, 0x00000000
+        )                                # FILE_READ_ATTRIBUTES; share read, write and delete
+        return pin == reinterpret(Ptr{Cvoid}, -1) ? nothing : pin
+    end
+    _unpin_file(pin::Ptr{Cvoid}) = (ccall((:CloseHandle, "kernel32"), stdcall, Cint, (Ptr{Cvoid},), pin); nothing)
+else
+    _pin_file(::IOStream) = nothing
+end
+_unpin_file(::Nothing) = nothing
 
 """
     _file_mapped(x) -> Bool

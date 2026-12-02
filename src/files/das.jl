@@ -623,9 +623,9 @@ keeps the data that it read. A scratch file ([`dasops`](@ref)) is not written. T
 does nothing on a closed handle.
 
 Throws `SpiceError(:daswritefail)` if the file cannot be written; the handle then stays
-open. On Windows a file that is mapped cannot be replaced, so the call throws while
-another handle has the file open for reading or a context has it loaded; it can be
-repeated after that handle is closed or the kernel unloaded.
+open. Windows can refuse to replace a mapped file; the call then throws while another
+handle has the file open for reading or a context has it loaded, and can be repeated
+after that handle is closed or the kernel unloaded.
 
 # References
 

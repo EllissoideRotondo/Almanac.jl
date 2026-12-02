@@ -99,8 +99,8 @@ calls that change a context or set or read one of its settings take only a conte
   of the file in place, as CSPICE does, unless a context has the file loaded; they then
   write a copy of the file, with its mode, beside it and rename the copy over it, so the
   context keeps the data that it loaded. [`dascls`](@ref) does the same while a read
-  handle or a context maps the file. The replacement needs a writable directory and
-  fails on Windows, where a mapped file cannot be replaced; the call then throws
+  handle or a context maps the file. The replacement needs a writable directory, and
+  Windows can refuse to replace a mapped file; the call then throws
   `SpiceError(:dafwritefail)` or `SpiceError(:daswritefail)` and leaves the file as it
   was. A second write open of one file throws `SpiceError(:fileopenconflict)`.
 - [`dafgda`](@ref) throws `SpiceError(:filereadfailed)` for a range outside the file and

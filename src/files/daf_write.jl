@@ -658,8 +658,8 @@ owner, and reopen `h` on the copy; the map keeps the earlier file. Otherwise, an
 handle in memory, do nothing: the records move in place, as in SPICELIB.
 
 Throws `SpiceError(:dafwritefail)` if the file cannot be replaced: the directory is not
-writable, the file at `h.file` is no longer the file of `h`, or, on Windows, the file is
-mapped. The file and `h` are then unchanged.
+writable, the file at `h.file` is no longer the file of `h`, or Windows refuses to
+replace a mapped file. The file and `h` are then unchanged.
 """
 function _daf_detach!(h::DAFHandle, who::AbstractString)
     _daf_inmemory(h) && return nothing
@@ -763,7 +763,7 @@ Throws `SpiceError`:
   126;
 - `:dafnewconflict` if an array is begun and not ended on the handle;
 - `:dafwritefail` if the file of a loaded kernel cannot be replaced before the data
-  move: its directory is not writable or, on Windows, a context maps it.
+  move: its directory is not writable or Windows refuses to replace a mapped file.
 
 The records move in place, as in CSPICE, unless a context has the file loaded: the file
 is then replaced by a copy of itself, with the same mode, before the data move, and the
