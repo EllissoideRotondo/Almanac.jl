@@ -18,7 +18,7 @@ place of the `found` flag.
 
 !!! warning "Difference from CSPICE"
     A frame of [`add_frame!`](@ref) has class 7, which CSPICE does not have. Its class
-    ID is the number of its entry in the load list.
+    ID is the number of its entry in the list of loaded kernels.
 
 # Examples
 ```jldoctest

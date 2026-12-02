@@ -12,7 +12,7 @@ or call it: `q(et)` is `spkezr(q, et)`.
 
 The fields `targ`, `obs` and `ref` hold the NAIF codes of the target and the observer
 and the frame ID, and `corr` the [`Aberration`](@ref). The type parameter tells whether
-the query holds a plan of its chain (see [`state_query`](@ref)).
+the query holds a chain plan (see [`state_query`](@ref)).
 """
 struct StateQuery{P <: Union{Nothing, _SPKPlan}}
     ks::KernelSet
@@ -44,8 +44,9 @@ each epoch. `spkder` gives the position and its derivatives without the light ti
 epoch can be a `ForwardDiff.Dual`, as for `spkezr`. This call has no CSPICE counterpart.
 
 For the correction `"NONE"`, the query also finds once the chains of SPK segments from
-the target and from the observer to their common body. This happens when every body on
-the chains has segments of one center. An evaluation then makes no search of the chains.
+the target and from the observer to their common body, and holds them as a *chain
+plan*. This happens when every body on the chains has segments of one center. An
+evaluation then makes no search of the chains.
 
 Throws `SpiceError`:
 
@@ -105,8 +106,8 @@ Base.broadcastable(q::StateQuery) = Ref(q)
 The orientation of one frame relative to another, resolved once by
 [`rotation_query`](@ref). Evaluate it with [`pxform`](@ref)`(q, et)` or
 [`sxform`](@ref)`(q, et)`, or call it: `q(et)` is `pxform(q, et)`. The fields `from`
-and `to` hold the frame IDs. The type parameter tells whether the query holds a plan of
-its chains (see [`rotation_query`](@ref)).
+and `to` hold the frame IDs. The type parameter tells whether the query holds a chain
+plan (see [`rotation_query`](@ref)).
 """
 struct RotationQuery{P <: Union{Nothing, _FramePlan}}
     ks::KernelSet
@@ -155,8 +156,8 @@ epochs. [`pxform`](@ref)`(q, et)` and [`sxform`](@ref)`(q, et)` return what `pxf
 and `sxform` return for the same frames and kernels, to the last bit.
 
 When every frame on the two chains is an inertial, PCK or fixed-offset frame, the query
-also finds the links of the chains once. An evaluation then makes no search of the
-chains.
+also finds the links of the chains once, and holds them as a *chain plan*. An evaluation
+then makes no search of the chains.
 
 As a [`state_query`](@ref), the query holds the kernels of `ctx` as they are at the
 call, does not change, and can be used from any number of threads. This call has no

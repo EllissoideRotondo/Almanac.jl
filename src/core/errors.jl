@@ -105,7 +105,7 @@ end
 
 The abstract type of the exceptions that the package throws for a call that fails. Its
 subtypes are [`SpiceKindError`](@ref), which most failures throw, and
-[`SpkInsufficientDataError`](@ref), which a state query throws for missing SPK data.
+[`SpkInsufficientDataError`](@ref), which a call throws for missing SPK data.
 
 Every subtype has the fields `kind` and `msg`. `kind` is a short symbol that names the
 failure, such as `:spkinsuffdata`, `:kernelvarnotfound` or `:badarg`; test it to handle
@@ -127,14 +127,8 @@ ID outside the 32-bit range of the `SpiceInt` of CSPICE.
 constructed.
 
 A call that has a `found` flag in CSPICE returns `nothing` where CSPICE sets the flag to
-false. The exceptions are:
-
-- [`gdpool`](@ref), [`gipool`](@ref) and [`gcpool`](@ref) throw
-  `SpiceError(:kernelvarnotfound)`, as the example shows;
-- [`expool`](@ref), [`daffna`](@ref) and [`daffpa`](@ref) return `false`;
-- [`dtpool`](@ref) returns `(0, :X)`, and [`gnpool`](@ref) an empty vector;
-- [`ekgc`](@ref), [`ekgd`](@ref) and [`ekgi`](@ref) return the flag as the third element
-  of their result.
+false, except the calls that [Kernels, contexts and the kernel pool](@ref) lists, such
+as [`gdpool`](@ref), which throws `SpiceError(:kernelvarnotfound)` as the example shows.
 
 # Examples
 ```jldoctest
@@ -171,7 +165,7 @@ SpiceError(kind::Symbol, msg::AbstractString) = SpiceKindError(kind, msg)
 """
     SpkInsufficientDataError <: SpiceError
 
-The [`SpiceError`](@ref) of a state query that the loaded SPK data cannot answer.
+The [`SpiceError`](@ref) of a call for a state that the loaded SPK data cannot give.
 
 [`spkezr`](@ref) and every call that reads the SPK segments of the loaded kernels throw
 it.
@@ -180,7 +174,7 @@ it.
 |---|---|
 | `kind` | `:spkinsuffdata`, or `:noloadedfiles` if no SPK file is loaded |
 | `msg` | text for a person; it lists the coverage of `body` |
-| `target`, `observer` | NAIF ID codes of the two bodies of the query |
+| `target`, `observer` | NAIF ID codes of the two bodies of the call |
 | `et` | epoch of the missing data, seconds past J2000 TDB |
 | `body` | ID code of the body whose data are missing, or `nothing` if it is not known |
 | `loaded` | `true` if the loaded files hold `body` at other epochs than `et` |

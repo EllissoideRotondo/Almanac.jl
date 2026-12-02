@@ -26,7 +26,7 @@ state, light_time = spkezr("MY ORBITER", t0 + 600.0, "J2000", "LT+S", "MOON")
 round.(state; digits = 3)
 ```
 
-The body acts as if it were a file loaded at the time of the call: a call or search that starts after it, or a query that [`state_query`](@ref) prepares after it, sees the body, and one that started or was prepared before it does not. It takes priority over the files loaded earlier, which apply outside its interval, and [`unload`](@ref) with its name removes it. [`kinfo`](@ref) gives the file type, the meta-kernel (the text kernel that listed the entry, `""` here) and the handle, which is 0 for every loaded kernel:
+The body acts as if it were a file loaded at the time of the call: a call or search that starts after it, or a query that [`state_query`](@ref) prepares after it, sees the body, and one that started or was prepared before it does not. It takes priority over the files loaded earlier, which apply outside its interval, and [`unload`](@ref) with its name removes it. [`kinfo`](@ref) gives the file type, the meta-kernel (the text kernel that listed the entry, `""` here) and the handle:
 
 ```@example prov
 kinfo("my orbit")                           # (file type, meta-kernel, handle)

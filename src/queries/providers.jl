@@ -199,29 +199,30 @@ Make `body` a body whose state relative to `center` in `frame` is `f(et)` for
 `t0 <= et <= t1` (ET, seconds past J2000 TDB). `f` returns six numbers: the position
 (km) and the velocity (km/s).
 
-The body is then available to every call that reads SPK data. It enters the load list
-as a file named `name` with one SPK segment, so the rules of a file hold: it has
+The body is then available to every call that reads SPK data. It enters the list of
+loaded kernels as a file named `name` with one SPK segment, so the rules of a file hold: it has
 priority over the files loaded before it, outside `[t0, t1]` the files that cover the
 body apply, and [`unload`](@ref) with `name` removes it. An empty `name` stands for
 `"ephemeris of body <code>"`, with the NAIF code of `body`.
 
 `bodies`, pairs such as `["MYSAT" => -1001]`, are body names that hold while the
-provider is loaded, as for [`furnsh`](@ref) of a handle; `body` and `center` may be
+body is loaded, as for [`furnsh`](@ref) of a handle; `body` and `center` may be
 one of them.
 
-`f` is called from any thread that makes a query, so it must not change shared data. It
-receives the epoch type of the query: `Float64`, a `ForwardDiff.Dual` for a dual-number
+`f` can run on several threads at once, so it must not change shared data. It receives
+the epoch type of the call that reaches it: `Float64`, a `ForwardDiff.Dual` for a dual-number
 epoch, and a Taylor number of this package from [`spkder`](@ref) for a geometric
 derivative of order 2 or more or a corrected derivative of order 1 or more. On a Taylor
 number `f` may use arithmetic, powers, `abs`, `sqrt`, `cbrt`, `hypot`, `exp`, `log`
 and their variants (`exp2`, `expm1`, `log10`, ...), and the trigonometric (in radians)
-and hyperbolic functions and their inverses, but no comparison. `f` may query `ctx` for
+and hyperbolic functions and their inverses, but no comparison. `f` may make calls on `ctx` for
 other bodies, but not for `body` in the interval it covers.
 
-A program compiled with `juliac --trim=safe` may call `add_ephemeris!`. In such a
-program, a query that passes `f` a `Dual` epoch, or asks for a jet of order 4 or more,
-or of order 2 or more with an aberration correction, fails the verification of `--trim`,
-because `f` is then called dynamically.
+A program compiled with `juliac --trim=safe` may call `add_ephemeris!`. If such a
+program makes a call that passes `f` a `Dual` epoch, or asks for a jet of order 4 or
+more, or of order 2 or more with an aberration correction, `juliac` refuses to build the
+program, because `f` is then called dynamically; see
+[Programs compiled with `--trim`](@ref "Programs compiled with --trim").
 
 `body` and `center` are NAIF codes or names, and `frame` a frame name or code, all
 known to `ctx` at the call. This call has no CSPICE counterpart.
@@ -234,8 +235,8 @@ Throws `SpiceError`:
 - `:baddescrtimes` if `t1 < t0`;
 - `:barycenterephem` if `body` and `center` are the same body.
 
-A query throws `SpiceError(:badarraysize)` if `f` returns something other than six
-numbers.
+A call that reaches the body throws `SpiceError(:badarraysize)` if `f` returns
+something other than six numbers.
 
 # Examples
 ```jldoctest
@@ -340,23 +341,24 @@ that takes the coordinates of a vector in frame `name` to its coordinates in fra
 [`pxform`](@ref)`(name, relative, et)`.
 
 The frame is then available to every call that takes a frame; [`frinfo`](@ref) gives it
-class 7, a class that CSPICE does not have. It enters the load list as a frame kernel
+class 7, a class that CSPICE does not have. It enters the list of loaded kernels as a frame kernel
 named `path` (`"frame <name>"` if `path` is empty), which [`unload`](@ref) takes. A
 frame of a text kernel with the same name or ID loses to it, whatever the load order.
 
-`f` is called from any thread that makes a query, so it must not change shared data. It
-receives the epoch type of the query: `Float64`, a `ForwardDiff.Dual`, and for the
+`f` can run on several threads at once, so it must not change shared data. It receives
+the epoch type of the call that reaches it: `Float64`, a `ForwardDiff.Dual`, and for the
 derivative of the matrix that [`sxform`](@ref) and corrected states in the frame need, a
 Taylor number of this package. On a Taylor number `f` may use arithmetic, powers, `abs`,
 `sqrt`, `cbrt`, `hypot`, `exp`, `log` and their variants (`exp2`, `expm1`, `log10`,
 ...), and the trigonometric (in radians) and hyperbolic functions and their inverses, but
 no comparison. The matrix is used as returned; it is not
-made orthogonal. `f` may query `ctx` for other frames and bodies, but not for this
+made orthogonal. `f` may make calls on `ctx` for other frames and bodies, but not for this
 frame.
 
-A program compiled with `juliac --trim=safe` may call `add_frame!`. In such a program, a
-query that passes `f` a `Dual` epoch, or a [`pxder`](@ref) of order 4 or more, fails the
-verification of `--trim`, because `f` is then called dynamically.
+A program compiled with `juliac --trim=safe` may call `add_frame!`. If such a program
+makes a call that passes `f` a `Dual` epoch, or a [`pxder`](@ref) of order 4 or more,
+`juliac` refuses to build the program, because `f` is then called dynamically; see
+[Programs compiled with `--trim`](@ref "Programs compiled with --trim").
 
 `center` is a NAIF code or name and `relative` a frame name or ID, known to `ctx` at
 the call. This call has no CSPICE counterpart.
@@ -371,8 +373,8 @@ Throws `SpiceError`:
 - `:badframe` if `name` or `id` is a frame built into the package, or `id` is the ID
   of `relative`.
 
-A query throws `SpiceError(:badarraysize)` if `f` returns something other than a 3 x 3
-matrix.
+A call that reaches the frame throws `SpiceError(:badarraysize)` if `f` returns
+something other than a 3 x 3 matrix.
 
 # Examples
 ```jldoctest

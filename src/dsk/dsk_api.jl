@@ -366,7 +366,7 @@ end
 
 """
     dskp02(handle, dladsc, start, room) -> Vector{SVector{3,Int}}
-    dskp02([ctx | ks,] segment::DSKSegment, start, room)
+    dskp02([ctx,] segment::DSKSegment, start, room)
 
 Return at most `room` plates of a type 2 segment, from plate `start` on, as
 `dskp02_c`.
@@ -392,7 +392,7 @@ dskp02(ks::KernelSet, seg::DSKSegment, start::Integer, room::Integer) =
 
 """
     dskv02(handle, dladsc, start, room) -> Vector{SVector{3,Float64}}
-    dskv02([ctx | ks,] segment::DSKSegment, start, room)
+    dskv02([ctx,] segment::DSKSegment, start, room)
 
 Return at most `room` vertices of a type 2 segment (km, in the frame of the segment), from
 vertex `start` on, as
@@ -414,7 +414,7 @@ dskv02(ks::KernelSet, seg::DSKSegment, start::Integer, room::Integer) =
 
 """
     dskn02(handle, dladsc, plid) -> SVector{3,Float64}
-    dskn02([ctx | ks,] segment::DSKSegment, plid)
+    dskn02([ctx,] segment::DSKSegment, plid)
 
 Return the outward unit normal of plate `plid` of a type 2 segment, as
 `dskn02_c`.
@@ -441,7 +441,7 @@ end
 
 """
     dski02(handle, dladsc, item, start, room) -> Vector{Int}
-    dski02([ctx | ks,] segment::DSKSegment, item, start, room)
+    dski02([ctx,] segment::DSKSegment, item, start, room)
 
 Return at most `room` integers of the item `item` of a type 2 segment, from element
 `start` on (1 is the first), as
@@ -475,7 +475,7 @@ dski02(ks::KernelSet, seg::DSKSegment, item::Integer, start::Integer, room::Inte
 
 """
     dskd02(handle, dladsc, item, start, room) -> Vector{Float64}
-    dskd02([ctx | ks,] segment::DSKSegment, item, start, room)
+    dskd02([ctx,] segment::DSKSegment, item, start, room)
 
 Return at most `room` doubles of the item `item` of a type 2 segment, from element `start`
 on (1 is the first), as
@@ -515,7 +515,7 @@ end
 
 """
     dskx02(handle, dladsc, vertex, raydir) -> Union{Nothing,Tuple{Int,SVector{3,Float64}}}
-    dskx02([ctx | ks,] segment::DSKSegment, vertex, raydir)
+    dskx02([ctx,] segment::DSKSegment, vertex, raydir)
 
 Return `(plid, xpt)`, the plate number and the point where the ray from `vertex` along
 `raydir` first meets the plates of one type 2 segment, as
@@ -722,7 +722,7 @@ end
 )
 
 """
-    dskxsi([ctx | ks,] pri, target, srflst, et, fixref, vertex, raydir)
+    dskxsi([ctx,] pri, target, srflst, et, fixref, vertex, raydir)
         -> Union{Nothing,Tuple{SVector{3,Float64},DSKSegment,Int}}
 
 Return `(xpt, segment, plid)` for the first point where the ray from `vertex` along
@@ -817,7 +817,7 @@ end
 end
 
 """
-    dskxv!(xptarr, fndarr, [ctx | ks,] pri, target, srflst, et, fixref, vtxarr, dirarr)
+    dskxv!(xptarr, fndarr, [ctx,] pri, target, srflst, et, fixref, vtxarr, dirarr)
         -> (xptarr, fndarr)
 
 Compute the intercepts of a set of rays as [`dskxv`](@ref) does, and store them in
@@ -895,7 +895,7 @@ function _dsk_xv!(
 end
 
 """
-    dskxv([ctx | ks,] pri, target, srflst, et, fixref, vtxarr, dirarr) -> (xptarr, fndarr)
+    dskxv([ctx,] pri, target, srflst, et, fixref, vtxarr, dirarr) -> (xptarr, fndarr)
 
 Return the intercepts of a set of rays with the surface that the loaded DSK segments of
 `target` define, as

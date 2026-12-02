@@ -72,12 +72,12 @@ CSPICE does not. The extension decides the format: a JSON file with another exte
 is read as a classic text kernel, and loads nothing, because it has no `\begindata`.
 
 ```json
-// probe.json
+// lander.json
 {
-    "+NAIF_BODY_NAME": "MY PROBE",
-    "+NAIF_BODY_CODE": -1000,
-    "BODY-1000_RADII": [0.002, 0.002, 0.001],
-    "MY_PROBE_LAUNCH": "@2026-NOV-11/12:00",
+    "+NAIF_BODY_NAME": "MY LANDER",
+    "+NAIF_BODY_CODE": -1100,
+    "BODY-1100_RADII": [0.002, 0.002, 0.001],
+    "MY_LANDER_LAUNCH": "@2026-NOV-11/12:00",
 }
 ```
 

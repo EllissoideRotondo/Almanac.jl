@@ -423,7 +423,7 @@ end
 # --- Queries ---
 
 """
-    ekpsel([ctx | ks,] query) -> NamedTuple
+    ekpsel([ctx,] query) -> NamedTuple
 
 Return the description of the SELECT clause of `query`, as
 `ekpsel_c`, in the named
@@ -455,7 +455,7 @@ ekpsel(ctx::SpiceContext, query::AbstractString) =
 @_default_context_form ekpsel(query::AbstractString)
 
 """
-    ekfind([ctx | ks,] query) -> (result::EKResult, failed::Bool, errmsg::String)
+    ekfind([ctx,] query) -> (result::EKResult, failed::Bool, errmsg::String)
 
 Find the rows of the loaded EK tables that satisfy `query`, as
 `ekfind_c`, and return

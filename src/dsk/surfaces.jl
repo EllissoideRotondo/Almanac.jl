@@ -107,7 +107,7 @@ function _dsk_surface_c2n(ks::KernelSet, code::Integer, bodyid::Integer)
 end
 
 """
-    srfc2s([ctx | ks,] code, bodyid) -> (srfstr, isname)
+    srfc2s([ctx,] code, bodyid) -> (srfstr, isname)
 
 Return the name of the surface `code` of the body `bodyid`, as
 `srfc2s_c`.
@@ -136,7 +136,7 @@ function srfc2s(ks::KernelSet, code::Integer, bodyid::Integer)
 end
 
 """
-    srfcss([ctx | ks,] code, bodstr) -> (srfstr, isname)
+    srfcss([ctx,] code, bodstr) -> (srfstr, isname)
 
 Return the name of the surface `code` of the body `bodstr`, as
 `srfcss_c`. `bodstr` is a
@@ -160,7 +160,7 @@ function srfcss(ks::KernelSet, code::Integer, bodstr::AbstractString)
 end
 
 """
-    srfscc([ctx | ks,] srfstr, bodyid) -> Union{Int,Nothing}
+    srfscc([ctx,] srfstr, bodyid) -> Union{Int,Nothing}
 
 Return the code of the surface `srfstr` of the body `bodyid`, as
 `srfscc_c`, or `nothing`
@@ -185,7 +185,7 @@ function srfscc(ks::KernelSet, srfstr::AbstractString, bodyid::Integer)
 end
 
 """
-    srfs2c([ctx | ks,] srfstr, bodstr) -> Union{Int,Nothing}
+    srfs2c([ctx,] srfstr, bodstr) -> Union{Int,Nothing}
 
 Return the code of the surface `srfstr` of the body `bodstr`, as
 `srfs2c_c`. `bodstr` is

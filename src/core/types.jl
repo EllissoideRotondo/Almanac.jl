@@ -202,7 +202,7 @@ end
 
 A body whose state comes from a function of the program instead of a file: `f(et)`
 returns the state (km, km/s) of `body` relative to `center` in frame `frame` for
-`t0 <= et <= t1`. It enters the load list as a file with one SPK segment (`kind` is
+`t0 <= et <= t1`. It enters the list of loaded kernels as a file with one SPK segment (`kind` is
 `:SPK`), so the rules of priority and of `unload` are those of a file.
 """
 struct EphemerisProvider
@@ -223,9 +223,9 @@ end
 
 A frame whose orientation comes from a function of the program: `f(et)` returns the
 3x3 matrix that takes vectors from frame `id` (named `name`, centered on `center`) to
-frame `relative`. It enters the load list as a file (`kind` is `:TEXT`, as a frame
+frame `relative`. It enters the list of loaded kernels as a file (`kind` is `:TEXT`, as a frame
 kernel), and the frame table gives it class `FRAME_PROVIDER_CLASS` with its index in
-the load list as the class ID.
+the list of loaded kernels as the class ID.
 """
 struct FrameProvider
     name::String
@@ -395,11 +395,11 @@ end
 
 Return the current snapshot of the kernels loaded in `ctx`, read atomically.
 
-Every call that reads kernel data takes a `KernelSet` in place of the context, whether
-its signature is written `f([ctx,] ...)` or `f([ctx | ks,] ...)`. A snapshot never
-changes: `furnsh`, `unload`, `kclear` and the pool edits of a context make a new one,
-and a snapshot taken before them keeps the kernels it had. A snapshot holds no settings
-of the context, such as those of [`timdef`](@ref), [`dskstl`](@ref) or
+Every call whose signature is written `f([ctx,] ...)` takes a `KernelSet` in place of
+the context, except the calls that change a context or set or read one of its settings.
+A snapshot never changes: `furnsh`, `unload`, `kclear` and the pool edits of a context
+make a new one, and a snapshot taken before them keeps the kernels it had. A snapshot
+holds no settings of the context, such as those of [`timdef`](@ref), [`dskstl`](@ref) or
 [`gfstol`](@ref): a call on a snapshot uses their defaults. The fields are internal.
 
 # Examples
@@ -474,7 +474,7 @@ TimeDefaults() = TimeDefaults("GREGORIAN", "UTC", "")
 """
     SpiceContext()
 
-Create an empty kernel context: the loaded kernels and the settings that the queries read.
+Create an empty kernel context: the loaded kernels and the settings that the calls read.
 
 Every call that reads kernels takes a context as an optional first argument. Without
 it the call uses [`default_context`](@ref), one context for the whole process.
@@ -488,10 +488,9 @@ A context holds:
 - the pool watchers of [`swpool`](@ref);
 - the DSK tolerances of [`dskstl`](@ref) and the search tolerance of [`gfstol`](@ref).
 
-A context can be shared between threads. A query takes no lock. A call that changes
-the context (a load, an unload, an edit of the pool or of a setting, a [`cvpool`](@ref)
-that clears an update) is atomic: a query
-that runs at the same time sees the context before the change or after it, never a part
+A context can be shared between threads. A call that reads it takes no lock. A call
+that changes the context (a load, an unload, an edit of the pool or of a setting, a
+[`cvpool`](@ref) that clears an update) is atomic: a call that runs at the same time sees the context before the change or after it, never a part
 of it. Two changes on two threads are applied one after the other.
 
 # Examples

@@ -53,7 +53,7 @@ Load the segments that are in the in-memory DAF `handle` (from [`spkops`](@ref),
 [`ckops`](@ref), [`pckops`](@ref) or [`dafops`](@ref)) into `ctx` as an SPK, CK or
 binary PCK kernel, with no file. This method has no CSPICE counterpart.
 
-The kernel enters the load list under `name` with the rules of a file, so
+The kernel enters the list of loaded kernels under `name` with the rules of a file, so
 [`kdata`](@ref), [`unload`](@ref) and [`kclear`](@ref) take `name`. The call copies the
 segments: writing to `handle` afterwards does not change the loaded kernel, and `handle`
 stays open.

@@ -895,7 +895,7 @@ This call has no CSPICE counterpart.
 
 Keep the value and compare it later to find out whether the pool changed. The call
 takes no lock; [`cvpool`](@ref) takes the lock of the context, because it clears the
-pending update. A change of the load list that assigns no variable (a binary kernel)
+pending update. A change of the list of loaded kernels that assigns no variable (a binary kernel)
 does not count.
 
 # Examples

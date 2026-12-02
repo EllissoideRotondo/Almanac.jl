@@ -1,6 +1,6 @@
 # Contexts and threads
 
-Every call that reads kernels takes an optional [`SpiceContext`](@ref) and uses [`default_context`](@ref) without one. Such a call also accepts a [`KernelSet`](@ref), the immutable snapshot of a context that `KernelSet(ctx)` returns, unless the call changes a context or sets or reads one of its settings. [Kernels, contexts and the kernel pool](@ref) lists these calls and gives the place of the context among the arguments. A program with one set of kernels never needs to name a context, so this page is for programs with several sets of kernels or with several threads.
+Every call that reads kernels takes an optional [`SpiceContext`](@ref) and uses [`default_context`](@ref) without one; it also accepts in its place a [`KernelSet`](@ref), the immutable snapshot of a context that `KernelSet(ctx)` returns. The calls that change a context or set or read one of its settings refuse a snapshot: [Kernels, contexts and the kernel pool](@ref) lists them. A program with one set of kernels never needs to name a context, so this page is for programs with several sets of kernels or with several threads.
 
 ## Create a context
 
@@ -11,14 +11,15 @@ using Almanac, SPICEKernels
 
 kernels = [naif0012_tls(), de440s(), pck00011()]
 mission = SpiceContext()
+other = SpiceContext()
 foreach(k -> furnsh(mission, k), kernels)
 
-(ktotal(mission, "ALL"), ktotal("ALL"))     # the default context is still empty
+(ktotal(mission, "ALL"), ktotal(other, "ALL"))  # the other context is still empty
 ```
 
-## Query from many threads
+## Call from many threads
 
-A query reads an immutable snapshot of the context and takes no lock, so any number of threads can query one context at once:
+A call reads an immutable snapshot of the context and takes no lock, so any number of threads can use one context at once:
 
 ```@example ctx
 et = str2et(mission, "2025 MAR 01 12:00:00 UTC")
@@ -33,7 +34,7 @@ end
 extrema(distance)                           # km
 ```
 
-[`furnsh`](@ref), [`unload`](@ref) and the calls that change the pool ([`pdpool`](@ref), [`ldpool`](@ref), ...) may run while other threads query. Each of them builds a new snapshot and replaces the old one in one step, so a query sees the kernels before or after the change, never a mixture, and two changes run one at a time. Two consecutive queries can see different kernels, so to make several calls see the same kernels, take `ks = KernelSet(ctx)` once and pass `ks` to each of them.
+[`furnsh`](@ref), [`unload`](@ref) and the calls that change the pool ([`pdpool`](@ref), [`ldpool`](@ref), ...) may run while other threads make calls. Each of them builds a new snapshot and replaces the old one in one step, so a call sees the kernels before or after the change, never a mixture, and two changes run one at a time. Two consecutive calls can see different kernels, so to make several calls see the same kernels, take `ks = KernelSet(ctx)` once and pass `ks` to each of them. A snapshot holds the kernels and the pool but not the settings of the context, such as those of [`timdef`](@ref), [`gfstol`](@ref) and [`dskstl`](@ref), so a call on `ks` uses the default settings.
 
 ## Prepare a query for many epochs
 

@@ -4,7 +4,7 @@ CSPICE gives a position and its velocity. Almanac.jl gives derivatives of any or
 
 ## Differentiate with `spkder` and `pxder`
 
-[`spkder`](@ref)`(targ, et, ref, [abcorr,] obs, Val(N))` returns a position and its first `N` derivatives with respect to the epoch, in seconds past J2000 TDB; the aberration correction `abcorr` is optional and goes before the observer. [`pxder`](@ref)`(from, to, et, Val(N))` returns a rotation and its first `N` derivatives. The order is passed as `Val(N)`, so the result is a tuple of static arrays, and with a `Float64` epoch the call allocates no memory ([Validation](@ref) lists the cases that the tests measure).
+[`spkder`](@ref)`(targ, et, ref, [abcorr,] obs, Val(N))` returns a position and its first `N` derivatives with respect to the epoch, in seconds past J2000 TDB; the aberration correction `abcorr` is optional and goes before the observer. [`pxder`](@ref)`(from, to, et, Val(N))` returns a rotation and its first `N` derivatives. The order is passed as `Val(N)`, so the result is a tuple of static arrays, and with a `Float64` epoch the call allocates no memory in the cases that [Validation](@ref) lists.
 
 ```@example der
 using Almanac, SPICEKernels
@@ -29,7 +29,7 @@ rotation, rate = pxder("J2000", "IAU_EARTH", et, Val(1))
 rate[1, 1]                                  # 1/s
 ```
 
-For polynomial data (SPK types 2, 3, 8, 9, 12, 13, 14, 18, 19, 20 and binary PCK), every order is the exact derivative of a polynomial stored in the kernel: of the position polynomial, or, for the types that store the velocity separately ([listed below](@ref "Differences from spkezr and sxform")), of the velocity polynomial from order 1 on. For other types and for frames defined by formulas, the algorithm is evaluated on truncated Taylor series ([Taylor numbers](@ref "Epoch types and thread safety")), which gives its derivatives without finite differences.
+For polynomial data, every order is the exact derivative of a polynomial: of the Chebyshev polynomials that SPK types 2, 3, 14 and 20 and binary PCK store, of the interpolating polynomial that the evaluation builds from the states that types 8, 9, 12, 13, 18 and 19 store, and of the polynomial that it builds from the difference lines (modified difference arrays) of types 1 and 21. For the types that give the velocity separately ([listed below](@ref "Differences from spkezr and sxform")), the derivatives from order 1 on are those of the velocity polynomial. For the other types and for frames defined by formulas, the algorithm is evaluated on truncated Taylor series ([Taylor numbers](@ref "Epoch types and thread safety")), which gives its derivatives without finite differences.
 
 ## Differentiate with ForwardDiff
 
@@ -80,14 +80,16 @@ For a second derivative, as in the last line, ForwardDiff differentiates the fir
 
 ## Differences from `spkezr` and `sxform`
 
-Order 0 of [`spkder`](@ref) and [`pxder`](@ref) is the result of `spkpos` and `pxform`, and each higher order is the derivative of that result with respect to the epoch, except for the SPK types whose velocity is not the derivative of their position: types 3, 8, 9 and 14, and the subtypes 0 and 1 of types 18 and 19, which store or interpolate the velocity separately, and types 10 and 15, whose formulas (SGP4 and the precessing conic) give a velocity of their own. For these types, order 1 of a geometric position is that velocity, as in `spkezr`, and the higher orders are its derivatives.
+Order 0 of [`spkder`](@ref) is the position of `spkezr`, and order 0 of [`pxder`](@ref) is the result of `pxform`; each higher order is the derivative of that result with respect to the epoch, except for the SPK types whose velocity is not the derivative of their position: types 3, 8, 9 and 14, and the subtypes 0 and 1 of types 18 and 19, which store or interpolate the velocity separately, and types 10 and 15, whose formulas (SGP4 and the precessing conic) give a velocity of their own. For these types, order 1 of a geometric position is that velocity, as in `spkezr`, and the higher orders are its derivatives.
 
 !!! warning "Velocity of these SPK types"
     For SPK types 3, 8, 9, 10, 14 and 15, and the subtypes 0 and 1 of types 18 and 19, automatic differentiation of `spkpos` returns the stored or computed velocity, not the derivative of the position.
 
 The docstring of [`spkder`](@ref) gives the function that is differentiated for each aberration correction.
 
-Where CSPICE approximates a rate, its result differs from order 1. With the `LT` corrections, CSPICE takes the rate of the light time from the light-time equation as if the light time had converged, so the velocity of `spkezr` differed from order 1 by up to 8e-9 relative in inertial frames and 7e-8 in body-fixed frames with `de440s.bsp`; with `+S`, it takes the acceleration of the observer from a difference of velocities 1 s apart, which gave less than 1e-13 relative. The derivative block of `sxform` follows the rates of CSPICE for CK frames, some dynamic frames (frames that a frame kernel defines from the geometry of bodies, such as a frame aligned with the direction to the Sun) and switch frames (frames aligned, at each epoch, with the first frame of a list that has data at that epoch), which the docstring of [`pxder`](@ref) lists.
+Where CSPICE approximates a rate, its result differs from order 1. With the `LT` corrections, CSPICE takes the rate of the light time from the light-time equation as if the light time had converged, so the velocity of `spkezr` differed from order 1 by up to 8e-9 relative in inertial frames and 7e-8 in body-fixed frames with `de440s.bsp`; with `+S`, it takes the acceleration of the observer from a difference of velocities 1 s apart, which gave less than 1e-13 relative.
+
+The derivative block of `sxform` follows the rates of CSPICE, not the derivative of the rotation, for CK frames, some dynamic frames and switch frames; the docstring of [`pxder`](@ref) lists them. A *dynamic frame* is a frame that a frame kernel defines from the geometry of bodies, such as a frame aligned with the direction to the Sun. A *switch frame* is aligned, at each epoch, with the first frame of a list that has data at that epoch.
 
 ### Smoothness at record boundaries
 

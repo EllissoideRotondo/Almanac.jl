@@ -8,16 +8,18 @@
 
 **Almanac.jl** is a pure-Julia port of [CSPICE](https://naif.jpl.nasa.gov/naif/toolkit.html)
 (toolkit version N0067), the library of NASA's Navigation and Ancillary Information Facility
-(NAIF) for spacecraft and planetary geometry. Beyond the core CSPICE routines (see NAIF's
-[documentation](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/index.html)), **Almanac.jl** also supports lock-free
-queries from multiple threads, automatic differentiation, and ephemeris
-tables that run on a GPU.
+(NAIF) for spacecraft and planetary geometry. Beyond the core CSPICE routines,
+**Almanac.jl** also supports lock-free calls from multiple threads, automatic
+differentiation, and ephemeris tables that run on a GPU (see NAIF's
+[documentation](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/index.html) for the
+CSPICE routines).
 
 **Note:** This project is *not* affiliated with NASA, NAIF or JPL in any way.
 
-**AI assistance:** the code for this project was 
-written with the help of Claude Opus 5.5. 
-The code was [validated](https://orbitology.github.io/Almanac.jl/dev/manual/validation/) against CSPICE using NAIF's test suite, [tspice](https://naif.jpl.nasa.gov/pub/naif/misc/tspice/N0067/). 
+**AI assistance:** the code for this project was written with the help of
+Claude Opus 5.5. The code was
+[validated](https://orbitology.github.io/Almanac.jl/dev/manual/validation/) against
+CSPICE using NAIF's test suite, [tspice](https://naif.jpl.nasa.gov/pub/naif/misc/tspice/N0067/).
 
 ## Installation
 
@@ -35,7 +37,7 @@ using SPICEKernels
 furnsh(naif0012_tls())
 furnsh(de440s())
 
-# Convert the calendar date to ephemeris seconds past J2000
+# Convert the calendar date to ephemeris time (TDB seconds past J2000)
 et = str2et("2025-03-01T12:00:00")
 
 # Position of the Moon as seen from the Earth, corrected for light time and stellar aberration
@@ -54,8 +56,8 @@ pos, lt = spkpos("MOON", et, "J2000", "LT+S", "EARTH")
 
 Beyond CSPICE:
 
-- **Thread safety.** Each query reads an immutable snapshot of the loaded kernels, so any
-  number of threads can query at once, even while another thread loads kernels.
+- **Thread safety.** Each call reads an immutable snapshot of the loaded kernels, so any
+  number of threads can make calls at once, even while another thread loads kernels.
 - **Independent kernel sets.** A `SpiceContext` holds its own kernels and settings, so a
   program can compare two ephemerides or keep two missions separate.
 - **Derivatives.** The routines for states, rotations, sub-observer points, surface intercepts
@@ -63,7 +65,7 @@ Beyond CSPICE:
   an AD backend, call `spkder` for a state or `pxder` for a rotation.
 - **Fast tables.** `ephemeris_table` and `rotation_table` compress a trajectory or a rotation
   into Chebyshev coefficients, which is useful for fast inner loops and for code that runs on a GPU.
-  
+
 ## Citing
 
 If you publish work that uses Almanac.jl, please cite the original SPICE toolkit:
@@ -72,7 +74,7 @@ If you publish work that uses Almanac.jl, please cite the original SPICE toolkit
   Facility", *Planetary and Space Science* 44 (1), 65–70, 1996.
 - C. Acton, N. Bachman, B. Semenov, and E. Wright, "A look towards the future in the handling
   of space science mission geometry", *Planetary and Space Science* 150, 9–12, 2018.
-  
+
 ## Documentation
 
 For information on using this package, see the

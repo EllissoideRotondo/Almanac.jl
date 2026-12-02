@@ -13,8 +13,8 @@ Position of one body relative to another on a fixed span of time, as piecewise
 Chebyshev polynomials that need no kernel to evaluate. [`ephemeris_table`](@ref)
 makes one; the constructor with nine arguments takes the fields of the table below.
 
-A query does no segment search and follows no chain of bodies, so it suits the inner
-loop of an optimizer. With Adapt.jl loaded, `adapt` moves the coefficients to another
+An evaluation does no segment search and follows no chain of bodies, so it suits the
+inner loop of an optimizer. With Adapt.jl loaded, `adapt` moves the coefficients to another
 array type; the table is then an `isbits` value on a GPU.
 
 | Field              | Meaning                                                              |
@@ -89,7 +89,7 @@ EphemerisTable{T}(tab::EphemerisTable) where {T <: AbstractFloat} =
 
 Return the first and the last epoch of the table `tab`, in seconds past J2000 TDB.
 
-`tab` is an [`EphemerisTable`](@ref) or a [`RotationTable`](@ref). A query is valid
+`tab` is an [`EphemerisTable`](@ref) or a [`RotationTable`](@ref). An evaluation is valid
 for `first <= et <= last`. A table that [`ephemeris_table`](@ref) or
 [`rotation_table`](@ref) made covers at least the requested `t0` to `t1`; one made from
 the records of the kernels covers whole records, so its span can be wider.
@@ -447,7 +447,7 @@ Two methods give the coefficients:
   the kernels. It then agrees with `spkpos` to rounding, and `tol`, `ncoef` and
   `maxintervals` are not used. The table covers whole records of the shortest record
   length, at least `t0` to `t1`: it can start up to one record before `t0` and end up
-  to one record after `t1`, and a query in that margin does not throw.
+  to one record after `t1`, and an evaluation in that margin does not throw.
 - **Interpolation.** In all other cases the call interpolates on `t0` to `t1` with
   `ncoef` coefficients for each interval, and it doubles the number of intervals
   until the measured error is at most `tol` (km). With `tol`, the result has
@@ -586,7 +586,7 @@ Chebyshev polynomials that need no kernel to evaluate: the counterpart of
 
 Interval `i` (from 0) holds `ncoef` coefficients for each of the nine elements of the
 matrix, column after column, from index `9 ncoef i + 1` of `coef`. A matrix of the
-table is orthogonal to the accuracy `maxerr`; it is not made orthogonal again. A query
+table is orthogonal to the accuracy `maxerr`; it is not made orthogonal again. An evaluation
 outside the table throws `SpiceError(:spkinsuffdata)`, as for an `EphemerisTable`.
 
 `RotationTable{T}(tab)` returns a copy with coefficients of type `T` on the CPU;

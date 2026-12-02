@@ -7,13 +7,16 @@ CSPICE writers, so that every data type is tested. With `de440s.bsp` and all nin
 aberration corrections, states and light times agreed bit for bit in inertial frames and
 to 4e-15 relative in body-fixed frames, whose rotation angles go through `sin` and `cos`
 (see the next section); a kernel written by Almanac.jl holds the same data, word for
-word, as the one that CSPICE writes from the same input. NAIF's test suite of N0067
-(tspice_c, the tests of SPICELIB, the Fortran library from which CSPICE is translated)
-also runs against Almanac.jl. For that test only, both sides take their elementary
-functions from [CORE-MATH](https://core-math.gitlabpages.inria.fr/), which rounds them
-correctly; a user cannot select these functions. The results of the calls that the test
-replays are then those of SPICELIB to the last bit, except where a docstring states a
-difference from CSPICE and where Almanac.jl follows CSPICE in a difference from SPICELIB.
+word, as the one that CSPICE writes from the same input. NAIF's test suite of N0067,
+tspice, also checks Almanac.jl: the calls that its tests make to SPICELIB, the Fortran
+library from which CSPICE is translated, are recorded and replayed on Almanac.jl, and
+each result is compared with that of SPICELIB, and each difference is checked against
+CSPICE.
+For that test only, both sides take their elementary functions from
+[CORE-MATH](https://core-math.gitlabpages.inria.fr/), which rounds them correctly; a
+user cannot select these functions. The results of the replayed calls are then those of
+SPICELIB to the last bit, except where a docstring states a difference from CSPICE and
+where Almanac.jl follows CSPICE in a difference from SPICELIB.
 
 ## Known limits of accuracy
 

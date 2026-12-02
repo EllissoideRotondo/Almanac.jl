@@ -711,12 +711,15 @@ evaluates a query of [`state_query`](@ref). With ForwardDiff loaded, `et` can be
 dual number. The call does not allocate under the condition that [`spkezr`](@ref)
 states.
 
-Order 0 is the position of [`spkezr`](@ref) and of [`spkpos`](@ref), to rounding.
-Every higher order is the exact derivative of that position as a function of `et`, and
-agrees with a finite difference of `spkpos`. The exception is an SPK segment that stores
-the velocity apart from the position (for example types 3 and 9): there order 1 is the
-stored velocity and the higher orders are its derivatives. A dual-number epoch gives
-the same derivatives as this call.
+Order 0 is the position of [`spkezr`](@ref), to rounding. With `CN` or `CN+S` it can
+differ from the position of [`spkpos`](@ref) by up to 2e-11 relative, as that of
+`spkezr` does (see [Known limits of accuracy](@ref)). Every higher order is the exact
+derivative of that position as a function of `et`. The exceptions are the SPK types
+whose velocity is not the derivative of their position: types 3, 8, 9, 10, 14 and 15,
+and the subtypes 0 and 1 of types 18 and 19. For these types, order 1 of a geometric
+position is the velocity that the segment stores or computes, as in `spkezr`, and the
+higher orders are its derivatives. A dual-number epoch gives the same derivatives as
+this call.
 
 Order 1 is the velocity of `spkezr` for a geometric state. With an `LT` correction it
 differs from that velocity, by about 1e-8 relative for the Moon seen from the Earth,

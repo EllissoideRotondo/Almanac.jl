@@ -37,10 +37,10 @@ mxv(r, state[1:3])
 
 - **No hidden state.** Loaded kernels, the kernel pool and settings such as
   [`timdef`](@ref) belong to a [`SpiceContext`](@ref), which a call takes as an
-  optional first argument (or a [`KernelSet`](@ref), a snapshot of one). The only
-  default is [`default_context`](@ref), which a call uses without one; other contexts
-  are independent of it and of each other. Queries take no lock, so any number of
-  threads can query while another loads kernels.
+  optional first argument (or a [`KernelSet`](@ref), a snapshot of the kernels of one).
+  A call without one uses [`default_context`](@ref), the only default context; other
+  contexts are independent of it and of each other. Calls take no lock, so any number of
+  threads can make calls while another loads kernels.
 - **Cells and windows.** A CSPICE cell is a `Vector` or a [`Window`](@ref), with no
   declared size. The calls that fill one, such as [`spkcov!`](@ref) and
   [`ckcov!`](@ref), take it as the first argument, where CSPICE takes it last.
@@ -54,9 +54,8 @@ mxv(r, state[1:3])
   counts and flags that follow from the input
   ([SPK, CK and binary PCK writers](@ref)).
 - **`nothing` for a found flag.** A call that has a `found` flag in CSPICE returns
-  `nothing` where CSPICE sets the flag to false.
-  [Kernels, contexts and the kernel pool](@ref) names the exceptions, such as
-  [`gdpool`](@ref), which throws.
+  `nothing` where CSPICE sets the flag to false, except the calls that
+  [Kernels, contexts and the kernel pool](@ref) lists.
 - **Handles are objects.** A DAF or DAS file handle is a [`DAFHandle`](@ref) or a
   [`DASHandle`](@ref), not an integer, and the DAF calls that continue a search take
   the handle ([DAF files and SPK segments](@ref)).

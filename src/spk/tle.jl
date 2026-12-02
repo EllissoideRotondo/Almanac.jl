@@ -40,7 +40,7 @@ function _tle_number(text::AbstractString, term::Int, integer::Bool)
 end
 
 """
-    getelm([ctx | ks,] frstyr, lines) -> (epoch::Float64, elems::SVector{10,Float64})
+    getelm([ctx,] frstyr, lines) -> (epoch::Float64, elems::SVector{10,Float64})
 
 Parse the two lines `lines` of a two-line element set, as
 `getelm_c`, and return the epoch
@@ -172,7 +172,7 @@ end
 end
 
 """
-    evsgp4([ctx | ks,] et, geophs, elems) -> SVector{6}
+    evsgp4([ctx,] et, geophs, elems) -> SVector{6}
 
 Return the state (km, km/s) in the TEME frame (true equator, mean equinox), at the epoch
 `et` (seconds past J2000 TDB), of the two-line element set `elems`, as
