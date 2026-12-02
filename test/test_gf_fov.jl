@@ -1,24 +1,5 @@
-# Geometry finder, visibility in a field of view: `gftfov` against `gftfov_c`, `gfrfov`
-# against `gfrfov_c`, and `gffove`.
-#
-# The seven instruments of the geometry tests (circle, ellipse, rectangle and polygon,
-# given by corners and by angles), a camera frame that is fixed in J2000 (the Moon
-# crosses the field of view in some hours) or fixed to the Earth (the Sun or a star
-# crosses it once a day, so a window has several intervals), targets as ellipsoids and
-# as points with the nine corrections, and rays with the three corrections of a ray
-# (`NONE`, `S`, `XS`), in an inertial frame and in a rotating frame.
-#
-# Tolerance: the convergence tolerance of every search is the default of CSPICE,
-# 1e-6 s. The number of intervals must be equal and each end point must agree within
-# 2e-6 s, twice the convergence tolerance: the two libraries make the same bisection of
-# a state that is true or false, so the brackets differ only if the state differs at a
-# sample, which is possible only within rounding of an entry or of an exit.
-#
-# Default run and exhaustive run (`ALMANAC_TEST_FULL=1`). The default run compares one
-# case in three to five of each product of options (`gf_pick`), on 3 days and not 7 for
-# the Sun and on 2 days and not 5 for the ray that crosses the camera once a day, and
-# does not make the table of search times. The least numbers of intervals that the
-# test requires are in proportion to the number of searches and to the span.
+# Group: `gftfov`, `gfrfov` and `gffove` against CSPICE.
+# End points must agree within 2e-6 s, twice the default convergence tolerance (1e-6 s).
 
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")
 isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
@@ -105,8 +86,8 @@ isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
             )
             ok || @info "gftfov case" inst corr tshape t0 cn
         end
-        # the Sun crosses the camera once a day: 3 times at least in 7 days for the
-        # ellipsoid (2 for the point), once at least in 3 days
+        # The Sun crosses the camera once a day: at least 3 times in 7 days (2 for a point), once
+        # in 3 days.
         @test n == gf_npick(126, 5) && min(n2["ELLIPSOID"], n2["POINT"]) >= n ÷ 2
         @test found["gftfov Sun, Earth-fixed camera, ellipsoid"] >= (FULL ? 3 : 1) * n2["ELLIPSOID"]
         @test found["gftfov Sun, Earth-fixed camera, point"] >= (FULL ? 2 : 1) * n2["POINT"]
@@ -212,7 +193,6 @@ isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
         gfstol(ctx, 1.0e-1)
         @test gftfov(ctx, a..., 120.0, cn) == loose
         gfstol(ctx, 1.0e-6)
-        # a ray
         ray = pxform(ctx, "IAU_EARTH", "J2000", t0) * dir
         rbase = gfrfov(ctx, "GEO_RECT", ray, "J2000", "S", "EARTH", 60.0, cn)
         @test wncard(rbase) >= 5
@@ -273,7 +253,6 @@ isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
             :none, () -> gftfov(ctx, "geo_rect", "moon", " ellipsoid", "iau_moon", "lt + s", "earth", 600.0, cn),
             () -> GFO.gftfov("geo_rect", "moon", " ellipsoid", "iau_moon", "lt + s", "earth", 600.0, c)
         )
-        # a body that has no field of view
         both(
             :framemissing, () -> gftfov(ctx, with(1 => "MARS")..., cn),
             () -> GFO.gftfov(with(1 => "MARS")..., c)

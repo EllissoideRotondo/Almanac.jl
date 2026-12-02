@@ -1,21 +1,5 @@
-# Geometry finder, concurrent use. A search holds no global state: the step, the
-# tolerance and the callbacks are arguments, and the search reads one immutable snapshot
-# of the loaded kernels. This group checks four properties, the first three bit for bit:
-#
-# 1. the same search made on many tasks at the same time gives the window of the serial
-#    search;
-# 2. a search that uses tasks inside (`threads=true`) gives the window of the serial
-#    search, for every relation;
-# 3. searches on a context give the serial window while another task loads and unloads
-#    a kernel that the search does not use;
-# 4. a search with `threads=true` throws the error of the serial search.
-#
-# CSPICE is not used here, because it keeps one process-wide state.
-#
-# The default run has 35 searches (each of the five calls with each of the seven
-# relations once), each made twice on many tasks and once on each of three tasks during
-# the loads and unloads; the exhaustive run (`ALMANAC_TEST_FULL=1`) has 70 searches,
-# four times on many tasks and three times on each task but one of the process.
+# Group: concurrent geometry finder searches, bit for bit against the serial search.
+# CSPICE is not used: it keeps process-wide state.
 
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")
 
@@ -133,10 +117,9 @@ end
         end
 
         @testset "threads keyword: the error of the serial search" begin
-            # Regression: with `threads = true` the error of a task reached the caller
-            # wrapped in the `CompositeException` of `Threads.@threads`. Now it is the
-            # error of the first interval that fails, as in the serial search, and an
-            # `InterruptException` of `bail` comes before any other error.
+            # Regression: with `threads = true` the error of a task reached the caller wrapped in
+            # the `CompositeException` of `Threads.@threads`; the caller gets the error of the
+            # first failing interval, as in the serial search.
             function caught(f)
                 try
                     f()

@@ -1,22 +1,6 @@
-# Geometry finder, illumination angles at a surface point: `gfilum` against `gfilum_c`,
-# and the quantity `ILLUMINATION ANGLE` of `gfevnt`.
-#
-# Three target, source and observer triples (a point of the Moon seen from the Earth
-# with the Sun as source, a point of the Earth seen from the Moon with the Sun as
-# source, a point of the Earth seen from the Sun with the Moon as source), two random
-# surface points for each, the three angles, the seven relations and the two absolute
-# extrema with an adjust value, a random correction among `NONE` and the four reception
-# corrections, and confinement windows of one and of several intervals.
-#
-# Tolerance: the convergence tolerance of every search is the default of CSPICE,
-# 1e-6 s. The number of intervals must be equal and each end point must agree within
-# 2e-6 s, twice the convergence tolerance. A root or an extremum where the angle is
-# almost stationary is accepted with a larger difference, up to 1 s, if the angle has
-# the same value at the two epochs within 1e-12 rad.
-#
-# The default run compares one case in four of the product of options (`gf_pick`) and
-# does not make the table of search times; the exhaustive run (`ALMANAC_TEST_FULL=1`)
-# compares every case and makes the table.
+# Group: `gfilum` against CSPICE, and the `ILLUMINATION ANGLE` quantity of `gfevnt`.
+# End points agree within 2e-6 s, or within 1 s where the angle is almost stationary and has the
+# same value within 1e-12 rad.
 
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")
 isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")

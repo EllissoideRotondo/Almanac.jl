@@ -1,18 +1,14 @@
-# The benchmark suite of AirspeedVelocity.jl: `SUITE` times the hot paths of Almanac, and
-# `.github/workflows/benchmark_pr.yml` runs it on a pull request and on `main` and
-# comments the ratios on the pull request. The script of the pull request runs on both
-# revisions, so a benchmark must call only what `main` has too.
+# The AirspeedVelocity.jl suite: `SUITE` times the hot paths of Almanac, and
+# `.github/workflows/benchmark_pr.yml` runs it on a pull request and on `main`.
+# It runs on both revisions, so a benchmark must call only what `main` has too.
 #
 #     julia -e 'using Pkg; Pkg.add("AirspeedVelocity")'
 #     ~/.julia/bin/benchpkg Almanac --rev=main,dirty --path=.        # from the root
 #
-# Each benchmark is a loop over 100 epochs, so one sample takes microseconds and needs
-# no tuning; the times are per loop. The group "cspice" times CSPICE (SPICE.jl), which
-# is the same on both revisions: its ratios show the noise of the runner. The comparison
-# with CSPICE call by call is in the scripts beside this file (`run.jl`).
-#
-# The kernels are those of the tests, in ALMANAC_KERNEL_DIR, or else in a scratch
-# directory of the depot; they are downloaded when missing.
+# Each benchmark is a loop over 100 epochs, and the times are per loop. The group "cspice" is the
+# same on both revisions: its ratios show the noise of the runner.
+# The kernels are those of the tests, in ALMANAC_KERNEL_DIR or a scratch directory of the depot,
+# downloaded when missing.
 
 haskey(ENV, "ALMANAC_KERNEL_DIR") ||
     (ENV["ALMANAC_KERNEL_DIR"] = joinpath(first(DEPOT_PATH), "scratchspaces", "almanac-benchmark-kernels"))

@@ -1,14 +1,9 @@
-# Group 4: algebraic identities at random epochs. No oracle is needed.
-#
-# Tolerances are relative to the largest vector of the identity: the two sides sum the
-# same segment values in a different order, so a few units in the last place of the
-# largest term is the expected difference.
+# Group: algebraic identities at random epochs; no oracle.
+# Tolerances are relative to the largest vector: the two sides sum the same values in a different
+# order.
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
+# until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -87,8 +82,8 @@ group("4. algebraic identities", Kernels.FULL_SET_FILES...) do
         wchain = 0.0; wtrans = 0.0; wself = 0.0
         for et in epochs, _ in 1:12
             a, b, c = rand(rng, frames), rand(rng, frames), rand(rng, frames)
-            # A vector goes a -> b -> c: R(b->c) * R(a->b) = R(a->c). In the notation of
-            # the task, with pxform(x, y) the map from x to y read right to left.
+            # A vector goes a -> b -> c: R(b->c) * R(a->b) = R(a->c), with pxform(x, y) the map
+            # from x to y.
             wchain = max(
                 wchain, maximum(
                     abs.(

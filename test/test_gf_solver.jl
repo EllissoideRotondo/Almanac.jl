@@ -1,17 +1,8 @@
-# Geometry finder, solver core: `gfuds`, `gfudb`, `gfrefn`, `uddf`, `uddc`, `gfstol` and
-# the callbacks. No kernel is needed. The user functions are the same Julia
-# functions for Almanac and for CSPICE, so the two searches evaluate the same numbers
-# and every end point must be equal bit for bit: this group tests the step-and-bracket
-# logic, the bisection, the confinement end points, the adjust value and the absolute
-# extrema without any noise from the ephemeris.
-#
-# Default run and exhaustive run (`ALMANAC_TEST_FULL=1`). `gfrefn`, `uddf`, `uddc` and the
-# window helpers have two branches each, so the default run takes 20 and 10 random cases
-# and the exhaustive run 200 and 100. The random searches are the same in the two runs.
+# Group: `gfuds`, `gfudb`, `gfrefn`, `uddf`, `uddc`, `gfstol` and the callbacks; no kernel.
+# Both libraries evaluate the same Julia functions, so the end points are equal bit for bit.
 
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")
 
-# Scalar functions with their analytical derivatives.
 gfv_f1(t) = sin(t)
 gfv_d1(t) = cos(t)
 gfv_f2(t) = sin(t) + 0.3 * sin(2.7 * t + 0.4)
@@ -42,8 +33,8 @@ gfv_d3(t) = 1.0e-3 * ((t - 11.0) * (t - 17.5) + (t - 3.0) * (t - 17.5) + (t - 3.
         @test isempty(fails)
         @test throws_kind(() -> uddf(f1, 1.0, 0.0), :dividebyzero)
         @test GFO.kind(() -> GFO.uddf(f1, 1.0, 0.0)) === :dividebyzero
-        # Regression: the zero step is refused after the two calls of the function, as in
-        # uddf_ (the check is in qderiv_); it was refused before them.
+        # Regression: the zero step is refused after the two calls of the function, as in `uddf_`
+        # (the check is in `qderiv_`).
         calls = Ref(0)
         @test throws_kind(() -> uddf(x -> (calls[] += 1; x), 1.0, 0.0), :dividebyzero)
         @test calls[] == 2
@@ -98,9 +89,8 @@ gfv_d3(t) = 1.0e-3 * ((t - 11.0) * (t - 17.5) + (t - 3.0) * (t - 17.5) + (t - 3.
                 @test collect(w) == GFO.gfuds(f1, qdec, rel, refval, 0.0, 0.3, collect(cn))
             end
         end
-        # The interior root is always found. A root at an end of the window is found
-        # only if the bisection, which works on the window expanded by 0.5 s, puts it
-        # inside the window; CSPICE behaves in the same way (compared above).
+        # A root at an end of the window is found only if the bisection, which works on the window
+        # expanded by 0.5 s, puts it inside; CSPICE does the same.
         w = gfuds(f1, qdec, "=", 0.0, 0.0, 0.3, Window([0.0, 2pi]))
         @test any(t -> abs(t - pi) < 1.0e-6, w)
         @test all(t -> min(abs(t), abs(t - pi), abs(t - 2pi)) < 1.0e-6, w)
@@ -211,10 +201,9 @@ gfv_d3(t) = 1.0e-3 * ((t - 11.0) * (t - 17.5) + (t - 3.0) * (t - 17.5) + (t - 3.
             @test throws_kind(() -> gfuds(f1, qdec, rel, refval, adjust, step, cn), kind)
             @test GFO.kind(() -> GFO.gfuds(f1, qdec, rel, refval, adjust, step, collect(cn))) === kind
         end
-        # A NaN or infinite adjustment for a relation that takes none (adjust != 0), and a
-        # negative infinite one (adjust < 0), with the kinds that `zzgfrelx_` signals.
-        # CSPICE is not called: it aborts while it writes the value into the message
-        # (`dpstr_` indexes its table of powers with the exponent of a NaN).
+        # A NaN or infinite adjustment for a relation that takes none, and a negative infinite
+        # one, give the kinds of `zzgfrelx_`. CSPICE is not called: it aborts in `dpstr_`, which
+        # indexes its table of powers with the exponent of a NaN.
         for (kind, (rel, refval, adjust, step)) in (
                 (:invalidvalue, ("<", 0.0, NaN, 0.3)),
                 (:invalidvalue, ("=", 0.0, Inf, 0.3)),
@@ -224,9 +213,9 @@ gfv_d3(t) = 1.0e-3 * ((t - 11.0) * (t - 17.5) + (t - 3.0) * (t - 17.5) + (t - 3.
         end
         @test throws_kind(() -> gfudb(GFState(t -> true), 0.0, cn), :invalidstep)
         @test GFO.kind(() -> GFO.gfudb(t -> true, 0.0, collect(cn))) === :invalidstep
-        # Differences from CSPICE (audit of 2026-11-16): a step below the spacing of the
-        # floating-point numbers at the epoch, with which CSPICE loops for ever, and a NaN
-        # adjustment or reference value, with which CSPICE finds no event.
+        # Differences from CSPICE: a step below the spacing of floating-point numbers at the epoch
+        # (CSPICE loops for ever), and a NaN adjustment or reference value (CSPICE finds no
+        # event).
         far = Window([1.0e9, 1.0e9 + 1.0])
         @test throws_kind(() -> gfudb(GFState(t -> true), 1.0e-9, far), :invalidstep)
         # the step function of the geometric searches, through the solver
@@ -241,7 +230,8 @@ gfv_d3(t) = 1.0e-3 * ((t - 11.0) * (t - 17.5) + (t - 3.0) * (t - 17.5) + (t - 3.
         @test collect(gfudb(GFState(t -> true), 1.0e-9, Window([1.0e9, 1.0e9]))) == [1.0e9, 1.0e9]
         @test collect(gfudb(GFState(t -> true), 1.0, Window([1.0e9, nextfloat(1.0e9, 3)]))) ==
             [1.0e9, nextfloat(1.0e9, 3)]
-        # Regression: the kind was :valueoutofrange; CSPICE takes these two.
+        # Regression: a NaN or infinite adjustment or reference value is :invalidvalue, not
+        # :valueoutofrange.
         @test throws_kind(() -> gfuds(f1, qdec, "ABSMIN", 0.0, NaN, 0.3, cn), :invalidvalue)
         @test throws_kind(() -> gfuds(f1, qdec, "ABSMAX", 0.0, Inf, 0.3, cn), :invalidvalue)
         @test throws_kind(() -> gfuds(f1, qdec, "<", NaN, 0.0, 0.3, cn), :invalidvalue)

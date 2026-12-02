@@ -1,41 +1,12 @@
-# Group 9: the SPK data types other than 2 against CSPICE.
-#
-# Type 2 is the type of `de440s.bsp` and `de430.bsp` (groups 1 to 4). No kernel of the
-# other types, type 3 included, is on this machine, so the group writes them: one SPK file
-# with one segment per case, made by `write_type_kernel` of `spktypefixtures.jl` with the
-# segment writers of CSPICE (`spkwNN_c`, the `spk14b_c`/`spk14a_c`/`spk14e_c` sequence,
-# and the Fortran-interface routines `spkw01_`, `spkw19_`, `spkw21_` for the types that
-# have no C wrapper). Each case has its own target body, relative to the Earth (399), so
-# a query needs no other kernel.
-#
-# The segment writers are called directly with `ccall`: the wrappers of SPICE.jl for
-# some of them take the state count from the wrong dimension.
-#
-# Checks of each case:
-#   (a) the `spkgeo` state against CSPICE at random epochs, at the two ends of the
-#       segment and at the special epochs of the case (knots, record bounds), where the
-#       record or window selection of CSPICE is decided;
-#   (b) no allocation and inferred result types of `spkgeo` and `spkder`;
-#   (c) orders 2 and 3 of `spkder` against the nested `ForwardDiff.derivative` of the
-#       velocity part of `spkgeo` (the generic path with a `Dual` epoch), and order 2
-#       against a central finite difference of the velocity.
-# A second file (`write_zero_kernel`, type 2 segments written by Almanac) holds a
-# component -0.0: the states of chains of one and two links keep the sign of CSPICE.
-#
-# Tolerance of (a). The two engines make the same operations in the same order on the
-# same numbers, so the states differ by a few units in the last place. The bound is
-# `TYPE_RTOL` on |difference| / |vector|.
-#
-# Tolerance of (c). The Taylor path and the dual path differentiate the same function,
-# so they differ in rounding only: `AD_VEL_RTOL` per order. The finite difference has
-# the step `h` of the case and the bound `FD_VEL_RTOL`; it is the independent check that
-# both paths carry the derivative through the Kepler solutions of types 5, 15 and 17.
+# Group: SPK data types other than 2 against CSPICE, from files that the group writes with the
+# CSPICE segment writers (`write_type_kernel`).
+# The writers are called through `ccall`: some SPICE.jl wrappers take the state count from the
+# wrong dimension.
+# Tolerances: `TYPE_RTOL` for states; `AD_VEL_RTOL` between the Taylor and dual paths;
+# `FD_VEL_RTOL` against a finite difference, which checks the Kepler solutions independently.
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
+# until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -182,10 +153,9 @@ group("9. SPK data types against CSPICE") do
         @test isempty(fails)
     end
 
-    # `spke15` splits the mean anomaly with the rounded `d_mod` of f2c. The exact `rem`
-    # gave a turn of the periapsis and the node that is off by ulps of the mean anomaly:
-    # 3.1e-13 relative from CSPICE after 3e4 revolutions and 3.4e-12 after 3e5. With
-    # `d_mod` the difference is the last bit of `cos` and `sin`, 7.6e-16 at most.
+    # `spke15` splits the mean anomaly with the rounded `d_mod` of f2c; the exact `rem` is off by
+    # ulps of the mean anomaly, 3.4e-12 relative after 3e5 revolutions. With `d_mod` the
+    # difference is the last bit of `cos` and `sin`.
     @apart @testset "type 15 far from the periapsis epoch: the mean anomaly as d_mod" begin
         path15 = joinpath(mktempdir(), "type15_far.bsp")
         tp = [sind(30.0) * sind(50.0), -cosd(30.0) * sind(50.0), cosd(50.0)]
@@ -464,11 +434,10 @@ group("9. SPK data types against CSPICE") do
         @test throws_kind(() -> spkgeo(cbad, c19.body, c19.t1, 1, EARTH), :notsupported)
     end
 
-    # Regression: the evaluators threw `:baddaf` for the values that CSPICE refuses with
-    # kinds of its own, and type 19 compared its selection flag with 1.0 where `spkr19`
-    # rounds it. Each case writes a copy of the file with `change(words, seg)` applied to
-    # the words of the file (word `a` is DAF address `a`) and queries both engines in the
-    # middle of the segment.
+    # Regression: the evaluators threw `:baddaf` for values that CSPICE refuses with kinds of its
+    # own, and type 19 compared its selection flag with 1.0 where `spkr19` rounds it. Each case
+    # writes a copy of the file with `change(words, seg)` applied (word `a` is DAF address `a`)
+    # and queries both engines mid-segment.
     @apart @testset "segment values refused with the kinds of CSPICE" begin
         dir = mktempdir()
         function bad_file(label, tag, change)
@@ -555,9 +524,9 @@ group("9. SPK data types against CSPICE") do
         end
     end
 
-    # Regression: the counts of a segment were rounded with ties away from zero, where
-    # `i_dnnt` of f2c takes the floor of `x + 0.5`: 0.49999999999999994 + 0.5 rounds to
-    # 1.0, so `spkr08_` reads the degree 1 (a window of two states), not 0.
+    # Regression: counts of a segment round as `i_dnnt` of f2c, the floor of `x + 0.5`:
+    # 0.49999999999999994 + 0.5 rounds to 1.0, so `spkr08_` reads degree 1 (a window of two
+    # states), not 0.
     @apart @testset "segment counts as i_dnnt" begin
         c8 = cases[findfirst(x -> x.label == "type 8, degree 7", cases)]
         seg8 = ks.spk[Int32(c8.body)][1]

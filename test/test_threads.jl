@@ -1,25 +1,10 @@
-# Group 7: thread safety by immutable snapshots.
-#
-# CSPICE is not called in this group: the reference answers come from Almanac itself,
-# computed serially before any task starts.
-#
-# The writer task cycles one context through four load lists:
-#
-#   base                         states A, rotations A
-#   base + de430                 states B, rotations A
-#   base + de430 + pck00010      states B, rotations B
-#   base + de430                 states B, rotations A
-#
-# `de430.bsp` is loaded after `de440s.bsp` and takes precedence, so a state query has
-# exactly two valid answers; `pck00010.tpc` replaces the Neptune orientation constants of
-# `pck00011.tpc`, so an `IAU_NEPTUNE` rotation has exactly two valid answers. A query that
-# mixes two snapshots (segment list of one, data of the other) would give neither.
+# Group: thread safety by immutable snapshots; CSPICE is not called.
+# The writer task cycles one context through four load lists (base; + de430; + de430 + pck00010; +
+# de430). Each state and rotation query has exactly two valid answers, so a query that mixes two
+# snapshots gives neither.
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
+# until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -93,8 +78,8 @@ group("7. thread safety", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.PCK1
                 yield()
             end
         end
-        # one thread is left to the writer: with 2 threads and 2 readers that spin, the
-        # writer ran 18 cycles in 120 s and no reader saw its snapshot
+        # One thread is left to the writer: with 2 threads and 2 spinning readers the writer
+        # starves.
         nreaders = max(1, Threads.nthreads() - 1)
         target_cycles = 30                    # writer cycles that the readers must span
         deadline = time() + 120

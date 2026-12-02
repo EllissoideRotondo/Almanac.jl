@@ -1,18 +1,10 @@
-# Geometry group: illumination angles, the phase angle and the angular separation of two
-# bodies (`ilumin`, `illumg`, `illumf`, `phaseq`, `trgsep`) against CSPICE.
-#
-# Error measures: the absolute difference of the angles in radians, the norm of the
-# difference of the observer-to-point vector over its norm, and the absolute difference
-# of the epoch in seconds.
-#
-# Conditioning. An angle near 0 or pi comes from `vsep`, which loses half of the digits
-# there: a relative rounding of 1e-16 in the vectors gives 1e-8 rad at the pole. The
-# sample excludes no case; the tolerance on the angles covers it.
+# Group: illumination angles, phase angle and angular separation against CSPICE.
 
 isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
 import ForwardDiff
 
-# Measured: 9e-16 rad (angles), 4e-16 (srfvec), 0 (epochs); phaseq 4e-16 rad; trgsep 2.2e-16 rad.
+# An angle near 0 or pi comes from `vsep`, which loses half of the digits, so the angle tolerance
+# is wide.
 const ILL_TOL = (angle = 1.0e-10, vec = 5.0e-13, epoch = 1.0e-7)
 
 ill_alloc_min(ks, et, c, sp) = @allocated ilumin(ks, "ELLIPSOID", 301, et, 10020, c, 399, sp)
@@ -101,8 +93,8 @@ ill_alloc_sep(ks, et, c) = @allocated trgsep(ks, et, 301, "SPHERE", 10020, 10, "
             a = illumg(ctx, m, "MOON", src, et, "IAU_MOON", cor, o, sp)
             b = g_illumg(m, "MOON", src, et, "IAU_MOON", cor, o, sp)
             gput!(st, "illumg angles (rad)", maximum(abs.(collect(a[3:5]) .- collect(b[3:5]))))
-            # `illumf` of CSPICE ignores the surface list for the normal; the DSK file of
-            # the test has two surfaces, so the unlisted surface can be the one that is used.
+            # `illumf` of CSPICE ignores the surface list for the normal, so the unlisted surface
+            # of the two-surface DSK file can be the one used.
             a = illumf(ctx, m, "MOON", src, et, "IAU_MOON", cor, o, sp)
             b = g_illumf(m, "MOON", src, et, "IAU_MOON", cor, o, sp)
             gput!(st, "illumf srfvec", grel(a[2], b[2]))
@@ -185,8 +177,7 @@ ill_alloc_sep(ks, et, c) = @allocated trgsep(ks, et, 301, "SPHERE", 10020, 10, "
             src == "SUN" && @test same_kind(() -> g_ilumin(m, t, et, fix, cor, o, p), () -> ilumin(ctx, m, t, et, fix, cor, o, p))
         end
         @test neo_kind(() -> ilumin(ctx, "ELLIPSOID", "MOON", et, "IAU_MOON", "LT", "EARTH", [1.0, 2.0])) == :badarg
-        # Inputs that CSPICE accepts: a source that is the target, and a method with a
-        # limb keyword (the keyword is not used).
+        # CSPICE accepts a source that is the target, and a method with an unused limb keyword.
         for (m, src) in (("ELLIPSOID", "MOON"), ("TANGENT/ELLIPSOID", "SUN"))
             a = illumf(ctx, m, "MOON", src, et, "IAU_MOON", "LT", "EARTH", sp)
             b = g_illumf(m, "MOON", src, et, "IAU_MOON", "LT", "EARTH", sp)
@@ -200,8 +191,8 @@ ill_alloc_sep(ks, et, c) = @allocated trgsep(ks, et, 301, "SPHERE", 10020, 10, "
             )
             @test same_kind(() -> g_phaseq(et, t, src, o, cor), () -> phaseq(ctx, et, t, src, o, cor))
         end
-        # trgsep reads the shape from its first 6 characters, so that "SPHEREX" is a sphere
-        # and "POINTX" is not recognized; an observer inside a sphere has no angular radius.
+        # trgsep reads the shape from its first 6 characters: "SPHEREX" is a sphere, "POINTX" is
+        # not recognized.
         for (t1, s1, f1, t2, s2, f2, o, cor) in (
                 ("MOON", "", "IAU_MOON", "SUN", "POINT", "IAU_SUN", "EARTH", "LT"),
                 ("MOON", "POINT", "", "SUN", "POINT", "IAU_SUN", "EARTH", "LT"),

@@ -1,18 +1,11 @@
-# Group: ephemeris and rotation tables (`ephemeris_table`, `table_position`, `table_state`,
-# `table_jet`, `table_to_spk`, `rotation_table`, `table_rotation`, `table_rotation_jet`).
-#
-# The oracle is CSPICE at random epochs of the table. Thresholds:
-#   native grid (geometric, inertial, SPK type 2): the table is the polynomial of the
-#     kernels, so the position agrees to a few units of rounding (measured 6e-16
-#     relative) and the velocity to rounding times degree^2 (measured 8e-13);
-#   interpolation: the position agrees within `maxerr` of the table plus the
-#     difference between Almanac and CSPICE.
+# Group: ephemeris and rotation tables (`ephemeris_table`, `table_*`, `rotation_table`) against
+# CSPICE at random epochs.
+# Native grid (geometric, inertial, SPK type 2): the table is the kernel polynomial, so the
+# position agrees to a few units of rounding (6e-16 relative) and the velocity to rounding times
+# degree^2 (8e-13). Interpolation: within `maxerr` plus the Almanac-CSPICE difference.
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
+# until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -78,9 +71,8 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
         end
         pos(c, et) = spkpos(c, -1000, et, "J2000", "NONE", 399)[1]
         # Regression: the chain was checked only at the middle of each interval, so a
-        # segment of higher priority that covers part of an interval was missed. The
-        # second file is continuous with the first at 16 and 48 and differs by 2000 km
-        # at 32.
+        # higher-priority segment over part of an interval was missed (the second file differs by
+        # 2000 km at 32).
         c2 = SpiceContext()
         furnsh(c2, one_body_spk("long.bsp", 0.0, 128.0, 128.0, [7000.0, 10.0, 0.0]))
         furnsh(c2, one_body_spk("short.bsp", 16.0, 48.0, 32.0, [7995.0, 2.5, -1000.0]))

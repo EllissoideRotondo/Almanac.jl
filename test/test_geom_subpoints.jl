@@ -1,17 +1,4 @@
-# Geometry group: sub-observer point, sub-solar point, surface intercept (`subpnt`,
-# `subslr`, `sincpt`, `srfrec`) against CSPICE.
-#
-# Error measures: the norm of the difference from the CSPICE vector over the norm of
-# the CSPICE vector, and the absolute difference of the epoch in seconds.
-#
-# Why some values are near 1e-10 and not 1e-16. A ray starts at the observer, so one
-# unit in the last place of the observer position (3e-8 km at 1 au) moves the ray
-# sideways by that amount, which is 1e-11 of the radius of Mercury or of the Moon. The
-# intercept of `sincpt`, and the sub-point of a near-point method on DSK data (the ray
-# goes from the observer to the near point of the ellipsoid), move with the ray; the
-# vector from the observer to the point does not show it, because it is 1 au long. A
-# ray that grazes the surface multiplies the shift by `1 / cos(incidence)`. With equal
-# inputs the two libraries give equal outputs.
+# Group: `subpnt`, `subslr`, `sincpt` and `srfrec` against CSPICE.
 
 isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
 import ForwardDiff
@@ -30,8 +17,8 @@ const INT_DSK_METHODS = [
     "DSK/UNPRIORITIZED/SURFACES = 2", "dsk / unprioritized / surfaces = 2, 1",
 ]
 
-# Measured: 5e-16 (sub-points), 3e-15 (vectors), 0 (epochs) on ellipsoids; 7e-11 for
-# intercepts of rays and 2e-11 for the near-point methods on DSK data (see the header).
+# Rays move with one unit in the last place of the observer (3e-8 km at 1 au), 1e-11 of the radius
+# of the Moon, and by 1/cos(incidence) at grazing incidence: hence 1e-10, not 1e-16.
 const SUB_TOL = (point = 5.0e-14, vec = 5.0e-13, epoch = 1.0e-7, graze = 5.0e-9, dsk = 1.0e-9)
 
 sub_alloc_pnt(ks, m, et, c) = @allocated subpnt(ks, m, 301, et, 10020, c, 399)
@@ -61,7 +48,6 @@ sub_alloc_rec(ks) = @allocated srfrec(ks, 301, 0.1, 0.2)
             gput!(st, "subpnt trgepc (s)", abs(a[2] - b[2]))
             gput!(st, "subpnt srfvec", grel(a[3], b[3]))
             if k % 10 == 0
-                # The forms with IDs and a parsed correction give the same values.
                 c = subpnt(ctx, m, GEO_IDS[t], et, namfrm(ctx, fix), Aberration(cor), GEO_IDS[o])
                 check!(fails, c == a, "subpnt by id and Aberration", k, m, t, et, fix, cor, o)
             end
@@ -282,10 +268,8 @@ sub_alloc_rec(ks) = @allocated srfrec(ks, 301, 0.1, 0.2)
     end
 
     @testset "DSK method without any DSK file loaded" begin
-        # Regression: with no DSK file loaded, the calls with a DSK method threw
-        # :dskdatanotfound or :nodsksegments; CSPICE signals NOLOADEDDSKFILES when the
-        # search for DSK segments begins (`zzdskbss`). With a DSK file of another body
-        # loaded, the kinds already agree ("error conditions" above).
+        # Regression: with no DSK file loaded, the error is that of NOLOADEDDSKFILES, signaled
+        # when the DSK segment search begins (`zzdskbss`).
         files = collect(Kernels.FULL_SET_FILES)
         oracle_load(files)
         nodsk = neo_context(files)

@@ -1,20 +1,11 @@
-# Group 9: the time subsystem against CSPICE.
-#
-# Strings to ET (`str2et`, `utc2et`, `tparse`), ET to strings (`timout`, `et2utc`,
-# `etcal`), pictures (`tpictr`), uniform scales (`unitim`), time vectors (`ttrans`,
-# compared with the Fortran-style entry `ttrans_` of the CSPICE library, which SPICE.jl
-# does not wrap), the calendars (`jul2gr`, `gr2jul`), the constants and the defaults of
-# `timdef`. CSPICE keeps the `timdef` defaults in process-wide state: the parts that
-# change them restore `GREGORIAN` and `UTC` before they end.
-#
-# A conversion has one of two outcomes: a value, or a rejection (an exception of the
-# engine). Both engines must have the same outcome for every input, and equal values.
+# Group: the time subsystem against CSPICE (strings, pictures, uniform scales, time vectors,
+# calendars, `timdef`).
+# Both engines must give the same outcome (a value or a rejection) for every input, and equal
+# values. CSPICE keeps the `timdef` defaults in process-wide state, so the parts that change them
+# restore `GREGORIAN` and `UTC`.
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
+# until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -116,9 +107,7 @@ function compare_outcomes(what::AbstractString, inputs, oracle, neo; atol::Float
     return (; both, rejected, mixed, unequal, worst)
 end
 
-# ---------------------------------------------------------------------------------
 # Generator of time strings
-# ---------------------------------------------------------------------------------
 
 const TS_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const TS_MONTH = [
@@ -708,9 +697,9 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         filter!(x -> x[2] !== nothing && x[2] !== x[3], bad)
         isempty(bad) || @info "malformed strings: kinds that differ from CSPICE" bad
         @test isempty(bad)
-        # Regression: the day arithmetic of CSPICE `ttrans` is in 32-bit integers and
-        # wraps, so a Julian date whose day number is outside them gives a wrong ET.
-        # Almanac throws for it, and agrees with CSPICE below the limit.
+        # Regression: the day arithmetic of CSPICE `ttrans` wraps in 32-bit integers, so a Julian
+        # date with a day number outside them gives a wrong ET; Almanac throws and agrees below
+        # the limit.
         ORACLE_CAST_X86 &&
             @test abs(SPICE.str2et("238409829538 JD") - (238409829538 - 2451545) * 86400.0) > 1.0e16
         for s in ("238409829538 Jd", "238409829538.5 JD")
@@ -745,8 +734,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
 
     @apart @testset "utc2et, tparse, tpictr, tparch" begin
         all_strings = reduce(vcat, [corpus[name] for name in order])
-        # Regression: without the range check, a year or a day of 1e11 gives a day number
-        # outside the 32-bit integers, which CSPICE wraps; Almanac throws.
+        # Regression: without the range check a year or a day of 1e11 gives a day number outside
+        # 32 bits, which CSPICE wraps; Almanac throws.
         wraps = ("99999999999 Jan 1", "2000 Jan 99999999999")
         for s in wraps
             @test throws_kind(() -> utc2et(ctx, s), :valueoutofrange)
@@ -930,9 +919,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         )
         foreach(f -> f(), zs)
         @test [@allocations(f()) for f in zs] == zeros(Int, length(zs))
-        # Upper bounds on the count, a little above the count measured on Julia 1.13: the
-        # returned String and the work buffers. Before the byte buffers, `str2et` made 81
-        # allocations and `timout` more than 100.
+        # Upper bounds on the count, a little above the count measured on Julia 1.13: the returned
+        # String and the work buffers.
         fs = (
             () -> timout(ks, 8.0e8, "YYYY-MM-DDTHR:MN:SC.### ::TDB"),
             () -> str2et(ks, "2025 MAR 01 12:00:00.000"),
@@ -1049,10 +1037,9 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
 
     @apart @testset "deltet agrees with unitim and ttrans" begin
         worst = 0.0; wref = 0.0; whole = true
-        # ET - UTC from the time vectors against `deltet` in both directions, away from
-        # the leap seconds (the formal UTC count repeats one second there). `deltet`
-        # evaluates the periodic term at a UTC epoch with the UTC value, so the two
-        # differ by the change of that term in about one minute (below 1e-7 s).
+        # ET - UTC from the time vectors against `deltet`, away from the leap seconds. `deltet`
+        # evaluates the periodic term at a UTC epoch with the UTC value, so the two differ by the
+        # change of that term in about one minute (below 1e-7 s).
         for et in modern[1:400]
             utc = Almanac.ttrans(ctx, "TDB", "FORMAL", (et,))[1]
             worst = max(worst, abs((et - utc) - deltet(ctx, et, "ET")), abs((et - utc) - deltet(ctx, utc, "UTC")))
@@ -1322,8 +1309,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
             finally
                 SPICE.tsetyr(1969)
             end
-            # Regression: `tparse(s)` did not read the interval of the default context
-            # (it stayed at 1969), where `str2et(s)` did and `tparse_c` follows `tsetyr_c`.
+            # Regression: `tparse(s)` did not read the interval of the default context, as
+            # `str2et(s)` and `tparse_c` (via `tsetyr_c`) do.
             try
                 tsetyr(1980)
                 @test tparse("79 Jan 1") == tparse("2079 Jan 1")

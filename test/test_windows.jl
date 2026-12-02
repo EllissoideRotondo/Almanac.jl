@@ -1,15 +1,9 @@
-# Group 10: windows (sets of disjoint closed intervals) against the SPICE cells of CSPICE.
-#
-# Every operation runs on the same random input with Almanac (`Window`) and with CSPICE
-# (`SPICE.SpiceDoubleCell`), and the endpoint vectors must be equal bit for bit. The
-# endpoints are small integers and halves, so that equal endpoints, touching intervals
-# and singleton intervals occur often.
+# Group: windows (sets of disjoint closed intervals) against the SPICE cells of CSPICE.
+# The endpoint vectors must be equal bit for bit; endpoints are small integers and halves, so
+# equal endpoints, touching and singleton intervals occur often.
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
+# until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 

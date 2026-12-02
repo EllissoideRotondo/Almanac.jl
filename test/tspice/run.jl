@@ -1,7 +1,7 @@
-# The tspice test: record the calls of NAIF's test suite to SPICELIB (record.sh) if no
-# recording is there yet, replay them against Almanac.jl in parallel processes
-# (replay.jl), and compare the mismatches with the baseline of known ones. The replay
-# takes sin, cos, exp, ... from CORE-MATH, as the recording and the oracle do
+# The tspice test: record NAIF's test suite calls to SPICELIB (record.sh) if no recording exists,
+# replay them against Almanac.jl in parallel processes (replay.jl), and compare the mismatches
+# with the baseline of known ones.
+# The replay takes sin, cos, exp, ... from CORE-MATH, as the recording and the oracle do
 # (crmath.jl), and compares the outputs to the last bit.
 #
 #     julia --project=test test/tspice/run.jl [options] [FAMILY ...]
@@ -29,29 +29,18 @@
 #                        elsewhere, such as on CI); refused for the results of a run of
 #                        some families
 #
-# Recording needs gcc, binutils, Python 3 and curl (see record.sh) and takes 15 to 40
-# minutes; it writes about 2 GB.
-#
-# A run without FAMILY is the full check. It needs a complete recording: every family of
-# DIR/logs/manifest.tsv recorded and passed. It fails (exit status 1) if
-#   - a family fails to record or to replay;
-#   - a mismatch (any kind but `match`, `cspice` and `skipped`) is not in the baseline:
-#     each is identified by family, routine, kind and a hash of its inputs, so a new
-#     mismatch fails even when another one went away, and a call that moves from `match`
-#     to `near` fails too. A `cspice` call, where Almanac gives CSPICE's outputs (to the
-#     last bit, without --julia-math) and CSPICE differs from SPICELIB, is not a
-#     mismatch;
-#   - a routine has more calls skipped, `near` or `spread` than coverage.tsv records, or
-#     fewer calls compared.
-# A run with FAMILY checks the mismatches of those families only. The exit status is 2
-# for an incomplete recording, a recording without the oracle (unless --no-oracle) or
-# without the library of CORE-MATH (unless --julia-math), or a failure of the harness.
-# The results are DIR/results/tally.tsv (counts per routine), DIR/results/replay.tsv
-# (the first mismatches of each routine), DIR/results/ids.tsv (every call of a kind but
-# `match` and `skipped`) and DIR/results/run.tsv (whether the run is full, with the
-# oracle, with the functions of CORE-MATH or of Julia, and with the default tolerances).
-# With TSPICE_RTOL or TSPICE_ATOL set, the mismatches are not compared with the baseline,
-# which is made at tolerance zero, and the run is not a baseline.
+# Recording needs gcc, binutils, Python 3 and curl (see record.sh); it takes 15 to 40 minutes and
+# writes about 2 GB.
+# A run without FAMILY needs a complete recording and fails (exit status 1) if a family fails to
+# record or replay; if a mismatch (any kind but `match`, `cspice` and `skipped`) is not in the
+# baseline (identified by family, routine, kind and a hash of its inputs); or if a routine has
+# more calls skipped, `near` or `spread` than coverage.tsv records, or fewer compared. A `cspice`
+# call is not a mismatch.
+# A run with FAMILY checks those families only. Exit status 2: incomplete recording, no oracle
+# (unless --no-oracle), no CORE-MATH library (unless --julia-math), or a harness failure.
+# The results are in DIR/results (tally.tsv, replay.tsv, ids.tsv, run.tsv). With TSPICE_RTOL or
+# TSPICE_ATOL set, the mismatches are not compared with the baseline, which is made at tolerance
+# zero.
 
 using SHA: sha256
 

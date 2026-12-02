@@ -1,13 +1,7 @@
-# Group 52: bodies and frames that come from functions (`add_ephemeris!`, `add_frame!`,
+# Group: bodies and frames that come from functions (`add_ephemeris!`, `add_frame!`,
 # src/queries/providers.jl).
-#
-# Invariant layer: each provider describes linear motion, which an SPK of type 9 of
-# degree 1 holds exactly, so a context with the providers and a context with the same
-# motion written to an SPK file must give the same states, to rounding, for every
-# correction, in an inertial and a rotating frame, and for the derivatives that the
-# corrections need. Then the rules of a file: priority, coverage, unload, kclear, the
-# listings; the errors; dual-number epochs; an event search; queries from threads.
-# No kernel file of NAIF is needed.
+# Each provider describes linear motion, which an SPK of type 9 and degree 1 holds exactly, so
+# providers and an SPK file of the same motion give the same states to rounding.
 
 using ForwardDiff, LinearAlgebra, StaticArrays
 import Random
@@ -39,9 +33,9 @@ import Random
     add_ephemeris!(probe, prov, -1000, "EARTH", "J2000", t0, t1)
 
     @testset "the same states as the SPK" begin
-        # A corrected state is a difference of states relative to the barycenter, at
-        # 1.6e8 km: the two contexts differ by rounding at that size, 2 ulps of 1.6e8 km
-        # in position and 4e-12 km/s in velocity measured; the bounds are twice that.
+        # A corrected state is a difference of states relative to the barycenter at 1.6e8 km: the
+        # contexts differ by 2 ulps of that in position and 4e-12 km/s in velocity; the bounds are
+        # twice that.
         ap, av, al = 4 * eps(1.6e8), 1.0e-11, 4 * eps(1.6e8) / Almanac.CLIGHT
         ets = range(t0 + 1000, t1 - 1000; length = 7)
         fails = Failures()
@@ -137,8 +131,8 @@ import Random
 
     @testset "many segments of one body: the later one that covers the epoch" begin
         # A body with many segments is searched through an index of the segment bounds
-        # (`SegmentList`). Reference: the first covering segment in priority order. The
-        # bounds come from a small set, so that segments share bounds, nest and overlap.
+        # (`SegmentList`), against the first covering segment in priority order. The bounds come
+        # from a small set, so segments share bounds, nest and overlap.
         rng = Random.Xoshiro(SEED)
         grid = [-Inf, -3.0, -1.0, -0.0, 0.0, 0.5, 1.0, 2.0, 2.0e9, Inf, NaN]
         seg(t0, t1) = Almanac.Segment(Int32(5), Int32(0), Int32(1), Int32(2), t0, t1, Int32(1), 0, 0, 0.0, 1.0, Int32(0), Int32(0))
@@ -221,9 +215,8 @@ import Random
         @test_throws SpiceError pxform(ctx, "SPIN", "J2000", et)
     end
 
-    # Regression: a provider function that called `exp`, `log` or `atan` threw a
-    # `MethodError` for the Taylor epoch of `sxform`, because `Taylor` defined only
-    # arithmetic, `sin`, `cos` and `sqrt`.
+    # Regression: a provider function that called `exp`, `log` or `atan` threw a `MethodError` for
+    # the Taylor epoch of `sxform`.
     @testset "elementary functions of Base on a Taylor epoch" begin
         ctx = SpiceContext()
         ang(t) = 1.0e-5 * t * exp(-1.0e-6 * t) + atan(1.0e-4 * t) + log(1 + 1.0e-6 * t)
@@ -236,11 +229,9 @@ import Random
         @test sxform(ctx, "ROT", "J2000", et)[5, 1] ≈
             ForwardDiff.derivative(t -> pxform(ctx, "ROT", "J2000", t)[2, 1], et) rtol = 1.0e-14
 
-        # Every function against nested ForwardDiff to order 3, on an inner series that
-        # has all orders. Order 0 must be the plain value bit for bit. The recurrences
-        # and nested ForwardDiff round differently; the functions are well conditioned at
-        # these points: 1e-14 is a margin of about 40 over the largest measured difference
-        # (2.4e-16).
+        # Every function against nested ForwardDiff to order 3; order 0 must be the plain value
+        # bit for bit. The recurrences and nested ForwardDiff round differently: 1e-14 is a margin
+        # of about 40 over the largest measured difference (2.4e-16).
         u(t, x0) = x0 + 0.3 * sin(t) + 0.1 * t * t
         v(t) = 0.8 + 0.2 * cos(t)
         cases = [
@@ -248,8 +239,8 @@ import Random
             "exp10" => (exp10, 0.3), "log" => (log, 0.7), "log1p" => (log1p, 0.7),
             "log2" => (log2, 0.7), "log10" => (log10, 0.7), "x^1.5" => (x -> x^1.5, 0.7),
             "x^(1//3)" => (x -> x^(1 // 3), 0.7), "x^-2" => (x -> x^-2, 0.7),
-            # Regression: a literal power below -2 went through `inv(x)^-p` and its
-            # order 0 differed from the plain power by one ulp.
+            # Regression: a literal power below -2 went through `inv(x)^-p`, and its order 0
+            # differed from the plain power by one ulp.
             "x^-3" => (x -> x^-3, 1.3), "x^-4" => (x -> x^-4, 1.3),
             "cbrt" => (cbrt, -0.7), "abs" => (abs, -0.7), "deg2rad" => (x -> sin(deg2rad(x)), 30.0), "float" => (x -> sin(float(x)), 0.3),
             "tan" => (tan, 0.3), "sinpi" => (sinpi, 0.3), "cospi" => (cospi, 0.3),
@@ -295,10 +286,9 @@ import Random
         @test kind(() -> pxform(ctx, "BAD", "J2000", 0.0)) === :badarraysize
     end
 
-    # Regression: a provider held the C pointers of its function, which are valid in one
-    # process only. A package that adds providers to a context at its top level is saved
-    # in a package image, and its first query in another process called a stale pointer
-    # (segmentation fault). The fixture package is precompiled in a new process.
+    # Regression: a provider held C pointers of its function, valid in one process only; a package
+    # that adds providers at its top level is saved in a package image, and its first query in
+    # another process called a stale pointer. The fixture package is precompiled in a new process.
     @testset "providers saved in a package image" begin
         root = mktempdir()
         name = "AlmanacProviderImage"

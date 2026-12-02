@@ -1,20 +1,10 @@
-# Group 18: kernel-pool edits, the read calls that go with them, and the watchers,
-# against CSPICE.
-#
-# The same sequence of operations runs on CSPICE and on a Almanac context; after each
-# step the whole pool is compared (names, types, values). This fixes the rule for
-# edits and the load list: an edit stays through `furnsh` and through the `unload` of a
-# binary kernel, and is lost with the `unload` of a text kernel and with `kclear`.
-#
-# Conventions that differ from SPICE.jl: `gnpool` returns the names in ascending order
-# (CSPICE: order of its hash table) and an empty vector if nothing matches; `stpool`
-# returns `nothing` for an absent string.
+# Group: kernel-pool edits, the read calls that go with them, and the watchers, against CSPICE;
+# the whole pool is compared after each step.
+# Differences from SPICE.jl: `gnpool` returns the names in ascending order (CSPICE: hash order)
+# and an empty vector if nothing matches; `stpool` returns `nothing` for an absent string.
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
+# until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -448,9 +438,9 @@ group(
             @test cspice_kind() === kind
             @test throws_kind(() -> boddef(ctx, name, 7654326), kind)
         end
-        # Regression: a name over 36 characters counts by its first 36, as in `zzbodtrn`;
-        # the key is made from the compressed full name and then cut, the name kept is
-        # the first 36 characters as given.
+        # Regression: a name over 36 characters counts by its first 36, as in `zzbodtrn`; the key
+        # is made from the compressed full name and cut, the name kept is the first 36 characters
+        # as given.
         long = "PW  BODDEF  LONG  NAME  OF  MORE  THAN  36  CHARACTERS"
         # `boddef_c` directly: `SPICE.boddef` refuses a name of more than 35 characters.
         pw_both(
@@ -597,8 +587,8 @@ group(
         lmpool(ctx, ["PW_LONGSTR = ( '" * "a"^100 * "', 'b' )", "PW_NEXT = 'c'"])
         @test gcpool(ctx, "PW_LONGSTR") == ["a"^80, "b"]
         @test gcpool(ctx, "PW_NEXT") == ["c"]
-        # Regression: `lmpool` took `\begintext` and `\begindata` as markers and replaced
-        # tabs by blanks. `zzrvbf` has no markers, and a tab is kept inside a string.
+        # Regression: `lmpool` took `\begintext` and `\begindata` as markers and replaced tabs by
+        # blanks; `zzrvbf` has no markers and keeps a tab inside a string.
         function lmpool_c(lines)
             len = maximum(ncodeunits, lines) + 1
             buf = zeros(UInt8, len, length(lines))
@@ -656,9 +646,8 @@ group(
         end
     end
 
-    # Regression: NAIF_BODY_NAME and NAIF_BODY_CODE of the wrong types were MISSINGKPV or
-    # BADDIMENSIONS. `zzbodker` reads them with `gcpool` and `gipool`, which find neither,
-    # and then defines no names and signals nothing.
+    # Regression: NAIF_BODY_NAME and NAIF_BODY_CODE of the wrong types: `zzbodker` reads them with
+    # `gcpool` and `gipool`, which find neither, so it defines no names and signals nothing.
     @apart @testset "body name variables of the wrong type" begin
         for (i, lines) in enumerate(
                 (["NAIF_BODY_NAME = 5", "NAIF_BODY_CODE = 'PW_X'"], ["NAIF_BODY_NAME = ( 5, 6 )"])

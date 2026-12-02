@@ -5,19 +5,14 @@
 # ANISE is optional: `anise_jll` is a local build and is not in `benchmark/Project.toml`.
 # Without it the ANISE rows are left out; `benchmark/anise.jl` says how to add it.
 #
-# The main case mirrors the benchmark of ANISE itself: 100 epochs evenly spaced from
-# 1900-01-01 12:00 ET to 2099-01-01 12:00 ET (end excluded) on de440s.bsp, the Earth
-# relative to the Moon, J2000, no aberration correction. Each engine loads de440s.bsp
-# only. Before any timing the three engines are compared on the same queries, so the
-# table compares the same computation.
+# The main case mirrors the benchmark of ANISE: 100 epochs from 1900-01-01 12:00 ET to 2099-01-01
+# 12:00 ET on de440s.bsp, the Earth relative to the Moon, J2000, no correction. Before any timing
+# the engines are compared on the same queries.
 #
-# Further cases: the same epochs in random order (defeats a cache of the last record),
-# 100 epochs 60 s apart (one record of the kernel, so CSPICE reads the file once and
-# then answers from the record it keeps: the case least favourable to Almanac),
-# the Moon relative to the Sun (longer chain: 301 -> 3 -> 0 <- 10), and the throughput
-# of Almanac on all threads (through a context and on a `KernelSet` snapshot). CSPICE is
-# not thread safe and is never called from a task.
-# Set ALMANAC_BENCH_ANISE_THREADS=1 to add the threaded throughput of ANISE.
+# Further cases: the same epochs in random order (defeats a cache of the last record), 100 epochs
+# 60 s apart (one record, the case least favorable to Almanac), the Moon relative to the Sun (a
+# longer chain), and the throughput of Almanac on all threads. CSPICE is not thread safe and is
+# never called from a task. ALMANAC_BENCH_ANISE_THREADS=1 adds the threaded throughput of ANISE.
 
 include("common.jl")
 include("anise.jl")

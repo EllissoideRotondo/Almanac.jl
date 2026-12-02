@@ -1,10 +1,5 @@
-# Group 51: JSON kernels (`src/kernels/jsonkernel.jl`).
-#
-# A JSON kernel is a text kernel in the format of jsonspice, which PEPPER also reads.
-# The tests write each kernel twice, as a text kernel and as JSON, and compare the
-# pools that the two give; the rest checks the errors of the parser and that a JSON
-# kernel loads, unloads and lists files as a text kernel does. No kernel file of NAIF
-# is needed.
+# Group: JSON kernels (`src/kernels/jsonkernel.jl`): the same pools as text kernels, and the
+# errors of the parser.
 
 @testset "JSON kernels" begin
     dir = mktempdir()

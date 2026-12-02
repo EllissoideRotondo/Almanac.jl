@@ -1,29 +1,5 @@
-# Geometry finder, occultations: `gfoclt` against `gfoclt_c`, and `gfocce`.
-#
-# Real bodies: the Moon in front of the Sun as seen from the Earth, the Earth in front
-# of the Sun as seen from the Moon, the Earth in front of the Moon as seen from the
-# Sun, the transits of Mercury and Venus, and Venus behind the Sun; the four occultation
-# types, ellipsoids and points, the five corrections that have an effect (`NONE`, `LT`,
-# `CN`, `XLT`, `XCN`) and confinement windows of one and of several intervals.
-# Synthetic bodies (two triaxial ellipsoids that cross in about an hour, with radii that
-# give each occultation type) and a DSK shape of the Moon in front of a point.
-#
-# Tolerance: the convergence tolerance of every search is the default of CSPICE,
-# 1e-6 s. The number of intervals must be equal and each end point must agree within
-# 2e-6 s, twice the convergence tolerance: the two libraries make the same bisection of
-# a state that is true or false, so the brackets differ only if the state differs at a
-# sample, which is possible only within rounding of a contact.
-#
-# Default run and exhaustive run (`ALMANAC_TEST_FULL=1`). A search of CSPICE over the
-# years that hold an eclipse by chance takes 0.04 s for each year, so the default run
-# searches some days about an eclipse of a list of dates (`GFOC_SOLAR`, `GFOC_LUNAR`,
-# `GFOC_VENUS`; the window has one interval or two), one case in three of the product of
-# bodies, occultation types and corrections of the eclipses (each type for each triple
-# of bodies once at least, each correction four times), each transit with one correction, one case
-# in three of the synthetic ellipsoids, and each DSK method and each correction once and
-# not their product; it does not make the table of search times. The exhaustive run
-# searches random spans of 2 to 12 years, every transit with every correction, every
-# synthetic case and every pair of a DSK method and a correction.
+# Group: `gfoclt` and `gfocce` against CSPICE.
+# End points must agree within 2e-6 s, twice the default convergence tolerance (1e-6 s).
 
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")
 isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
@@ -104,10 +80,8 @@ const GFOC_VENUS = ("2000 JUN 10", "2008 JUN 08", "2016 JUN 05")
         k = 0
         j = 0
         for (label, f, ff, b, bf, obs, steps) in cases, typ in GFOC_TYPES, corr in GFOC_CORRS
-            # (the type and the correction are independent in the code: the stride 3 has
-            # no common factor with 4 and 5, so each type of each triple of bodies is
-            # searched once at least and each correction four times; `j` counts the
-            # cases of this run, so the dates and the two forms of the window come in turn)
+            # (the stride 3 has no common factor with 4 and 5, so each type of each triple of
+            # bodies is searched at least once and each correction four times)
             gf_pick(k += 1, 3) || continue
             j += 1
             t0 = -3.0e8 + 8.0e8 * rand(rng)

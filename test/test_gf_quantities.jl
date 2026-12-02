@@ -1,32 +1,8 @@
-# Geometry finder, quantities from states: `gfdist`, `gfrr`, `gfsep`, `gfpa` and the
-# general entry `gfevnt`, against the same calls of CSPICE. For each quantity: every
-# relation, several target and observer pairs, every aberration correction that CSPICE
-# allows, several steps and adjust values, confinement windows of one and of several
-# intervals, searches with no result and searches whose events are on the end points of
-# the confinement window. The number of intervals must be equal and each end point must
-# agree within 2e-6 s (twice the tolerance); the largest difference is reported for
-# each quantity and family of relations.
-#
-# The default run compares one case in ten of each product of options (`gf_pick`) and
-# does not make the table of search times; the exhaustive run (`ALMANAC_TEST_FULL=1`)
-# compares every case and makes the table.
-#
-# An event can be ill conditioned, and then the two libraries cannot agree to the
-# tolerance, because their states differ by rounding. The epoch of an extremum is the
-# root of the test "is decreasing", and CSPICE computes that test from numerical
-# derivatives whose rounding noise can be large against the slope of the derivative:
-#
-# - range rate: the acceleration is a difference of two velocities two seconds apart, so
-#   the sign of the derivative of the range rate is noise in an interval of up to some
-#   hundredths of a second around the extremum (slow bodies have the widest interval);
-# - angular separation with stellar aberration: the velocity of the corrected position
-#   holds the acceleration of the observer, which CSPICE takes from a difference of
-#   velocities too.
-#
-# Inside that interval the bisection of CSPICE follows its own rounding and the one of
-# Almanac follows its own. For these two quantities an end point that differs by more
-# than 2e-6 s is accepted only if the quantity has the same value at the two epochs, to
-# the rounding of the states (`gf_compare` with `value`).
+# Group: `gfdist`, `gfrr`, `gfsep`, `gfpa` and `gfevnt` against CSPICE.
+# End points must agree within 2e-6 s, twice the default tolerance.
+# Range rate, and separation with stellar aberration: CSPICE decides "is decreasing" from
+# differences of velocities, so the extremum is noise within hundredths of a second, and there an
+# end point may differ if the quantity has the same value at both epochs.
 
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")
 
@@ -279,10 +255,8 @@ end
             "TARGET", "OBSERVER", "ABCORR", "COORDINATE SYSTEM", "COORDINATE", "REFERENCE FRAME",
             "VECTOR DEFINITION", "METHOD", "DVEC", "DREF",
         ]
-        # `gfevnt` selects the quantity by its name and gives the relation to the same
-        # search for every quantity, so the default run takes each relation once and the
-        # quantities in turn (each quantity once at least); the exhaustive run takes the
-        # product.
+        # The default run takes each relation once and the quantities in turn; the exhaustive run
+        # takes the product.
         nev = 0
         for (iv, (rel, wadj)) in enumerate(GF_VARIANTS), iq in 1:5
             FULL || iq == mod1(iv, 5) || continue
@@ -382,10 +356,9 @@ end
         )
         cvals(vd) = ["MOON", "EARTH", "NONE", "LATITUDINAL", "LATITUDE", "IAU_EARTH", vd, " ", " ", " "]
         @test throws_kind(() -> ev("COORDINATE", cnames, cvals("VELOCITY")), :notsupported)
-        # `gfevnt` leaves the tolerance to `zzgfsolvx`, after the quantity, `adjust` and
-        # the empty window (`zzgfrelx`); for a coordinate `zzgfcslv` checks `adjust`
-        # and then the tolerance (VALUEOUTOFRANGE) before the quantity. CSPICE reads a
-        # blank quantity name as one of its two blank entries and does nothing.
+        # `gfevnt` checks the tolerance after the quantity, `adjust` and the empty window
+        # (`zzgfrelx`); for a coordinate `zzgfcslv` checks `adjust`, then the tolerance
+        # (VALUEOUTOFRANGE). CSPICE does nothing for a blank quantity name.
         evt(q, names, vals, tol, adjust, w; op = "=") = gfevnt(
             ctx, GF_DAY, gfrefn, q, names, vals, nod, noi, nol, op, 1.0, tol, adjust, w
         )

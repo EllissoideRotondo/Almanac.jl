@@ -1,15 +1,9 @@
-# Group 2: rotations against CSPICE.
-#
-# Error measure: absolute difference per matrix element. Elements of a rotation matrix
-# are at most 1 in magnitude, so the absolute difference is also the relative one. For
-# the derivative block of `sxform` the difference is divided by `RATE_SCALE`, an upper
-# bound of the angular rates involved, so both blocks share one threshold.
+# Group: rotations against CSPICE.
+# Error measure: absolute difference per matrix element (elements are at most 1); the derivative
+# block of `sxform` is divided by `RATE_SCALE`, so both blocks share one threshold.
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
+# until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -130,8 +124,7 @@ group("2. rotations against CSPICE", Kernels.TEXT_SET_FILES..., Kernels.MOON_BPC
         end
         @test same
         @test zeroder
-        # The table of the 21 matrices is made when the package is precompiled; made
-        # again now, it is the same.
+        # The table of the 21 matrices is made at precompilation; made again it is the same.
         @test Almanac._build_inertial_rotations() == [Almanac.inertial_rotation(i) for i in 1:21]
     end
 
@@ -199,13 +192,11 @@ group("2. rotations against CSPICE", Kernels.TEXT_SET_FILES..., Kernels.MOON_BPC
         @test throws_kind(() -> pxfrm2(ctx, "J2000", "NO_SUCH_FRAME", et, et), :unknownframe)
     end
 
-    # Regression: the rate of a binary PCK frame is that of `pckmat_` and `tisbod_`:
-    # the angles and their rates from `chbint_` go to `eul2xf_`; it was the derivative
-    # of a `Taylor` evaluation, which differed in the last bits of every derivative
-    # block. `eul2xf_` uses `sin` and `cos`, which differ in the last bit between Julia
-    # and the C library on some arguments; with the C library swapped in all agree to
-    # the last bit. Measured with Julia's functions (500 epochs): 430 equal to the last
-    # bit (old arithmetic 0). Own random stream.
+    # Regression: the rate of a binary PCK frame is that of `pckmat_` and `tisbod_` (angles and
+    # rates from `chbint_` to `eul2xf_`), not the derivative of a `Taylor` evaluation, which
+    # differs in the last bits.
+    # `eul2xf_` uses `sin` and `cos`, which differ in the last bit between Julia and the C library
+    # on some arguments; with the C library swapped in all agree. Own random stream.
     @apart @testset "binary PCK rates as tisbod_" begin
         r2 = MersenneTwister(SEED + 201)
         n = 200
@@ -216,13 +207,12 @@ group("2. rotations against CSPICE", Kernels.TEXT_SET_FILES..., Kernels.MOON_BPC
         @test nexact >= 0.6 * 2n
     end
 
-    # Regression: a TK frame of ANGLES is `eul2m_`, which applies `rotate_` to the third
-    # angle and `rotmat_` to the other two; the product of the three rotations in the
-    # order `(R3 R2) R1` rounded otherwise in about half of the samples. A sample is
-    # compared only where `rotate_` of CSPICE and of Almanac agree to the last bit for
-    # each of its angles, because the sine and cosine come from different libraries.
-    # Regression: the axes are read by `gipool_`, which rounds 2.5 to 3 (`i_dnnt`); they
-    # were rounded to even. Own random stream.
+    # Regression: a TK frame of ANGLES is `eul2m_`, which applies `rotate_` to the third angle and
+    # `rotmat_` to the other two; the product in the order `(R3 R2) R1` rounded otherwise. A
+    # sample is compared only where `rotate_` agrees to the last bit for each angle (sine and
+    # cosine come from different libraries).
+    # Regression: the axes are read by `gipool_`, which rounds 2.5 to 3 (`i_dnnt`), not to even.
+    # Own random stream.
     @apart @testset "TK frames: ANGLES as tkfram_ and eul2m_" begin
         r2 = MersenneTwister(SEED + 202)
         id, name = -1977103, "TKTEST_ANGLES"
@@ -280,11 +270,10 @@ group("2. rotations against CSPICE", Kernels.TEXT_SET_FILES..., Kernels.MOON_BPC
     end
 
     @apart @testset "frame chains longer than 10 links, cycles, centers by name" begin
-        # CHAIN_k is relative to CHAIN_(k-1), CHAIN_1 to J2000; CHAIN_SIDE to CHAIN_3.
-        # `zzrefch0_` keeps 10 frames of the first chain and folds the later links into
-        # the last one, so the chain of the second frame meets J2000 rather than
-        # CHAIN_3. Quaternions need no trigonometry, so the matrices are those of
-        # CSPICE to the last bit.
+        # CHAIN_k is relative to CHAIN_(k-1), CHAIN_1 to J2000; CHAIN_SIDE to CHAIN_3. `zzrefch0_`
+        # keeps 10 frames of the first chain and folds later links into the last, so the chain of
+        # the second frame meets J2000 rather than CHAIN_3. Quaternions need no trigonometry, so
+        # the matrices equal CSPICE's to the last bit.
         defs = [(-1977200 - k, "CHAIN_$k", k == 1 ? "J2000" : "CHAIN_$(k - 1)", [1.0, 0.1k, -0.05k, 0.02k]) for k in 1:14]
         push!(defs, (-1977220, "CHAIN_SIDE", "CHAIN_3", [0.9, -0.2, 0.3, 0.1]))
         cyc = [(-1977231, "CHAIN_CYC_A", "CHAIN_CYC_B", [1.0, 0.0, 0.0, 0.0]), (-1977232, "CHAIN_CYC_B", "CHAIN_CYC_A", [1.0, 0.0, 0.0, 0.0])]

@@ -1,10 +1,7 @@
 # Group 6: kernel management.
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
+# until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -79,11 +76,9 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
         @test_throws Almanac.SpiceError query(ctx, epochs[1])
         @test_throws Almanac.SpiceError pxform(ctx, "J2000", "MOON_PA", epochs[1])
         @test throws_kind(() -> gdpool(ctx, "BODY399_RADII"), :kernelvarnotfound)
-        # Built-in names and frames need no kernel.
         @test bodn2c(ctx, "EARTH") == 399
         @test namfrm(ctx, "ECLIPJ2000") == 17
         @test pxform(ctx, "J2000", "ECLIPJ2000", 0.0) isa SMatrix{3, 3, Float64, 9}
-        # The context can be used again.
         furnsh(ctx, Kernels.DE440S)
         @test ktotal(ctx) == 1
         @test query(ctx, epochs[1])[1] isa SVector{6, Float64}
@@ -249,9 +244,8 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
         @test err isa Almanac.SpiceError
         @test occursin("spkinsuffdata", sprint(showerror, err))
         @test !isempty(err.msg)
-        # Missing SPK data carry the query and the body without data. `loaded` tells an
-        # epoch outside the data (the kind `:nocoverage` of earlier versions) from a body
-        # that is in no file (`:nopath`).
+        # Missing SPK data carry the query and the body; `loaded` tells an epoch outside the data
+        # from a body in no file (`:nopath`).
         caught(f) = try
             f(); nothing
         catch e
@@ -275,8 +269,8 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
     end
 
     @apart @testset "an SPK chain of any length, as SPKGEO" begin
-        # Body 1000 + k is centered on 1000 + k + 1, the last one on the barycenter. The
-        # offsets differ, so that a segment taken twice or left out changes the answer.
+        # Body 1000 + k is centered on 1000 + k + 1, the last on the barycenter, with different
+        # offsets, so that a segment taken twice or left out changes the answer.
         n, T = 30, 1000.0
         epochs = collect(range(-T - 100, T + 100; length = 9))
         dir = mktempdir()
@@ -316,9 +310,8 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
     end
 
     @apart @testset "the kind of an error is the short message of CSPICE" begin
-        # Regression: these calls had kinds of their own (`:nofile`, `:badarg`,
-        # `:unknownbody`, `:notfound`, `:badtype`, `:baddaf`, `:unsupported`), so that the
-        # same failure had two kinds in sibling calls. One case for each kind that changed.
+        # Regression: the same failure has one kind in sibling calls. One case for each kind that
+        # changed.
         function ckind(f)                       # short message of the direct CSPICE call `f`
             f()
             ccall((:failed_c, SPICE.libcspice), Cint, ()) == 0 && return :none
@@ -408,10 +401,9 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
             @test nkind(neo) === ckind(c) === kind
         end
         SPICE.dvpool("BODY399_MGMT_TEXT")
-        # Regression: missing SPK data and missing leap seconds had the kinds `:nocoverage`,
-        # `:nopath` and `:nolsk` of this package. With SPK files loaded CSPICE has one
-        # message for an epoch outside the data and for a body in no file; with no SPK
-        # file it has another; without leap seconds the message depends on the call.
+        # Regression: missing SPK data and missing leap seconds have the kind of the CSPICE
+        # message: with SPK files loaded one message covers an epoch outside the data and a body
+        # in no file, with no SPK file another, and without leap seconds it depends on the call.
         geo(targ, et) = ccall(
             (:spkgeo_c, SPICE.libcspice), Cvoid, (
                 Cint, Cdouble, Cstring, Cint,
@@ -465,9 +457,8 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
                     (Cdouble, Cstring, Cint, Cint, Ptr{UInt8}), 0.0, "J", 3, 40, buf
                 )
             )
-        # Regression: these calls took an empty string as a name, a blank one or a
-        # missing kernel; the C wrappers signal EMPTYSTRING first (CHKFSTR), also before
-        # the leap-second check of `deltet` and `unitim`.
+        # Regression: an empty string as a name gives EMPTYSTRING first (CHKFSTR, in the C
+        # wrappers), also before the leap-second check of `deltet` and `unitim`.
         found, m = Ref{Cint}(0), Ref{Cint}(0)
         cbuf = zeros(UInt8, 40, 2)
         ibuf = zeros(Cint, 6)
@@ -548,8 +539,8 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
         for (i, (neo, c)) in enumerate(empty_cases)
             @test (i, nkind(neo), ckind(c)) == (i, :emptystring, :emptystring)
         end
-        # Regression: ALL selected every kernel only as the whole kind; `keeper_` takes
-        # it anywhere in the list.
+        # Regression: ALL selects every kernel anywhere in the list (`keeper_`), not only as the
+        # whole kind.
         oracle_load([Kernels.LSK, Kernels.PCK11])
         loaded = neo_context([Kernels.LSK, Kernels.PCK11])
         try
@@ -561,14 +552,11 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
     end
 
     @apart @testset "the registry of kinds holds the kinds that the source throws" begin
-        # The kinds are read from the syntax trees of `src/`: each lower-case symbol in
-        # the first argument of `SpiceError(...)` or of the constructor of a subtype (a
-        # literal or a conditional of literals),
-        # in an argument of a call that a function hands on to `SpiceError` (directly or
-        # through another such function), and on the right of `kind = ...`.
-        # Not seen: a kind that reaches `SpiceError` from a table or a field. The
-        # constructor refuses a kind that is not registered, so the suite fails where
-        # such a kind is thrown.
+        # The kinds are read from the syntax trees of `src/`: lower-case symbols in the first
+        # argument of `SpiceError(...)` or of a subtype constructor, in arguments of calls handed
+        # on to `SpiceError`, and on the right of `kind = ...`.
+        # A kind that reaches `SpiceError` from a table or a field is not seen; the constructor
+        # refuses unregistered kinds, so the suite fails where one is thrown.
         name(f) = f isa Symbol ? f : f isa Expr && f.head === :. && f.args[end] isa QuoteNode ?
             f.args[end].value : nothing
         islower(s) = all(c -> islowercase(c) || isdigit(c), string(s))

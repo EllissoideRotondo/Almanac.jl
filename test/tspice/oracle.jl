@@ -1,9 +1,5 @@
-# The oracle of the replay: the CSPICE that cspice/build_cspice.sh builds into
-# DIR/oracle/lib, which SPICE.jl loads in place of the library of CSPICE_jll through an
-# override of the artifact of CSPICE_jll; and the functions of CORE-MATH that the same
-# script builds beside it (DIR/oracle/lib/libcrmath.so), which replay.jl calls in place
-# of Julia's sin, cos, exp, ... (crmath.jl). run.jl and selftest.jl give replay.jl the
-# environments of `oracle_env` and `math_env`.
+# The oracle of the replay: the CSPICE and CORE-MATH libraries that cspice/build_cspice.sh builds
+# into DIR/oracle/lib, which SPICE.jl and replay.jl load through `oracle_env` and `math_env`.
 
 using TOML: TOML
 
@@ -48,9 +44,9 @@ function oracle_env(dir, project)
     path = joinpath(mkpath(joinpath(depot, "artifacts")), "Overrides.toml")
     open(io -> TOML.print(io, overrides), path, "w")
     @assert TOML.parsefile(path) == overrides
-    # Julia reads Overrides.toml from every depot, and writes its caches to the first, so
-    # the depot of the override goes last; the list is given in full, because an empty
-    # entry at the end would add only the depots bundled with Julia
+    # Julia reads Overrides.toml from every depot and writes its caches to the first, so the depot
+    # of the override goes last; the list is given in full, because an empty entry at the end
+    # would add only the bundled depots.
     depots = unique([DEPOT_PATH; depot])
     return Dict("JULIA_DEPOT_PATH" => join(depots, ':'), "TSPICE_ORACLE_LIB" => realpath(lib))
 end

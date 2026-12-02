@@ -3,13 +3,11 @@
 #
 #     julia --startup-file=no --project=benchmark benchmark/api.jl
 #
-# Time conversion (`str2et`, `et2utc`, `timout`, `unitim`), names and the kernel pool
-# (`bodn2c`, `namfrm`, `bodvrd`), conics (`oscelt`, `conics`), geometry on the IAU
-# ellipsoids (`subpnt`, `sincpt`, `ilumin`, `occult`), one search of the geometry finder
-# (`gfdist`) and the load of the standard kernel set. Both engines load the standard set
-# of the tests (`Kernels.full_set()`), and before any timing the two are compared on the
-# timed inputs. The SPICE.jl calls convert strings and arrays on every call, as a Julia
-# program that uses CSPICE does; that cost is part of their rows.
+# Calls: time conversion, names and the kernel pool, conics, geometry on the IAU ellipsoids, one
+# `gfdist` search and the load of the standard kernel set. Before any timing the two engines are
+# compared on the timed inputs.
+# The SPICE.jl calls convert strings and arrays on every call, as a program that uses CSPICE does;
+# that cost is part of their rows.
 
 include("common.jl")
 using Almanac

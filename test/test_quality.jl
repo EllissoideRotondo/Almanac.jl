@@ -1,14 +1,10 @@
-# Group 8: quality gates. Zero allocation and inferred return types for the integer-ID
-# forms on an explicit context, after a warm-up call.
-#
-# Each measurement is inside a function, so that the arguments are not global variables
-# (a call on untyped globals allocates on its own account).
+# Group: quality gates: zero allocation and inferred return types of the integer-ID forms on an
+# explicit context, after a warm-up call.
+# Each measurement is inside a function, so that arguments are not untyped globals (a call on
+# those allocates).
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
+# until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -106,7 +102,7 @@ group("8. quality gates", Kernels.FULL_SET_FILES...) do
         @test nn("Étoile  x") == "ÉTOILE X"
         @test bodn2c(ctx, " earth ") == bodn2c(ctx, "Earth") == 399
         @test warm(nalloc_normalize, "Earth") == 1
-        # The lookup reads the name as given (it cost 14 allocations per name before).
+        # The lookup reads the name as given.
         @test warm(nalloc_mixed_names, ctx, et) == 0
         # Names defined in the pool go through the same table.
         pctx = SpiceContext()

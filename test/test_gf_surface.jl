@@ -1,48 +1,9 @@
-# Geometry finder, coordinates of a surface point: `gfsubc` against `gfsubc_c` and
-# `gfsntc` against `gfsntc_c`, and the matching vector definitions of `gfevnt`.
-#
-# Sub-observer point: three target, frame and observer triples, the two methods, every
-# coordinate system and coordinate, the seven relations and the two absolute extrema
-# with an adjust value, a random aberration correction among the nine of `spkezr`, and
-# confinement windows of one and of several intervals.
-#
-# Surface intercept: a ray that follows the target (a two-vector dynamic frame, so the
-# intercept exists on the whole window), a ray that meets the target for a part of each
-# month only (the existence window has several intervals), and a ray that is fixed in
-# J2000 and that the target crosses in about an hour (the frame of the ray is not
-# centered on the observer, the other branch of `zzgfssin`).
-#
-# Coordinates that are constant to rounding are not compared: the altitude of a surface
-# point (zero) and the radius of a point of the Moon (a sphere). A search on such a
-# coordinate follows the rounding noise in each library, so the two windows have no
-# relation. The test checks only that the two libraries accept the search.
-#
-# A ray that stays near the limb amplifies the rounding of the ray in the intercept
-# point; the end points of the searches on that ray agree within 2e-5 s. The existence
-# window of a ray that crosses the limb is compared for the nine corrections with the
-# tolerance of 2e-6 s (this is also the regression test of the flag "intercept found"
-# of `sincpt` at the limb with a converged correction).
-#
-# Tolerance: the convergence tolerance of every search is the default of CSPICE,
-# 1e-6 s. The number of intervals must be equal and each end point must agree within
-# 2e-6 s, twice the convergence tolerance (the bracket of an event is not longer than
-# the tolerance in each library, and the two brackets differ by one bisection step at
-# most when a state differs by rounding at a sample). A root or an extremum where the
-# coordinate is almost stationary is accepted with a larger difference, up to 1 s, if
-# the coordinate has the same value at the two epochs within 1e-12 of its scale (the
-# rounding noise of a coordinate of a surface point is about 1e-13 of its scale).
-#
-# Default run and exhaustive run (`ALMANAC_TEST_FULL=1`). A search of CSPICE on a surface
-# point is slow (0.2 s for 60 days of the ray near the limb), so the default run compares
-# one case in sixteen (sub-observer point) or in twelve (ray that follows the target) of
-# the product of options (`gf_pick`), searches the ray near the limb to the end of the
-# first gap of its existence window only, for each relation once, and does not make the table of
-# search times. The exhaustive run compares every case on the whole windows. A case
-# that the default run skips draws its random numbers all the same, so each case of the
-# default run is a case of the exhaustive run (the ray near the limb on the first part
-# of its window). The two libraries do not agree to the tolerances for every random
-# case: the exhaustive run fails for 2 of 3 other seeds (one end point each). The cases
-# of the default seed agree.
+# Group: `gfsubc` and `gfsntc` against CSPICE, and the matching vector definitions of `gfevnt`.
+# End points agree within 2e-6 s, or within 1 s where the coordinate is almost stationary and has
+# the same value within 1e-12 of its scale.
+# Coordinates constant to rounding (altitude, radius of a sphere) are only checked for acceptance.
+# A ray near the limb amplifies rounding: its end points agree within 2e-5 s.
+# The exhaustive run fails for 2 of 3 other seeds (one end point each); the default seed agrees.
 
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")
 isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
@@ -277,11 +238,9 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
     end
 
     @testset "gfsntc: a ray that meets the target for a part of each month" begin
-        # The ray passes 0.0166 rad from the center of the Earth, so it meets the Earth
-        # only while the Moon is nearer than about 384,000 km. The intercept is always
-        # near the limb, where a rounding error of the ray is amplified in the point, so
-        # the two libraries find a root at epochs that differ by more than the
-        # convergence tolerance: the tolerance of an end point is 2e-5 s here.
+        # The ray passes 0.0166 rad from the center of the Earth, so the intercept is always near
+        # the limb, where rounding of the ray is amplified: the tolerance of an end point is 2e-5
+        # s.
         dvec = [1.0, 0.0166, 0.0]
         nexist = 0
         i = 0
@@ -304,9 +263,7 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
             nexist = max(nexist, wncard(exist))
             refval, adjust = gfs_reference(rng, q, exist, rel, wadj)
             if !FULL
-                # the default run: the window to 2.5 days after the first gap of the
-                # existence window, which holds a part of two intervals (the samples of
-                # the search are those of the whole window)
+                # (default run: the window to 2.5 days after the first gap of the existence window)
                 cn = Window([t0, exist[3] + 2.5 * day])
                 exist = Almanac._gf_vecexist(q.vec, cn, Almanac._gf_run(step, 1.0e-6))
                 @test wncard(exist) == 2
@@ -404,8 +361,8 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
                 te = t + (isodd(i) ? dt : -dt)
                 nfound = sincpt(ctx, a[3], a[1], te, a[2], corr, a[5], a[6], a[7]) !== nothing
                 check!(fails, nfound == (g_sincpt(a[3], a[1], te, a[2], corr, a[5], a[6], a[7]) !== nothing), "sincpt found flag = CSPICE", corr, k, te)
-                # (the ray that stays near the limb can meet the target again after
-                # the end of an interval, so the side is checked for the other ray)
+                # (the ray near the limb can meet the target again after an interval ends, so the
+                # side is checked for the other ray)
                 iseven(k) && check!(fails, nfound == (dt > -1.0), "sincpt found on the inner side", corr, k, te)
             end
         end

@@ -1,16 +1,7 @@
-# Group 14: coordinate conversions, their Jacobians, state conversion between coordinate
-# systems and unit conversion against CSPICE.
-#
-# The random points have magnitudes from 1e-10 to 1e10. The degenerate inputs are the
-# origin, the points on the z axis (both poles) and in the x-y plane, points on the
-# branch cut of the longitude (negative x axis), and for the geodetic calls points on,
-# inside and far outside the spheroid, oblate and prolate.
+# Group: coordinate conversions, Jacobians, state conversion and unit conversion against CSPICE.
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
+# until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -253,11 +244,9 @@ group("14. math: coordinates", Kernels.PCK11) do
             "FEET", "INCHES", "STATUTE_MILES", "NAUTICAL_MILES", "YARDS", "LIGHTYEARS", "PARSECS", "SECONDS",
             "MINUTES", "HOURS", "DAYS", "JULIAN_YEARS", "TROPICAL_YEARS", "YEARS", "FURLONGS", "km", "Degrees ",
         )
-        # `convrt` multiplies by the factor of the input unit and divides by the factor of
-        # the output unit, after the check that the two units have one class. The default
-        # run therefore takes each unit as input and as output against one unit of each
-        # class (angle, distance, time) and against itself; the exhaustive run takes every
-        # pair.
+        # `convrt` multiplies by the input factor and divides by the output factor, after checking
+        # that the units have one class: the default run takes each unit as input and as output
+        # against one unit of each class and itself; the exhaustive run takes every pair.
         pairs = FULL ? [(a, b) for a in units for b in units] :
             [p for a in units for b in ("RADIANS", "KM", "SECONDS", a) for p in ((a, b), (b, a))]
         for (from, to) in pairs
@@ -272,10 +261,9 @@ group("14. math: coordinates", Kernels.PCK11) do
     end
 
     @apart @testset "differences against CSPICE" begin
-        # The trigonometric functions of Julia and of the C library differ by one unit
-        # of rounding for some arguments. A geodetic result has the conditioning of the
-        # near point: the altitude of a point 1e5 radii away has the rounding error of
-        # the distance, and the inverse Jacobians divide by the distance from the axis.
+        # Sine and cosine of Julia and of the C library differ by one rounding for some arguments;
+        # a geodetic result has the conditioning of the near point (a point 1e5 radii away has the
+        # rounding error of the distance).
         e = 4eps()
         report!(
             t, "coordinates"; tol = e, tols = Dict(
@@ -287,9 +275,8 @@ group("14. math: coordinates", Kernels.PCK11) do
         )
     end
 
-    # Regression: an infinite angle threw a `DomainError` from `sincos`; the sine and
-    # cosine of the C library are NaN there, and so are the results of CSPICE. One call
-    # per caller of the sine and cosine of an input angle.
+    # Regression: an infinite angle threw a `DomainError` from `sincos`; CSPICE gives NaN there.
+    # One call per caller of sine and cosine of an input angle.
     @apart @testset "infinite angles give the NaN results of CSPICE" begin
         cases = [
             (cylrec, (1.0, Inf, 0.2)), (latrec, (1.0, 0.3, Inf)), (sphrec, (1.0, Inf, 0.2)),

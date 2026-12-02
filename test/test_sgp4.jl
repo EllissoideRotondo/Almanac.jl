@@ -1,55 +1,17 @@
-# Group 17: two-line elements (SGP4 and SDP4) and SPK segments of type 10 against CSPICE.
+# Group: two-line elements (SGP4 and SDP4) and SPK segments of type 10 against CSPICE.
+# The element sets are the 29 verification sets of Vallado et al. (2006), listed in `zzsgp4.c` of
+# CSPICE; the type 10 files are written with `spkw10_c` (through `ccall`) and with `spkw10`.
 #
-# The element sets are the 29 verification sets of the SGP4 revision of Vallado et al.
-# (2006), which the comment block of `zzsgp4.c` of CSPICE lists. They are grouped by the
-# branch of the propagator that they exercise:
-#
-#   low orbit            period below 225 minutes, SGP4
-#   decaying             low perigee and strong drag; the propagation stops with an error
-#   12 h resonant        Molniya orbits, the resonance terms of SDP4 for two revolutions a day
-#   1 day resonant       geosynchronous orbits, the resonance terms for one revolution a day
-#   semi-synchronous     GPS; SDP4 with lunar and solar terms and no resonance
-#   high eccentricity    SDP4 with eccentricity 0.56 to 0.97 and no resonance
-#   deep space           SDP4 with moderate eccentricity and no resonance
-#
-# No SPK file of type 10 is on this machine, so the group writes them with `spkw10_c`
-# of CSPICE (called with `ccall`) and with `spkw10` of Almanac.
-#
-# Checks:
-#   (a) `getelm` against CSPICE (equal numbers), and its errors;
-#   (b) `evsgp4` against `evsgp4_c` at random epochs within two days of the element
-#       epoch, with the same errors at the same epochs;
-#   (c) the second operation mode of the propagator (the improved sidereal time) against
-#       the entries `xxsgp4i_` and `xxsgp4e_` of CSPICE;
-#   (d) states of type 10 segments (`spkgeo` in J2000, `spkezr` in IAU_EARTH) against
-#       CSPICE at random epochs, at the element epochs, at the middle between two element
-#       epochs, where CSPICE changes the pair of sets, and at the segment ends;
-#   (e) a segment that `spkw10` of Almanac writes against the segment of CSPICE, word for
-#       word, with fewer and with more than 100 element sets;
-#   (f) a segment in the old layout (packets of ten numbers, 15 meta items);
-#   (g) orders 2 and 3 of `spkder` against the nested `ForwardDiff.derivative` of the
-#       velocity of `spkgeo` and against a central difference of the velocity;
-#   (h) no allocation and inferred result types;
-#   (i) the errors.
-#
-# Tolerance of (b) and (d). The two engines make the same operations in the same order,
-# but the sine and cosine of Julia and of the C library differ in the last bit for some
-# arguments. The Kepler equation amplifies this difference by about 1/(1 - e)^2, so the
-# bound is `SGP4_RTOL` except for the orbit with e = 0.97 (`SGP4_RTOL_E97`). Measured in
-# both tiers: 4.3e-15 and 4.5e-14 (e = 0.97). The bounds were 1e-12 and 5e-11 until
-# 2026-11-17, when the remainders of `d_mod` (`f2c_dmod`) replaced the exact `rem`; with
-# `rem` the difference was 1.4e-12. On Windows the C library under CSPICE computes `sin`
-# and `cos` with x87 instructions (see `ORACLE_LIBM_ACCURATE`), and the bounds are
-# `ORACLE_LIBM_FACTOR` (64) times larger: measured there 1.6e-13 (high eccentricity) and
-# 4.0e-14 (decaying). In a body-fixed frame the velocity of a geosynchronous object is near
-# zero, so a velocity difference is divided by the inertial speed and not by the
-# body-fixed speed.
+# Tolerance of the `evsgp4` and `spkgeo`/`spkezr` comparisons: the sine and cosine of Julia and of
+# the C library differ in the last bit for some arguments, and the Kepler equation amplifies this
+# by about 1/(1 - e)^2; `SGP4_RTOL` holds except for e = 0.97 (`SGP4_RTOL_E97`).
+# On Windows the C library computes `sin` and `cos` with x87 instructions (see
+# `ORACLE_LIBM_ACCURATE`), so the bounds are `ORACLE_LIBM_FACTOR` (64) times larger.
+# In a body-fixed frame the velocity of a geosynchronous object is near zero, so a velocity
+# difference is divided by the inertial speed.
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
+# until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -594,10 +556,8 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
         )
     end
 
-    # ---------------------------------------------------------------------------------
-    # Type 10 segments: one per element set, three sets 0.4 day apart, written by CSPICE
-    # and by Almanac.
-    # ---------------------------------------------------------------------------------
+    # Type 10 segments: one per element set, three sets 0.4 day apart, written by CSPICE and by
+    # Almanac.
     pc = joinpath(dir, "tle_cspice.bsp")
     pn = joinpath(dir, "tle_almanac.bsp")
     segs = Dict{Int, Any}()
@@ -697,9 +657,9 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
     end
 
     @apart @testset "spkw10 against CSPICE, word for word" begin
-        # Three sets per segment, 29 segments. The words that can differ are the four
-        # nutation numbers of a packet, which CSPICE computes with the sine and cosine
-        # of the C library; the evaluator of CSPICE N0067 does not read them.
+        # Three sets per segment, 29 segments. The four nutation numbers of a packet can differ
+        # (CSPICE computes them with the C library sine and cosine); the evaluator of CSPICE N0067
+        # does not read them.
         count, worst = sgp4_word_diff(pn, pc)
         measured(
             @sprintf(
@@ -758,9 +718,8 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
     end
 
     @apart @testset "segment in the old layout" begin
-        # Packets of the ten elements only, no epoch before a packet, 15 meta items
-        # that are followed by their count: the files that are older than the
-        # nutation numbers in the packets.
+        # Old layout: packets of the ten elements, no epoch before a packet, 15 meta items
+        # followed by their count.
         ep, el = parsed[8195]
         n = 3
         elems, epochs = sgp4_sets(el, ep, n, 0.4 * 86400.0)
@@ -802,9 +761,9 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
             acc(t) = ForwardDiff.derivative(vel, t)
             jerk(t) = ForwardDiff.derivative(acc, t)
             worst = zeros(3)
-            # Between the first two sets and not near an element epoch or the middle,
-            # where CSPICE changes the pair of sets, nor near a step of the resonance
-            # integrator (720 minutes from an element epoch).
+            # Between the first two sets, away from an element epoch, the middle (CSPICE changes
+            # the pair of sets) and a step of the resonance integrator (720 minutes from an
+            # element epoch).
             for _ in 1:6
                 u = rand(rng, (0.2 + 0.25 * rand(rng), 0.55 + 0.25 * rand(rng)))
                 et = s.epochs[1] + u * (s.epochs[2] - s.epochs[1])
@@ -824,11 +783,10 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
                         sgp4_vecdiff(jet[3], fd),
                     )
                 )
-                # A rotating frame. The jet of the frame is applied to the jet of the
-                # segment as if the velocity were the derivative of the position, and
-                # the SGP4 velocity is that only to about 1e-4 (see below), so the
-                # order 2 in a rotating frame agrees with the difference of the
-                # body-fixed velocity to that level and not to rounding.
+                # A rotating frame applies the jet of the frame to the jet of the segment as if
+                # the velocity were the derivative of the position; the SGP4 velocity is that only
+                # to about 1e-4, so order 2 agrees with the body-fixed velocity difference to that
+                # level.
                 jb = spkder(ctx, body, et, iau_earth, 399, Val(2))
                 velb(t) = spkezr(ctx, body, t, iau_earth, "NONE", 399)[1][SVector(4, 5, 6)]
                 check!(fails, jb[1] == spkezr(ctx, body, et, iau_earth, "NONE", 399)[1][SOneTo(3)], "IAU_EARTH order 0 = position", id, et)
@@ -854,10 +812,8 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
             check!(fails, SVector{6}(ntuple(i -> der(ser[i])[1], 6)) == f(et), "evsgp4 series order 0", id)
             within!(fails, sgp4_vecdiff(SVector{6}(ntuple(i -> der(ser[i])[2], 6)), d1(et)), SGP4_AD_RTOL[1], "evsgp4 series order 1", id)
             within!(fails, sgp4_vecdiff(SVector{6}(ntuple(i -> der(ser[i])[3], 6)), d2(et)), SGP4_AD_RTOL[2], "evsgp4 series order 2", id)
-            # The derivative of the position against a central difference of the
-            # CSPICE position. The SGP4 velocity is not this derivative: the model
-            # computes it from the rates of some terms only, so the two agree to
-            # about 1e-4 (reported, with a loose bound).
+            # The SGP4 velocity is not the derivative of the position (the model uses the rates of
+            # some terms only); the two agree to about 1e-4 (reported, with a loose bound).
             hc = 1.0
             fdc = (sgp4_c_evsgp4(et + hc, geophs, el)[1:3] - sgp4_c_evsgp4(et - hc, geophs, el)[1:3]) / (2hc)
             within!(fails, sgp4_vecdiff(d1(et)[SOneTo(3)], fdc), SGP4_FD_RTOL, "evsgp4 derivative against CSPICE differences", id)
@@ -1040,9 +996,9 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
     end
 
     @apart @testset "spksub and spkpvn of type 10 against CSPICE" begin
-        # The CSPICE files of 1 and 250 sets of the test set "spkw10 against CSPICE". The
-        # windows end on a set epoch, between two sets and before the first set, so the
-        # subset takes the set before the start and the set after the stop.
+        # The CSPICE files of 1 and 250 sets of "spkw10 against CSPICE". The windows end on a set
+        # epoch, between two sets and before the first set, so the subset takes the set before the
+        # start and the set after the stop.
         rng10 = MersenneTwister(SEED + 1710)
         fails = Failures()
         for n in (1, 250)

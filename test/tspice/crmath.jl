@@ -1,17 +1,9 @@
-# The elementary functions of CORE-MATH in place of Julia's, for the replay with
-# TSPICE_MATH=core (the default of replay.jl). The recording and the oracle take sin,
-# cos, exp, ... from CORE-MATH, whose results are correctly rounded; Julia's own differ
-# from them in the last bit for some arguments, and so do the outputs of Almanac that
-# depend on them. Each method below is the Float64 method of a function of Base that
-# calls the function of CORE-MATH in TSPICE_CRMATH_LIB (OUTDIR/oracle/lib/libcrmath.so,
-# which cspice/build_cspice.sh builds), and throws a DomainError where Julia's method
-# throws one (CORE-MATH returns NaN there), so that only the last bit of a result
-# changes. replay.jl includes this file before `using Almanac`, and Almanac is compiled
-# with these methods.
-#
-# The load checks that the library exports each function, that each method is the one of
-# this file, and that `sin` gives the value of CORE-MATH at an argument where Julia's own
-# `sin` does not; replay.jl checks the same of a function of Almanac after loading it.
+# CORE-MATH elementary functions in place of Julia's, for the replay with TSPICE_MATH=core (the
+# default).
+# Each method is the Float64 method of a Base function that calls CORE-MATH in TSPICE_CRMATH_LIB
+# and throws a `DomainError` where Julia's does, so only the last bit of a result changes.
+# replay.jl includes this file before `using Almanac`; the load checks that each method is the one
+# of this file.
 
 using Libdl: Libdl
 

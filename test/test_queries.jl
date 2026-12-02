@@ -1,19 +1,7 @@
-# Group 53: prepared queries (`state_query`, `rotation_query`, src/queries/queries.jl).
-#
-# Invariant layer: a query gives what `spkezr`, `spkpos`, `pxform` and `sxform` give for
-# the same arguments, to the last bit, for every aberration correction, an inertial and
-# a rotating frame, names and codes. Then: the query keeps its kernels, dual-number
-# epochs, threads, errors. Bodies and frames come from functions (`add_ephemeris!`) and
-# from pool constants, so no kernel file of NAIF is needed.
-#
-# The chain plans (`src/queries/plans.jl`): chains of SPK segments and of frames whose
-# links the query finds once give the same results and the same errors as the general
-# path, for the shapes of chain that the plans distinguish (the observer or the target
-# at the common body, chains on both sides, frames that differ from link to link, a
-# list of segments with two centers, gaps in the coverage of a link, exact segment
-# bounds; frame chains that reach the other frame, meet it at its first frame or at a
-# later one, with and without a PCK frame). A last part repeats the comparison on
-# de440s and the binary PCK of the Moon, also outside their coverage.
+# Group: prepared queries (`state_query`, `rotation_query`, src/queries/queries.jl).
+# A query gives what `spkezr`, `spkpos`, `pxform` and `sxform` give for the same arguments, to the
+# last bit; the chain plans (src/queries/plans.jl) give the same results and errors as the general
+# path.
 
 using ForwardDiff
 
@@ -181,8 +169,7 @@ using ForwardDiff
         @test kind(() -> q(t1 + 10)) === kind(() -> spkezr(ctx, -1000, t1 + 10, "J2000", "NONE", 399))
     end
 
-    # Regression: the default `show` printed the whole snapshot of the kernels, hundreds
-    # of megabytes for a few kernels.
+    # Regression: the default `show` printed the whole snapshot of the kernels.
     @testset "show: one short line" begin
         q = state_query(ctx, "PROBE", "J2000", "LT+S", "EARTH")
         r = rotation_query(ctx, "IAU_EARTH", "J2000")

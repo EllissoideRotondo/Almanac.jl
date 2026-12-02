@@ -1,16 +1,7 @@
-# Group 20: Chebyshev expansions, Lagrange and Hermite interpolation, derivatives of a
-# polynomial, the numerical derivative, the roots of a quadratic and the
-# diagonalization of a symmetric 2 by 2 matrix, against CSPICE.
-#
-# The random inputs are expansions of degree 0 to 20 and point sets of 1 to 12 points,
-# with values from 1e-2 to 1e2 and abscissas inside and outside the interval of the
-# data; quadratics with a zero leading coefficient, a zero or a negative discriminant
-# and coefficients of very different magnitudes; and symmetric matrices with a zero
-# off-diagonal element or two equal diagonal elements.
-#
-# Tolerance: 0 for the calls whose arithmetic is the one of CSPICE and has no library
-# function but the square root, which is correctly rounded in both. The measured
-# difference of every call of this group is 0.
+# Group: Chebyshev, Lagrange and Hermite calls, polynomial derivatives, numerical derivative,
+# quadratic roots and 2 by 2 diagonalization against CSPICE.
+# Tolerance 0 where the arithmetic is that of CSPICE and the only library function is the square
+# root, correctly rounded in both.
 
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")

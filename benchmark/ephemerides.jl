@@ -2,37 +2,20 @@
 #
 #     julia --startup-file=no --project=benchmark benchmark/ephemerides.jl
 #
-# Ephemerides.jl evaluates one link of a kernel: the state of a target relative to the
-# center of its segment, in the frame of the segment, with no chain and no change of
-# frame. Every case is such a link, so the three engines make the same computation:
-# Almanac and CSPICE through `spkgps`, `spkgeo` and `spkder` in the frame of the segment,
-# Ephemerides.jl through `ephem_vector3` to `ephem_vector12`. Almanac is also timed with
-# a prepared query (`state_query`, `rotation_query`): `q(et)` returns the light time
-# too, and `spkder(q, et, Val(1))` returns the position and the velocity only, as
-# Ephemerides.jl does.
+# Ephemerides.jl evaluates one link of a kernel (the state of a target relative to the center of
+# its segment, in the segment frame), so every case is one link and the three engines make the
+# same computation.
+# Almanac is also timed with a prepared query, whose `spkder(q, et, Val(1))` returns the position
+# and the velocity only, as Ephemerides.jl does.
 #
-# Cases:
+# Cases: de440s (type 2) at orders 0 to 3 and the ForwardDiff derivative; the first J2000 segment
+# of each other SPK type (test group `spktypes`); binary PCK type 2 (MOON_PA_DE440); the Moon
+# relative to the Earth (two links, Almanac and CSPICE only); the load of de440s.bsp.
 #
-# - de440s.bsp (type 2): the Earth relative to the Earth-Moon barycenter at orders 0 to
-#   3, and the ForwardDiff derivative of the position, at the 100 epochs of the ANISE
-#   benchmark.
-# - The other SPK types: the first J2000 segment of each type in the kernel of the test
-#   group `spktypes` (`test/spktypefixtures.jl`), state only, at 100 epochs evenly
-#   spaced over the segment.
-# - Binary PCK type 2: the rotation from J2000 to MOON_PA_DE440 of
-#   moon_pa_de440_200625.bpc. Almanac and CSPICE call `pxform`; Ephemerides.jl gives
-#   the Euler angles, which `eul2m` of Almanac turns into the matrix.
-# - de440s, the Moon relative to the Earth: a chain of two links, which Ephemerides.jl
-#   does not follow; Almanac and CSPICE only.
-# - The load of de440s.bsp.
+# Before any timing each segment is compared with CSPICE; a case where Ephemerides.jl throws or
+# differs by more than `EPH_RTOL` is timed without it.
 #
-# Before any timing, each segment of the type kernel is compared with CSPICE in the
-# frame of the segment, and the result file lists the largest relative differences. A
-# case where Ephemerides.jl throws or differs from CSPICE by more than `EPH_RTOL` is
-# timed without Ephemerides.jl.
-#
-# The script runs on one thread: Ephemerides.jl 1.2.1 indexes its caches by
-# `Threads.threadid()`.
+# One thread: Ephemerides.jl 1.2.1 indexes its caches by `Threads.threadid()`.
 #
 # Ephemerides.jl is not in `benchmark/Project.toml`, which the AirspeedVelocity job of
 # pull requests installs. Add it to the environment before a run:

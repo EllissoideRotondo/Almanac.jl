@@ -1,12 +1,10 @@
-# The Almanac.jl side of the speed comparison of PEPPER with ANISE.
+# The Almanac.jl side of the speed comparison of PEPPER (https://github.com/jacobwilliams/pepper)
+# with ANISE.
 #
-# PEPPER (https://github.com/jacobwilliams/pepper) compares itself with ANISE in
-# `test/core/bench_anise.f90` and `bench/anise/src/main.rs`. This script makes the same
-# queries at the same epochs (100000 Park-Miller epochs over 20 years from J2000, seed
-# 4242, and 100000 epochs 60 s apart) and prints the same lines,
-# `key|n|microseconds per operation|checksum`, so that the three programs can be run on
-# one machine and compared row by row. Each time is the fastest of `ALMANAC_BENCH_RUNS`
-# runs (default 7), as in PEPPER's `bench/compare_anise.py`.
+# It makes the queries of `test/core/bench_anise.f90` at the same epochs (100000 Park-Miller
+# epochs over 20 years from J2000, seed 4242, and 100000 epochs 60 s apart) and prints the same
+# lines, `key|n|microseconds per operation|checksum`. Each time is the fastest of
+# `ALMANAC_BENCH_RUNS` runs (default 7).
 #
 #     julia --project=benchmark benchmark/pepper.jl KERNEL_DIR
 #

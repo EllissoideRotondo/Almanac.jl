@@ -2,10 +2,8 @@
 #
 #     julia --startup-file=no --project=benchmark benchmark/aberration.jl
 #
-# The case of `states.jl`: 100 epochs on de440s.bsp, the Earth relative to the Moon,
-# J2000, with the corrections NONE, LT, LT+S and CN+S; then `spkder` with a correction.
-# Both engines load de440s.bsp only. The CSPICE calls take the names "EARTH" and
-# "MOON", the Almanac calls the NAIF codes.
+# The case of `states.jl` with the corrections NONE, LT, LT+S and CN+S, then `spkder` with a
+# correction; both engines load de440s.bsp only.
 
 include("common.jl")
 using Almanac

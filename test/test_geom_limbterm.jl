@@ -1,30 +1,11 @@
-# Geometry group: limb points, terminator points and the tangent point of a ray
-# (`limbpt`, `termpt`, `tangpt`) against CSPICE.
-#
-# Error measures: the number of points per cutting half plane must be equal; then the
-# norm of the difference from the CSPICE vector over the norm of the CSPICE vector, and
-# the absolute difference of the epochs in seconds.
-#
-# Tangent points on DSK data come from a bisection on the ray angle that stops at the
-# angular tolerance `soltol`; the two libraries bisect the same interval, so they agree
-# far below `soltol`, but the last step can fall on the other side for inputs that
-# differ by one unit in the last place. The tolerance on these points is
-# `soltol` times the distance to the observer over the radius.
-#
-# `tangpt`: the tangent point comes from the Fortran `npedln_` and `nplnpt_` of
-# `tangpt_` (not `npedln_c` and `nplnpt_c`, whose projections multiply by a reciprocal),
-# which find the near point of an ellipse in a plane normal to the ray. One unit in the
-# last place of the ray direction changes the result of `npedln_` itself by 1e-10 of the
-# radius (measured in the test), and the two libraries give the same output for the same
-# input.
-#
-# The default run has 20 random cases on the DSK surface of two parts; the exhaustive
-# run (`ALMANAC_TEST_FULL=1`) has 40. The other samples are the same in the two runs.
+# Group: limb points, terminator points and tangent points against CSPICE.
 
 isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
 
-# Measured: 2e-15 (points on ellipsoids), 3e-16 (vectors), 0 (epochs); 2e-9 for tangent
-# points on DSK data; tangpt 4e-11 (tangent point and surface point), 1e-15 (range).
+# DSK tangent points bisect to `soltol`, and the last step can fall on the other side, so their
+# tolerance scales with `soltol`.
+# `npedln_` (used by `tangpt_`) moves by 1e-10 of the radius for one unit in the last place of the
+# ray.
 const LT_TOL = (point = 5.0e-13, vec = 5.0e-13, epoch = 1.0e-7, dsk = 2.0e-7, tang = 2.0e-8)
 
 """
@@ -190,9 +171,8 @@ end
         total = sum(limbpt(ctx, "TANGENT" * m3, "MOON", et, "IAU_MOON", "NONE", "CENTER", "EARTH", ref, 0.01, 4, 1.0e-4, 1.0e-9, 400)[1])
         @test total >= 2
         @test neo_kind(() -> limbpt(ctx, "TANGENT" * m3, "MOON", et, "IAU_MOON", "NONE", "CENTER", "EARTH", ref, 0.01, 4, 1.0e-4, 1.0e-9, total - 1)) == :outofroom
-        # `termpt_c` takes n² of the room for a half plane of n points; Almanac takes n, so
-        # a `maxn` equal to the number of points is enough. The light source is the Earth:
-        # with the Sun, whose rays are almost parallel, each half plane has one point.
+        # `termpt_c` takes n² of the room for n points per half plane; Almanac takes n. The light
+        # source is the Earth: the almost parallel rays of the Sun give one point per half plane.
         um = "UMBRAL/TANGENT" * m3
         r = termpt(ctx, um, "EARTH", "MOON", et, "IAU_MOON", "NONE", "CENTER", "SUN", ref, 0.01, 4, 1.0e-4, 1.0e-9, 400)
         n = sum(r[1])
@@ -234,10 +214,8 @@ end
             gput!(st, "srfvec", grel(a[6], b[6]))
             if k % 10 == 0
                 c = tangpt(ctx, "ellipsoid", GEO_IDS[t], et, namfrm(ctx, fix), Aberration(cor), loc, GEO_IDS[o], namfrm(ctx, dref), SVector{3}(dv))
-                # The form with a `Vector` and the form with an `SVector` take the ray
-                # through code that the compiler can arrange in two ways (it does so
-                # with code coverage), so the results can differ by rounding: each
-                # output agrees within 1e-12 of its size.
+                # The `Vector` and `SVector` forms can differ by rounding when the compiler
+                # arranges the code differently (as with code coverage): within 1e-12 of the size.
                 check!(fails, lt_same_tangpt(c, a, 1.0e-12), "tangpt by id and Aberration", k, t, et, fix, cor, loc, o, dref)
             end
             # The conditioning of `npedln_c`: one unit in the last place of the direction.
@@ -299,8 +277,8 @@ end
                 () -> limbpt(ctx, m, t, 1.0e8, fix, cor, loc, o, ref, rol, nc, sch, sol, mx)
             )
         end
-        # A reference vector that is parallel to the observer-target line.
-        # (each library gets its own position vector, which differs in the last place)
+        # A reference vector parallel to the observer-target line (each library gets its own
+        # position vector, which differs in the last place).
         r = SPICE.spkpos("MOON", et, "IAU_MOON", "NONE", "EARTH")[1]
         rn = spkpos(ctx, "MOON", et, "IAU_MOON", "NONE", "EARTH")[1]
         @test same_kind(
@@ -378,8 +356,8 @@ end
             () -> g_termpt(U, "SUN", "MOON", et, "IAU_MOON", "LT", "CENTER", "EARTH", z, 0.1, 3, 1.0e-4, 1.0e-7, 10),
             () -> termpt(ctx, U, "SUN", "MOON", et, "IAU_MOON", "LT", "CENTER", "EARTH", z, 0.1, 3, 1.0e-4, 1.0e-7, 10); expect = :badradiuscount
         )
-        # Regression: a radius that is not positive gave :degeneratecase, the kind of
-        # `edlimb_c`; limbpt_ calls `edlimb_`, which signals INVALIDAXISLENGTH.
+        # Regression: a radius that is not positive gave :degeneratecase, the kind of `edlimb_c`;
+        # `limbpt_` calls `edlimb_`, which signals INVALIDAXISLENGTH.
         both_pdpool(ctx, "BODY301_RADII", [1737.4, -1.0, 1737.4])
         @test same_kind(
             () -> g_limbpt(T, "MOON", et, "IAU_MOON", "LT", "CENTER", "EARTH", z, 0.1, 3, 1.0e-4, 1.0e-7, 10),
@@ -402,15 +380,14 @@ end
         ks = KernelSet(ctx)
         et = 1.0e8
         z = [0.0, 0.0, 1.0]
-        # `limbpt_c` does not count the room that is left (it writes past `maxn` points on
-        # DSK data); Almanac throws `:outofroom`. With one point per half plane and
-        # `ncuts <= maxn` the two agree.
+        # `limbpt_c` writes past `maxn` points on DSK data; Almanac throws `:outofroom`. With one
+        # point per half plane and `ncuts <= maxn` they agree.
         a = limbpt(ctx, "TANGENT/ELLIPSOID", "MOON", et, "IAU_MOON", "LT", "CENTER", "EARTH", z, 0.1, 10, 1.0e-4, 1.0e-7, 10)
         @test sum(a[1]) == 10
         # Regression: an unsigned `ncuts` threw a `MethodError`.
         @test limbpt(ctx, "TANGENT/ELLIPSOID", "MOON", et, "IAU_MOON", "LT", "CENTER", "EARTH", z, 0.1, UInt(10), 1.0e-4, 1.0e-7, UInt(10)) == a
-        # `termpt_c` takes the number of points of the half plane from the room one time
-        # per point, so the room goes down by the square: 3 half planes of 1 point need 3.
+        # `termpt_c` counts the room once per point, so it goes down by the square: 3 half planes
+        # of 1 point need 3.
         @test c_kind(() -> g_termpt("UMBRAL/TANGENT/ELLIPSOID", "SUN", "MOON", et, "IAU_MOON", "LT", "CENTER", "EARTH", z, 0.1, 3, 1.0e-4, 1.0e-7, 3)) === nothing
         @test sum(termpt(ctx, "UMBRAL/TANGENT/ELLIPSOID", "SUN", "MOON", et, "IAU_MOON", "LT", "CENTER", "EARTH", z, 0.1, 3, 1.0e-4, 1.0e-7, 3)[1]) == 3
         # No cutting half plane is a valid request of `termpt`.

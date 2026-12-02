@@ -1,18 +1,5 @@
-# Geometry group: occultation state (`occult`) against CSPICE.
-#
-# The output is a code, so the comparison is exact. A code changes at an instant; where
-# the two libraries differ, the test accepts the difference only if CSPICE itself gives
-# two codes within 1e-3 s of the epoch (the epoch is on a contact), and it counts these
-# cases.
-#
-# Sources of the cases: scans over real events (solar eclipses of 2017-08-21 and
-# 2012-05-20, the Venus transit of 2012-06-06, the lunar eclipse of 2019-01-21 seen from
-# the Moon), and synthetic bodies with triaxial shapes, whose ephemerides the tests
-# write with the SPK writers of types 8, 9 and 13 (see `geo_occult_kernels`).
-#
-# The default run has a third to a fifth of the epochs of each scan (21,500 cases and not 72,600);
-# the exhaustive run (`ALMANAC_TEST_FULL=1`) has all. The scans are not random, and
-# the default run sees the same codes as the exhaustive run (the test requires it).
+# Group: `occult` against CSPICE; the codes are compared exactly, except at a contact (CSPICE
+# gives two codes within 1e-3 s).
 
 isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
 
@@ -88,8 +75,8 @@ occ_alloc_ep(ks, et, c) = @allocated occult(ks, 301, "ELLIPSOID", 10020, 10, "PO
         ncase = 0
         codes_syn = Set{Int}()
         nscan, npoint = nsample(50, 250), nsample(25, 100)
-        # Radii of the back body: larger than the front body (annular), smaller (total),
-        # and of the same size (partial only).
+        # Radii of the back body: larger than the front body (annular), smaller (total), equal
+        # (partial only).
         for radb in ([200.0, 150.0, 120.0], [9.0, 7.0, 5.0], [50.0, 40.0, 25.0], [80.0, 60.0, 50.0])
             both_pdpool(ctx, "BODY-5002_RADII", radb)
             for cor in GEO_CORRS
@@ -115,7 +102,6 @@ occ_alloc_ep(ks, et, c) = @allocated occult(ks, 301, "ELLIPSOID", 10020, 10, "PO
         measured("  occult, synthetic bodies: $ncase cases, $nbad differences, codes seen $(sort(collect(codes_syn)))")
         @test nbad == 0
         @test codes_syn == Set(-3:3)
-        # The forms with IDs.
         @test occult(ctx, -5001, "ellipsoid", "GEO_A_FIXED", -5002, " Ellipsoid", namfrm(ctx, "GEO_B_FIXED"), Aberration("LT"), -5000, 100.0) ==
             occult(ctx, "GEO_A", "ELLIPSOID", "GEO_A_FIXED", "GEO_B", "ELLIPSOID", "GEO_B_FIXED", "LT", "GEO_OBS", 100.0)
     end
