@@ -1,6 +1,6 @@
 # Contexts and threads
 
-Every call that reads kernels takes an optional [`SpiceContext`](@ref) and uses [`default_context`](@ref) without one. It also accepts a [`KernelSet`](@ref), the immutable snapshot of a context that `KernelSet(ctx)` returns, except the calls that change a context or set or read one of its settings; [Kernels, contexts and the kernel pool](@ref) lists these calls and gives the place of the context among the arguments. A program with one set of kernels never needs to name a context, so this page is for programs with several sets of kernels or with several threads.
+Every call that reads kernels takes an optional [`SpiceContext`](@ref) and uses [`default_context`](@ref) without one. Such a call also accepts a [`KernelSet`](@ref), the immutable snapshot of a context that `KernelSet(ctx)` returns, unless the call changes a context or sets or reads one of its settings. [Kernels, contexts and the kernel pool](@ref) lists these calls and gives the place of the context among the arguments. A program with one set of kernels never needs to name a context, so this page is for programs with several sets of kernels or with several threads.
 
 ## Create a context
 

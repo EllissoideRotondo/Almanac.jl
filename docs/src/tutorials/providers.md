@@ -13,9 +13,9 @@ furnsh(naif0012_tls())
 furnsh(de440s())
 furnsh(pck00011())
 
-μ = 3.986004418e5                           # km³/s², the Earth
-r = 8000.0                                  # km
-n = sqrt(μ / r^3)                           # rad/s
+const mu = 3.986004418e5                    # km³/s², the Earth
+const r = 8000.0                            # km
+const n = sqrt(mu / r^3)                    # rad/s
 circular(et) = [r * cos(n * et), r * sin(n * et), 0.0,
                 -r * n * sin(n * et), r * n * cos(n * et), 0.0]
 
@@ -54,7 +54,7 @@ The function of [`add_ephemeris!`](@ref) or [`add_frame!`](@ref) gets the epoch 
 A Taylor number is a type internal to Almanac.jl that holds a value together with its time derivatives up to a fixed order, so that evaluating the function once on it gives the derivatives. It supports arithmetic and the elementary functions that the docstring of [`add_ephemeris!`](@ref) lists, but no comparison, so a function that compares the epoch (an `if`, `min`, `clamp`, a search in a table) fails on a Taylor number; a `Dual` defines comparisons and passes. A function that calls code accepting only `Float64` fails on both, and works only in the calls that pass `Float64`:
 
 - a body function gets `Float64` from [`spkezr`](@ref), [`spkpos`](@ref) and their prepared queries with any aberration correction, from [`spkder`](@ref) of order 0 or 1 without a correction, and from the tables, the surface calls and the event searches;
-- a frame function gets `Float64` from [`pxform`](@ref), from `spkpos` with any correction, from `subpnt` and `sincpt`, and from the tables, but a Taylor number from [`sxform`](@ref), [`pxder`](@ref), `spkezr` in the frame and `ilumin`.
+- a frame function gets `Float64` from [`pxform`](@ref), from `spkpos` with any correction, from `subpnt` and `sincpt`, and from the tables, but a Taylor number from [`sxform`](@ref), [`pxder`](@ref), `spkezr` in the frame, `ilumin`, and the event searches that need a velocity in the frame, such as [`gfposc`](@ref).
 
 The function is called from every thread that queries, so it must not change shared data. Beware of closures that assign to a variable of the enclosing function, because they share it. Declare such variables `local` in the closure, or give them names that the enclosing function does not use.
 

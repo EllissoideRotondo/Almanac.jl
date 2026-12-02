@@ -36,7 +36,7 @@ furnsh(naif0012_tls())
 furnsh(de440s())
 
 # Convert the calendar date to ephemeris seconds past J2000
-et = utc2et("2025-03-01T12:00:00")
+et = str2et("2025-03-01T12:00:00")
 
 # Position of the Moon as seen from the Earth, corrected for light time and stellar aberration
 pos, lt = spkpos("MOON", et, "J2000", "LT+S", "EARTH")

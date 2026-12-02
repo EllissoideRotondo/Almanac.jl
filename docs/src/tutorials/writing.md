@@ -57,10 +57,11 @@ state[1:3]                                   # km
 A kernel can also live in memory, with no file. This suits states that a program computes (a numerical propagator) or that exist as samples: unlike [`add_ephemeris!`](@ref), which defines a body by a Julia function that runs at every query, a kernel in memory costs at each query what an SPK file costs. The examples use a circular orbit of radius 8000 km around the Earth:
 
 ```@example write
-r = 8000.0                                   # km
-n = sqrt(mu / r^3)                           # rad/s
-circular(et) = [r * cos(n * et), r * sin(n * et), 0.0,
-                -r * n * sin(n * et), r * n * cos(n * et), 0.0]
+circular = let mu = 3.986004418e5, r = 8000.0  # km³/s², km
+    n = sqrt(mu / r^3)                           # rad/s
+    et -> [r * cos(n * et), r * sin(n * et), 0.0,
+           -r * n * sin(n * et), r * n * cos(n * et), 0.0]
+end
 nothing # hide
 ```
 

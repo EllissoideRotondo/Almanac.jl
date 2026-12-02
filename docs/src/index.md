@@ -33,12 +33,14 @@ r = pxform("J2000", "IAU_EARTH", et)
 mxv(r, state[1:3])
 ```
 
-## Notable differences to CSPICE
+## Notable differences from CSPICE
 
-- **No global state.** Loaded kernels, the kernel pool and settings such as
+- **No hidden state.** Loaded kernels, the kernel pool and settings such as
   [`timdef`](@ref) belong to a [`SpiceContext`](@ref), which a call takes as an
-  optional first argument (or a [`KernelSet`](@ref), a snapshot of one); without one,
-  it uses [`default_context`](@ref). Queries take no lock, so any number of threads can query while another loads kernels.
+  optional first argument (or a [`KernelSet`](@ref), a snapshot of one). The only
+  default is [`default_context`](@ref), which a call uses without one; other contexts
+  are independent of it and of each other. Queries take no lock, so any number of
+  threads can query while another loads kernels.
 - **Cells and windows.** A CSPICE cell is a `Vector` or a [`Window`](@ref), with no
   declared size. The calls that fill one, such as [`spkcov!`](@ref) and
   [`ckcov!`](@ref), take it as the first argument, where CSPICE takes it last.
@@ -58,12 +60,13 @@ mxv(r, state[1:3])
 - **Handles are objects.** A DAF or DAS file handle is a [`DAFHandle`](@ref) or a
   [`DASHandle`](@ref), not an integer, and the DAF calls that continue a search take
   the handle ([DAF files and SPK segments](@ref)).
-- **Loading.** A file open for write can be loaded ([Write an SPK](@ref)), a text
-  kernel can be written in JSON ([Text kernels in JSON](@ref)), and [`kinfo`](@ref)
-  gives the handle 0 for every loaded kernel.
+- **Loading.** A file open for write can be loaded ([Write an SPK](@ref)), and a text
+  kernel can be written in JSON ([Text kernels in JSON](@ref)).
 - **Routines left out.** Error handling (`chkin`, `failed`, `reset`) is replaced by
-  exceptions: a call throws a [`SpiceError`](@ref), whose field `kind` is the CSPICE
-  short message in lower case (`:noleapseconds` for SPICE(NOLEAPSECONDS)). The cell,
+  exceptions: a call throws a subtype of the abstract type [`SpiceError`](@ref)
+  ([`SpiceKindError`](@ref) or [`SpkInsufficientDataError`](@ref)), whose field `kind`
+  is the CSPICE short message in lower case (`:noleapseconds` for
+  SPICE(NOLEAPSECONDS)). The cell,
   set and string utilities are replaced by Base functions. Routines deprecated by NAIF are replaced by their
   successors ([`bodvrd`](@ref) for `bodvar`, [`subpnt`](@ref) for `subpt`). Loading by
   handle (`spklef`, `cklpf`, `pcklof`) is replaced by [`furnsh`](@ref).
