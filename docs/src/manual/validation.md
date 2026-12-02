@@ -59,8 +59,7 @@ each case.
   [`pxform`](@ref), [`sxform`](@ref), [`spkder`](@ref) and [`pxder`](@ref) of orders 0
   to 3, and the evaluation of state and rotation queries, at a `Float64` epoch with
   integer IDs; `spkezr`, `spkpos` and `spkder` measured 0 bytes with every aberration
-  correction. With body and frame names, these three calls also measured 0 bytes with
-  `"NONE"` and `"LT+S"`, but the tests do not check the name forms.
+  correction.
 - **Compilation:** a library built with
   [`juliac --trim=safe`](https://github.com/JuliaLang/JuliaC.jl) calls every area of the
   package from C and gives the results of Julia to the last bit, within the limits that
