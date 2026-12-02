@@ -10,7 +10,7 @@
 # rotations at the epoch types of `_PROVIDER_ROTATIONS`. A query with such an epoch calls
 # the pointer with the types of the C call known (`ccall`), and any other epoch (a
 # `Dual`, a jet of higher order) calls the function dynamically. Both paths run the same
-# code, so the results are equal. A program compiled with `juliac --trim=safe` thus
+# code, so the results are equal. A program compiled with `juliac --trim=safe`
 # verifies with providers as long as the epochs of its queries are `Float64`.
 const _PROVIDER_JETS = (
     (Float64, 0), (Float64, 1), (Float64, 2), (Float64, 3),
@@ -191,6 +191,10 @@ and their variants (`exp2`, `expm1`, `log10`, ...), and the trigonometric (in ra
 and hyperbolic functions and their inverses, but no comparison. `f` may query `ctx` for
 other bodies, but not for `body` in the interval it covers.
 
+A program compiled with `juliac --trim=safe` may call `add_ephemeris!`. In such a
+program, a query that passes `f` a `Dual` epoch, or asks for a jet of order 4 or more,
+fails the verification of `--trim`, because `f` is then called dynamically.
+
 `body` and `center` are NAIF codes or names, and `frame` a frame name or code, all
 known to `ctx` at the call. This call has no CSPICE counterpart.
 
@@ -324,6 +328,10 @@ Taylor number of this package. On a Taylor number `f` may use arithmetic, powers
 no comparison. The matrix is used as returned; it is not
 made orthogonal. `f` may query `ctx` for other frames and bodies, but not for this
 frame.
+
+A program compiled with `juliac --trim=safe` may call `add_frame!`. In such a program, a
+query that passes `f` a `Dual` epoch fails the verification of `--trim`, because `f` is
+then called dynamically.
 
 `center` is a NAIF code or name and `relative` a frame name or ID, known to `ctx` at
 the call. This call has no CSPICE counterpart.

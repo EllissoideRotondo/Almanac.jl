@@ -55,4 +55,4 @@ A Taylor number is a type internal to Almanac.jl that holds a value together wit
 
 The function is called from every thread that queries, so it must not change shared data. Beware of closures that assign to a variable of the enclosing function, because they share it. Declare such variables `local` in the closure, or give them names that the enclosing function does not use.
 
-A program compiled with `juliac --trim=safe` can call Almanac.jl but cannot add providers, because the verifier of `--trim` rejects the call of a function that is not known when the program is compiled.
+A program compiled with `juliac --trim=safe` can add providers, because [`add_ephemeris!`](@ref) and [`add_frame!`](@ref) compile the calls of the function for the `Float64` epochs of the queries and for the Taylor numbers that those queries pass, up to order 3 of a body and order 3 of a frame. A `ForwardDiff.Dual` epoch, or a jet of a body of higher order, calls the function dynamically, which the verifier of `--trim` rejects, so such a program differentiates no query that reaches a provider.

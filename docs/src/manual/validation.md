@@ -52,3 +52,7 @@ each case.
   do not allocate on `Float64` static-array inputs, apart from their error paths, and the
   tests measure the allocations of [`spkezr`](@ref), [`spkpos`](@ref), [`spkder`](@ref),
   [`pxform`](@ref), [`sxform`](@ref) and [`pxder`](@ref) call by call.
+- **Compilation:** a library built with `juliac --trim=safe` calls every area of the
+  package from C and gives the results of Julia to the last bit; in such a program, a
+  dynamic frame whose evaluation nests the epoch in two Taylor numbers throws
+  `:recursiontoodeep`.
