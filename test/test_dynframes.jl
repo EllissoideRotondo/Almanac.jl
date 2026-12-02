@@ -1,14 +1,7 @@
-# Group 17: dynamic frames (class 5) and switch frames (class 6) against CSPICE, with the
-# kernels of `test/dynfixtures.jl`.
-#
-# CSPICE differentiates a velocity vector by a central difference over about 1 s, so its
-# derivative block has rounding noise of about 1e-16 over the rotation rate; Almanac makes the same
-# difference. The thresholds are per frame, about ten times the measured value. Each order of
-# `pxder` recompiles the evaluation, so the default run uses one order (`DF_ORDER` = 2) and none
-# for `DT_TWOVEC_IN_DYN`; the exhaustive run uses the orders 1 to 3.
+# Group 17: dynamic (class 5) and switch (class 6) frames against CSPICE. CSPICE differentiates
+# by a central difference over about 1 s, so thresholds are per frame, about 10x the measured noise.
+# Test code compiles at `@optlevel 0` (until the end of the file); compilation dominates.
 
-# The default run compiles the test code at `@optlevel 0` (until the end of the file), because
-# compilation is most of its run time.
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 

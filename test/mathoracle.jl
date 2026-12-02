@@ -1,20 +1,7 @@
-# CSPICE oracle of the mathematics groups (`test_math_*.jl`). SPICE.jl replaces or omits many of
-# these calls, so the oracle calls the C library: `CS.name(args...)` is `name_c` and
-# `CS.name_(args...)` the f2c routine `name_`. A CSPICE error becomes a `CS.CError`.
-#
-# A wrapper is described by the return type and one code for each C argument:
-#
-#   d, i, b    input double, integer, boolean by value      s    input string
-#   rd, ri     input double, integer by reference (f2c)
-#   vN         input vector of N doubles                     mN   input N by N matrix
-#   fN         input N by N matrix in Fortran order (f2c)
-#   od, oi, ob output double, integer, boolean
-#   oN         output vector of N doubles                    omN  output N by N matrix
-#   ofN        output N by N matrix in Fortran order (f2c)
-#   pl, el     input plane (4 doubles), ellipse (9 doubles); opl, oel the outputs
-#
-# The Julia function takes the inputs in order and returns the C return value (if any),
-# then the outputs.
+# CSPICE oracle of the `test_math_*` groups, calling the C library directly: `CS.name` is
+# `name_c`, `CS.name_` the f2c `name_`; a CSPICE error becomes a `CS.CError`.
+# Argument codes: d i b s by value; rd ri by reference; vN vector; mN matrix; fN Fortran-order
+# matrix; o-prefix outputs (od oi ob oN omN ofN); pl el plane and ellipse (opl oel outputs).
 
 module CS
 

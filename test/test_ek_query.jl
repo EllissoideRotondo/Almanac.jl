@@ -1,15 +1,7 @@
-# Group EK 2: loaded EK tables and queries (`ekntab`, `ektnam`, `ekccnt`, `ekcii`, `ekpsel`,
-# `ekfind`, `eknelt`, `ekgc`, `ekgd`, `ekgi`).
-#
-# References: CSPICE for every corpus query (Almanac in compatibility mode,
-# `_ek_search(...; compat=true)`, which reproduces three CSPICE defects, see `src/ek/query_run.jl`);
-# the model that the files were written from, by brute force, for generated queries, which the
-# public `ekfind` must match; and the two modes against each other, which may differ only where
-# those defects can matter. `ek_parse` compares encoded forms and messages, so this group has one
-# spelling per operator.
+# Group EK 2: loaded EK tables and queries, against CSPICE (compatibility mode, which keeps
+# three CSPICE defects; see `src/ek/query_run.jl`) and a brute-force model of the files.
+# Test code compiles without optimization while this file runs; the last line restores it.
 
-# The code of the EK groups mostly runs once, so the test module is compiled without
-# optimization while this file runs; the last line restores the level.
 Base.Experimental.@optlevel 0
 
 isdefined(@__MODULE__, :EKLIB) || include("ekfixtures.jl")

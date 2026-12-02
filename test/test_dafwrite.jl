@@ -1,11 +1,6 @@
-# Group 9: DAF access, SPK, CK and binary PCK writers, kernel information, against CSPICE.
-# Every writer gets the same random, valid segment with both engines, into two files that are
-# compared: data area (bit equality), descriptors and names, what CSPICE reads from the Almanac
-# file, comments in both directions, many segments and appending, and every input check. Routines
-# that SPICE.jl does not wrap, or wraps with a wrong count, are called on `SPICE.libcspice`.
+# Group 9: DAF access, SPK, CK and binary PCK writers against CSPICE, file against file.
+# Test code compiles at `@optlevel 0` (until the end of the file); compilation dominates.
 
-# The default run compiles the test code at `@optlevel 0` (until the end of the file), because
-# compilation is most of its run time.
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 

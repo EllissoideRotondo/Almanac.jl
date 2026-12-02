@@ -1,14 +1,7 @@
-# Group: the EK query parser (scanner, parser, WHERE normalization, name and time resolution,
-# semantic check) and `ekpsel`, against CSPICE through direct calls (`zzekencd_` and its
-# accessors, `ekfind_c`, `ekpsel_c`). The group writes its own EK file with the CSPICE writers, so
-# it needs no EK reader of Almanac.
-#
-# For each query of the corpus it compares the error flag and message and the three buffers of the
-# encoded query, then the decoded query against `_EKQuery`. Deliberate differences (see
-# `_ek_encode_query`) are in a list of their own.
+# Group: the EK query parser and `ekpsel` against CSPICE (`zzekencd_`, `ekfind_c`, `ekpsel_c`).
+# Deliberate differences are listed apart (see `_ek_encode_query`).
+# Test code compiles without optimization while this file runs; the last line restores it.
 
-# The code of the EK groups mostly runs once, so the test module is compiled without
-# optimization while this file runs; the last line restores the level.
 Base.Experimental.@optlevel 0
 
 isdefined(@__MODULE__, :EKLIB) || include("ekfixtures.jl")      # `ek_part`, and `dskfixtures.jl`

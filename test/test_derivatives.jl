@@ -1,14 +1,7 @@
-# Group 3: time derivatives of states and rotations. `spkder` and `pxder` are checked three ways:
-# orders 0 and 1 equal `spkezr`, `pxform` and `sxform`; order k+1 is the central difference of
-# order k; every order is the nested `ForwardDiff` derivative.
-#
-# The difference tolerance is 40 times the truncation error h^2/6 |f'''|, because high derivatives
-# of a Chebyshev record carry the amplified fit error; the three points lie in one record
-# (`record_safe_epochs`). A `Dual` nested k deep recompiles the code for each k, so the default
-# run nests to `AD_GENERIC_ORDER` and `AD_PUBLIC_ORDER` and the exhaustive run to 4.
+# Group 3: time derivatives of states and rotations (`spkder`, `pxder`) against `spkezr`/`sxform`,
+# central differences and nested `ForwardDiff`. Tolerance: 40 times h^2/6 |f'''|.
+# Test code compiles at `@optlevel 0` (until the end of the file); compilation dominates.
 
-# The default run compiles the test code at `@optlevel 0` (until the end of the file), because
-# compilation is most of its run time.
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 

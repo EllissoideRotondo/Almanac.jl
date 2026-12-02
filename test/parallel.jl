@@ -1,11 +1,7 @@
-# The verification suite in several processes.
-#
+# The test suite in several processes:
 #     julia --startup-file=no --threads=8 test/parallel.jl [groups...]
-#
-# Compilation of test code dominates the run time and one process cannot share it between
-# threads. The driver gives the groups to ALMANAC_TEST_JOBS processes (default: a quarter of
-# the CPU threads, 8 at most), prints their output and the group times, and exits with status 1
-# if a process failed. It balances by the times of the last run in `test/.group_seconds`.
+# ALMANAC_TEST_JOBS processes (default: a quarter of the threads, 8 at most), balanced by
+# the group times of the last run in `test/.group_seconds`.
 
 const TESTDIR = @__DIR__
 include(joinpath(TESTDIR, "kernels.jl"))
