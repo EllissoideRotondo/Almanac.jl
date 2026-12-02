@@ -547,9 +547,9 @@ group("11. DAS files and DLA segment lists") do
         @test c_udi(lasti + 2, lasti + 1) === :invalidaddress
         @test neo_kind(() -> dasudc(h, 1, 3, "ab")) === :badarg
         # The same updates with both libraries give the same file; a longer string is cut.
-        @test c_udc(lastc - 2, lastc, "XYZ") === nothing
+        @test c_udc(lastc - 2, lastc, "XYZ") === :none
         dasudc(h, lastc - 2, lastc, "XYZW")
-        @test c_udi(2, 3) === nothing && c_udd(2, 3) === nothing
+        @test c_udi(2, 3) === :none && c_udd(2, 3) === :none
         dasudi(h, 2, 3, zeros(Int, 4))
         dasudd(h, 2, 3, zeros(4))
         @test dasrdc(h, lastc - 3, lastc)[2:end] == "XYZ"

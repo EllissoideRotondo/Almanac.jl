@@ -355,6 +355,82 @@ function cspice_kind()
     return Symbol(lowercase(replace(unsafe_string(pointer(buf)), "SPICE(" => "", ")" => "")))
 end
 
+"The kind of the CSPICE error that `f()` raises, `:none` without one. Direct calls that end with `c_check` give their error as an `ErrorException`."
+function c_kind(f)
+    try
+        f()
+    catch e
+        e isa ErrorException || rethrow()
+        m = match(r"CSPICE error: (\w+)", e.msg)
+        m === nothing && rethrow()
+        return Symbol(m.captures[1])
+    end
+    return cspice_kind()
+end
+
+"The kind of the `Almanac.SpiceError` that `f()` throws, `:none` without one."
+function neo_kind(f)
+    try
+        f()
+    catch e
+        e isa Almanac.SpiceError || rethrow()
+        return e.kind
+    end
+    return :none
+end
+
+"The exception of `cspice_throw`; the oracle modules `CS` and `GFO` alias it as `CError`."
+struct CSpiceError <: Exception
+    kind::Symbol
+end
+
+"Throw a `CSpiceError` if CSPICE has signalled an error, and reset the error state."
+function cspice_throw()
+    kind = cspice_kind()
+    kind === :none || throw(CSpiceError(kind))
+    return nothing
+end
+
+"Pool variable names of CSPICE that match `template`, in the order of CSPICE."
+function oracle_names(template::AbstractString)
+    out = String[]
+    start = 1
+    while true
+        part = SPICE.gnpool(template, start, 500)
+        part === nothing && break
+        append!(out, part)
+        length(part) < 500 && break
+        start += 500
+    end
+    return unique!(out)
+end
+
+"""
+    with_furnsh_cycles(f, ctx, file) -> Int
+
+Call `f()` while a spawned task loads `file` into `ctx` and unloads it again in a loop;
+return the number of cycles.
+"""
+function with_furnsh_cycles(f, ctx, file)
+    stop = Threads.Atomic{Bool}(false)
+    writer = Threads.@spawn begin
+        cycles = 0
+        while !stop[]
+            furnsh(ctx, file)
+            yield()
+            unload(ctx, file)
+            cycles += 1
+        end
+        cycles
+    end
+    try
+        f()
+    finally
+        stop[] = true
+    end
+    return fetch(writer)
+end
+
 """
     spksub_both(src, dir, tag, ident, t0, t1; descr=identity) -> (pc, kc, pn, kn)
 

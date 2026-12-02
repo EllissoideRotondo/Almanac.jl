@@ -602,11 +602,8 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
                 ), 1.0e8, 301, 0.3, "PLANETOCENTRIC", 51, 51, hr, mn, sc, zeros(UInt8, 51),
                 zeros(UInt8, 51)
             )
-            buf = zeros(UInt8, 64)
-            ccall((:getmsg_c, SPICE.libcspice), Cvoid, (Cstring, Cint, Ptr{UInt8}), "SHORT", 64, buf)
-            @test unsafe_string(pointer(buf)) == "SPICE(CANTGETROTATIONTYPE"
+            @test cspice_kind() === :cantgetrotationtype
         finally
-            ccall((:reset_c, SPICE.libcspice), Cvoid, ())
             SPICE.dvpool("OBJECT_301_FRAME")
             SPICE.pdpool("BODY301_PM", pm)
         end

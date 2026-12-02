@@ -9,22 +9,12 @@ module CS
     import SPICE
     import Libdl
 
-    struct CError <: Exception
-        kind::Symbol
-    end
+    const CError = parentmodule(@__MODULE__).CSpiceError
 
     const HANDLE = Libdl.dlopen(SPICE.libcspice)
 
     "Throw `CError` if CSPICE has signalled an error, and reset the error state."
-    function check()
-        ccall(Libdl.dlsym(HANDLE, :failed_c), Cint, ()) == 0 && return nothing
-        buf = zeros(UInt8, 64)
-        ccall(Libdl.dlsym(HANDLE, :getmsg_c), Cvoid, (Cstring, Cint, Ptr{UInt8}), "SHORT", 64, buf)
-        ccall(Libdl.dlsym(HANDLE, :reset_c), Cvoid, ())
-        msg = unsafe_string(pointer(buf))
-        m = match(r"SPICE\((.*)\)", msg)
-        throw(CError(Symbol(lowercase(m === nothing ? msg : m.captures[1]))))
-    end
+    const check = parentmodule(@__MODULE__).cspice_throw
 
     rowmajor(m) = collect(Float64, permutedims(m))
     unrow(buf, n) = SMatrix{n, n, Float64}(permutedims(reshape(buf, n, n)))

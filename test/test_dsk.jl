@@ -400,7 +400,7 @@ function dsk_part_3(env)
         dirx = V3(1.0, 0.0, 0.0)
         # the vertex in the voxel from which `count` voxels of the ray are in the grid
         from(count) = V3(voxori[1] + (n1 - count + 0.5) * voxsiz, 0.5002, 0.5002)
-        for (vtx, kind) in ((V3(-5.0, 0.5002, 0.5002), :arraytoosmall), (from(50_000), :arraytoosmall), (from(49_999), nothing))
+        for (vtx, kind) in ((V3(-5.0, 0.5002, 0.5002), :arraytoosmall), (from(50_000), :arraytoosmall), (from(49_999), :none))
             @test (vtx, neo_kind(() -> dskx02(lh, ld, vtx, dirx))) ==
                 (vtx, kind) == (vtx, c_kind(() -> c_dskx02(lch, lcd, vtx, dirx)))
         end
@@ -459,13 +459,13 @@ function dsk_plate_buffer(dir)
         from(k) = V3(voxori[1] + (k - 0.5) * voxsiz, 1.5, 0.5)
         cases = [
             (from(1), px, :arraytoosmall),                    # the first group
-            (V3(len + 1.0, 1.5, 0.5), mx_, nothing),          # a hit in the first group
+            (V3(len + 1.0, 1.5, 0.5), mx_, :none),            # a hit in the first group
             (V3(len + 1.0, 1.5, 1.5), mx_, :arraytoosmall),   # the second group
-            [(from(k), px, nothing) for k in 8:16]...,        # about the limit
+            [(from(k), px, :none) for k in 8:16]...,          # about the limit
         ]
         kinds = [c_kind(() -> c_dskx02(ch, cd, v, r)) for (v, r) in cases]
-        @test (kinds[1], kinds[3]) == (:arraytoosmall, :arraytoosmall) && kinds[2] === nothing
-        @test any(isnothing, kinds[4:end]) && any(==(:arraytoosmall), kinds[4:end])
+        @test (kinds[1], kinds[3]) == (:arraytoosmall, :arraytoosmall) && kinds[2] === :none
+        @test any(==(:none), kinds[4:end]) && any(==(:arraytoosmall), kinds[4:end])
         @test [neo_kind(() -> dskx02(h, d, v, r)) for (v, r) in cases] == kinds
         @test dskx02(h, d, cases[2][1], mx_) == c_dskx02(ch, cd, cases[2][1], mx_)[2:3]
         # A loaded segment bounds the plates of the rest of the ray by its largest lists.
@@ -867,7 +867,7 @@ function dsk_part_8(env)
         nk = neo_kind(() -> srfnrm(ctx, method, "MARS", 0.0, "IAU_MARS", [p]))
         @test (method, nk) == (method, c_srfnrm_kind(method, "MARS", "IAU_MARS", p))
     end
-    @test neo_kind(() -> latsrf(ctx, "ELLIPSOID", "EARTH", 0.0, "IAU_EARTH", [[0.1, 0.2]])) !== nothing
+    @test neo_kind(() -> latsrf(ctx, "ELLIPSOID", "EARTH", 0.0, "IAU_EARTH", [[0.1, 0.2]])) !== :none
     # Regression: four radii gave `badaxislength`; `bodvcd` signals ARRAYTOOSMALL (`zzbodvcd` has
     # room for 3 values).
     four = SpiceContext()
@@ -1138,7 +1138,7 @@ function dsk_part_11(env)
     @test neo_kind(() -> dsksrf(gen, 499)) === :invalidfiletype
     @test neo_kind(() -> dskobj(joinpath(dir, "missing.bds"))) === :filenotfound
     c = SpiceContext()
-    @test neo_kind(() -> furnsh(c, gen)) !== nothing && ktotal(c) == 0
+    @test neo_kind(() -> furnsh(c, gen)) !== :none && ktotal(c) == 0
     return nothing
 end
 
@@ -1241,7 +1241,7 @@ function dsk_part_12(env)
         nk, ck, same = w02_kinds(; kw...)
         @test (kw, nk) == (kw, ck)
         @test same
-        nerr += nk !== nothing
+        nerr += nk !== :none
     end
     @test nerr >= 30
     h = dasopr(files[:a][1])
@@ -1420,46 +1420,36 @@ function dsk_part_15(env)
         refB = [key(q(ctxB, i)) for i in 1:n]
         @test count(refA .!= refB) > n ÷ 2      # the two snapshots give different answers
         shared = neo_context(base)
-        stop = Threads.Atomic{Bool}(false)
         bad = Threads.Atomic{Int}(0)
         seenA = Threads.Atomic{Int}(0)
         seenB = Threads.Atomic{Int}(0)
         total = Threads.Atomic{Int}(0)
-        writer = Threads.@spawn begin
-            cycles = 0
-            while !stop[]
-                furnsh(shared, extra)
-                yield()
-                unload(shared, extra)
-                cycles += 1
-            end
-            cycles
+        nreaders = max(2, Threads.nthreads() - 1)
+        cycles = with_furnsh_cycles(shared, extra) do
+            readers = [
+                Threads.@spawn begin
+                    for rep in 1:nsample(8, 40), i in 1:n
+                        r = try
+                            key(q(shared, i))
+                        catch
+                            Threads.atomic_add!(bad, 1)
+                            continue
+                        end
+                        if r == refA[i]
+                            Threads.atomic_add!(seenA, 1)
+                        elseif r == refB[i]
+                            Threads.atomic_add!(seenB, 1)
+                        else
+                            Threads.atomic_add!(bad, 1)
+                        end
+                        Threads.atomic_add!(total, 1)
+                    end
+                end for _ in 1:nreaders
+            ]
+            foreach(wait, readers)
         end
-        readers = [
-            Threads.@spawn begin
-                for rep in 1:nsample(8, 40), i in 1:n
-                    r = try
-                        key(q(shared, i))
-                    catch
-                        Threads.atomic_add!(bad, 1)
-                        continue
-                    end
-                    if r == refA[i]
-                        Threads.atomic_add!(seenA, 1)
-                    elseif r == refB[i]
-                        Threads.atomic_add!(seenB, 1)
-                    else
-                        Threads.atomic_add!(bad, 1)
-                    end
-                    Threads.atomic_add!(total, 1)
-                end
-            end for _ in 1:max(2, Threads.nthreads() - 1)
-        ]
-        foreach(wait, readers)
-        stop[] = true
-        cycles = fetch(writer)
         measured(
-            "  DSK threads: $(total[]) intercepts on $(length(readers)) tasks during " *
+            "  DSK threads: $(total[]) intercepts on $nreaders tasks during " *
                 "$cycles load/unload cycles; $(seenA[]) saw the set without the file, " *
                 "$(seenB[]) the set with it, $(bad[]) saw neither"
         )

@@ -8,13 +8,6 @@ isdefined(@__MODULE__, :GFO) || include("gforacle.jl")
 
 const GF_DAY = 86400.0
 
-"Random confinement window of `n` intervals in a span of `span` seconds that starts between 1990 and 2035."
-function gf_confinement(rng::AbstractRNG, n::Integer, span::Real)
-    t0 = -3.0e8 + 1.4e9 * rand(rng)
-    n == 1 && return Window([t0, t0 + span])
-    return gf_random_window(rng, n, t0, t0 + span)
-end
-
 @gf_light group("gf quantities: distance, range rate, separation, phase angle", Kernels.FULL_SET_FILES...) do
     oracle_load(Kernels.full_set())
     ctx = neo_context(Kernels.full_set())
@@ -35,7 +28,7 @@ end
         i = 0
         for (targ, obs, steps, span) in pairs, abcorr in GF_ABCORRS, (rel, wadj) in GF_VARIANTS
             gf_pick(i += 1, 10) || continue
-            cn = gf_confinement(rng, rand(rng, (1, 1, 3)), span)
+            cn = gf_confinement(rng, span; spread = 1.4e9, n = rand(rng, (1, 1, 3)))
             step = rand(rng, steps)
             q = Almanac.GFDistance(ks, targ, abcorr, obs)
             refval, adjust = gf_reference(rng, q, cn, rel, wadj)
@@ -55,7 +48,7 @@ end
         i = 0
         for (targ, obs, steps, span) in pairs, abcorr in GF_ABCORRS, (rel, wadj) in GF_VARIANTS
             gf_pick(i += 1, 10) || continue
-            cn = gf_confinement(rng, rand(rng, (1, 1, 3)), span)
+            cn = gf_confinement(rng, span; spread = 1.4e9, n = rand(rng, (1, 1, 3)))
             step = rand(rng, steps)
             q = Almanac.GFRangeRate(ks, targ, abcorr, obs)
             refval, adjust = gf_reference(rng, q, cn, rel, wadj)
@@ -82,7 +75,7 @@ end
                 (rel, wadj) in GF_VARIANTS
 
             gf_pick(i += 1, 10) || continue
-            cn = gf_confinement(rng, rand(rng, (1, 1, 3)), span)
+            cn = gf_confinement(rng, span; spread = 1.4e9, n = rand(rng, (1, 1, 3)))
             step = rand(rng, steps)
             q = Almanac.GFSeparation(ks, t1, s1, f1, t2, s2, f2, abcorr, obs)
             refval, adjust = gf_reference(rng, q, cn, rel, wadj)
@@ -108,7 +101,7 @@ end
                 (rel, wadj) in GF_VARIANTS, trial in 1:2
 
             gf_pick(i += 1, 11) || continue
-            cn = gf_confinement(rng, rand(rng, (1, 1, 3)), span)
+            cn = gf_confinement(rng, span; spread = 1.4e9, n = rand(rng, (1, 1, 3)))
             step = rand(rng, steps)
             q = Almanac.GFPhase(ks, targ, illum, abcorr, obs)
             refval, adjust = gf_reference(rng, q, cn, rel, wadj)
@@ -374,7 +367,7 @@ end
     @testset "errors, with the kinds of CSPICE" begin
         cn = Window([0.0, 30 * GF_DAY])
         c = collect(cn)
-        both(kind, neo, ora) = (@test gf_kind(neo) === kind; @test GFO.kind(ora) === kind)
+        both(kind, neo, ora) = (@test neo_kind(neo) === kind; @test GFO.kind(ora) === kind)
         both(
             :idcodenotfound, () -> gfdist(ctx, "NOSUCHBODY", "NONE", "EARTH", "=", 1.0, 0.0, GF_DAY, cn),
             () -> GFO.gfdist("NOSUCHBODY", "NONE", "EARTH", "=", 1.0, 0.0, GF_DAY, c)

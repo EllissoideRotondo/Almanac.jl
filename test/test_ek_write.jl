@@ -13,23 +13,10 @@ isdefined(@__MODULE__, :EKLIB) || include("ekfixtures.jl")
 # The two engines behind one set of signatures
 
 """
-`ekaclc_c` with a string length of at least 129. `c_ekaclc` of the fixtures passes the
-longest string of the column plus one, and CSPICE then refuses a fixed-count column
-whose string length is greater (`zzekac09`), and can lose a character of an array
-column (`zzekac06`).
+`c_ekaclc` with a string length of at least 129: with the longest string plus one, CSPICE
+refuses a fixed-count column (`zzekac09`) and can lose a character of an array column (`zzekac06`).
 """
-function ekw_c_ekaclc(h, segno, column, vals, entszs, nlflgs, rcptrs; minlen = 129)
-    len = max(c_vallen(vals), minlen)
-    wk = zeros(Cint, length(rcptrs))
-    ccall(
-        (:ekaclc_c, EKLIB), Cvoid, (
-            Cint, Cint, Cstring, Cint, Ptr{UInt8}, Ptr{Cint},
-            Ptr{Cint}, Ptr{Cint}, Ptr{Cint},
-        ), h, segno - 1, column, len, c_strarray(vals, len),
-        Cint[e for e in entszs], Cint[f for f in nlflgs], rcptrs, wk
-    )
-    return c_check()
-end
+ekw_c_ekaclc(args...) = c_ekaclc(args...; minlen = 129)
 
 "`ekbseg_c` with room for names of 80 characters (`c_ekbseg` cuts a name after 32)."
 function ekw_c_ekbseg(h, table, cnames, decls)
@@ -223,13 +210,6 @@ const EKW_FIXED_COLS = [
 
 # Edit scripts
 
-"The entry `e` (`nothing` for null) as the (values, isnull) arguments of an `ekace*` call."
-function ekw_args(col::EKColSpec, e)
-    e === nothing || return e, false
-    n = col.size == -1 ? 1 : col.size
-    return fill(col.dtype === :CHR ? " " : col.dtype === :INT ? 0 : 0.0, n), true
-end
-
 """
 A random edit script for the segments `segs` and the model after the script. An
 operation is `(:append, segno, row)`, `(:insert, segno, recno, row)`, `(:delete,
@@ -286,45 +266,6 @@ function ekw_script(
         end
     end
     return ops, model
-end
-
-"Write the segment `seg` to the open file `h` with the writers `w`; returns its number."
-function ekw_write_segment(w, h, seg::EKSegSpec)
-    cnames = [c.name for c in seg.cols]
-    decls = [ekdecl(c) for c in seg.cols]
-    if seg.fast
-        segno, rcptrs = w.ekifld(h, seg.table, length(seg.rows), cnames, decls)
-        for (c, col) in enumerate(seg.cols)
-            vals, entszs, nlflgs = ek_flat_column(seg, c)
-            f = col.dtype === :CHR ? w.ekaclc : col.dtype === :INT ? w.ekacli : w.ekacld
-            f(h, segno, col.name, vals, entszs, nlflgs, rcptrs)
-        end
-        w.ekffld(h, segno, rcptrs)
-        return segno
-    end
-    segno = w.ekbseg(h, seg.table, cnames, decls)
-    for row in seg.rows
-        ekw_fill(w, h, segno, w.ekappr(h, segno), seg.cols, row)
-    end
-    return segno
-end
-
-"Write `segs` to the new file `path` with the writers `w` (the fast `ekaclc` gets wide strings)."
-function ekw_write(w, path, segs::Vector{EKSegSpec})
-    h = w.ekopn(path, "EK_TEST", 0)
-    foreach(seg -> ekw_write_segment(w, h, seg), segs)
-    w.ekcls(h)
-    return path
-end
-
-"Add all entries of `row` to the new record `recno`."
-function ekw_fill(w, h, segno, recno, cols, row)
-    for (c, col) in enumerate(cols)
-        f = col.dtype === :CHR ? w.ekacec : col.dtype === :INT ? w.ekacei : w.ekaced
-        vals, isnull = ekw_args(col, row[c])
-        f(h, segno, recno, col.name, vals, isnull)
-    end
-    return
 end
 
 "Apply the script `ops` to the file `path` with the writers `w`; `cols[segno]` are the columns."
@@ -774,7 +715,7 @@ group("EK write: edits of fast-loaded segments and of cut strings, which fail in
         got = try
             [c_ekrcei(hr, 1, r, "K")[1][1] for r in 1:4]
         catch
-            c_pending_kind()
+            cspice_kind()
             Int[]
         end
         c_ekcls(hr)
@@ -979,8 +920,8 @@ group("EK write: input checks give the errors of CSPICE") do
         @assert oracle || expect !== nothing "a check without CSPICE needs the expected kind"
         kc = oracle ? c_kind(EKWCall(EKW_C[fname], handle ? (hc, args...) : args)) : expect
         kn = neo_kind(EKWCall(EKW_N[fname], handle ? (hn, args...) : args))
-        (kc == kn && kc !== nothing) || push!(mismatch, "$name: CSPICE $kc, Almanac $kn")
-        @test kc == kn && kc !== nothing && (expect === nothing || kn === expect)
+        (kc == kn && kc !== :none) || push!(mismatch, "$name: CSPICE $kc, Almanac $kn")
+        @test kc == kn && kc !== :none && (expect === nothing || kn === expect)
         return checked += 1
     end
     one = ["DATATYPE = INTEGER"]

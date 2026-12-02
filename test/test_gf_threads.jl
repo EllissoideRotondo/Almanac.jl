@@ -167,44 +167,33 @@ end
         @testset "searches while another task loads and unloads a kernel" begin
             extra = Kernels.GM_TPC
             shared = neo_context(Kernels.full_set())
-            stop = Threads.Atomic{Bool}(false)
             bad = Threads.Atomic{Int}(0)
             total = Threads.Atomic{Int}(0)
-            writer = Threads.@spawn begin
-                cycles = 0
-                while !stop[]
-                    furnsh(shared, extra)
-                    yield()
-                    unload(shared, extra)
-                    cycles += 1
-                end
-                cycles
-            end
             nrep = nsample(1, 3)
             nreaders = FULL ? max(2, Threads.nthreads() - 1) : clamp(Threads.nthreads() - 1, 2, 3)
-            readers = [
-                Threads.@spawn begin
-                    for rep in 1:nrep, k in eachindex(jobs)
-                        ok = try
-                            collect(jobs[k].run(shared)) == serial[k]
-                        catch
-                            false
+            cycles = with_furnsh_cycles(shared, extra) do
+                readers = [
+                    Threads.@spawn begin
+                        for rep in 1:nrep, k in eachindex(jobs)
+                            ok = try
+                                collect(jobs[k].run(shared)) == serial[k]
+                            catch
+                                false
+                            end
+                            ok || Threads.atomic_add!(bad, 1)
+                            Threads.atomic_add!(total, 1)
                         end
-                        ok || Threads.atomic_add!(bad, 1)
-                        Threads.atomic_add!(total, 1)
-                    end
-                end for _ in 1:nreaders
-            ]
-            foreach(wait, readers)
-            stop[] = true
-            cycles = fetch(writer)
+                    end for _ in 1:nreaders
+                ]
+                foreach(wait, readers)
+            end
             measured(
-                "  gf threads: $(total[]) searches on $(length(readers)) tasks during " *
+                "  gf threads: $(total[]) searches on $nreaders tasks during " *
                     "$cycles load/unload cycles; $(bad[]) differ from the serial search"
             )
             @test bad[] == 0
             @test cycles > 0
-            @test total[] == nrep * length(jobs) * length(readers)
+            @test total[] == nrep * length(jobs) * nreaders
             @test [collect(j.run(shared)) for j in jobs] == serial
         end
     end

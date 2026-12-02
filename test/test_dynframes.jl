@@ -29,24 +29,7 @@ function df_oracle_kind(call::Symbol, from::AbstractString, to::AbstractString, 
             from, to, et, out
         )
     end
-    ccall((:failed_c, SPICE.libcspice), Cint, ()) == 0 && return :none
-    buf = zeros(UInt8, 64)
-    ccall((:getmsg_c, SPICE.libcspice), Cvoid, (Cstring, Cint, Ptr{UInt8}), "SHORT", 64, buf)
-    ccall((:reset_c, SPICE.libcspice), Cvoid, ())
-    short = unsafe_string(pointer(buf))
-    m = match(r"SPICE\(([A-Z0-9_]+)\)", short)
-    return m === nothing ? :unknown : Symbol(lowercase(m.captures[1]))
-end
-
-"Kind of the `SpiceError` that Almanac throws for `f()`; `:none` without an error."
-function df_neo_kind(f)
-    try
-        f()
-    catch e
-        e isa Almanac.SpiceError || rethrow()
-        return e.kind
-    end
-    return :none
+    return cspice_kind()
 end
 
 """
@@ -449,7 +432,7 @@ group(
                 name in ("DT_SWITCH_TIME", "DT_SWITCH_NEST")
             et = edge + delta
             want = df_oracle_kind(:pxform_c, "J2000", name, et)
-            got = df_neo_kind(() -> pxform(ctx, "J2000", name, et))
+            got = neo_kind(() -> pxform(ctx, "J2000", name, et))
             check!(fails, got == want, "error kind", name, et, want, got)
             got === :none || continue
             worst = max(worst, maximum(abs.(pxform(ctx, "J2000", name, et) .- SPICE.pxform("J2000", name, et))))
@@ -520,15 +503,15 @@ group(
         for (name, kind) in DynFix.ERROR_FRAMES
             @test namfrm(ctx2, name) == SPICE.namfrm(name) != 0
             want = df_oracle_kind(:pxform_c, "J2000", name, et)
-            got = df_neo_kind(() -> pxform(ctx2, "J2000", name, et))
+            got = neo_kind(() -> pxform(ctx2, "J2000", name, et))
             push!(lines, @sprintf("  %-17s Almanac :%-20s CSPICE :%s", name, got, want))
             got == want || @info "error kind" name got want
             @test got == want
             @test got == kind
             skind = get(DynFix.STATE_KINDS, name, kind)
-            @test df_neo_kind(() -> sxform(ctx2, "J2000", name, et)) ==
+            @test neo_kind(() -> sxform(ctx2, "J2000", name, et)) ==
                 df_oracle_kind(:sxform_c, "J2000", name, et) == skind
-            @test df_neo_kind(() -> spkezr(ctx2, 301, et, name, "LT+S", 399)) == skind
+            @test neo_kind(() -> spkezr(ctx2, 301, et, name, "LT+S", 399)) == skind
             if kind === :none
                 @test maximum(abs.(pxform(ctx2, "J2000", name, et) .- SPICE.pxform("J2000", name, et))) <= 5.0e-10
             end
@@ -543,12 +526,12 @@ group(
                 DynFix.head("DT_CLASS7", 1850132, 7) * "\\begintext\n"
         )
         SPICE.furnsh(extra); furnsh(ctx2, extra)
-        @test df_neo_kind(() -> pxform(ctx2, "J2000", "DT_EMPTY", et)) !== :none
+        @test neo_kind(() -> pxform(ctx2, "J2000", "DT_EMPTY", et)) !== :none
         @test df_oracle_kind(:pxform_c, "J2000", "DT_EMPTY", et) !== :none
-        k7 = df_neo_kind(() -> pxform(ctx2, "J2000", "DT_CLASS7", et))
+        k7 = neo_kind(() -> pxform(ctx2, "J2000", "DT_CLASS7", et))
         println(
             "  class 5 frame without a definition: Almanac :",
-            df_neo_kind(() -> pxform(ctx2, "J2000", "DT_EMPTY", et)), "; frame of class 7: Almanac :", k7
+            neo_kind(() -> pxform(ctx2, "J2000", "DT_EMPTY", et)), "; frame of class 7: Almanac :", k7
         )
         @test k7 !== :none
         @test df_oracle_kind(:pxform_c, "J2000", "DT_CLASS7", et) !== :none
@@ -624,10 +607,10 @@ group(
                 )
             ) <= DF_DEFAULT_TOL[1]
         end
-        @test df_neo_kind(() -> pxform(c, "J2000", "DT_SWITCH_IDS", y("2012 JUN 01 TDB"))) ===
+        @test neo_kind(() -> pxform(c, "J2000", "DT_SWITCH_IDS", y("2012 JUN 01 TDB"))) ===
             df_oracle_kind(:pxform_c, "J2000", "DT_SWITCH_IDS", y("2012 JUN 01 TDB")) === :noframeconnect
         for (name, kind) in (("DT_BADTYPE", :badvariabletype), ("DT_BADSIZE", :badvariablesize))
-            @test df_neo_kind(() -> pxform(c, "J2000", name, 0.0)) ===
+            @test neo_kind(() -> pxform(c, "J2000", name, 0.0)) ===
                 df_oracle_kind(:pxform_c, "J2000", name, 0.0) === kind
         end
     end
@@ -679,19 +662,19 @@ group(
             for et in random_epochs(rng, 500, t0, t1)
                 reset()
                 want = df_oracle_kind(:pxform_c, "J2000", name, et)
-                got = df_neo_kind(() -> pxform(c, "J2000", name, et))
+                got = neo_kind(() -> pxform(c, "J2000", name, et))
                 check!(fails, got == want, "pxform error kind", name, et, want, got)
                 got === :none || (nerr += 1; continue)
                 a = pxform(c, "J2000", name, et)
                 reset()
                 push!(dp, maximum(abs.(a .- SPICE.pxform("J2000", name, et))))
                 for k in 3:-1:1
-                    df_neo_kind(() -> pxform(c, "J2000", bases[k], et)) === :none || continue
+                    neo_kind(() -> pxform(c, "J2000", bases[k], et)) === :none || continue
                     a == pxform(c, "J2000", bases[k], et) && (used[k] += 1; break)
                 end
                 reset()
                 wants = df_oracle_kind(:sxform_c, "J2000", name, et)
-                gots = df_neo_kind(() -> sxform(c, "J2000", name, et))
+                gots = neo_kind(() -> sxform(c, "J2000", name, et))
                 check!(fails, gots == wants, "sxform error kind", name, et, wants, gots)
                 gots === :none || continue
                 reset()

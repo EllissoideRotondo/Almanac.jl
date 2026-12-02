@@ -630,7 +630,7 @@ engines give the same error and message), `default` the same for the public `ekf
 """
 function ek_compare_query(ctx, query::String)
     signal = c_kind(() -> c_ekfind(query))
-    if signal !== nothing
+    if signal !== :none
         # CSPICE signals an error (it does not set the error flag): Almanac throws the same kind.
         same = neo_kind(() -> ekfind(ctx, query)) === signal
         return (
@@ -647,7 +647,7 @@ function ek_compare_query(ctx, query::String)
         same = cerr == nerr && cmsg == nmsg
         return (
             cerr = cerr, nerr = nerr, msgsame = cmsg == nmsg, nc = nc, compat = same, default = same, sameset = same,
-            nd = res.nmrows, values = Vector{Any}[], cmsg = cmsg, nmsg = nmsg, signal = nothing,
+            nd = res.nmrows, values = Vector{Any}[], cmsg = cmsg, nmsg = nmsg, signal = :none,
         )
     end
     rc = Almanac._ek_search(ks, eq; compat = true)
@@ -658,7 +658,7 @@ function ek_compare_query(ctx, query::String)
     return (
         cerr = false, nerr = false, msgsame = true, nc = nc, compat = compat, default = default,
         sameset = default || ekq_rowkeys(dvals) == ekq_rowkeys(cvals), nd = res.nmrows, values = dvals, cmsg = "",
-        nmsg = "", signal = nothing,
+        nmsg = "", signal = :none,
     )
 end
 
@@ -728,8 +728,8 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
                 (() -> ekcii(ctx, "LINKS", 0), () -> ccall((:ekcii_c, EKLIB), Cvoid, (Cstring, Cint, Cint, Ptr{UInt8}, Ptr{Cint}), "LINKS", -1, 33, zeros(UInt8, 33), zeros(Cint, 6))),
             )
             cf()
-            kind = c_pending_kind()
-            @test kind !== nothing
+            kind = cspice_kind()
+            @test kind !== :none
             @test neo_kind(f) == kind
         end
         empty = SpiceContext()
@@ -838,7 +838,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         fails = Failures()
         for g in generated
             r = ek_compare_query(ctx, g.text)
-            if r.signal !== nothing
+            if r.signal !== :none
                 # A query that CSPICE cannot encode (seen: NOT over a BETWEEN with times
                 # fills its buffer of numbers); both engines raise the same error.
                 record("generated, error signalled", g.text, r)
@@ -985,8 +985,8 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
                 (() -> eknelt(res, 1, n + 1), () -> ccall((:eknelt_c, EKLIB), Cint, (Cint, Cint), 0, n)),
             )
             cf()
-            kind = c_pending_kind()
-            @test kind !== nothing
+            kind = cspice_kind()
+            @test kind !== :none
             @test neo_kind(f) == kind
         end
         # Two bad indices: CSPICE checks the row, then the element, then the SELECT column.
@@ -1002,7 +1002,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
             )
             cf()
             cmsg = c_long_msg()
-            @test c_pending_kind() === :invalidindex
+            @test cspice_kind() === :invalidindex
             e = try
                 f()
             catch err
@@ -1105,9 +1105,9 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
             SPICE.kclear()
             SPICE.furnsh(base)
             ccall((:furnsh_c, EKLIB), Cvoid, (Cstring,), bad)
-            kind = c_pending_kind()
+            kind = cspice_kind()
             c = neo_context([base])
-            @test kind !== nothing
+            @test kind !== :none
             @test neo_kind(() -> furnsh(c, bad)) == kind
             @test ekntab(c) == 1 && ktotal(c, "EK") == 1
         end

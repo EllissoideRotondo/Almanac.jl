@@ -151,7 +151,7 @@ ekq_fstr(buf) = String(rstrip(String(copy(buf)), ' '))
 """
 `zzekencd_` of CSPICE for `query`: `(error, errmsg, kind, i, c, d)` with the elements of
 the integer cell, the used part of the character buffer and of the double buffer, and
-the kind of the SPICE error that CSPICE signalled (or `nothing`).
+the kind of the SPICE error that CSPICE signalled (or `:none`).
 """
 function ekq_c_encd(query::String)
     eqryi = zeros(Cint, 27869 + 6)
@@ -167,7 +167,7 @@ function ekq_c_encd(query::String)
         ), query, eqryi, eqryc, eqryd,
         error, errmsg, errptr, sizeof(query), 2000, EKQ_MSGLEN
     )
-    kind = c_pending_kind()
+    kind = cspice_kind()
     card = clamp(Int(eqryi[6]), 0, 27869)
     return (
         error = error[] != 0, errmsg = ekq_fstr(errmsg), kind = kind, i = eqryi[7:(6 + card)],
@@ -184,7 +184,7 @@ function ekq_c_find(query::String)
         (:ekfind_c, DSKLIB), Cvoid, (Cstring, Cint, Ref{Cint}, Ref{Cint}, Ptr{UInt8}),
         query, EKQ_MSGLEN, nmrows, error, errmsg
     )
-    kind = c_pending_kind()
+    kind = cspice_kind()
     return (error = error[] != 0, errmsg = unsafe_string(pointer(errmsg)), kind = kind)
 end
 
@@ -206,8 +206,8 @@ function ekq_c_psel(query::String)
         ),
         query, EKQ_MSGLEN, 65, 33, n, xbegs, xends, xtypes, xclass, tabs, cols, error, errmsg
     )
-    kind = c_pending_kind()
-    (error[] != 0 || kind !== nothing) && return (
+    kind = cspice_kind()
+    (error[] != 0 || kind !== :none) && return (
         n = 0, xbegs = Int[], xends = Int[],
         xtypes = Symbol[], xclass = Symbol[], tabs = String[], cols = String[], error = error[] != 0,
         errmsg = unsafe_string(pointer(errmsg)), kind = kind,
@@ -219,7 +219,7 @@ function ekq_c_psel(query::String)
         xclass = [(:COL, :FUNC, :EXPR)[xclass[k] + 1] for k in 1:m],
         tabs = [unsafe_string(pointer(tabs, (k - 1) * 65 + 1)) for k in 1:m],
         cols = [unsafe_string(pointer(cols, (k - 1) * 33 + 1)) for k in 1:m], error = false,
-        errmsg = "", kind = nothing,
+        errmsg = "", kind = :none,
     )
 end
 
@@ -337,7 +337,7 @@ end
 function ekq_n_encd(fx, query)
     try
         q, tabcat, error, errmsg = Almanac._ek_qencode(fx.tables, fx.ks, fx.td, query)
-        return (q = q, tabcat = tabcat, error = error, errmsg = errmsg, kind = nothing)
+        return (q = q, tabcat = tabcat, error = error, errmsg = errmsg, kind = :none)
     catch e
         e isa Almanac.SpiceError || rethrow()
         return (q = nothing, tabcat = Int[], error = false, errmsg = "", kind = e.kind)
@@ -371,20 +371,20 @@ function ekq_compare(fx, query::String; guard_not::Bool = false, skip_casts::Boo
     (n.error && occursin(EKQ_UNSAFE_NONSCALAR, n.errmsg)) &&
         return :unsafe, "CSPICE reads an undefined position: " * n.errmsg
     c = ekq_c_encd(query)
-    if n.kind !== nothing || c.kind !== nothing
+    if n.kind !== :none || c.kind !== :none
         n.kind === c.kind && return :signal, string(n.kind)
         return :diff_signal, "Almanac $(n.kind), CSPICE $(c.kind) [$(c.errmsg)]"
     end
     # Regression: CSPICE stops the semantic check at the first IS NULL or IS NOT NULL and leaves
     # entry 7 of the cell unset; Almanac checks every constraint.
-    stopped = !c.error && c.kind === nothing && c.i[7] != 1
+    stopped = !c.error && c.kind === :none && c.i[7] != 1
     (n.error && stopped) && return :fixed, "CSPICE stops its check at IS NULL: " * n.errmsg
     n.error == c.error || return :diff_flag, "Almanac $(n.error) [$(n.errmsg)], CSPICE " *
         "$(c.error) [$(c.errmsg)]"
     # So the constraints after IS NULL that CSPICE skipped are valid, and ekfind_c meets no
     # SPICE(BUG).
-    f = (n.error || n.q.i[7] == 1) ? ekq_c_find(query) : (error = false, errmsg = "", kind = nothing)
-    (f.error == c.error && f.errmsg == c.errmsg && f.kind === nothing) ||
+    f = (n.error || n.q.i[7] == 1) ? ekq_c_find(query) : (error = false, errmsg = "", kind = :none)
+    (f.error == c.error && f.errmsg == c.errmsg && f.kind === :none) ||
         return :diff_ekfind, "ekfind_c: $(f.error) $(f.kind) [$(f.errmsg)]; zzekencd_: [$(c.errmsg)]"
     p = ekq_c_psel(query)
     s = Almanac._ek_psel(fx.tables, fx.ks, fx.td, query)
@@ -1322,7 +1322,7 @@ group("ek_parse: EK query parser against CSPICE", Kernels.LSK) do
                 )
                 n = enc(query)
                 c = ekq_c_encd(query)
-                @test n[2] && c.error && c.kind !== nothing
+                @test n[2] && c.error && c.kind !== :none
                 @test n[3] == c.errmsg
                 @test startswith(n[3], "Unexpected SPICELIB error encountered")
             end
@@ -1379,7 +1379,7 @@ group("ek_parse: EK query parser against CSPICE", Kernels.LSK) do
         end
     finally
         ccall((:ekuef_c, DSKLIB), Cvoid, (Cint,), handle[])
-        c_pending_kind()
+        cspice_kind()
     end
 end
 

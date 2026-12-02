@@ -14,25 +14,8 @@ function pw_oracle_badkpv(caller, name, comp, size, divby, type)
         (:badkpv_c, SPICE.libcspice), Cint, (Cstring, Cstring, Cstring, Cint, Cint, UInt8),
         caller, name, comp, size, divby, UInt8(type)
     )
-    ccall((:failed_c, SPICE.libcspice), Cint, ()) == 0 && return r != 0
-    buf = zeros(UInt8, 64)
-    ccall((:getmsg_c, SPICE.libcspice), Cvoid, (Cstring, Cint, Ptr{UInt8}), "SHORT", 64, buf)
-    ccall((:reset_c, SPICE.libcspice), Cvoid, ())
-    return Symbol(lowercase(replace(unsafe_string(pointer(buf)), "SPICE(" => "", ")" => "")))
-end
-
-"Pool variable names of CSPICE that match `template`, sorted."
-function pw_oracle_names(template::AbstractString)
-    out = String[]
-    start = 1
-    while true
-        part = SPICE.gnpool(template, start, 500)
-        part === nothing && break
-        append!(out, part)
-        length(part) < 500 && break
-        start += 500
-    end
-    return sort!(unique!(out))
+    kind = cspice_kind()
+    return kind === :none ? r != 0 : kind
 end
 
 """
@@ -42,7 +25,7 @@ Names of the pool variables that differ between CSPICE and the context `ctx`: pr
 on one side only, or with another type, count or value. Empty if the pools are equal.
 """
 function pw_pool_differences(ctx)
-    want = pw_oracle_names("*")
+    want = sort!(oracle_names("*"))
     got = gnpool(ctx, "*")
     bad = symdiff(want, got)
     for name in intersect(want, got)
@@ -280,7 +263,7 @@ group(
                 "PW_*", "BODY3*9_*A*", "%%%%", "*RADII", "BODY399_RADII", "NOTHING*", "*%",
                 "TKFRAME_31___*", "DELTET/*",
             )
-            want = pw_oracle_names(t)
+            want = sort!(oracle_names(t))
             got = gnpool(ctx, t)
             got == want || @info "gnpool" t length(got) length(want)
             @test got == want

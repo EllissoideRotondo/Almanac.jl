@@ -6,7 +6,6 @@ isdefined(@__MODULE__, :DSKLIB) || include("dskfixtures.jl")
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")     # for `@gf_light`
 
 const GEOLIB = SPICE.libcspice
-const GV = Vector{Float64}
 
 # Direct calls into CSPICE
 
@@ -625,7 +624,7 @@ end
 function same_kind(cf, nf; expect = nothing)
     kc = c_kind(cf)
     kn = neo_kind(nf)
-    ok = kc !== nothing && kc == kn && (expect === nothing || kn == expect)
+    ok = kc !== :none && kc == kn && (expect === nothing || kn == expect)
     ok || println("  error kinds: CSPICE ", repr(kc), ", Almanac ", repr(kn), ", expected ", repr(expect))
     return ok
 end

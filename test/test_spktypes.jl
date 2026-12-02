@@ -449,13 +449,7 @@ group("9. SPK data types against CSPICE") do
         function both_kinds(label, tag, change)
             c, file = bad_file(label, tag, change)
             et = (c.t0 + c.t1) / 2
-            kn = try
-                spkgeo(neo_context([file]), c.body, et, "J2000", EARTH)
-                :none
-            catch err
-                err isa Almanac.SpiceError || rethrow()
-                err.kind
-            end
+            kn = neo_kind(() -> spkgeo(neo_context([file]), c.body, et, "J2000", EARTH))
             SPICE.furnsh(file)
             kc = try
                 ccall(

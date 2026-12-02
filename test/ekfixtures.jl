@@ -150,9 +150,9 @@ function c_ekifld(h, table, nrows, cnames, decls)
     c_check()
     return segno[] + 1, rcptrs
 end
-function c_ekaclc(h, segno, column, vals, entszs, nlflgs, rcptrs)
+function c_ekaclc(h, segno, column, vals, entszs, nlflgs, rcptrs; minlen = 101)
     # CSPICE signals INVALIDSIZE if the strings are shorter than the string length of the column.
-    len = max(c_vallen(vals), 101)
+    len = max(c_vallen(vals), minlen)
     wk = zeros(Cint, length(rcptrs))
     ccall(
         (:ekaclc_c, EKLIB), Cvoid, (
@@ -298,47 +298,50 @@ function ek_flat_column(seg::EKSegSpec, c::Int)
     return vals, entszs, nlflgs
 end
 
-"""
-Write `segs` to the new EK file `path` with the writers `w` (a NamedTuple of functions with
-the signatures of the `c_ek*` wrappers above). The call sequence is the same for both engines.
-"""
-function ek_write_model(w, path, segs::Vector{EKSegSpec})
-    h = w.ekopn(path, "EK_TEST", 0)
-    for seg in segs
-        cnames = [c.name for c in seg.cols]
-        decls = [ekdecl(c) for c in seg.cols]
-        if seg.fast
-            segno, rcptrs = w.ekifld(h, seg.table, length(seg.rows), cnames, decls)
-            for (c, col) in enumerate(seg.cols)
-                vals, entszs, nlflgs = ek_flat_column(seg, c)
-                f = col.dtype === :CHR ? w.ekaclc : col.dtype === :INT ? w.ekacli : w.ekacld
-                f(h, segno, col.name, vals, entszs, nlflgs, rcptrs)
-            end
-            w.ekffld(h, segno, rcptrs)
-        else
-            segno = w.ekbseg(h, seg.table, cnames, decls)
-            for row in seg.rows
-                recno = w.ekappr(h, segno)
-                for (c, col) in enumerate(seg.cols)
-                    e = row[c]
-                    f = col.dtype === :CHR ? w.ekacec : col.dtype === :INT ? w.ekacei : w.ekaced
-                    if e === nothing
-                        n = col.size == -1 ? 1 : col.size
-                        f(
-                            h, segno, recno, col.name, fill(
-                                col.dtype === :CHR ? " " :
-                                    col.dtype === :INT ? 0 : 0.0, n
-                            ), true
-                        )
-                    else
-                        f(h, segno, recno, col.name, e, false)
-                    end
-                end
-            end
+"The entry `e` (`nothing` for null) as the (values, isnull) arguments of an `ekace*` call."
+function ekw_args(col::EKColSpec, e)
+    e === nothing || return e, false
+    n = col.size == -1 ? 1 : col.size
+    return fill(col.dtype === :CHR ? " " : col.dtype === :INT ? 0 : 0.0, n), true
+end
+
+"Write the segment `seg` to the open file `h` with the writers `w`; returns its number."
+function ekw_write_segment(w, h, seg::EKSegSpec)
+    cnames = [c.name for c in seg.cols]
+    decls = [ekdecl(c) for c in seg.cols]
+    if seg.fast
+        segno, rcptrs = w.ekifld(h, seg.table, length(seg.rows), cnames, decls)
+        for (c, col) in enumerate(seg.cols)
+            vals, entszs, nlflgs = ek_flat_column(seg, c)
+            f = col.dtype === :CHR ? w.ekaclc : col.dtype === :INT ? w.ekacli : w.ekacld
+            f(h, segno, col.name, vals, entszs, nlflgs, rcptrs)
         end
+        w.ekffld(h, segno, rcptrs)
+        return segno
     end
+    segno = w.ekbseg(h, seg.table, cnames, decls)
+    for row in seg.rows
+        ekw_fill(w, h, segno, w.ekappr(h, segno), seg.cols, row)
+    end
+    return segno
+end
+
+"Write `segs` to the new EK file `path` with the writers `w`: a NamedTuple of functions with the signatures of the `c_ek*` wrappers above."
+function ekw_write(w, path, segs::Vector{EKSegSpec})
+    h = w.ekopn(path, "EK_TEST", 0)
+    foreach(seg -> ekw_write_segment(w, h, seg), segs)
     w.ekcls(h)
     return path
+end
+
+"Add all entries of `row` to the new record `recno`."
+function ekw_fill(w, h, segno, recno, cols, row)
+    for (c, col) in enumerate(cols)
+        f = col.dtype === :CHR ? w.ekacec : col.dtype === :INT ? w.ekacei : w.ekaced
+        vals, isnull = ekw_args(col, row[c])
+        f(h, segno, recno, col.name, vals, isnull)
+    end
+    return
 end
 
 const C_EK_WRITERS = (
@@ -347,7 +350,7 @@ const C_EK_WRITERS = (
     ekacld = c_ekacld, ekacli = c_ekacli, ekffld = c_ekffld,
 )
 
-c_ek_write(path, segs) = ek_write_model(C_EK_WRITERS, path, segs)
+c_ek_write(path, segs) = ekw_write(C_EK_WRITERS, path, segs)
 
 # Random models
 

@@ -2181,12 +2181,6 @@ group("9. DAF access, SPK and CK writers") do
         @test throws_kind(() -> dafopw(joinpath(dir, "no_such_file.bsp")), :filenotfound)
         # Regression: an empty path gave :blankfilename where the C wrappers of CSPICE give
         # :emptystring, and spkopa gave :filenotfound for a blank path.
-        ckind(f) = (f(); cspice_kind())
-        nkind(f) = try
-            f(); :none
-        catch e
-            e isa Almanac.SpiceError ? e.kind : rethrow()
-        end
         hc, ctx = Ref{Cint}(0), SpiceContext()
         openers = (
             (p -> dafopr(p), p -> ccall((:dafopr_c, SPICE.libcspice), Cvoid, (Cstring, Ref{Cint}), p, hc)),
@@ -2230,7 +2224,7 @@ group("9. DAF access, SPK and CK writers") do
             ),
         )
         for (neo, c) in openers, p in ("", "  ")
-            @test nkind(() -> neo(p)) === ckind(() -> c(p))
+            @test neo_kind(() -> neo(p)) === c_kind(() -> c(p))
         end
         # Regression: a DAF or DAS file that the process may not read gave a SystemError,
         # where dafopr_c and dasopr_c give FILEOPENFAILED. CSPICE opens a read-only file for
@@ -2242,10 +2236,10 @@ group("9. DAF access, SPK and CK writers") do
             dascls(dasonw(pdas, "TEST", "X", 0))
             for (p, (rneo, rc), (wneo, wc)) in ((pdaf, openers[1], openers[2]), (pdas, openers[3], openers[4]))
                 chmod(p, 0o000)
-                @test nkind(() -> rneo(p)) === ckind(() -> rc(p)) === :fileopenfailed
+                @test neo_kind(() -> rneo(p)) === c_kind(() -> rc(p)) === :fileopenfailed
                 chmod(p, 0o444)
-                @test nkind(() -> wneo(p)) === :fileopenfail
-                @test ckind(() -> wc(p)) === :none
+                @test neo_kind(() -> wneo(p)) === :fileopenfail
+                @test c_kind(() -> wc(p)) === :none
                 ccall((:kclear_c, SPICE.libcspice), Cvoid, ())       # closes CSPICE's handle
             end
         end
@@ -2299,10 +2293,10 @@ group("9. DAF access, SPK and CK writers") do
         dafcls(dafopw(pw))
         pc = joinpath(dir, "empty_c_spk_0.bsp")
         hcw = SPICE.dafopw(pc)
-        @test ckind(() -> openers[7][2](pc)) === :fileopenconflict        # spkopa_c
+        @test c_kind(() -> openers[7][2](pc)) === :fileopenconflict        # spkopa_c
         SPICE.dafcls(hcw)
         hcr = SPICE.dafopr(pc)
-        @test ckind(() -> openers[2][2](pc)) === :fileopenconflict        # dafopw_c
+        @test c_kind(() -> openers[2][2](pc)) === :fileopenconflict        # dafopw_c
         SPICE.dafcls(hcr)
     end
 
@@ -2393,21 +2387,12 @@ group("9. DAF access, SPK and CK writers") do
         daffna(h)
         ccall((:dafbfs_c, LIBCSPICE), Cvoid, (Cint,), hc)
         ccall((:daffna_c, LIBCSPICE), Cvoid, (Ref{Cint},), Ref{Cint}(0))
-        function cspice_short()
-            buf = zeros(UInt8, 100)
-            try
-                ccall((:getmsg_c, LIBCSPICE), Cvoid, (Cstring, Cint, Ptr{UInt8}), "SHORT", 100, buf)
-            finally
-                ccall((:reset_c, LIBCSPICE), Cvoid, ())
-            end
-            return String(buf[1:(findfirst(iszero, buf) - 1)])
-        end
         for (f, cf) in ((dafws, :dafws_), (dafrs, :dafrs_))
             cf === :dafws_ ? ccall((:dafws_, LIBCSPICE), Cint, (Ptr{Cdouble},), fwd[1]) :
                 ccall((:dafrs_, LIBCSPICE), Cint, (Ptr{Cdouble},), fwd[1])
-            kind = cspice_short()
-            @test kind in ("SPICE(DAFILLEGWRITE)", "SPICE(DAFINVALIDACCESS)")
-            @test throws_kind(() -> f(h, fwd[1]), Symbol(lowercase(kind[7:(end - 1)])))
+            kind = cspice_kind()
+            @test kind in (:dafillegwrite, :dafinvalidaccess)
+            @test throws_kind(() -> f(h, fwd[1]), kind)
         end
         dafcls(h)
         SPICE.dafcls(hc)

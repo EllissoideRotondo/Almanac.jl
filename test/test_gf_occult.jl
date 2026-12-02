@@ -344,7 +344,7 @@ const GFOC_VENUS = ("2000 JUN 10", "2008 JUN 08", "2016 JUN 05")
         t0 = SPICE.str2et("2019 JUN 20")
         cn = Window([t0, t0 + 30 * day])
         c = collect(cn)
-        both(kind, neo, ora) = (@test gf_kind(neo) === kind; @test GFO.kind(ora) === kind)
+        both(kind, neo, ora) = (@test neo_kind(neo) === kind; @test GFO.kind(ora) === kind)
         # occtyp, front, fshape, fframe, back, bshape, bframe, abcorr, obsrvr, step
         good = ("ANY", "MOON", E, "IAU_MOON", "SUN", E, "IAU_SUN", "LT", "EARTH", 3 * hour)
         with(p...) = (d = Dict(p); ntuple(k -> get(d, k, good[k]), length(good)))

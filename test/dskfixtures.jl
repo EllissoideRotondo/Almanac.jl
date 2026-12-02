@@ -3,44 +3,10 @@
 
 const DSKLIB = SPICE.libcspice
 
-"Short message of the pending CSPICE error as a lower-case symbol, or `nothing`; the error state is reset."
-function c_pending_kind()
-    ccall((:failed_c, DSKLIB), Cint, ()) != 0 || return nothing
-    buf = zeros(UInt8, 1841)
-    ccall((:getmsg_c, DSKLIB), Cvoid, (Cstring, Cint, Ptr{UInt8}), "SHORT", 1841, buf)
-    short = unsafe_string(pointer(buf))
-    ccall((:reset_c, DSKLIB), Cvoid, ())
-    return Symbol(lowercase(replace(short, "SPICE(" => "", ")" => "")))
-end
-
 "Throw if CSPICE has a pending error."
 function c_check()
-    kind = c_pending_kind()
-    kind === nothing || error("CSPICE error: $kind")
-    return nothing
-end
-
-"The kind of the CSPICE error that `f()` raises, or `nothing`. `f` must use direct calls without `c_check`."
-function c_kind(f)
-    try
-        f()
-    catch e
-        e isa ErrorException || rethrow()
-        m = match(r"CSPICE error: (\w+)", e.msg)
-        m === nothing && rethrow()
-        return Symbol(m.captures[1])
-    end
-    return c_pending_kind()
-end
-
-"The kind of the `SpiceError` that `f()` throws, or `nothing`."
-function neo_kind(f)
-    try
-        f()
-    catch e
-        e isa SpiceError || rethrow()
-        return e.kind
-    end
+    kind = cspice_kind()
+    kind === :none || error("CSPICE error: $kind")
     return nothing
 end
 

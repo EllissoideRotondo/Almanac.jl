@@ -67,37 +67,35 @@ group("EK files: segments, summaries and column entries through a handle") do
         path = paths[1]
         hn = ekopr(path)
         hc = c_ekopr(path)
-        ck(f) = c_kind(f)
-        nk(f) = neo_kind(f)
-        @test nk(() -> ekssum(hn, 0)) == ck(() -> c_ekssum(hc, 0)) == :indexoutofrange
-        @test nk(() -> ekssum(hn, 99)) == ck(() -> c_ekssum(hc, 99))
+        @test neo_kind(() -> ekssum(hn, 0)) == c_kind(() -> c_ekssum(hc, 0)) == :indexoutofrange
+        @test neo_kind(() -> ekssum(hn, 99)) == c_kind(() -> c_ekssum(hc, 99))
         # No oracle call for a missing segment: `ekrcei_c` reads the segment tree before it
         # checks the segment number, and the search through undefined pages took up to 10
         # minutes.
-        @test nk(() -> ekrcei(hn, 9, 1, "ID")) == :invalidindex
-        @test nk(() -> ekrcei(hn, 1, 1, "NAME")) == ck(() -> c_ekrcei(hc, 1, 1, "NAME")) == :wrongdatatype
-        @test nk(() -> ekrced(hn, 1, 1, "ID")) == ck(() -> c_ekrced(hc, 1, 1, "ID")) == :wrongdatatype
-        @test nk(() -> ekrcec(hn, 1, 1, "VAL")) == ck(() -> c_ekrcec(hc, 1, 1, "VAL"; maxn = 4, maxlen = 40)) == :wrongdatatype
-        @test nk(() -> ekrcei(hn, 1, 1, "NOSUCH")) == ck(() -> c_ekrcei(hc, 1, 1, "NOSUCH")) == :bug
-        @test nk(() -> ekrcei(hn, 1, 0, "ID")) == ck(() -> c_ekrcei(hc, 1, 0, "ID")) == :indexoutofrange
-        @test nk(() -> ekrcei(hn, 1, 10^6, "ID")) == ck(() -> c_ekrcei(hc, 1, 10^6, "ID"))
+        @test neo_kind(() -> ekrcei(hn, 9, 1, "ID")) == :invalidindex
+        @test neo_kind(() -> ekrcei(hn, 1, 1, "NAME")) == c_kind(() -> c_ekrcei(hc, 1, 1, "NAME")) == :wrongdatatype
+        @test neo_kind(() -> ekrced(hn, 1, 1, "ID")) == c_kind(() -> c_ekrced(hc, 1, 1, "ID")) == :wrongdatatype
+        @test neo_kind(() -> ekrcec(hn, 1, 1, "VAL")) == c_kind(() -> c_ekrcec(hc, 1, 1, "VAL"; maxn = 4, maxlen = 40)) == :wrongdatatype
+        @test neo_kind(() -> ekrcei(hn, 1, 1, "NOSUCH")) == c_kind(() -> c_ekrcei(hc, 1, 1, "NOSUCH")) == :bug
+        @test neo_kind(() -> ekrcei(hn, 1, 0, "ID")) == c_kind(() -> c_ekrcei(hc, 1, 0, "ID")) == :indexoutofrange
+        @test neo_kind(() -> ekrcei(hn, 1, 10^6, "ID")) == c_kind(() -> c_ekrcei(hc, 1, 10^6, "ID"))
         # Column names are compared without regard to case and blanks.
         @test ekrcei(hn, 1, 1, " i d ") == ekrcei(hn, 1, 1, "ID")
         @test ekrced(hn, 1, 2, "epoch") == c_ekrced(hc, 1, 2, "epoch")
         # A row number outside a type 2 segment: CSPICE reads whatever is there.
-        @test nk(() -> ekrcei(hn, 2, 10^6, "GID")) == :indexoutofrange
+        @test neo_kind(() -> ekrcei(hn, 2, 10^6, "GID")) == :indexoutofrange
         c_ekcls(hc)
         ekcls(hn)
         ekcls(hn)
-        @test nk(() -> eknseg(hn)) == :dasnosuchhandle
-        @test nk(() -> ekrcei(hn, 1, 1, "ID")) == :dasnosuchhandle
-        @test nk(() -> ekopr(joinpath(dir, "missing.bes"))) == :filenotfound
+        @test neo_kind(() -> eknseg(hn)) == :dasnosuchhandle
+        @test neo_kind(() -> ekrcei(hn, 1, 1, "ID")) == :dasnosuchhandle
+        @test neo_kind(() -> ekopr(joinpath(dir, "missing.bes"))) == :filenotfound
         # A DAS file that is not an EK.
         other = joinpath(dir, "other.das")
         h = dasonw(other, "TEST", "x", 0)
         dasadi(h, Int32[1, 2, 3])
         dascls(h)
-        @test nk(() -> ekopr(other)) == ck(() -> c_ekopr(other)) == :wrongarchitecture
+        @test neo_kind(() -> ekopr(other)) == c_kind(() -> c_ekopr(other)) == :wrongarchitecture
     end
 end
 

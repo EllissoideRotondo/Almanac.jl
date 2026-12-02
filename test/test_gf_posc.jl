@@ -50,15 +50,6 @@ end
         ("SUN", "EARTH", "IAU_MARS", ("NONE",), (2 * 3600.0,), 3 * day, true),
     )
 
-    function start_epoch()
-        return -3.0e8 + 1.4e9 * rand(rng)
-    end
-    function confinement(span)
-        t0 = start_epoch()
-        return rand(rng) < 0.7 ? Window([t0, t0 + span]) :
-            gf_random_window(rng, 3, t0, t0 + span)
-    end
-
     @testset "the planetographic longitude of Mars is positive west" begin
         q = Almanac._gf_position_coordinate(
             ks, "SUN", "IAU_MARS", "NONE", "EARTH",
@@ -86,11 +77,11 @@ end
                 (frame == "IAU_MARS" && sys == "PLANETOGRAPHIC" && crd == "LONGITUDE") || continue
             abcorr = rand(rng, abcorrs)
             step = rand(rng, steps)
-            cn = confinement(span)
+            cn = gf_confinement(rng, span; spread = 1.4e9)
             if !hasradii && sys in ("GEODETIC", "PLANETOGRAPHIC")
                 # the center of the frame is not a body with radii
                 rel == "<" || continue
-                @test gf_kind(
+                @test neo_kind(
                     () -> gfposc(
                         ctx, targ, frame, abcorr, obs, sys, crd, rel, 0.0, 0.0,
                         step, cn
@@ -135,7 +126,7 @@ end
             (!hasradii && sys in ("GEODETIC", "PLANETOGRAPHIC")) && continue
             abcorr = first(abcorrs)
             step = first(steps)
-            t0 = start_epoch()
+            t0 = gf_start_epoch(rng, 1.4e9)
             cn = Window([t0, t0 + span])
             q = Almanac._gf_position_coordinate(ks, targ, frame, abcorr, obs, sys, crd)
             for refval in refs, rel in ("<", "=", ">")
@@ -301,7 +292,7 @@ end
     @testset "errors, with the kinds of CSPICE" begin
         cn = Window([0.0, 30 * day])
         c = collect(cn)
-        neo(a...) = gf_kind(() -> gfposc(ctx, a..., cn))
+        neo(a...) = neo_kind(() -> gfposc(ctx, a..., cn))
         ora(a...) = GFO.kind(() -> GFO.gfposc(a..., c))
         for (kind, a) in (
                 (:notsupported, ("MOON", "J2000", "NONE", "EARTH", "POLAR", "RADIUS", "=", 1.0, 0.0, day)),
@@ -330,7 +321,7 @@ end
         # too (CSPICE takes the NaN).
         for (sys, crd) in (("LATITUDINAL", "LONGITUDE"), ("RA/DEC", "RIGHT ASCENSION"), ("RECTANGULAR", "X")),
                 rel in ("<", "="), w in (cn, Window())
-            @test gf_kind(
+            @test neo_kind(
                 () -> gfposc(ctx, "MOON", "J2000", "NONE", "EARTH", sys, crd, rel, NaN, 0.0, day, w)
             ) === :invalidvalue
         end

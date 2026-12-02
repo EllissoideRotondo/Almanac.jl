@@ -109,11 +109,6 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
     day = 86400.0
     hour = 3600.0
     methods = ("Near point: ellipsoid", "Intercept: ellipsoid")
-    start_epoch() = -3.0e8 + 9.0e8 * rand(rng)
-    function confinement(span)
-        t0 = start_epoch()
-        return rand(rng) < 0.7 ? Window([t0, t0 + span]) : gf_random_window(rng, 3, t0, t0 + span)
-    end
     subq(targ, fix, meth, corr, obs, sys, crd) = Almanac._gf_surface_coordinate(
         ks, false, true,
         targ, fix, meth, corr, obs, 0, [0.0, 0.0, 0.0], sys, crd
@@ -140,7 +135,7 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
             corr = rand(rng, GF_ABCORRS)
             meth = rand(rng, methods)
             step = rand(rng, steps)
-            cn = confinement(span)
+            cn = gf_confinement(rng, span)
             gf_pick(i += 1, 16) || (gf_reference_skip(rng, rel, wadj); continue)
             q = subq(targ, fix, meth, corr, obs, sys, crd)
             refval, adjust = gf_reference(rng, q, cn, rel, wadj)
@@ -199,7 +194,7 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
             corr = rand(rng, GF_ABCORRS)
             dvec = [1.0, 0.012 * (rand(rng) - 0.5), 0.012 * (rand(rng) - 0.5)]
             step = rand(rng, (2 * hour, 3 * hour))
-            t0 = start_epoch()
+            t0 = gf_start_epoch(rng)
             gf_pick(i += 1, 12) || (gf_reference_skip(rng, rel, wadj); continue)
             cn = Window([t0, t0 + 3 * day])
             q = sntq("EARTH", "IAU_EARTH", corr, "MOON", "GF_TRACK", dvec, sys, crd)
@@ -250,7 +245,7 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
                 ), (rel, wadj) in GF_VARIANTS
             # (4 coordinates and 9 relations: one case in four has each relation once)
             corr = rand(rng, GF_ABCORRS)
-            t0 = start_epoch()
+            t0 = gf_start_epoch(rng)
             gf_pick(i += 1, 4) || (gf_reference_skip(rng, rel, wadj); continue)
             push!(nrel, (rel, wadj))
             cn = Window([t0, t0 + 60 * day])
@@ -293,7 +288,7 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
         for (sys, crds) in GF_SYSTEMS, crd in crds, rel in ("<", "=", "LOCMAX", "ABSMIN")
             gfs_constant("MOON", sys, crd) && continue
             corr = rand(rng, GF_ABCORRS)
-            t0 = start_epoch()
+            t0 = gf_start_epoch(rng)
             gf_pick(i += 1, 2) || (gf_reference_skip(rng, rel, false); continue)
             # the direction of the Moon at t0, as the search will see it
             dvec = collect(spkpos(ctx, "MOON", t0, "J2000", corr, "EARTH")[1])
@@ -330,7 +325,7 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
         # (the default run: each ray once for each correction, 30 days of the ray near the
         # limb, which hold a part of one interval at least)
         for corr in GF_ABCORRS, k in 1:4
-            t0 = start_epoch()
+            t0 = gf_start_epoch(rng)
             k <= nsample(2, 4) || continue
             if isodd(k)
                 a = (
@@ -477,7 +472,7 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
     @testset "errors, with the kinds of CSPICE" begin
         cn = Window([0.0, 2 * day])
         c = collect(cn)
-        both(kind, neo, ora) = (@test gf_kind(neo) === kind; @test GFO.kind(ora) === kind)
+        both(kind, neo, ora) = (@test neo_kind(neo) === kind; @test GFO.kind(ora) === kind)
         NP = "Near point: ellipsoid"
         # gfsubc: the arguments in the order target, fixref, method, abcorr, obsrvr,
         # crdsys, coord, relate, refval, adjust, step

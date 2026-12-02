@@ -28,8 +28,8 @@ isempty(ARGS) && foreach(g -> push!(SKIPPED, (g, "left out by ALMANAC_TEST_EXCLU
 
 println("Almanac tests: Julia ", VERSION, ", ", Threads.nthreads(), " thread(s), seed ", SEED)
 Threads.nthreads() == 1 && printstyled(
-    "NOTE  one thread only: group 7 will be skipped; run " *
-        "with `julia --threads=8 --project=test test/runtests.jl`\n"; color = :yellow, bold = true
+    "NOTE  one thread only: the groups threads, gf_threads and ek_threads will be skipped; " *
+        "run with `julia --threads=8 --project=test test/runtests.jl`\n"; color = :yellow, bold = true
 )
 
 try

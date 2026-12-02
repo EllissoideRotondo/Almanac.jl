@@ -10,22 +10,12 @@ module GFO
     import Libdl
     using SPICE: SpiceDoubleCell, SpiceDouble, SpiceInt, SpiceBoolean, Cell
 
-    struct CError <: Exception
-        kind::Symbol
-    end
+    const CError = parentmodule(@__MODULE__).CSpiceError
 
     const HANDLE = Libdl.dlopen(SPICE.libcspice)
 
     "Throw `CError` if CSPICE has signalled an error, and reset the error state."
-    function check()
-        ccall(Libdl.dlsym(HANDLE, :failed_c), Cint, ()) == 0 && return nothing
-        buf = zeros(UInt8, 64)
-        ccall(Libdl.dlsym(HANDLE, :getmsg_c), Cvoid, (Cstring, Cint, Ptr{UInt8}), "SHORT", 64, buf)
-        ccall(Libdl.dlsym(HANDLE, :reset_c), Cvoid, ())
-        msg = unsafe_string(pointer(buf))
-        m = match(r"SPICE\((.*)\)", msg)
-        throw(CError(Symbol(lowercase(m === nothing ? msg : m.captures[1]))))
-    end
+    const check = parentmodule(@__MODULE__).cspice_throw
 
     "Number of intervals of the workspace and of the result cell."
     const NINTVLS = 20000
@@ -464,6 +454,22 @@ function gf_random_window(rng::AbstractRNG, n::Integer, a::Real, b::Real)
     return w
 end
 
+"Random epoch (ET) in the `spread` seconds that start in 1990."
+gf_start_epoch(rng::AbstractRNG, spread::Real = 9.0e8) = -3.0e8 + spread * rand(rng)
+
+"""
+    gf_confinement(rng, span; spread=9.0e8, n=nothing) -> Window
+
+Random confinement window of length `span` seconds from `gf_start_epoch(rng, spread)`: `n`
+intervals if given, else one interval with probability 0.7 and three otherwise.
+"""
+function gf_confinement(rng::AbstractRNG, span::Real; spread::Real = 9.0e8, n = nothing)
+    t0 = gf_start_epoch(rng, spread)
+    n == 1 && return Window([t0, t0 + span])
+    n === nothing && rand(rng) < 0.7 && return Window([t0, t0 + span])
+    return gf_random_window(rng, something(n, 3), t0, t0 + span)
+end
+
 "The seven relations of the geometry finder."
 const GF_RELATIONS = ("<", "=", ">", "LOCMIN", "LOCMAX", "ABSMIN", "ABSMAX")
 
@@ -560,17 +566,6 @@ function gf_reference_skip(rng::AbstractRNG, rel::AbstractString, withadjust::Bo
     rel in ("<", "=", ">") && rand(rng)
     withadjust && rand(rng)
     return nothing
-end
-
-"Kind of the `SpiceError` that `f()` throws, or `:none`."
-function gf_kind(f)
-    try
-        f()
-    catch e
-        e isa Almanac.SpiceError || rethrow()
-        return e.kind
-    end
-    return :none
 end
 
 "Shortest of three run times of `f()` in seconds (after one warm-up call)."

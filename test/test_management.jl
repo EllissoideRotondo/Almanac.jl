@@ -312,19 +312,6 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
     @apart @testset "the kind of an error is the short message of CSPICE" begin
         # Regression: the same failure has one kind in sibling calls. One case for each kind that
         # changed.
-        function ckind(f)                       # short message of the direct CSPICE call `f`
-            f()
-            ccall((:failed_c, SPICE.libcspice), Cint, ()) == 0 && return :none
-            buf = zeros(UInt8, 64)
-            ccall((:getmsg_c, SPICE.libcspice), Cvoid, (Cstring, Cint, Ptr{UInt8}), "SHORT", 64, buf)
-            ccall((:reset_c, SPICE.libcspice), Cvoid, ())
-            return Symbol(lowercase(replace(unsafe_string(pointer(buf)), "SPICE(" => "", ")" => "")))
-        end
-        nkind(f) = try
-            f(); :none
-        catch e
-            e isa Almanac.SpiceError ? e.kind : rethrow()
-        end
         oracle_load(Kernels.full_set())
         ctx = neo_context(Kernels.full_set())
         SPICE.pcpool("BODY399_MGMT_TEXT", ["a"]); pcpool(ctx, "BODY399_MGMT_TEXT", ["a"])
@@ -398,7 +385,7 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
             (:typemismatch, () -> bodvrd(ctx, "EARTH", "MGMT_TEXT"), () -> value("EARTH", "MGMT_TEXT")),
         )
         for (kind, neo, c) in cases
-            @test nkind(neo) === ckind(c) === kind
+            @test neo_kind(neo) === c_kind(c) === kind
         end
         SPICE.dvpool("BODY399_MGMT_TEXT")
         # Regression: missing SPK data and missing leap seconds have the kind of the CSPICE
@@ -410,8 +397,8 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
                 Ptr{Cdouble}, Ptr{Cdouble},
             ), targ, et, "J2000", 399, st, lt
         )
-        @test nkind(() -> spkgeo(ctx, 301, 1.0e11, "J2000", 399)) === ckind(() -> geo(301, 1.0e11)) === :spkinsuffdata
-        @test nkind(() -> spkgeo(ctx, 599, 0.0, "J2000", 399)) === ckind(() -> geo(599, 0.0)) === :spkinsuffdata
+        @test neo_kind(() -> spkgeo(ctx, 301, 1.0e11, "J2000", 399)) === c_kind(() -> geo(301, 1.0e11)) === :spkinsuffdata
+        @test neo_kind(() -> spkgeo(ctx, 599, 0.0, "J2000", 399)) === c_kind(() -> geo(599, 0.0)) === :spkinsuffdata
         SPICE.kclear()
         bare = SpiceContext()
         buf = zeros(UInt8, 40)
@@ -447,11 +434,11 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
             ),
         )
         for (kind, neo, c) in bare_cases
-            @test nkind(neo) === ckind(c) === kind
+            @test neo_kind(neo) === c_kind(c) === kind
         end
         # Regression: `et2utc` with the format J was MISSINGTIMEINFO; its Julian date comes
         # from `ttrans_`, which signals NOLEAPSECONDS.
-        @test nkind(() -> et2utc(bare, 0.0, "J", 3)) === :noleapseconds === ckind(
+        @test neo_kind(() -> et2utc(bare, 0.0, "J", 3)) === :noleapseconds === c_kind(
                 () -> ccall(
                     (:et2utc_c, SPICE.libcspice), Cvoid,
                     (Cdouble, Cstring, Cint, Cint, Ptr{UInt8}), 0.0, "J", 3, 40, buf
@@ -537,7 +524,7 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
             (() -> cvpool(bare, ""), () -> ccall((:cvpool_c, SPICE.libcspice), Cvoid, (Cstring, Ref{Cint}), "", found)),
         )
         for (i, (neo, c)) in enumerate(empty_cases)
-            @test (i, nkind(neo), ckind(c)) == (i, :emptystring, :emptystring)
+            @test (i, neo_kind(neo), c_kind(c)) == (i, :emptystring, :emptystring)
         end
         # Regression: ALL selects every kernel anywhere in the list (`keeper_`), not only as the
         # whole kind.

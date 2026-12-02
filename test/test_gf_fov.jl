@@ -11,7 +11,6 @@ isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
     day = 86400.0
     hour = 3600.0
     found = Dict{String, Int}()
-    start_epoch() = -3.0e8 + 9.0e8 * rand(rng)
     "Make the camera frame an offset of `frame` (J2000 or IAU_EARTH) in the two libraries."
     camera_base!(frame) = both_pcpool(ctx, "TKFRAME_-999100_RELATIVE", frame)
     "A direction at a random small angle (up to `ang` radians) from `dir`."
@@ -42,7 +41,7 @@ isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
                 )
             # (an odd stride takes the two shapes in turn)
             gf_pick(i += 1, 3) || continue
-            t0 = start_epoch()
+            t0 = gf_start_epoch(rng)
             dir = spkpos(ctx, "MOON", t0, "J2000", corr, "EARTH")[1]
             point_camera!(ctx, near(dir, 0.012), 2pi * rand(rng))
             cn = rand(rng) < 0.7 ? Window([t0 - day, t0 + day]) : gf_random_window(rng, 3, t0 - day, t0 + day)
@@ -75,7 +74,7 @@ isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
             gf_pick(i += 1, 5) || continue
             n += 1
             n2[tshape] += 1
-            t0 = start_epoch()
+            t0 = gf_start_epoch(rng)
             dir = spkpos(ctx, "SUN", t0, "IAU_EARTH", corr, "EARTH")[1]
             point_camera!(ctx, near(dir, 0.01), 2pi * rand(rng))
             cn = Window([t0 - half, t0 + half])
@@ -101,7 +100,7 @@ isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
         for inst in GEO_INSTRUMENTS, corr in ("NONE", "S", "XS"), _ in 1:3
             gf_pick(i += 1, 4) || continue
             n += 1
-            t0 = start_epoch()
+            t0 = gf_start_epoch(rng)
             ray = near([1.0, 0.0, 0.0], pi) .* (0.5 + 3.0 * rand(rng))
             dir = pxform(ctx, "J2000", "IAU_EARTH", t0) * ray
             point_camera!(ctx, near(dir, 0.01), 2pi * rand(rng))
@@ -126,7 +125,7 @@ isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
         for inst in GEO_INSTRUMENTS, corr in ("NONE", "S", "XS"), _ in 1:2
             gf_pick(i += 1, 4) || continue
             n += 1
-            t0 = start_epoch()
+            t0 = gf_start_epoch(rng)
             ray = near([0.0, 1.0, 0.0], 1.0)
             dir = pxform(ctx, "IAU_EARTH", "J2000", t0) * ray
             point_camera!(ctx, near(dir, 0.01), 2pi * rand(rng))
@@ -222,7 +221,7 @@ isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
         point_camera!(ctx, [0.0, 0.0, 1.0], 0.0)
         cn = Window([0.0, 2 * day])
         c = collect(cn)
-        both(kind, neo, ora) = (@test gf_kind(neo) === kind; @test GFO.kind(ora) === kind)
+        both(kind, neo, ora) = (@test neo_kind(neo) === kind; @test GFO.kind(ora) === kind)
         # inst, target, tshape, tframe, abcorr, obsrvr, step
         good = ("GEO_RECT", "MOON", "ELLIPSOID", "IAU_MOON", "LT+S", "EARTH", 600.0)
         with(p...) = (d = Dict(p); ntuple(k -> get(d, k, good[k]), length(good)))

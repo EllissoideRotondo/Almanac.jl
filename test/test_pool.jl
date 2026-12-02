@@ -8,20 +8,6 @@
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
-"Pool variable names of CSPICE that match `template`."
-function oracle_names(template::AbstractString)
-    out = String[]
-    start = 1
-    while true
-        part = SPICE.gnpool(template, start, 500)
-        part === nothing && break
-        append!(out, part)
-        length(part) < 500 && break
-        start += 500
-    end
-    return unique!(out)
-end
-
 group(
     "5. kernel pool and names against CSPICE", Kernels.TEXT_SET_FILES...,
     Kernels.MOON_TF_OLD

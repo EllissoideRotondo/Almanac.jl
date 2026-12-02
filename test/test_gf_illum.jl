@@ -16,11 +16,6 @@ const GFI_ANGLES = ("PHASE", "INCIDENCE", "EMISSION")
     rng = MersenneTwister(SEED + 6600)
     day = 86400.0
     hour = 3600.0
-    start_epoch() = -3.0e8 + 9.0e8 * rand(rng)
-    function confinement(span)
-        t0 = start_epoch()
-        return rand(rng) < 0.7 ? Window([t0, t0 + span]) : gf_random_window(rng, 3, t0, t0 + span)
-    end
     surface_point(body) = g_srfrec(GEO_IDS[body], 2pi * rand(rng) - pi, 1.2 * (rand(rng) - 0.5))
 
     @testset "every angle and relation against CSPICE" begin
@@ -40,7 +35,7 @@ const GFI_ANGLES = ("PHASE", "INCIDENCE", "EMISSION")
             corr = rand(rng, GFI_CORRS)
             step = rand(rng, steps)
             sp = surface_point(targ)
-            cn = confinement(span)
+            cn = gf_confinement(rng, span)
             q = Almanac.GFIllumination(ks, "Ellipsoid", ang, targ, src, fix, corr, obs, sp)
             refval, adjust = gf_reference(rng, q, cn, rel, wadj)
             w = gfilum(ctx, "Ellipsoid", ang, targ, src, fix, corr, obs, sp, rel, refval, adjust, step, cn)
@@ -177,7 +172,7 @@ const GFI_ANGLES = ("PHASE", "INCIDENCE", "EMISSION")
         sp = g_srfrec(301, 0.3, 0.2)
         cn = Window([0.0, 30 * day])
         c = collect(cn)
-        both(kind, neo, ora) = (@test gf_kind(neo) === kind; @test GFO.kind(ora) === kind)
+        both(kind, neo, ora) = (@test neo_kind(neo) === kind; @test GFO.kind(ora) === kind)
         # method, angtyp, target, illmn, fixref, abcorr, obsrvr, spoint, relate, refval,
         # adjust, step
         good = ("ELLIPSOID", "PHASE", "MOON", "SUN", "IAU_MOON", "LT+S", "EARTH", sp, "<", 1.2, 0.0, day)

@@ -5,6 +5,43 @@
 
 using ForwardDiff
 
+"The value of `f()`, or the type, kind and message of the `SpiceError` it throws."
+query_outcome(f) = try
+    f()
+catch e
+    e isa SpiceError ? (typeof(e), e.kind, e.msg) : rethrow()
+end
+
+"Check that the state query `q` and the calls on `ctx` give the same value or error: state, position and jet."
+function check_state_query!(fails, q, ctx, targ, ref, obs, et)
+    check!(
+        fails, isequal(query_outcome(() -> q(et)), query_outcome(() -> spkezr(ctx, targ, et, ref, "NONE", obs))),
+        "state", targ, obs, ref, et
+    )
+    check!(
+        fails, isequal(query_outcome(() -> spkpos(q, et)), query_outcome(() -> spkpos(ctx, targ, et, ref, "NONE", obs))),
+        "position", targ, obs, ref, et
+    )
+    check!(
+        fails, isequal(query_outcome(() -> spkder(q, et, Val(2))), query_outcome(() -> spkder(ctx, targ, et, ref, obs, Val(2)))),
+        "jet", targ, obs, ref, et
+    )
+    return nothing
+end
+
+"Check that the rotation query `q` and the calls on `ctx` give the same value or error: `pxform` and `sxform`."
+function check_rotation_query!(fails, q, ctx, from, to, et)
+    check!(
+        fails, isequal(query_outcome(() -> q(et)), query_outcome(() -> pxform(ctx, from, to, et))),
+        "pxform", from, to, et
+    )
+    check!(
+        fails, isequal(query_outcome(() -> sxform(q, et)), query_outcome(() -> sxform(ctx, from, to, et))),
+        "sxform", from, to, et
+    )
+    return nothing
+end
+
 @testset "prepared queries" begin
     earth(et) = [1.5e8 + 1.0e-3 * et, -2.0e7 + 29.0 * et, 3.0e6 - 0.5 * et, 1.0e-3, 29.0, -0.5]
     probe(et) = [
@@ -50,13 +87,6 @@ using ForwardDiff
         @test isempty(fails)
     end
 
-    "The value of `f()`, or the type, kind and message of the `SpiceError` it throws."
-    outcome(f) = try
-        f()
-    catch e
-        e isa SpiceError ? (typeof(e), e.kind, e.msg) : rethrow()
-    end
-
     @testset "chain plans: the results and errors of the general path" begin
         moonlet(et) = [3.8e5, 1.0e3 * sin(1.0e-5 * et), -0.0, 0.0, 1.0e-2 * cos(1.0e-5 * et), 0.0]
         add_ephemeris!(moonlet, ctx, -2000, 399, "ECLIPJ2000", t0, t1)
@@ -94,18 +124,7 @@ using ForwardDiff
                 ), ref in ("J2000", "ECLIPJ2000", "IAU_EARTH", "TKB")
             q = state_query(ctx, targ, ref, "NONE", obs)
             for et in epochs
-                check!(
-                    fails, isequal(outcome(() -> q(et)), outcome(() -> spkezr(ctx, targ, et, ref, "NONE", obs))),
-                    "state", targ, obs, ref, et
-                )
-                check!(
-                    fails, isequal(outcome(() -> spkpos(q, et)), outcome(() -> spkpos(ctx, targ, et, ref, "NONE", obs))),
-                    "position", targ, obs, ref, et
-                )
-                check!(
-                    fails, isequal(outcome(() -> spkder(q, et, Val(2))), outcome(() -> spkder(ctx, targ, et, ref, obs, Val(2)))),
-                    "jet", targ, obs, ref, et
-                )
+                check_state_query!(fails, q, ctx, targ, ref, obs, et)
             end
         end
         # IAU_MARS has no constants in the pool: its link throws at each epoch.
@@ -115,14 +134,7 @@ using ForwardDiff
                     ("J2000", "IAU_MARS"), ("TKB", "IAU_MARS"),
                 ), et in epochs
             q = rotation_query(ctx, from, to)
-            check!(
-                fails, isequal(outcome(() -> q(et)), outcome(() -> pxform(ctx, from, to, et))),
-                "pxform", from, to, et
-            )
-            check!(
-                fails, isequal(outcome(() -> sxform(q, et)), outcome(() -> sxform(ctx, from, to, et))),
-                "sxform", from, to, et
-            )
+            check_rotation_query!(fails, q, ctx, from, to, et)
         end
         @test isempty(fails)
     end
@@ -191,34 +203,17 @@ group("53. prepared queries on de440s and the binary PCK of the Moon", Kernels.F
         rand(rng, nsample(20, 200)) .* (DE440S_COVERAGE[2] - DE440S_COVERAGE[1]) .+ DE440S_COVERAGE[1];
         DE440S_COVERAGE[1] - 1.0e7; DE440S_COVERAGE[2] + 1.0e7; 0.0
     ]
-    outcome(f) = try
-        f()
-    catch e
-        e isa SpiceError ? (typeof(e), e.kind, e.msg) : rethrow()
-    end
     fails = Failures()
     for (targ, obs) in ((399, 3), (301, 399), (399, 301), (4, 301), (0, 399), (10, 5)),
             ref in ("J2000", "ECLIPJ2000", "IAU_EARTH", "MOON_ME")
         q = state_query(ctx, targ, ref, "NONE", obs)
         for et in epochs
-            check!(
-                fails, isequal(outcome(() -> q(et)), outcome(() -> spkezr(ctx, targ, et, ref, "NONE", obs))),
-                "state", targ, obs, ref, et
-            )
-            check!(
-                fails, isequal(outcome(() -> spkpos(q, et)), outcome(() -> spkpos(ctx, targ, et, ref, "NONE", obs))),
-                "position", targ, obs, ref, et
-            )
-            check!(
-                fails, isequal(outcome(() -> spkder(q, et, Val(2))), outcome(() -> spkder(ctx, targ, et, ref, obs, Val(2)))),
-                "jet", targ, obs, ref, et
-            )
+            check_state_query!(fails, q, ctx, targ, ref, obs, et)
         end
     end
     for (from, to) in (("J2000", "MOON_PA"), ("MOON_ME", "IAU_EARTH"), ("MOON_PA", "MOON_ME")), et in epochs
         q = rotation_query(ctx, from, to)
-        check!(fails, isequal(outcome(() -> q(et)), outcome(() -> pxform(ctx, from, to, et))), "pxform", from, to, et)
-        check!(fails, isequal(outcome(() -> sxform(q, et)), outcome(() -> sxform(ctx, from, to, et))), "sxform", from, to, et)
+        check_rotation_query!(fails, q, ctx, from, to, et)
     end
     @test isempty(fails)
 end
