@@ -71,3 +71,6 @@ such a program, a dynamic frame whose definition takes a velocity in another dyn
 frame works in `pxform`, `sxform`, `spkezr` and `spkpos`, but [`pxder`](@ref) of order 1
 or more, and [`spkder`](@ref) of order 2 or more (order 1 or more with an aberration
 correction), in that frame throw a [`SpiceError`](@ref) of kind `:recursiontoodeep`.
+The functions must be added when the program runs: a provider that a module adds at its
+top level, while the program is compiled, makes its queries throw a
+[`SpiceError`](@ref) of kind `:notsupported`.
