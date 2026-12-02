@@ -54,10 +54,10 @@ Loaded kernels, the kernel pool and settings such as [`timdef`](@ref) belong to 
 [`SpiceContext`](@ref), not to the process. A call that needs them takes a context as
 an optional first argument, written `[ctx,]` in the reference, and uses
 [`default_context`](@ref) without one. A call that fills a container takes the context
-after it, as in `dskxv!(xptarr, fndarr, [ctx | ks,] ...)`; [`add_ephemeris!`](@ref)
+after it, as in `dskxv!(xptarr, fndarr, [ctx,] ...)`; [`add_ephemeris!`](@ref)
 and [`add_frame!`](@ref) take their function first. Every call that reads kernel data
 also accepts a [`KernelSet`](@ref), the immutable snapshot of a context that
-`KernelSet(ctx)` returns, whether the reference writes `[ctx,]` or `[ctx | ks,]`; the
+`KernelSet(ctx)` returns, in place of the context; the
 calls that change a context or set or read one of its settings take only a context.
 [Contexts and threads](@ref) shows contexts in use.
 
