@@ -199,7 +199,7 @@ end
 
 Run `body()` inside `@testset name`, or print a skip notice if one of `kernels` is not
 on disk; with ALMANAC_REQUIRE_KERNELS=1 a missing kernel throws an error instead.
-Postcondition: the group is either run or listed in `SKIPPED`.
+A skipped group is listed in `SKIPPED`.
 """
 function group(body, name::AbstractString, kernels...)
     gone = Kernels.missing_kernels(kernels...)
@@ -224,7 +224,7 @@ function skip_notice(name::AbstractString, reason::AbstractString)
     return nothing
 end
 
-"Clear CSPICE and load `paths` in order. Postcondition: `SPICE.ktotal(\"ALL\") >= length(paths)`."
+"Clear CSPICE and load `paths` in order."
 function oracle_load(paths)
     SPICE.kclear()
     for p in paths
@@ -488,7 +488,7 @@ end
 # coordinate is 9.5e-7 km).
 const ULP_ALLOWANCE = 4
 
-# Chebyshev sums use the CSPICE operations and the states were equal to the last bit; the
+# Chebyshev sums use the CSPICE operations, so the states equal CSPICE to the last bit; the
 # bound allows one rounding for a CSPICE build with other floating-point contraction.
 const TOL_J2000 = StateTol(3.0e-16, 1.0e-15, 1.0e-6, 1.0e-12)
 # A constant rotation adds one matrix product.
@@ -507,7 +507,7 @@ const VEL_FLOOR = 1.0e-6
 Query every (target, observer) pair of `pairs` at every epoch of `epochs` in frame
 `ref` with Almanac (integer-ID form on `ctx`) and with CSPICE, and return the vectors
 of absolute and relative component differences and of light-time differences.
-Precondition: CSPICE has the same kernels loaded as `ctx`.
+CSPICE must have the same kernels loaded as `ctx`.
 """
 function compare_states(ctx, pairs, epochs, ref::AbstractString)
     @assert !isempty(pairs) && !isempty(epochs)

@@ -467,7 +467,7 @@ closures, so Julia compiles each part as a function of its own. The time of the 
 grows faster than the length of a function: the body of the group `ek_query` took 3.0 s
 to compile as one function with nine `@testset` blocks, and 0.7 s to 0.9 s less without
 any one of them. `ek_part` does not specialize on `body`, so it is compiled once.
-Postcondition: every test of `body` is recorded in the test set `name`.
+Every test of `body` is recorded in the test set `name`.
 """
 function ek_part(@nospecialize(body), name::AbstractString)
     @testset "$name" begin
@@ -486,7 +486,6 @@ The standard model `ek_standard_model(seed; scale)` and the paths of its EK file
 CSPICE writes (`c_ek_write`) at the first call for a (seed, scale) pair. Later calls
 give the same files, so the groups that read the same model do not write it again.
 Call it from the main task only. The caller must not change the files.
-Postcondition: `length(paths) == length(model)` and every path is a file.
 """
 function ek_standard_files(seed::Int; scale::Float64 = 1.0)
     model, paths = get!(EK_STANDARD_FILES, (seed, scale)) do

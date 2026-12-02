@@ -750,7 +750,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
             b = c_ekpsel(q)
             @test a == b
         end
-        # Regression: `ekpsel` and `ekfind` had no `KernelSet` form without time settings.
+        # Regression: `ekpsel` and `ekfind` have a `KernelSet` form without time settings.
         ks, q = KernelSet(ctx), "SELECT ID, NAME FROM EVENTS WHERE ID < 50"
         @test ekpsel(ks, q) == ekpsel(ctx, q)
         @test ekfind(ks, q)[1].nmrows == ekfind(ctx, q)[1].nmrows > 0
@@ -1062,7 +1062,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
             )
             @test ek_compare_query(ctx, q2).compat
         end
-        # Load again: the file is now the last one, so its segments are searched last.
+        # Load again: the file is the last one, so its segments are searched last.
         furnsh(ctx, paths[2])
         SPICE.furnsh(paths[2])
         @test ekntab(ctx) == c_ekntab() == 3
@@ -1092,9 +1092,9 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         other = copy(EK_LINK_COLS)
         other[2] = EKColSpec("GID", :DP)
         retyped = c_ek_write(joinpath(d2, "retyped.bes"), [ek_random_segment(rng2, "LINKS", other, 5)])
-        # Regression: the duplicate column names of a later segment were reported first;
-        # `eklef` checks one segment completely before the next, so the missing column of
-        # segment 1 comes first.
+        # Regression: the duplicate column names of a later segment come after the missing
+        # column of segment 1, because `eklef` checks one segment completely before the
+        # next.
         other = copy(EK_LINK_COLS)
         other[2] = EKColSpec("OTHER", :INT)
         dup = [EKColSpec("A", :INT), EKColSpec("A", :INT)]

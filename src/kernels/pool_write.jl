@@ -870,7 +870,7 @@ false
 
 # References
 
-- [NAIF documentation of `DWPOOL`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/dwpool.html)
+- [NAIF documentation of `dwpool`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/dwpool.html)
 """
 function dwpool(ctx::SpiceContext, agent::AbstractString)
     a = String(strip(agent))

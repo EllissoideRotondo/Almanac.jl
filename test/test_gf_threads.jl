@@ -13,7 +13,7 @@ end
     gf_thread_jobs(rng, n) -> Vector{GFThreadJob}
 
 `n` searches with random confinement windows of 2000-2001, one for each entry of a
-cycle through the stage 1 calls and the relations. Postcondition: the length is `n`.
+cycle through the stage 1 calls and the relations.
 """
 function gf_thread_jobs(rng::AbstractRNG, n::Integer)
     day = 86400.0
@@ -118,9 +118,9 @@ end
         end
 
         @testset "threads keyword: the error of the serial search" begin
-            # Regression: with `threads = true` the error of a task reached the caller
-            # wrapped in the `CompositeException` of `Threads.@threads`; the caller gets the
-            # error of the first failing interval, as in the serial search.
+            # Regression: with `threads = true` the caller gets the error of the first
+            # failing interval, as in the serial search, and not the `CompositeException` of
+            # `Threads.@threads`.
             function caught(f)
                 try
                     f()

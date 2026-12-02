@@ -432,10 +432,10 @@ group("9. SPK data types against CSPICE") do
         @test throws_kind(() -> spkgeo(cbad, c19.body, c19.t1, 1, EARTH), :notsupported)
     end
 
-    # Regression: the evaluators threw `:baddaf` for values that CSPICE refuses with kinds
-    # of its own, and type 19 compared its selection flag with 1.0 where `spkr19` rounds it.
-    # Each case writes a copy of the file with `change(words, seg)` applied (word `a` is DAF
-    # address `a`) and queries both engines mid-segment.
+    # Regression: the evaluators give the kinds of CSPICE for the values that it refuses,
+    # and type 19 rounds its selection flag as `spkr19` does. Each case writes a copy of the
+    # file with `change(words, seg)` applied (word `a` is DAF address `a`) and queries both
+    # engines mid-segment.
     @apart @testset "segment values refused with the kinds of CSPICE" begin
         dir = mktempdir()
         function bad_file(label, tag, change)

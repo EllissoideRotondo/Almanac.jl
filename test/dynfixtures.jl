@@ -63,7 +63,7 @@ const SWITCH_EDGES = [-6.0e8, -2.0e8, -1.0e8, 1.0e8, 2.5e8, 6.0e8]
     frame_kernel() -> String
 
 Write (once per process) the frame kernel of the dynamic and switch frames `FRAMES` and
-return its path. Postcondition: the file exists.
+return its path.
 """
 function frame_kernel()
     haskey(PATHS, :fk) && return PATHS[:fk]

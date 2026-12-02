@@ -176,7 +176,8 @@ end
         @test kind(() -> q(t1 + 10)) === kind(() -> spkezr(ctx, -1000, t1 + 10, "J2000", "NONE", 399))
     end
 
-    # Regression: the default `show` printed the whole snapshot of the kernels.
+    # Regression: the default `show` prints one short line, not the whole snapshot of the
+    # kernels.
     @testset "show: one short line" begin
         q = state_query(ctx, "PROBE", "J2000", "LT+S", "EARTH")
         r = rotation_query(ctx, "IAU_EARTH", "J2000")

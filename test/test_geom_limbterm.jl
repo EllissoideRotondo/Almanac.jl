@@ -359,8 +359,9 @@ end
             () -> g_termpt(U, "SUN", "MOON", et, "IAU_MOON", "LT", "CENTER", "EARTH", z, 0.1, 3, 1.0e-4, 1.0e-7, 10),
             () -> termpt(ctx, U, "SUN", "MOON", et, "IAU_MOON", "LT", "CENTER", "EARTH", z, 0.1, 3, 1.0e-4, 1.0e-7, 10); expect = :badradiuscount
         )
-        # Regression: a radius that is not positive gave :degeneratecase, the kind of
-        # `edlimb_c`; `limbpt_` calls `edlimb_`, which signals INVALIDAXISLENGTH.
+        # Regression: a radius that is not positive gives :invalidaxislength, because
+        # `limbpt_` calls `edlimb_`, which signals INVALIDAXISLENGTH (`edlimb_c` gives
+        # :degeneratecase).
         both_pdpool(ctx, "BODY301_RADII", [1737.4, -1.0, 1737.4])
         @test same_kind(
             () -> g_limbpt(T, "MOON", et, "IAU_MOON", "LT", "CENTER", "EARTH", z, 0.1, 3, 1.0e-4, 1.0e-7, 10),
@@ -387,7 +388,7 @@ end
         # With one point per half plane and `ncuts <= maxn` they agree.
         a = limbpt(ctx, "TANGENT/ELLIPSOID", "MOON", et, "IAU_MOON", "LT", "CENTER", "EARTH", z, 0.1, 10, 1.0e-4, 1.0e-7, 10)
         @test sum(a[1]) == 10
-        # Regression: an unsigned `ncuts` threw a `MethodError`.
+        # Regression: an unsigned `ncuts` is accepted.
         @test limbpt(ctx, "TANGENT/ELLIPSOID", "MOON", et, "IAU_MOON", "LT", "CENTER", "EARTH", z, 0.1, UInt(10), 1.0e-4, 1.0e-7, UInt(10)) == a
         # `termpt_c` counts the room once per point, so it goes down by the square: 3 half
         # planes of 1 point need 3.

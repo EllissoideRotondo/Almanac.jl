@@ -70,15 +70,14 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
             return p
         end
         pos(c, et) = spkpos(c, -1000, et, "J2000", "NONE", 399)[1]
-        # Regression: the chain was checked only at the middle of each interval, so a
-        # higher-priority segment over part of an interval was missed (the second file
-        # differs by 2000 km at 32).
+        # Regression: a higher-priority segment over part of an interval is found, not only
+        # one at the middle of the interval (the second file differs by 2000 km at 32).
         c2 = SpiceContext()
         furnsh(c2, one_body_spk("long.bsp", 0.0, 128.0, 128.0, [7000.0, 10.0, 0.0]))
         furnsh(c2, one_body_spk("short.bsp", 16.0, 48.0, 32.0, [7995.0, 2.5, -1000.0]))
         tab = ephemeris_table(c2, -1000, 0.0, 128.0, "J2000", "NONE", 399)
         @test rel(table_position(tab, 32.0), pos(c2, 32.0)) <= 1.0e-12
-        # Regression: a segment of degree 0 gave one coefficient, below the two of a fit.
+        # Regression: a segment of degree 0 gives at least the two coefficients of a fit.
         c0 = SpiceContext()
         furnsh(c0, one_body_spk("degree0.bsp", 0.0, 200.0, 100.0, [7000.0]))
         tab = ephemeris_table(c0, -1000, 0.0, 200.0, "J2000", "NONE", 399)
@@ -140,7 +139,7 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
         end
         @test occursin("EphemerisTable{Float64}", sprint(show, tab))
         # Regression: with t0 < 0 < t1 the interpolation path has dt = (t1 - t0) / nint, and
-        # t0 + nint * dt rounds below t1 (here by 6e-8 s), which made a query at t1 throw.
+        # t0 + nint * dt rounds below t1 (here by 6e-8 s); a query at t1 does not throw.
         a, b = -693100438.6067185, 99924979.28518063
         @assert a + 32 * ((b - a) / 32) < b
         edge = Almanac.EphemerisTable(collect(1.0:(3 * 2 * 32)), a, (b - a) / 32, 32, 2, 301, 399, 1, 0.0)
@@ -189,8 +188,8 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
         table_to_spk(ctx, h, tab, "moon from the table")
         fit = ephemeris_table(ctx, 399, t0, t1, "MOON_PA", "NONE", 301; tol = 1.0e-6)
         @test throws_kind(() -> table_to_spk(ctx, h, fit, "x"; first = t0 - 10.0), :coveragegap)
-        # Regression: table_to_spk wrote a frame ID that no context knows into the segment;
-        # spkw02_c signals SPICE(INVALIDREFFRAME) for a frame that it cannot resolve.
+        # Regression: table_to_spk refuses a frame ID that no context knows; spkw02_c
+        # signals SPICE(INVALIDREFFRAME) for a frame that it cannot resolve.
         unknown = Almanac.EphemerisTable(
             fit.coef, fit.t0, fit.dt, fit.nint, fit.ncoef,
             fit.target, fit.observer, -999, fit.maxerr

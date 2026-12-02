@@ -349,8 +349,8 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
     end
 
     @apart @testset "the kind of an error is the short message of CSPICE" begin
-        # Regression: the same failure has one kind in sibling calls. One case for each kind
-        # that changed.
+        # Regression: the same failure has one kind in sibling calls. One case for each
+        # kind.
         oracle_load(Kernels.full_set())
         ctx = neo_context(Kernels.full_set())
         SPICE.pcpool("BODY399_MGMT_TEXT", ["a"]); pcpool(ctx, "BODY399_MGMT_TEXT", ["a"])
@@ -477,8 +477,8 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
         for (kind, neo, c) in bare_cases
             @test neo_kind(neo) === c_kind(c) === kind
         end
-        # Regression: `et2utc` with the format J was MISSINGTIMEINFO; its Julian date comes
-        # from `ttrans_`, which signals NOLEAPSECONDS.
+        # Regression: `et2utc` with the format J is NOLEAPSECONDS: its Julian date comes
+        # from `ttrans_`, which signals it.
         @test neo_kind(() -> et2utc(bare, 0.0, "J", 3)) === :noleapseconds === c_kind(
                 () -> ccall(
                     (:et2utc_c, SPICE.libcspice), Cvoid,

@@ -1044,8 +1044,8 @@ group("EK write: input checks give the errors of CSPICE") do
         "wrong entry size (strings)", :ekacec, 1, 13, "CA", ["a", "b", "c"], false;
         expect = :invalidcount
     )
-    # Regression: an update that throws deleted the old entry first, as CSPICE does; now the
-    # entry stays as it was. A valid update then brings the two files together.
+    # Regression: an update that throws leaves the old entry as it was (CSPICE deletes it
+    # first). A valid update then brings the two files together.
     old_ia = Almanac.ekrcei(hn, 1, 2, "IA")
     old_c = Almanac.ekrcec(hn, 1, 3, "C")
     old_ca = Almanac.ekrcec(hn, 1, 3, "CA")
@@ -1067,9 +1067,8 @@ group("EK write: input checks give the errors of CSPICE") do
     both((w, h) -> w.ekucei(h, 1, 2, "IA", [4, 5, 6], false))
     both((w, h) -> w.ekucec(h, 1, 3, "C", ["new"], false))
     both((w, h) -> w.ekucec(h, 1, 3, "CA", ["p", "q"], false))
-    # Regression: a second `ekacec`, or `ekacei`/`ekaced` of an array column, wrote the
-    # entry again and left the first pages in use, as CSPICE does; now the three calls throw
-    # for every column class (Almanac only: CSPICE has no check).
+    # Regression: a second `ekacec`, or `ekacei`/`ekaced` of an array column, throws for
+    # every column class (Almanac only: CSPICE has no check and writes the entry again).
     for (fname, col, vals) in (
             (:ekacec, "C", ["x"]), (:ekacec, "CA", ["x", "y"]),
             (:ekacei, "IA", [1, 2, 3]), (:ekaced, "DA", [1.0]),
@@ -1099,9 +1098,9 @@ group("EK write: input checks give the errors of CSPICE") do
     for (fname, args) in calls
         same("$fname with a read handle", fname, args...; expect = :dasinvalidaccess)
     end
-    # Regression: the add calls checked the write access first. CSPICE meets the access at
-    # the first write, after the checks of `zzekad01` to `zzekad06`, and the C wrapper
-    # checks the column name first.
+    # Regression: the add calls check the write access after the other checks. CSPICE meets
+    # the access at the first write, after the checks of `zzekad01` to `zzekad06`, and the C
+    # wrapper checks the column name first.
     same("ekacei null without nulls, read handle", :ekacei, 1, 1, "I", [0], true; expect = :badattribute)
     same("ekacei full entry, read handle", :ekacei, 1, 1, "I", [5], false; expect = :nonemptyentry)
     same("ekacei wrong entry size, read handle", :ekacei, 1, 1, "IA", [1, 2], false; expect = :invalidcount)
@@ -1143,8 +1142,8 @@ group("EK write: input checks give the errors of CSPICE") do
     @test neo_kind(() -> Almanac.ekacli(h, s1 + 1, "K", [1, 2, 3], [1, 1, 1], falses(3), r1)) === :invalidindex
     Almanac.ekacli(h, s1, "K", [1, 2, 3], [1, 1, 1], falses(3), r1)
     @test neo_kind(() -> Almanac.ekffld(h, s1, r1)) === :invalidaddress     # a column is missing
-    # Regression: a column stored twice was not detected when every column was stored
-    # before; `ekffld` of CSPICE reads the pointers of one column for another.
+    # Regression: a column stored twice is detected also after every column has been stored;
+    # `ekffld` of CSPICE reads the pointers of one column for another.
     @test neo_kind(() -> Almanac.ekacli(h, s1, "K", [1, 2, 3], [1, 1, 1], falses(3), r1)) === :columnstoredtwice
     Almanac.ekacld(h, s1, "D", [1.0, 2.0, 3.0], [1, 1, 1], falses(3), r1)
     Almanac.ekffld(h, s1, r1)
@@ -1173,7 +1172,7 @@ group("EK write: input checks give the errors of CSPICE") do
     @test c_ekssum(hr, 2).nrows == 2 && c_ekrcei(hr, 2, 1, "K") == ([7], false)
     c_ekcls(hr)
     # Regression: an entry size below 1 (non-null numeric SIZE = VARIABLE row) or below 0
-    # (character or null row) threw a BoundsError. CSPICE stops with BADSUBSCRIPT in
+    # (character or null row) is a `SpiceError`. CSPICE stops with BADSUBSCRIPT in
     # `zzekac04` and `zzekac05` and signals OUTOFRANGE in `zzekac06`, so the kinds are not
     # compared live.
     hv = Almanac.ekopn(joinpath(dir, "sizes.bes"), "OWN")
@@ -1237,8 +1236,8 @@ group("EK write: a new record has no entries until they are written") do
         w.ekcls(h)
     end
     @test kinds["n"] == kinds["c"] == (:uninitializedvalue, :uninitialized)
-    # Regression: an integer outside `Int32` threw `InexactError`; it is a `SpiceError`, and
-    # the entry stays unwritten.
+    # Regression: an integer outside `Int32` is a `SpiceError`, and the entry stays
+    # unwritten.
     h = ekopw(cp(paths["n"], joinpath(dir, "n_range.bes")))
     r = ekappr(h, 1)
     @test neo_kind(() -> ekacei(h, 1, r, "I", [2^31], false)) === :valueoutofrange

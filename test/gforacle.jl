@@ -312,8 +312,7 @@ end
     gf_light_eval(ex)
 
 Evaluate the expression `ex` in `GFLight`, after every global name of the test module
-is imported there. Postcondition: each name that is defined in the test module is
-defined in `GFLight`.
+is imported there.
 """
 function gf_light_eval(ex)
     host = parentmodule(GFLight)
@@ -360,7 +359,7 @@ Rounding noise of the quantity `value` at the epoch `et`: the largest change of 
 quantity over the 16 nearest epochs after `et`. These epochs span about 6e-8 s at 1e8 s
 from the reference epoch, so the real change of a geometric quantity is below the
 rounding of its inputs, and a root cannot be found more exactly than this noise divided
-by the rate of the quantity. Postcondition: the result is not negative.
+by the rate of the quantity.
 """
 function gf_noise(value, et::Float64)
     v0 = value(et)
@@ -389,8 +388,7 @@ also agree if they differ by no more than 4 times the rounding noise of the quan
 at the end point (`gf_noise`), which is above `vtol` for a corrected quantity far from
 the reference epoch. For an absolute extremum give `wide=Inf`: each epoch at which the
 quantity has the extreme value to rounding is a correct answer. Records the
-largest difference under `label`. Postcondition: `GF_COUNT[label]` is one more than
-before.
+largest difference under `label` and counts the call in `GF_COUNT[label]`.
 """
 function gf_compare(
         label::AbstractString, neo::Window, ref::Vector{Float64};

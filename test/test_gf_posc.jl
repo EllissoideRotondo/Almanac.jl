@@ -271,9 +271,9 @@ end
     end
 
     @testset "planetographic coordinates without a lookup in the kernel pool" begin
-        # Regression: a planetographic coordinate called `recpgr`, which reads the sense of
-        # the longitude from the pool, at each evaluation. The coordinates equal those of
-        # `recpgr` bit for bit and the conversion does not allocate.
+        # Regression: the coordinates of a planetographic longitude equal those of `recpgr`
+        # bit for bit, and the conversion does not allocate. `recpgr` reads the sense of the
+        # longitude from the pool at each evaluation.
         r3 = MersenneTwister(SEED + 6302)
         for (targ, frame) in (("SUN", "IAU_MARS"), ("MOON", "IAU_EARTH"))
             q = Almanac._gf_position_coordinate(

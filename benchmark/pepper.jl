@@ -1,5 +1,5 @@
 # The Almanac.jl side of the speed comparison of PEPPER
-# (https://github.com/jacobwilliams/pepper) with ANISE. It makes the queries of
+# (https://github.com/jacobwilliams/pepper) with ANISE. It makes the queries of PEPPER's
 # `test/core/bench_anise.f90` and prints `key|n|microseconds per operation|checksum`, the
 # fastest of `ALMANAC_BENCH_RUNS` runs (default 7).
 #     julia --project=benchmark benchmark/pepper.jl KERNEL_DIR

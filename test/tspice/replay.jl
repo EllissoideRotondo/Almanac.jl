@@ -1059,7 +1059,7 @@ const COUNTED = Dict(
 
 function counted(name, pairs)
     # for a file open for write Almanac's dashfs describes the segregated file that dascls
-    # writes (documented); SPICELIB's describes the records as they are now
+    # writes (documented); SPICELIB's describes the records as they lie in the file
     name == "dashfs" && return filter(
         p -> !(p[1] in ("free", "lastrc", "lastwd")) ||
             !any(<(0), WRITE_HANDLE[]), pairs

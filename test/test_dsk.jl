@@ -372,8 +372,8 @@ function dsk_part_3(env)
     @test maxerr == 0.0
     @test nhit > nsample(250, 8_000)
     # Regression: `xdda` signals ARRAYTOOSMALL from 50000 voxels even for a ray that meets a
-    # plate; Almanac threw only for a ray that met none, from 50001. A plate 60000 km long
-    # makes a grid of about 60006 x 6 x 6 voxels.
+    # plate, and Almanac does the same. A plate 60000 km long makes a grid of about 60006 x
+    # 6 x 6 voxels.
     lv = [
         V3(0.0, 0.5, 0.5), V3(60000.0, 0.5, 0.5), V3(0.0, 0.501, 0.5),
         V3(1.0, 0.5, 0.5), V3(1.0, 0.5, 0.501), V3(1.0, 0.501, 0.5),
@@ -855,7 +855,7 @@ function dsk_part_8(env)
         ck = c_latsrf_kind(method, target, fixref)
         @test (method, nk) == (method, ck)
     end
-    # Regression: a pair with three components threw `ArgumentError`, not a `SpiceError`.
+    # Regression: a pair with three components is a `SpiceError` of kind `badarg`.
     @test neo_kind(() -> latsrf(ctx, "ELLIPSOID", "MARS", 0.0, "IAU_MARS", [[0.1, 0.2, 0.3]])) === :badarg
     on = c_latsrf("ELLIPSOID", "MARS", 0.0, "IAU_MARS", [[0.3, 0.4]])[1]
     for (method, p) in (
@@ -868,8 +868,8 @@ function dsk_part_8(env)
         @test (method, nk) == (method, c_srfnrm_kind(method, "MARS", "IAU_MARS", p))
     end
     @test neo_kind(() -> latsrf(ctx, "ELLIPSOID", "EARTH", 0.0, "IAU_EARTH", [[0.1, 0.2]])) !== :none
-    # Regression: four radii gave `badaxislength`; `bodvcd` signals ARRAYTOOSMALL
-    # (`zzbodvcd` has room for 3 values).
+    # Regression: four radii give ARRAYTOOSMALL, as `bodvcd` does (`zzbodvcd` has room for 3
+    # values).
     four = SpiceContext()
     pdpool(four, "BODY402_RADII", [1.0, 1.0, 1.0, 1.0])
     p402 = V3(1.0, 0.0, 0.0)
@@ -882,8 +882,8 @@ function dsk_part_8(env)
     finally
         SPICE.dvpool("BODY402_RADII")
     end
-    # Regression: `latsrf` gave `noframeinfo` for an unknown segment frame; it calls
-    # `zzdsksph` first, which signals NOFRAMEDATA (`dskxsi` and `srfnrm` give NOFRAMEINFO).
+    # Regression: `latsrf` gives NOFRAMEDATA for an unknown segment frame, because it calls
+    # `zzdsksph` first (`dskxsi` and `srfnrm` give NOFRAMEINFO).
     tv = [V3(0.0, 0.0, 1.0), V3(1.0, 0.0, -0.5), V3(-0.5, 0.8, -0.5), V3(-0.5, -0.8, -0.5)]
     tp = [P3(1, 2, 3), P3(1, 3, 4), P3(1, 4, 2), P3(2, 4, 3)]
     fpath = joinpath(dir, "noframe.bds")
@@ -992,10 +992,10 @@ function dsk_part_10(env)
     @test neo_kind(() -> dskxsi(c2, false, 499, (), 0.0, "IAU_MARS", v, -v)) === :nodsksegments
     kclear(c2)
     @test ktotal(c2, "DSK") == 0
-    # Regression: segments with equal entry distances were searched in list order;
-    # `zzdskbux` uses `orderd`, a Shell sort that is not stable. Four boxes hold the same
-    # square at x = 5 and the ray enters them at (b, a, a, c), ordered 3, 2, 1, 4; the first
-    # segment searched wins: surface 13.
+    # Regression: segments with equal entry distances are searched in the order of
+    # `zzdskbux`, which uses `orderd`, a Shell sort that is not stable. Four boxes hold the
+    # same square at x = 5 and the ray enters them at (b, a, a, c), ordered 3, 2, 1, 4; the
+    # first segment searched wins: surface 13.
     sq = [V3(5.0, -0.5, -0.5), V3(5.0, 0.5, -0.5), V3(5.0, 0.5, 0.5), V3(5.0, -0.5, 0.5)]
     sqp = [P3(1, 2, 3), P3(1, 3, 4)]
     box(srf, xmax) = DskSpec(
@@ -1253,8 +1253,8 @@ function dsk_part_12(env)
         )
     ) === :dasinvalidaccess
     dascls(h)
-    # Regression: the handle was checked before the inputs; `dskw02` checks it in `dlabns`,
-    # after them.
+    # Regression: the inputs are checked before the handle; `dskw02` checks the handle in
+    # `dlabns`, after them.
     ro = joinpath(dir, "readonly.bds")
     cp(files[:a][1], ro; force = true)
     h = dasopr(ro)
@@ -1272,8 +1272,8 @@ function dsk_part_12(env)
         c_dascls(ch)
         dascls(h)
     end
-    # Regression: a vertex number or index value beyond 32 bits threw `InexactError`, the
-    # second after `dlabns`, which left a partial segment.
+    # Regression: a vertex number or index value beyond 32 bits is a `SpiceError`, the
+    # second after `dlabns`, and the segment is not left partial.
     wide = joinpath(dir, "wide.bds")
     rm(wide; force = true)
     wh = dskopn(wide, "x", 0)

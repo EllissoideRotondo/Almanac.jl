@@ -119,8 +119,8 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
                     "1/100.5", "100.5", "1/0000000100.005", "2/2000.000",
                     "2/ 2000 . 17", "  1/  77 12", "9999.255", "2/9999:255", "1/100", "100,3",
                     "2/2000-1", "1/.7", "1/7.", "2000.001", "1.5/100.5",
-                    # Regression: a tab next to a field was taken as a blank; `nparsd`
-                    # treats it as a character of the number.
+                    # Regression: a tab next to a field is a character of the number, as
+                    # `nparsd` treats it, and not a blank.
                     "1/100.5\t", "1/\t100",
                 ],
             ),
@@ -142,8 +142,8 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
         # At least one string of each clock is valid, so the comparison is not vacuous.
         @test scencd(ctx, CKFix.SC_TDB, "2/2000.001") == SPICE.scencd(CKFix.SC_TDB, "2/2000.001")
         @test scencd(ctx, CKFix.SC_TDT, "1/1:0:0") == 0.0
-        # Regression: a field of more than 30 characters was read whole; `sctk01` reads
-        # its fields from items of 30 characters, so that the 31st is lost.
+        # Regression: `sctk01` reads its fields from items of 30 characters, so the 31st
+        # character of a longer field is lost.
         long = "0"^30 * "1.5"
         @test sctiks(ctx, CKFix.SC_TDB, long) == SPICE.sctiks(CKFix.SC_TDB, long) == sctiks(ctx, CKFix.SC_TDB, "0.5")
     end
@@ -281,8 +281,8 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
     end
 
     @apart @testset "scfmt of a field of 1e14 or more" begin
-        # Regression: every digit of a field was written; `scfm01` writes a field with
-        # `dpstrf(value, 30, 'F')`, which keeps 14 significant digits.
+        # Regression: `scfm01` writes a field with `dpstrf(value, 30, 'F')`, which keeps 14
+        # significant digits.
         lines = [
             "SCLK_KERNEL_ID = ( @2000-01-01 )", "SCLK_DATA_TYPE_94 = ( 1 )",
             "SCLK01_TIME_SYSTEM_94 = ( 1 )", "SCLK01_N_FIELDS_94 = ( 2 )",

@@ -1009,8 +1009,7 @@ end
 Return the point of the ellipsoid with the semi-axes `radii` (all positive) that is
 nearest to the point `p`, in the number type of `p`: the near point of `nearpt`
 (`_m_nearpt`), so the plain value is the one of CSPICE and each derivative order comes
-from the stationarity condition. Postcondition: the result is on the ellipsoid to
-rounding.
+from the stationarity condition.
 """
 @inline _dyn_nearpt(p::Vec3{S}, radii::Vec3{Float64}) where {S <: Real} =
     Vec3{S}(_m_nearpt(p, radii[1], radii[2], radii[3])[1])

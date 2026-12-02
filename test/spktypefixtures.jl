@@ -334,7 +334,6 @@ end
     write_type_kernel(path, rng) -> Vector{TypeCase}
 
 Write the SPK file `path` with one segment per case and return the cases.
-Postcondition: the file is closed and every case has `t0 < t1`.
 """
 function write_type_kernel(path::AbstractString, rng::AbstractRNG)
     cases = TypeCase[]

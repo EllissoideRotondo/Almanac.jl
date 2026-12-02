@@ -277,8 +277,8 @@ group("14. math: coordinates", Kernels.PCK11) do
         )
     end
 
-    # Regression: an infinite angle threw a `DomainError` from `sincos`; CSPICE gives NaN
-    # there. One call per caller of sine and cosine of an input angle.
+    # Regression: an infinite angle gives NaN, as in CSPICE, not a `DomainError` from
+    # `sincos`. One call per caller of sine and cosine of an input angle.
     @apart @testset "infinite angles give the NaN results of CSPICE" begin
         cases = [
             (cylrec, (1.0, Inf, 0.2)), (latrec, (1.0, 0.3, Inf)), (sphrec, (1.0, Inf, 0.2)),

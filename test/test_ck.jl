@@ -54,7 +54,7 @@ const CK5_RESET_TICK = CKFix.ticks_tdb()[2] + 1.0
 Clear the state that CSPICE keeps for the instrument `inst` between CK queries: a
 search far outside the coverage replaces the saved segment of `ckbsr`, and a query in a
 gap of the type 6 segment with tolerance zero makes `ckr06` forget its saved
-mini-segment. Postcondition: both queries found nothing.
+mini-segment.
 
 For a type 5 segment a query inside the first interpolation interval follows (it finds
 pointing), because `ckr05_` keeps the interval of the last request and keeps it wrong
@@ -743,9 +743,9 @@ group(
     @apart @testset "CSPICE answers that depend on the call history" begin
         tk = CKFix.ticks_tdb()
         # 1. `ckr06` keeps the mini-segment of the last call: after a request in a gap moves
-        #   to the
-        #    next mini-segment it rounds that clock rate to 0 and keeps it, so the next request there
-        #    has wrong derivatives. Almanac has no state and gives the answer of a fresh CSPICE.
+        #    to the next mini-segment it rounds that clock rate to 0 and keeps it, so the
+        #    next request there has wrong derivatives. Almanac has no state and gives the
+        #    answer of a fresh CSPICE.
         t = tk[192] + 0.4 * (tk[193] - tk[192])
         oracle_ck_reset(-77006)
         fresh = SPICE.ckgpav(-77006, t, 300.0, "J2000")
@@ -761,8 +761,8 @@ group(
             )
         )
         # 2. `ckbsr` keeps the segment of the last search: after a search that needs angular
-        #   velocity,
-        #    one that does not takes that segment though a higher-priority one covers the request.
+        #    velocity, one that does not takes that segment though a higher-priority one
+        #    covers the request.
         t = tk[125] + 100.0
         oracle_ck_reset(-77003)
         fresh = SPICE.ckgp(-77003, t, 0.0, "J2000")
@@ -1014,8 +1014,8 @@ group(
         end
     end
 
-    # Regression: the type 1 pointing search stopped at the first of equal time tags, where
-    # `lstcld_` returns the last.
+    # Regression: the type 1 pointing search takes the last of equal time tags, as `lstcld_`
+    # does.
     @apart @testset "closest time tag of a type 1 segment, as lstcld" begin
         c_lstcld(x, a) = Int(
             ccall(
@@ -1032,9 +1032,9 @@ group(
         @test Almanac._lstcld([1.0, 1.0, 2.0], 0, 3, 0.5) == 2
     end
 
-    # Regression: a type 1 segment whose record count is not a number threw an InexactError;
-    # the count is cut as the cast `(integer)` of `ckr01_`, and the segment is refused.
-    # CSPICE is not called: it would read outside the segment.
+    # Regression: a type 1 segment whose record count is not a number is refused; the count
+    # is cut as the cast `(integer)` of `ckr01_`. CSPICE is not called: it would read
+    # outside the segment.
     @apart @testset "a type 1 segment with a record count that is not a number" begin
         p = joinpath(mktempdir(), "ck01_nan_count.bc")
         hw = ckopn(p, "NAN")
@@ -1047,10 +1047,10 @@ group(
         @test throws_kind(() -> ckgp(nanctx, -77001, 5.0, 0.0, 1), :baddaf)
     end
 
-    # Regression: a type 5 quaternion of subtype 3 that interpolates to zero threw
-    # `:dividebyzero`; `cke05_` normalizes it with `vhatg_`, which gives the zero
-    # quaternion, so `q2m_` gives the identity. The scalar parts lie on 4(t - 1.5)^2, so the
-    # interpolation is zero at tick 1.5.
+    # Regression: a type 5 quaternion of subtype 3 that interpolates to zero gives the
+    # identity: `cke05_` normalizes it with `vhatg_`, which gives the zero quaternion, and
+    # `q2m_` gives the identity. The scalar parts lie on 4(t - 1.5)^2, so the interpolation
+    # is zero at tick 1.5.
     @apart @testset "a type 5 quaternion that interpolates to zero" begin
         p = joinpath(mktempdir(), "ck05_zero_quaternion.bc")
         hw = ckopn(p, "ZERO")

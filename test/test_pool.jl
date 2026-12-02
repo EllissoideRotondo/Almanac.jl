@@ -218,9 +218,9 @@ group(
         @test isempty(fails)
     end
 
-    # Regression: an integer ID outside the 32-bit range threw `InexactError`. The
+    # Regression: an integer ID outside the 32-bit range throws `SpiceError(:badarg)`. The
     # `SpiceInt` of CSPICE is 32-bit, so no such call reaches CSPICE; each public call with
-    # an integer ID or count throws `SpiceError(:badarg)`, before it reports a missing file.
+    # an integer ID or count checks it before it reports a missing file.
     @apart @testset "integer IDs outside 32 bits" begin
         ks = KernelSet(ctx)
         nofile = "no_such_file.bsp"
@@ -329,7 +329,7 @@ group(
         end
     end
 
-    # Regression: a count of 2^40 threw `OutOfMemoryError`. A count that sets the size of a
+    # Regression: a count of 2^40 gives a `SpiceError`. A count that sets the size of a
     # result, and that CSPICE holds in a 32-bit `SpiceInt`, throws the kind of the CSPICE
     # check where one rejects it, and `SpiceError(:badarg)` otherwise.
     @apart @testset "counts outside 32 bits" begin
@@ -377,8 +377,8 @@ group("5b. body names that later pool entries take over, against CSPICE") do
         ["NAIF_BODY_CODE = ( 1012 )", "NAIF_BODY_NAME = ( 'EARTH' )"],
         # leading blanks of a name are kept (F_ZZBDTRN)
         ["NAIF_BODY_CODE = ( 1013 )", "NAIF_BODY_NAME = ( '   A' )"],
-        # Regression: names were put in upper case with Unicode rules ('über' took 'ÜBER'
-        # from 1011); `ucase_` changes ASCII letters only.
+        # Regression: names are put in upper case with ASCII rules ('über' does not take
+        # 'ÜBER' from 1011); `ucase_` changes ASCII letters only.
         ["NAIF_BODY_CODE = ( 1011 1012 )", "NAIF_BODY_NAME = ( 'ÜBER' 'über' )"],
         # Regression: a name counts by its first 36 characters (`gcpool_` reads 36), then
         # blanks are compressed; the name of a code is those 36 characters.

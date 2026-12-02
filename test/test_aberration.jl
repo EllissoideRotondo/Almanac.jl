@@ -36,7 +36,7 @@ end
 
 Largest relative differences from CSPICE of `spkezr` (position, velocity, light time)
 and of `spkpos` (position, light time) over `pairs` and `epochs`.
-Precondition: CSPICE has the same kernels loaded as `ctx`.
+CSPICE must have the same kernels loaded as `ctx`.
 """
 function ab_compare(ctx, pairs, epochs, ref::AbstractString, abcorr::AbstractString)
     @assert !isempty(pairs) && !isempty(epochs)
@@ -128,10 +128,10 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
         @test throws_kind(() -> spkezr(ctx, 301, 0.0, "J2000", "RL+S", 399), :invalidoption)
         @test throws_kind(() -> spkpos(ctx, 301, 0.0, "J2000", "RL+S", 399), :spkinvalidoption)
         @test throws_kind(() -> spkder(ctx, 301, 0.0, "J2000", "RL+S", 399, Val(1)), :invalidoption)
-        # Regression: the correction was checked first. CSPICE checks the strings, then the
-        # body names, then in `spkezr` the correction, and in `spkpos` the frame and
-        # observer data before it. Short error kind of `spkezr_c` or `spkpos_c` (SPICE.jl
-        # gives the long message only).
+        # Regression: the checks run in the order of CSPICE: the strings, then the body
+        # names, then in `spkezr` the correction, and in `spkpos` the frame and observer
+        # data before it. `ckind` gives the short error kind of `spkezr_c` or `spkpos_c`
+        # (SPICE.jl gives the long message only).
         function ckind(call, targ, ref, ab, obs)
             out, lt = zeros(6), Ref(0.0)
             if call === :spkezr
@@ -202,8 +202,8 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
     end
 
     # Regression: the light time is `vnorm_` of the position (scaled by the largest
-    # component) over `clight_`; the plain norm differed in the last bit. `zzstelab_` scales
-    # the same way. Both are equal to the last bit.
+    # component) over `clight_`, and `zzstelab_` scales the same way. Both are equal to the
+    # last bit.
     @apart @testset "light time and zzstelab_ to the last bit" begin
         r2 = MersenneTwister(SEED + 901)
         fails = Failures()

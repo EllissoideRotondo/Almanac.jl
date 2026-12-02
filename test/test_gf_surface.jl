@@ -60,7 +60,7 @@ end
 
 Reference value and adjust value for a search of the coordinate `q` on the window `w`
 on which its vector exists: as `gf_reference`, with the samples taken inside the
-intervals of `w`. Precondition: `w` is not empty.
+intervals of `w`, which must not be empty.
 """
 function gfs_reference(rng::AbstractRNG, q, w::Window, rel::AbstractString, withadjust::Bool)
     @assert wncard(w) >= 1

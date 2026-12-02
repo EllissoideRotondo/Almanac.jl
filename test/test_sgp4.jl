@@ -269,8 +269,7 @@ end
 
 `n` element sets from the set `el` of epoch `ep`, `step` seconds apart. The mean
 anomaly moves with the mean motion and the node moves a little, so the sets describe
-nearly the same orbit but are not the same function of time.
-Postcondition: `elems[i][10] == epochs[i]` and the epochs increase.
+nearly the same orbit but are not the same function of time. The epochs increase.
 """
 function sgp4_sets(el, ep::Float64, n::Int, step::Float64)
     @assert n >= 1 && step > 0

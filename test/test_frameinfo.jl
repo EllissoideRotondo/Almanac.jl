@@ -186,9 +186,8 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
     end
 
     @testset "tkfram and pxform: a TK frame definition that is not valid" begin
-        # Regression: tkfram returned `nothing`, and pxform threw :framedatanotfound, for an
-        # incomplete TK frame definition; tkfram_c and pxform_c signal the error of tkfram_.
-        # One case per check.
+        # Regression: tkfram and pxform signal the error of `tkfram_` for an incomplete TK
+        # frame definition, as `tkfram_c` and `pxform_c` do. One case per check.
         head = [
             "FRAME_TKA = -1000", "FRAME_-1000_NAME = 'TKA'", "FRAME_-1000_CLASS = 4",
             "FRAME_-1000_CLASS_ID = -1000", "FRAME_-1000_CENTER = 399",
@@ -425,9 +424,9 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         end
     end
 
-    # Regression: Almanac took the first of two forms of the epoch or frame variable and
-    # checked the phase angle degree only for a body with terms that use it; `tisbod_`
-    # signals COMPETINGEPOCHSPEC, COMPETINGFRAMESPEC and DEGREEOUTOFRANGE.
+    # Regression: two forms of the epoch or frame variable, and the phase angle degree, give
+    # COMPETINGEPOCHSPEC, COMPETINGFRAMESPEC and DEGREEOUTOFRANGE, as `tisbod_` signals
+    # them.
     @apart @testset "tisbod: competing specifications and the phase degree, as CSPICE" begin
         base = [
             "BODY1399_POLE_RA" => [10.0, 0.1, 0.0], "BODY1399_POLE_DEC" => [80.0, 0.0, 0.0],
@@ -487,8 +486,8 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         want = sort!(Int[i for i in SPICE.pckfrm!(SPICE.SpiceIntCell(100), Kernels.MOON_BPC)])
         @test pckfrm(Kernels.MOON_BPC) == want
         @test pckfrm!([7, 3], Kernels.MOON_BPC) == sort!(unique!(vcat([7, 3], want)))
-        # Regression: `spkobj!` did not sort its input, so that an input that was not
-        # sorted came back with duplicates; `spkobj_c` inserts into a set.
+        # Regression: `spkobj!` sorts its input and drops duplicates, as `spkobj_c` inserts
+        # into a set.
         @test spkobj!([399, 3, 399], Kernels.DE440S) == sort!(unique!(vcat([399, 3], spkobj(Kernels.DE440S))))
         @test !isempty(want)
         for id in vcat(want, [399, 0])
@@ -563,11 +562,11 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         @test nexact >= n - 3
         @test et2lst(ctx, 0.0, 10, 1.0, "PLANETOCENTRIC") == SPICE.et2lst(0.0, 10, 1.0, "PLANETOCENTRIC")
         @test throws_kind(() -> et2lst(ctx, 0.0, 399, 0.0, "GEODETIC"), :unknownsystem)
-        # Regression: a longitude that is not finite threw an `InexactError` or a
-        # `DomainError` (CSPICE returns a meaningless time).
+        # Regression: a longitude that is not finite is `:badarg` (CSPICE returns a
+        # meaningless time).
         @test throws_kind(() -> et2lst(ctx, 0.0, 399, NaN, "PLANETOCENTRIC"), :badarg)
         @test throws_kind(() -> et2lst(ctx, 0.0, 399, Inf, "PLANETOGRAPHIC"), :badarg)
-        # Regression: a BigFloat epoch threw a `MethodError`.
+        # Regression: a BigFloat epoch is accepted.
         @test et2lst(ctx, big(1.0e8), 399, 0.3, "PLANETOCENTRIC") == et2lst(ctx, 1.0e8, 399, 0.3, "PLANETOCENTRIC")
         # `BODY<id>_PGR_POSITIVE_LON` sets the sense of a planetographic longitude.
         # Regression: `pgrrec_` compares the first four characters in upper case

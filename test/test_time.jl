@@ -59,7 +59,7 @@ Run `oracle(x)` and `neo(x)` for every `x` of `inputs` and count the outcomes: `
 (two values), `rejected` (two rejections), `mixed` (one value and one rejection),
 `unequal` (two values that are not equal: `!==` for numbers within `atol`, `!=` for
 strings) and the largest absolute difference of two numeric values. The first
-disagreements are printed. Postcondition: `both + rejected + mixed == length(inputs)`.
+disagreements are printed.
 """
 function compare_outcomes(what::AbstractString, inputs, oracle, neo; atol::Float64 = 0.0)
     both = rejected = mixed = unequal = 0
@@ -725,8 +725,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
 
     @apart @testset "utc2et, tparse, tpictr, tparch" begin
         all_strings = reduce(vcat, [corpus[name] for name in order])
-        # Regression: without the range check a year or a day of 1e11 gives a day number
-        # outside 32 bits, which CSPICE wraps; Almanac throws.
+        # Regression: a year or a day of 1e11 gives a day number outside 32 bits, which
+        # CSPICE wraps; Almanac throws.
         wraps = ("99999999999 Jan 1", "2000 Jan 99999999999")
         for s in wraps
             @test throws_kind(() -> utc2et(ctx, s), :valueoutofrange)
@@ -784,8 +784,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         tparch(cctx, "Y")                                         # only "YES" turns it on
         @test tparse(cctx, "1996-02-30") == tparse("1996-03-01")
         @test throws_kind(() -> tparch(cctx, ""), :emptystring)
-        # Regression: the argument was put in upper case with the Unicode rules, so that
-        # "YEſ" (long s) turned the check on; `eqstr_` compares ASCII letters only.
+        # Regression: the argument is put in upper case with ASCII rules, so "YEſ" (long s)
+        # does not turn the check on; `eqstr_` compares ASCII letters only.
         tparch(cctx, "YEſ")
         @test tparse(cctx, "1996-02-30") == tparse("1996-03-01")
 
@@ -850,8 +850,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         @test throws_kind(() -> timout(ctx, 0.0, ""), cspice_kind())
         @test throws_kind(() -> timout(Almanac.empty_kernelset(), 0.0, ""), :emptystring)
         @test throws_kind(() -> et2utc(ctx, -7.0e10, "ISOC", 0), :yearoutofrange)
-        # Regression: an epoch that is not finite threw an `InexactError` or a
-        # `DomainError` (CSPICE returns an arbitrary epoch).
+        # Regression: an epoch that is not finite throws `:valueoutofrange` (CSPICE returns
+        # an arbitrary epoch).
         for (x, f) in ((NaN, "J"), (Inf, "C"), (-Inf, "ISOD"))
             @test throws_kind(() -> et2utc(ctx, x, f, 3), :valueoutofrange)
         end
@@ -999,7 +999,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         @test throws_kind(() -> unitim(ctx, 0.0, "TDB", "XYZ"), :badtimetype)
         @test throws_kind(() -> unitim(Almanac.empty_kernelset(), 0.0, "TDB", "TAI"), :missingtimeinfo)
         @test oracle_outcome(() -> SPICE.unitim(0.0, "UTC", "TDB")) === nothing
-        # Regression: an infinite epoch threw a `DomainError` from `sin`; CSPICE gives NaN.
+        # Regression: an infinite epoch gives NaN, as CSPICE does.
         for x in (Inf, -Inf)
             @test isequal(unitim(ctx, x, "TDT", "TDB"), SPICE.unitim(x, "TDT", "TDB"))
             @test isequal(deltet(ctx, x, "ET"), SPICE.deltet(x, "ET"))
@@ -1051,8 +1051,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         lt = Ref(0.0)
         ccall((:deltet_c, SPICE.libcspice), Cvoid, (Cdouble, Cstring, Ref{Cdouble}), 0.0, "TDB", lt)
         @test throws_kind(() -> deltet(ctx, 0.0, "TDB"), cspice_kind())
-        # Regression: the epoch type was stripped and compared whole. `deltet_` reads its
-        # first four characters and does not ignore a leading blank.
+        # Regression: the epoch type is not stripped: `deltet_` reads its first four
+        # characters and does not ignore a leading blank.
         @test deltet(ctx, 1.0e8, "UTC  x") == SPICE.deltet(1.0e8, "UTC  x") == deltet(ctx, 1.0e8, "UTC")
         @test deltet(ctx, 1.0e8, "et  x") == SPICE.deltet(1.0e8, "et  x") == deltet(ctx, 1.0e8, "ET")
         for t in (" UTC", " ET", "ETX", "")
@@ -1210,9 +1210,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
             end
             @test throws_kind(() -> timdef(ctx, "PUT", "ZONE", "PST"), cspice_timdef("PUT", "ZONE", "PST"))
             @test throws_kind(() -> timdef(ctx, "GET", "YEAR"), cspice_timdef("GET", "YEAR", ""))
-            # Regression: the action and the item were put in upper case with the Unicode
-            # rules, so that a long s (U+017F) was an S; `ucase_` changes ASCII letters
-            # only.
+            # Regression: the action and the item are put in upper case with ASCII rules, so
+            # a long s (U+017F) is not an S; `ucase_` changes ASCII letters only.
             @test throws_kind(() -> timdef(ctx, "GET", "ſYSTEM"), cspice_timdef("GET", "ſYSTEM", ""))
             @test throws_kind(() -> timdef(ctx, "ſET", "SYSTEM", "TDB"), cspice_timdef("ſET", "SYSTEM", "TDB"))
             # Regression: TIMDEF reads the item and the value into variables of 16
@@ -1302,7 +1301,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
             finally
                 SPICE.tsetyr(1969)
             end
-            # Regression: `tparse(s)` did not read the interval of the default context, as
+            # Regression: `tparse(s)` reads the interval of the default context, as
             # `str2et(s)` and `tparse_c` (via `tsetyr_c`) do.
             try
                 tsetyr(1980)

@@ -54,8 +54,8 @@ group("20. math: polynomials and interpolation") do
         @test chbigr(cp, x2s, 2.0)[2] == 0.0
         @test throws_kind(() -> chbval(Float64[], x2s, 1.0), :invaliddegree)
         @test throws_kind(() -> chbval(cp, [1.0], 1.0), :badarg)
-        # Regression: chbder threw :badarg for nderiv < 0; chbder_c signals no error and
-        # fills the nderiv + 1 elements of its output, none here, as polyds does.
+        # Regression: chbder with nderiv < 0 signals no error, as chbder_c, and fills the
+        # nderiv + 1 elements of its output, none here, as polyds does.
         @test chbder(cp, x2s, 1.0, -1) == Float64[]
     end
 
@@ -146,7 +146,7 @@ group("20. math: polynomials and interpolation") do
         @test throws_kind(() -> rquad(0.0, 0.0, 1.0), :degeneratecase)
         @test diags2([3.0 0.0; 7.0 -1.0]) == ([3.0 0.0; 0.0 -1.0], [1.0 0.0; 0.0 1.0])
         @test throws_kind(() -> diags2(ones(3, 3)), :badarg)
-        # Regression: a Float32 matrix threw a `MethodError`.
+        # Regression: a Float32 matrix is accepted.
         @test diags2(Float32[1 2; 2 3]) == diags2([1.0 2.0; 2.0 3.0])
     end
 

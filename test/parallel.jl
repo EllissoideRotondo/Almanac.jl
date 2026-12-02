@@ -18,7 +18,7 @@ function all_groups()
     return groups
 end
 
-"Group times from `text` (the table that `runtests.jl` prints). Postcondition: all times >= 0."
+"Group times from `text` (the table that `runtests.jl` prints)."
 function parse_times(text::AbstractString)
     times = Dict{String, Float64}()
     at = findfirst(TIMES_HEADER, text)
@@ -36,8 +36,8 @@ end
     partition(groups, weight, njobs)
 
 Give each group to one of `njobs` lists, the heaviest group first to the lightest list.
-Each group can run alone, so any division is valid. Postcondition: the lists hold each
-group once, each in the order of `groups`.
+Each group can run alone, so any division is valid. The lists hold each group once, each
+in the order of `groups`.
 """
 function partition(groups::Vector{String}, weight, njobs::Integer)
     @assert njobs >= 1

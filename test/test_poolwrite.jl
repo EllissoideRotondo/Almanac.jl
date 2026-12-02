@@ -437,7 +437,7 @@ group(
         pw_both(() -> SPICE.kclear(), () -> kclear(ctx))
         compare()
         @test bodn2c(ctx, "PW_BODDEF_ONE") == 7654323
-        # Regression: a blank name was `:badarg`, an empty one was accepted.
+        # Regression: a blank name is `:blanknameassigned` and an empty one `:emptystring`.
         for (name, kind) in (("   ", :blanknameassigned), ("", :emptystring))
             ccall((:boddef_c, SPICE.libcspice), Cvoid, (Cstring, Cint), name, 7654326)
             @test cspice_kind() === kind
@@ -592,8 +592,8 @@ group(
         lmpool(ctx, ["PW_LONGSTR = ( '" * "a"^100 * "', 'b' )", "PW_NEXT = 'c'"])
         @test gcpool(ctx, "PW_LONGSTR") == ["a"^80, "b"]
         @test gcpool(ctx, "PW_NEXT") == ["c"]
-        # Regression: `lmpool` took `\begintext` and `\begindata` as markers and replaced
-        # tabs by blanks; `zzrvbf` has no markers and keeps a tab inside a string.
+        # Regression: `lmpool` has no markers and keeps a tab inside a string, as `zzrvbf`
+        # does; `\begintext` and `\begindata` are not markers.
         function lmpool_c(lines)
             len = maximum(ncodeunits, lines) + 1
             buf = zeros(UInt8, len, length(lines))

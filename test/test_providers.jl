@@ -99,7 +99,7 @@ import Random
         @test kind(() -> add_ephemeris!(ok, ctx, -1000, 399, "NO_FRAME", 0, 1)) === :unknownframe
         @test kind(() -> add_ephemeris!(ok, ctx, -1000, 399, "J2000", 1, 0)) === :baddescrtimes
         @test kind(() -> add_ephemeris!(ok, ctx, 399, "EARTH", "J2000", 0, 1)) === :barycenterephem
-        # Regression: a code outside 32 bits threw an `InexactError`.
+        # Regression: a code outside 32 bits is `:badarg`.
         @test kind(() -> add_ephemeris!(ok, ctx, 2^40, 399, "J2000", 0, 1)) === :badarg
         @test ktotal(ctx) == 0
         add_ephemeris!(et -> [1.0, 2.0], ctx, -1000, 399, "J2000", 0, 1)
@@ -210,8 +210,8 @@ import Random
         @test_throws SpiceError pxform(ctx, "SPIN", "J2000", et)
     end
 
-    # Regression: a provider function that called `exp`, `log` or `atan` threw a
-    # `MethodError` for the Taylor epoch of `sxform`.
+    # Regression: a provider function that calls `exp`, `log` or `atan` works for the Taylor
+    # epoch of `sxform`.
     @testset "elementary functions of Base on a Taylor epoch" begin
         ctx = SpiceContext()
         ang(t) = 1.0e-5 * t * exp(-1.0e-6 * t) + atan(1.0e-4 * t) + log(1 + 1.0e-6 * t)
@@ -234,8 +234,7 @@ import Random
             "exp10" => (exp10, 0.3), "log" => (log, 0.7), "log1p" => (log1p, 0.7),
             "log2" => (log2, 0.7), "log10" => (log10, 0.7), "x^1.5" => (x -> x^1.5, 0.7),
             "x^(1//3)" => (x -> x^(1 // 3), 0.7), "x^-2" => (x -> x^-2, 0.7),
-            # Regression: a literal power below -2 went through `inv(x)^-p`, and its order 0
-            # differed from the plain power by one ulp.
+            # Regression: a literal power below -2 has an order 0 equal to the plain power.
             "x^-3" => (x -> x^-3, 1.3), "x^-4" => (x -> x^-4, 1.3),
             "cbrt" => (cbrt, -0.7), "abs" => (abs, -0.7), "deg2rad" => (x -> sin(deg2rad(x)), 30.0), "float" => (x -> sin(float(x)), 0.3),
             "tan" => (tan, 0.3), "sinpi" => (sinpi, 0.3), "cospi" => (cospi, 0.3),
@@ -269,16 +268,16 @@ import Random
         @test kind(() -> add_frame!(id3, ctx, "X", 1_400_001, 399, "NO_FRAME")) === :unknownframe
         @test kind(() -> add_frame!(id3, ctx, "X", 1_400_001, "NO BODY", "J2000")) === :idcodenotfound
         @test kind(() -> add_frame!(id3, ctx, " ", 1_400_001, 399, "J2000")) === :emptystring
-        # Regression: an ID outside 32 bits threw an `InexactError`.
+        # Regression: an ID outside 32 bits is `:badarg`.
         @test kind(() -> add_frame!(id3, ctx, "X", 2^40, 399, "J2000")) === :badarg
         @test ktotal(ctx) == 0
         add_frame!(et -> [1.0 0; 0 1], ctx, "BAD", 1_400_001, 399, "J2000")
         @test kind(() -> pxform(ctx, "BAD", "J2000", 0.0)) === :badarraysize
     end
 
-    # Regression: a provider held C pointers of its function, valid in one process only; a
-    # package that adds providers at its top level is saved in a package image, and its
-    # first query in another process called a stale pointer. The fixture package is
+    # Regression: a provider holds no C pointers of its function, which are valid in one
+    # process only; a package that adds providers at its top level is saved in a package
+    # image, and its first query in another process works. The fixture package is
     # precompiled in a new process.
     @testset "providers saved in a package image" begin
         root = mktempdir()
