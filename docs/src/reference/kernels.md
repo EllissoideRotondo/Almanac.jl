@@ -1,9 +1,21 @@
 # Kernels, contexts and the kernel pool
 
-A call that fills a container takes the container first and the context second, as
-`ckcov!(cover, ctx, ck, ...)`. Pure functions such as `vnorm` take no context.
+A call that reads kernels takes an optional [`SpiceContext`](@ref) or
+[`KernelSet`](@ref), written `[ctx,]`, as its first argument. Two kinds of call put it
+later. A call that fills a container takes the container first, as
+`ckcov!(cover, [ctx,] ck, ...)` and [`dskxv!`](@ref). [`add_ephemeris!`](@ref) and
+[`add_frame!`](@ref) take their function first. A call that reads no kernel, such as
+`vnorm`, takes no context. The calls that change a context or its settings refuse a
+`KernelSet`. [Contexts and threads](@ref) shows contexts in use.
+
+A call that has a `found` flag in CSPICE returns `nothing` where CSPICE sets the flag to
+false.
 
 ## Contexts and errors
+
+A call that fails throws a [`SpiceError`](@ref). This abstract type has two subtypes:
+[`SpiceKindError`](@ref) for most failures, and [`SpkInsufficientDataError`](@ref) for
+missing SPK data. Both have the fields `kind` and `msg`.
 
 ```@docs
 SpiceContext

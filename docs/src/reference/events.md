@@ -1,8 +1,7 @@
 # Event searches and windows
 
-The geometry finder is the set of searches of CSPICE, the `gf` routines, that return the
-window of epochs on which a geometric condition holds; a [`Window`](@ref) holds each
-result, and the calls of the second section combine windows.
+[Event searches](@ref) describes the geometry finder. A [`Window`](@ref) holds the
+result of each search, and the calls of the second section combine windows.
 
 ## Geometry finder searches
 

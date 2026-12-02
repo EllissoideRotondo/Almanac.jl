@@ -5,7 +5,8 @@
 These rules hold for every call on the Mathematics pages:
 
 - No kernel is needed, except by [`recpgr`](@ref), [`pgrrec`](@ref), [`drdpgr`](@ref),
-  [`dpgrdr`](@ref) and [`xfmsta`](@ref), which read the radii of a body.
+  [`dpgrdr`](@ref) and [`xfmsta`](@ref), which read the radii of a body and so take
+  `[ctx,]`.
 - Integer components are converted to `Float64`.
 - A sum of products is evaluated term by term in index order, as in CSPICE, so a
   `Float64` input gives the result of CSPICE. The `*` of StaticArrays can round
@@ -42,6 +43,8 @@ frame
 ```
 
 ## Matrices
+
+`det` is not exported, because `LinearAlgebra` exports the same name: call `Almanac.det`.
 
 ```@docs
 mxv
