@@ -58,7 +58,7 @@ The units must be consistent, for example km, km/s, seconds and km³/s². `gm` a
 `Almanac.Taylor` number (the truncated Taylor series of [`spkder`](@ref)); the result
 then holds the derivatives with respect to `dt`. The reverse-mode packages of
 [Differentiate with other AD packages](@ref) take the same derivative with respect to a
-`Float64` `dt`.
+`Float64` `dt`. A `dt` of NaN gives `pvinit`, as in CSPICE.
 
 Throws:
 - `SpiceError(:nonpositivemass)` if `gm <= 0`.
@@ -136,6 +136,8 @@ Throws:
   overflow. The bound depends on the orbit, as in CSPICE.
 - `SpiceError(:badarg)` if `elts` does not have 8 elements.
 
+An element that is NaN passes the first three checks, as in CSPICE.
+
 # Examples
 A circular orbit with unit radius and `mu = 1`, a quarter period after the epoch:
 ```jldoctest
@@ -152,9 +154,10 @@ See also [`oscelt`](@ref), [`prop2b`](@ref).
 function conics(elts::AbstractVector, et::Real)
     length(elts) == 8 || _m_baddim("a set of conic elements", 8)
     rp, ecc, inc, lnode, argp, m0, t0, mu = ntuple(i -> Float64(elts[begin + i - 1]), Val(8))
-    ecc >= 0.0 || throw(SpiceError(:badeccentricity, "the eccentricity is $ecc; it must not be negative"))
-    rp > 0.0 || throw(SpiceError(:badperiapsevalue, "the perifocal distance is $rp; it must be positive"))
-    mu > 0.0 || throw(SpiceError(:badgm, "the gravitational parameter is $mu; it must be positive"))
+    # The tests of `conics_`, which a NaN passes.
+    ecc < 0.0 && throw(SpiceError(:badeccentricity, "the eccentricity is $ecc; it must not be negative"))
+    rp <= 0.0 && throw(SpiceError(:badperiapsevalue, "the perifocal distance is $rp; it must be positive"))
+    mu <= 0.0 && throw(SpiceError(:badgm, "the gravitational parameter is $mu; it must be positive"))
     sini, cosi = _m_sincos(inc)
     sinn, cosn = _m_sincos(lnode)
     sinw, cosw = _m_sincos(argp)

@@ -630,7 +630,7 @@ function _geo_fov_setup(
     end
     tfid = Int32(0)
     if uray || etrg
-        (tframe isa AbstractString && all(==(' '), tframe)) && _throw_spice(
+        (tframe isa AbstractString && _isblank(tframe)) && _throw_spice(
             :invalidframe,
             "the name of the reference frame is blank"
         )

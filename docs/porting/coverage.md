@@ -38,8 +38,8 @@ Routines that Julia or the design of the package makes unnecessary:
   [`SpiceError`](@ref); catch it with `try`.
 - **Cells, sets and arrays** (`insrtd`, `union`, `bsrchd`, `orderd`, `sumad`, ...):
   `Vector`, `Set` and Base functions; windows are a [`Window`](@ref).
-- **Strings and parsing** (`ucase`, `lparse`, `prsdp`, `matchw`, ...): `uppercase`,
-  `split`, `parse`, `Regex`.
+- **Strings and parsing** (`ucase`, `lparse`, `prsdp`, `matchw`, ...): the internal
+  `_ucase` (ASCII letters only, as `ucase`), `split`, `parse`, `Regex`.
 - **Constants** (`pi`, `dpmax`, `intmax`, ...): `π`, `floatmax`, `typemax(Int32)`.
 - **Copies and placeholders** (`mequ`, `mequg`, `udf`): `copy`, and an ordinary function
   where a user-defined search needs one.

@@ -12,7 +12,7 @@
 ID of the built-in inertial frame `frame` (a name or an ID), or 0. A name is compared
 as `irfnum_` compares it: letter case and blanks do not count.
 """
-function _pck_irfnum(frame::SegFrame)
+function _pck_irfnum(frame::NameOrID)
     frame isa Integer && return 1 <= frame <= N_INERTIAL_FRAMES ? Int(frame) : 0
     key = _ucase(replace(frame, ' ' => ""))
     for (i, def) in enumerate(INERTIAL_FRAME_DEFS)   # invariant: no frame before i has the name
@@ -133,7 +133,7 @@ See [`pckopn`](@ref) for an example.
 - [NAIF documentation of `pckw02_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pckw02_c.html)
 """
 function pckw02(
-        h::DAFHandle, clssid::Integer, frame::SegFrame, first::Real, last::Real,
+        h::DAFHandle, clssid::Integer, frame::NameOrID, first::Real, last::Real,
         segid::AbstractString, intlen::Real, cdata, btime::Real
     )
     who = "pckw02"
@@ -148,12 +148,7 @@ function pckw02(
             "$who: the reference frame $frame is not supported"
         )
     )
-    first > last && throw(
-        SpiceError(
-            :baddescrtimes,
-            "$who: the segment start time $first is greater than the segment end time $last"
-        )
-    )
+    _seg_descr_times(who, first, last, false)
     first < btime && throw(
         SpiceError(
             :baddescrtimes, "$who: the segment descriptor " *
@@ -250,7 +245,7 @@ true
 - [NAIF documentation of `pck03b`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/pck03b.html)
 """
 function pck03b(
-        h::DAFHandle, segid::AbstractString, body::Integer, frame::SegFrame, first::Real,
+        h::DAFHandle, segid::AbstractString, body::Integer, frame::NameOrID, first::Real,
         last::Real, chbdeg::Integer
     )
     who = "pck03b"
@@ -269,12 +264,7 @@ function pck03b(
     refcod = _pck_irfnum(frame)
     refcod == 0 && throw(SpiceError(:invalidrefframe, "$who: the reference frame $frame is not supported"))
     first, last = Float64(first), Float64(last)
-    first >= last && throw(
-        SpiceError(
-            :baddescrtimes,
-            "$who: the segment start time $first is at or after the segment stop time $last"
-        )
-    )
+    _seg_descr_times(who, first, last, true)
     _daf_check_write(h, who)
     _seg_idlen(who, segid)
     _seg_idchars(who, segid, :nonprintingchars)
@@ -388,7 +378,7 @@ Throws `SpiceError`:
 - [NAIF documentation of `pckw20`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/pckw20.html)
 """
 function pckw20(
-        ctx::SegContext, h::DAFHandle, clssid::Integer, frame::SegFrame, first::Real,
+        ctx::SegContext, h::DAFHandle, clssid::Integer, frame::NameOrID, first::Real,
         last::Real, segid::AbstractString, intlen::Real, cdata, ascale::Real, tscale::Real,
         initjd::Real, initfr::Real
     )
@@ -400,7 +390,7 @@ function pckw20(
     return nothing
 end
 pckw20(
-    h::DAFHandle, clssid::Integer, frame::SegFrame, first::Real, last::Real,
+    h::DAFHandle, clssid::Integer, frame::NameOrID, first::Real, last::Real,
     segid::AbstractString, intlen::Real, cdata, ascale::Real, tscale::Real, initjd::Real,
     initfr::Real
 ) = pckw20(

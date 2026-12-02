@@ -245,3 +245,28 @@ end
     sh.dsk && return _m_npedln(sh.maxrad, sh.maxrad, sh.maxrad, vertex, raydir, false)
     return _m_npedln(sh.a, sh.b, sh.c, vertex, raydir, false)
 end
+
+# --- light-time iteration ---------------------------------------------------------------
+
+"""
+    _LtConv(prevlt, prevet)
+
+The test of convergence of the light-time loops of `subpnt_`, `subslr_` and `zzsfxcor_`:
+the light time `prevlt` and target epoch `prevet` of the last pass, and their changes in
+that pass (1 before the first pass).
+"""
+struct _LtConv
+    prevlt::Float64
+    prevet::Float64
+    ltdiff::Float64
+    etdiff::Float64
+end
+_LtConv(prevlt::Float64, prevet::Float64) = _LtConv(prevlt, prevet, 1.0, 1.0)
+
+"True while the loop goes on: the light time `lt` changed by more than `1e-17 * |lt|` and the epoch changed."
+@inline _lt_open(c::_LtConv, lt) = c.ltdiff > abs(primal(lt)) * 1.0e-17 && c.etdiff > 0.0
+
+"The state after a pass that gave the light time `lt` and the target epoch `trgepc`."
+@inline _lt_next(c::_LtConv, lt, trgepc) = _LtConv(
+    primal(lt), primal(trgepc), abs(primal(lt) - c.prevlt), abs(primal(trgepc) - c.prevet)
+)

@@ -93,12 +93,8 @@ See also [`ekopw`](@ref), [`ekops`](@ref), [`ekbseg`](@ref), [`ekappr`](@ref),
 - [NAIF documentation of `ekopn_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/ekopn_c.html)
 """
 function ekopn(path::AbstractString, ifname::AbstractString, ncomch::Integer = 0)
-    (isempty(path) || isempty(ifname)) && throw(
-        SpiceError(
-            :emptystring,
-            "ekopn: the file name and the internal file name must not be empty"
-        )
-    )
+    _chkfstr("ekopn", "string `fname`", path)       # CHKFSTR of ekopn_c
+    _chkfstr("ekopn", "string `ifname`", ifname)
     ncomch < 0 && throw(
         SpiceError(
             :invalidcount, "The number of reserved comment " *
@@ -739,7 +735,7 @@ _ekw_cval1(vals::AbstractVector) = isempty(vals) ? UInt8[] : _ekw_bytes(first(va
 # A value that the file type `T` cannot hold is an error before anything is written.
 _ekw_num(::Type{T}, v) where {T} = convert(T, v)
 function _ekw_num(::Type{Int32}, v::Integer)
-    typemin(Int32) <= v <= typemax(Int32) || throw(
+    _fits_int32(v) || throw(
         SpiceError(
             :valueoutofrange,
             "the integer $v does not fit the 32-bit integers of an EK file"

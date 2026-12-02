@@ -22,6 +22,10 @@ const _GRID = -1
 # keep their data layout and their error kinds. With the kernels inlined, a static work
 # vector of the caller stays on the stack.
 
+"`onequal` of a kernel whose caller makes no check of equal abscissas (`cke05_`, or the
+grid 1, 2, 3, ... of `lgresp` and `hrmesp`)."
+@inline _ignore_equal(_, _) = nothing
+
 """
     _neville!(w, n, xa, x, onequal) -> w[1]
 

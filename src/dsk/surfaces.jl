@@ -53,7 +53,7 @@ function _dsk_surface_vars(ks::KernelSet)
         end
     end
     for n in names
-        isempty(strip(n, ' ')) && throw(
+        _isblank(n) && throw(
             SpiceError(
                 :blanknameassigned,
                 "a blank surface name is assigned in NAIF_SURFACE_NAME"

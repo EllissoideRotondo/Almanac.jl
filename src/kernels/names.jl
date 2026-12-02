@@ -1025,7 +1025,7 @@ Return the name of the body with NAIF ID `code`: the pool-defined name, then the
 name (the last table entry for the code), or `nothing`.
 """
 function body_name(ks::KernelSet, code::Integer)::Union{String, Nothing}
-    typemin(Int32) <= code <= typemax(Int32) || return nothing
+    _fits_int32(code) || return nothing
     c = Int32(code)
     n = get(ks.code2name, c, nothing)
     n === nothing || return n

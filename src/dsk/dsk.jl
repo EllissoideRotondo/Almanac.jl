@@ -1748,13 +1748,13 @@ end
 "The room of the plate buffer of `dskx02` (`PLATID`, `SOURCE`, `ORDVEC`)."
 const _DSK_PLTBUF = 256000
 
-"The fixed quantities of the voxel walk of `dskx02` on one ray: the axis order, the
-steps and slopes of `xdda`, the grid extents in that order, the coarse grid, the
-offsets of the arrays of the segment and its `voxtop`."
+"The fixed quantities of the voxel walk of `dskx02` on one ray: the first two axes
+of the axis order (the third is the axis left), the steps and slopes of `xdda`, the
+grid extents in that order, the coarse grid, the offsets of the arrays of the segment
+and its `voxtop`."
 struct _DSKWalk
     ax1::Int
     ax2::Int
-    ax3::Int
     s12::Float64
     s13::Float64
     step1::Int
@@ -1852,7 +1852,7 @@ first group is walked again only if the ray has more than `_DSK_PLTBUF` entries 
     vg = hdr.vgrext
     cgscal = hdr.cgscal
     w = _DSKWalk(
-        axes..., slopes..., steps..., vg[axes[1]], vg[axes[2]], vg[axes[3]], cgscal,
+        axes[1], axes[2], slopes..., steps..., vg[axes[1]], vg[axes[2]], vg[axes[3]], cgscal,
         vg[1] ÷ cgscal, vg[2] ÷ cgscal, _dsk_ncgr(hdr), _dsk_off_cgrptr(seg),
         _dsk_off_voxptr(seg), _dsk_off_voxlst(seg), hdr.voxnpt, hdr.voxnpl, seg.voxtop
     )

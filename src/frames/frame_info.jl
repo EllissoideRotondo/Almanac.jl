@@ -572,15 +572,8 @@ Throws the errors of [`pckfrm`](@ref).
 
 - [NAIF documentation of `pckfrm_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pckfrm_c.html)
 """
-function pckfrm!(ids::AbstractVector{<:Integer}, pck::AbstractString)
-    _require_binary_kernel("pckfrm", pck, "PCK")
-    sort!(unique!(ids))
-    _each_summary(pck) do dc, ic, h
-        k = searchsortedfirst(ids, ic[1])
-        (k <= length(ids) && ids[k] == ic[1]) || insert!(ids, k, ic[1])
-    end
-    return ids
-end
+pckfrm!(ids::AbstractVector{<:Integer}, pck::AbstractString) =
+    _kernel_ids!(ids, pck, "pckfrm", :PCK)
 
 """
     pckfrm(pck) -> Vector{Int}
@@ -623,14 +616,8 @@ The result is the union of the old content of `cover` with the new intervals. Se
 
 - [NAIF documentation of `pckcov_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pckcov_c.html)
 """
-function pckcov!(cover::Window, pck::AbstractString, idcode::Integer)
-    idcode = _int32_arg(idcode)
-    _require_binary_kernel("pckcov", pck, "PCK")
-    _each_summary(pck) do dc, ic, h
-        ic[1] == idcode && wninsd!(cover, dc[1], dc[2])
-    end
-    return cover
-end
+pckcov!(cover::Window, pck::AbstractString, idcode::Integer) =
+    _kernel_cover!(cover, pck, _int32_arg(idcode), "pckcov", :PCK)
 
 """
     pckcov(pck, idcode) -> Window

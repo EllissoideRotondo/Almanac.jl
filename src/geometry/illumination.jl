@@ -344,11 +344,6 @@ phaseq(
 phaseq(et::Real, target::NameOrID, illmn::NameOrID, obsrvr::NameOrID, abcorr::AbcorrArg) =
     phaseq(default_context(), et, target, illmn, obsrvr, abcorr)
 
-"Throws `SpiceError(:emptystring)` for an empty string argument, as the C interface of `trgsep_c`."
-@inline _geo_nonempty(s::AbstractString, what::String) =
-    isempty(s) && throw(SpiceError(:emptystring, "trgsep: the $what string is empty"))
-@inline _geo_nonempty(::Any, ::String) = false
-
 """
     _geo_sepshape(s) -> UInt8
 
@@ -443,14 +438,14 @@ function trgsep(
         frame1::NameOrID, targ2::NameOrID, shape2::AbstractString, frame2::NameOrID,
         obsrvr::NameOrID, abcorr::AbcorrArg
     )
-    _geo_nonempty(targ1, "target 1")
-    _geo_nonempty(shape1, "shape 1")
-    _geo_nonempty(frame1, "frame 1")
-    _geo_nonempty(targ2, "target 2")
-    _geo_nonempty(shape2, "shape 2")
-    _geo_nonempty(frame2, "frame 2")
-    _geo_nonempty(obsrvr, "observer")
-    _geo_nonempty(abcorr, "aberration correction")
+    _chkfstr("trgsep", "string `targ1`", targ1)
+    _chkfstr("trgsep", "string `shape1`", shape1)
+    _chkfstr("trgsep", "string `frame1`", frame1)
+    _chkfstr("trgsep", "string `targ2`", targ2)
+    _chkfstr("trgsep", "string `shape2`", shape2)
+    _chkfstr("trgsep", "string `frame2`", frame2)
+    _chkfstr("trgsep", "string `obsrvr`", obsrvr)
+    _chkfstr("trgsep", "string `abcorr`", abcorr)
     b1 = _body_id(ks, targ1, "target 1")
     b2 = _body_id(ks, targ2, "target 2")
     obs = _body_id(ks, obsrvr, "observer")

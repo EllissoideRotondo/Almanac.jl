@@ -122,6 +122,10 @@ group("13. math: rotations") do
         @test throws_kind(() -> m2eul(ident(), 3, 3, 1), :badaxisnumbers)
         @test throws_kind(() -> m2eul(2.0 * ident(), 3, 1, 3), :notarotation)
         @test throws_kind(() -> eul2xf(zeros(6), 0, 1, 3), :badaxisnumbers)
+        # an infinite rate times a zero element of the matrix of `eul2xf_` is NaN (`mxv_`)
+        for e in ([0.3, -0.7, 1.1, Inf, 0.1, 0.2], [0.3, -0.7, 1.1, 0.1, 0.2, -Inf]), ax in ((3, 1, 3), (1, 2, 3))
+            @test isequal(collect(eul2xf(e, ax...)), collect(CS.eul2xf(e, ax...)))
+        end
         # the degenerate case sets the first angle to zero and keeps the rotation
         @test m2eul(eul2m(0.7, 0.0, -1.1, 3, 1, 3), 3, 1, 3)[1] == 0.0
         @test m2eul(ident(), 3, 1, 3) == (0.0, 0.0, 0.0)

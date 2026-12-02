@@ -291,7 +291,7 @@ end
 
 "The frame ID of an extended target after the checks of `zzgfocin` (`SpiceError(:invalidframe)`)."
 @inline function _geo_occ_frame(ks::KernelSet, frame::NameOrID, id::Int32)
-    frame isa AbstractString && all(==(' '), frame) &&
+    frame isa AbstractString && _isblank(frame) &&
         _geo_occ_bad_frame(frame, id, "is blank; an extended target needs a frame")
     ffrmid = _frame_code(ks, frame)
     center, _, found = _geo_frinfo(ks, ffrmid)

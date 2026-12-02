@@ -242,8 +242,13 @@ end
 # SPICE(EMPTYSTRING) in the wrapper, a blank one SPICE(BLANKFILENAME) in the routine.
 @inline function _chk_filename(who::AbstractString, path::AbstractString)
     _chkfstr(who, "file name", path)
-    isempty(strip(path)) &&
-        throw(SpiceError(:blankfilename, "$who: the file name is blank"))
+    _chk_blankname(who, path)
+    return nothing
+end
+
+# The SPICELIB part of `_chk_filename`: SPICE(BLANKFILENAME) for a blank name.
+@inline function _chk_blankname(who::AbstractString, path::AbstractString)
+    _isblank(path) && throw(SpiceError(:blankfilename, "$who: the file name is blank"))
     return nothing
 end
 
@@ -297,6 +302,9 @@ function _open_read(f, path::AbstractString, who::AbstractString)
     end
 end
 
+"True if `x` is in the range of the 32-bit integers, the `SpiceInt` of CSPICE."
+@inline _fits_int32(x::Real) = typemin(Int32) <= x <= typemax(Int32)
+
 """
     _int32_arg(x::Integer, what::String = "ID") -> Int32
 
@@ -305,7 +313,7 @@ Return `x` as an `Int32`. Throws `SpiceError(:badarg)` if `x` is outside the ran
 names the argument in the message. Does not allocate unless it throws.
 """
 @inline function _int32_arg(x::Integer, what::String = "ID")
-    typemin(Int32) <= x <= typemax(Int32) || _int32_arg_error(x, what)
+    _fits_int32(x) || _int32_arg_error(x, what)
     return x % Int32
 end
 @noinline _int32_arg_error(x::Integer, what::String) = throw(

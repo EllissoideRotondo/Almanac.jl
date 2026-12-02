@@ -236,12 +236,10 @@ See also [`ckw02`](@ref), [`ckw03`](@ref), [`ckw05`](@ref), [`ckw06`](@ref), and
 """
 function ckw01(
         ctx::SegContext, h::DAFHandle, begtim::Real, endtim::Real, inst::Integer,
-        ref::SegFrame, segid::AbstractString, sclkdp, quats, avvs
+        ref::NameOrID, segid::AbstractString, sclkdp, quats, avvs
     )
     who = "ckw01"
-    ref isa AbstractString && _chkfstr(who, "string `ref`", ref)
-    _chkfstr(who, "string `segid`", segid)
-    _daf_check_write(h, who)
+    _seg_begin(who, h, ref, segid, "string `ref`")
     t = _seg_vec(who, "sclkdp", sclkdp, -1)
     nrec = length(t)
     q, av, avflag = _ck_quats_avvs(who, quats, avvs, nrec)
@@ -275,7 +273,7 @@ function ckw01(
     return nothing
 end
 ckw01(
-    h::DAFHandle, begtim::Real, endtim::Real, inst::Integer, ref::SegFrame,
+    h::DAFHandle, begtim::Real, endtim::Real, inst::Integer, ref::NameOrID,
     segid::AbstractString, sclkdp, quats, avvs
 ) =
     ckw01(default_context(), h, begtim, endtim, inst, ref, segid, sclkdp, quats, avvs)
@@ -307,12 +305,10 @@ Throws `SpiceError`:
 """
 function ckw02(
         ctx::SegContext, h::DAFHandle, begtim::Real, endtim::Real, inst::Integer,
-        ref::SegFrame, segid::AbstractString, start, stop, quats, avvs, rates
+        ref::NameOrID, segid::AbstractString, start, stop, quats, avvs, rates
     )
     who = "ckw02"
-    ref isa AbstractString && _chkfstr(who, "string `ref`", ref)
-    _chkfstr(who, "string `segid`", segid)
-    _daf_check_write(h, who)
+    _seg_begin(who, h, ref, segid, "string `ref`")
     t0 = _seg_vec(who, "start", start, -1)
     nrec = length(t0)
     t1 = _seg_vec(who, "stop", stop, nrec)
@@ -384,7 +380,7 @@ function ckw02(
     return nothing
 end
 ckw02(
-    h::DAFHandle, begtim::Real, endtim::Real, inst::Integer, ref::SegFrame,
+    h::DAFHandle, begtim::Real, endtim::Real, inst::Integer, ref::NameOrID,
     segid::AbstractString, start, stop, quats, avvs, rates
 ) =
     ckw02(
@@ -422,12 +418,10 @@ See [`ckopn`](@ref) for an example.
 """
 function ckw03(
         ctx::SegContext, h::DAFHandle, begtim::Real, endtim::Real, inst::Integer,
-        ref::SegFrame, segid::AbstractString, sclkdp, quats, avvs, starts
+        ref::NameOrID, segid::AbstractString, sclkdp, quats, avvs, starts
     )
     who = "ckw03"
-    ref isa AbstractString && _chkfstr(who, "string `ref`", ref)
-    _chkfstr(who, "string `segid`", segid)
-    _daf_check_write(h, who)
+    _seg_begin(who, h, ref, segid, "string `ref`")
     t = _seg_vec(who, "sclkdp", sclkdp, -1)
     nrec = length(t)
     st = _seg_vec(who, "starts", starts, -1)
@@ -492,7 +486,7 @@ function ckw03(
     return nothing
 end
 ckw03(
-    h::DAFHandle, begtim::Real, endtim::Real, inst::Integer, ref::SegFrame,
+    h::DAFHandle, begtim::Real, endtim::Real, inst::Integer, ref::NameOrID,
     segid::AbstractString, sclkdp, quats, avvs, starts
 ) =
     ckw03(
@@ -575,7 +569,7 @@ julia> cmat == [1 0 0; 0 1 0; 0 0 1], clkout
 - [NAIF documentation of `ckw04b`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/ckw04b.html)
 """
 function ckw04b(
-        ctx::SegContext, h::DAFHandle, begtim::Real, inst::Integer, ref::SegFrame,
+        ctx::SegContext, h::DAFHandle, begtim::Real, inst::Integer, ref::NameOrID,
         avflag::Bool, segid::AbstractString
     )
     who = "ckw04b"
@@ -589,7 +583,7 @@ function ckw04b(
     )
 end
 ckw04b(
-    h::DAFHandle, begtim::Real, inst::Integer, ref::SegFrame, avflag::Bool,
+    h::DAFHandle, begtim::Real, inst::Integer, ref::NameOrID, avflag::Bool,
     segid::AbstractString
 ) = ckw04b(default_context(), h, begtim, inst, ref, avflag, segid)
 
@@ -795,13 +789,11 @@ Throws `SpiceError`:
 """
 function ckw05(
         ctx::SegContext, h::DAFHandle, subtyp::Integer, degree::Integer,
-        begtim::Real, endtim::Real, inst::Integer, ref::SegFrame, avflag::Bool,
+        begtim::Real, endtim::Real, inst::Integer, ref::NameOrID, avflag::Bool,
         segid::AbstractString, sclkdp, packts, rate::Real, nints::Integer, starts
     )
     who = "ckw05"
-    ref isa AbstractString && _chkfstr(who, "string `ref`", ref)
-    _chkfstr(who, "string `segid`", segid)
-    _daf_check_write(h, who)
+    _seg_begin(who, h, ref, segid, "string `ref`")
     t = _seg_vec(who, "sclkdp", sclkdp, -1)
     n = length(t)
     allst = _seg_vec(who, "starts", starts, -1)
@@ -858,12 +850,7 @@ function ckw05(
                 "for Hermite interpolation and odd for Lagrange interpolation"
         )
     )
-    endtim < begtim && throw(
-        SpiceError(
-            :baddescrtimes,
-            "$who: descriptor bounds are non-increasing: $begtim:$endtim"
-        )
-    )
+    _seg_descr_times(who, begtim, endtim, false)
     i = searchsortedfirst(t, begtim) - 1     # number of time tags less than begtim
     i == n && throw(
         SpiceError(
@@ -888,7 +875,7 @@ function ckw05(
 end
 ckw05(
     h::DAFHandle, subtyp::Integer, degree::Integer, begtim::Real, endtim::Real,
-    inst::Integer, ref::SegFrame, avflag::Bool, segid::AbstractString, sclkdp, packts,
+    inst::Integer, ref::NameOrID, avflag::Bool, segid::AbstractString, sclkdp, packts,
     rate::Real, nints::Integer, starts
 ) =
     ckw05(
@@ -985,7 +972,7 @@ For a mini-segment it throws:
 - [NAIF documentation of `ckw06`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/ckw06.html)
 """
 function ckw06(
-        ctx::SegContext, h::DAFHandle, inst::Integer, ref::SegFrame, avflag::Bool,
+        ctx::SegContext, h::DAFHandle, inst::Integer, ref::NameOrID, avflag::Bool,
         first::Real, last::Real, segid::AbstractString, npkts::AbstractVector{<:Integer},
         subtps::AbstractVector{<:Integer}, degres::AbstractVector{<:Integer}, packts, rates,
         sclkdp, ivlbds, sellst::Bool
@@ -1006,7 +993,7 @@ function ckw06(
     return nothing
 end
 ckw06(
-    h::DAFHandle, inst::Integer, ref::SegFrame, avflag::Bool, first::Real, last::Real,
+    h::DAFHandle, inst::Integer, ref::NameOrID, avflag::Bool, first::Real, last::Real,
     segid::AbstractString, npkts::AbstractVector{<:Integer},
     subtps::AbstractVector{<:Integer}, degres::AbstractVector{<:Integer}, packts, rates,
     sclkdp, ivlbds, sellst::Bool

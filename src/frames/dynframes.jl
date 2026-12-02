@@ -158,18 +158,18 @@ end
 Return the number of degrees in one angle unit `units`, the factor of `convrt_`.
 An angle `x` is converted to radians as `x * f / (180 / pi)`, the two operations of
 `convrt_`, so that the result has the bits of CSPICE. Throws `SpiceError(:unitsnotrec)`
-for a name that is not an angle unit, as `convrt_`.
+for a name that is not a unit and `SpiceError(:incompatibleunits)` for a unit of
+another class, as `convrt_`.
 """
 function _dyn_degrees(units::AbstractString)
-    u = uppercase(strip(units))
-    u == "RADIANS" && return 180.0 / pi
-    u == "DEGREES" && return 1.0
-    u == "ARCMINUTES" && return 0.016666666666666666
-    u == "ARCSECONDS" && return 2.7777777777777778e-4
-    u == "HOURANGLE" && return 15.0
-    u == "MINUTEANGLE" && return 0.25
-    u == "SECONDANGLE" && return 0.0041666666666666666
-    throw(SpiceError(:unitsnotrec, "the angle unit '$units' of a dynamic frame is not recognized"))
+    i = _m_unit(units)
+    i == 0 && throw(
+        SpiceError(:unitsnotrec, "the angle unit '$units' of a dynamic frame is not recognized")
+    )
+    _M_UNITS[i][3] === :angle || throw(
+        SpiceError(:incompatibleunits, "the unit '$units' of a dynamic frame is not an angle unit")
+    )
+    return _M_UNITS[i][2]
 end
 
 """
@@ -810,27 +810,7 @@ Return the nutation in longitude and in obliquity (radians) of the 1980 IAU theo
 a `Taylor` epoch the derivatives are those of the series, including the slow change
 of the coefficients that the rates of `zzwahr_` leave out.
 """
-function _dyn_wahr(et::S) where {S <: Real}
-    dd, t, ang = _dyn_wahr_args(et)
-    dpsi = zero(S)
-    deps = zero(S)
-    for i in 1:106      # invariant: dpsi, deps hold the sums of the terms 1:i-1
-        m = @inbounds _DYN_WAHR[i]
-        arg = zero(S)
-        for j in 1:5
-            if m[j] != 0
-                arg += m[j] * ang[j]
-                arg = f2c_dmod(arg, _TWOPI)
-            end
-        end
-        cl = _dyn_wahr_coef(m[6], m[7], t)
-        ce = _dyn_wahr_coef(m[8], m[9], t)
-        s, c = sincos(arg)
-        dpsi += cl * s / _DYN_WAHR_FACTOR
-        deps += ce * c / _DYN_WAHR_FACTOR
-    end
-    return dpsi, deps
-end
+_dyn_wahr(et::Real) = _dyn_wahr_sum(et, Val(false))
 
 """
     _dyn_wahr_rates(et) -> (dpsi, deps, ddpsi, ddeps)
@@ -840,20 +820,24 @@ Return the nutation angles of `_dyn_wahr` and the rates that `zzwahr_` returns
 coefficients. Generic over the number type of `et`; with a `Float64` epoch the
 arithmetic is that of `zzwahr_`.
 """
-function _dyn_wahr_rates(et::S) where {S <: Real}
+_dyn_wahr_rates(et::Real) = _dyn_wahr_sum(et, Val(true))
+
+"Rate (radians per day) of the fundamental argument with the coefficients `c`; `dd` as in `_dyn_wahr_args`."
+@inline _dyn_wahr_rate(c, dd) =
+    f2c_dmod(c[2] + dd / 1.0e4 * (c[3] * 2.0 + dd * 3.0 * c[4]), 360.0) / _DYN_RADIAN
+
+"The sums of `zzwahr_` for `_dyn_wahr` and, if `R`, for `_dyn_wahr_rates`."
+function _dyn_wahr_sum(et::S, ::Val{R}) where {S <: Real, R}
     dd, t, ang = _dyn_wahr_args(et)
-    dddj = dd / 1.0e4
-    rate = map(_DYN_WAHR_ARGS) do c
-        f2c_dmod(c[2] + dddj * (c[3] * 2.0 + dd * 3.0 * c[4]), 360.0) / _DYN_RADIAN
-    end
+    rate = R ? map(Base.Fix2(_dyn_wahr_rate, dd), _DYN_WAHR_ARGS) : ang
     dpsi = deps = ddpsi = ddeps = zero(S)
-    for i in 1:106      # invariant: the four sums hold the terms 1:i-1
+    for i in 1:106      # invariant: the sums hold the terms 1:i-1
         m = @inbounds _DYN_WAHR[i]
         arg = argrt = zero(S)
         for j in 1:5
             if m[j] != 0
                 arg += m[j] * ang[j]
-                argrt += m[j] * rate[j]
+                R && (argrt += m[j] * rate[j])
                 arg = f2c_dmod(arg, _TWOPI)
             end
         end
@@ -862,10 +846,12 @@ function _dyn_wahr_rates(et::S) where {S <: Real}
         s, c = sincos(arg)
         dpsi += cl * s / _DYN_WAHR_FACTOR
         deps += ce * c / _DYN_WAHR_FACTOR
-        ddpsi += cl * c * argrt / _DYN_WAHR_FACTOR
-        ddeps -= ce * s * argrt / _DYN_WAHR_FACTOR
+        if R
+            ddpsi += cl * c * argrt / _DYN_WAHR_FACTOR
+            ddeps -= ce * s * argrt / _DYN_WAHR_FACTOR
+        end
     end
-    return dpsi, deps, ddpsi / 86400.0, ddeps / 86400.0
+    return R ? (dpsi, deps, ddpsi / 86400.0, ddeps / 86400.0) : (dpsi, deps)
 end
 
 """

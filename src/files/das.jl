@@ -537,7 +537,7 @@ function dasonw(
     _chkfstr("dasonw", "string `fname`", path)       # CHKFSTR of dasonw_c
     _chkfstr("dasonw", "string `ftype`", ftype)
     _chkfstr("dasonw", "string `ifname`", ifname)
-    isempty(strip(path)) && throw(SpiceError(:blankfilename, "dasonw: the file name is blank"))
+    _chk_blankname("dasonw", path)
     ttype = _daf_check_ftype("dasonw", ftype)
     ncomr < 0 && throw(
         SpiceError(
@@ -882,7 +882,7 @@ end
 
 function _das_check_int32(who::AbstractString, data)
     for v in data
-        typemin(Int32) <= v <= typemax(Int32) || throw(
+        _fits_int32(v) || throw(
             SpiceError(
                 :valueoutofrange,
                 "$who: the value $v does not fit in the 32-bit integer of a DAS file"

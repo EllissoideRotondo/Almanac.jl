@@ -429,7 +429,7 @@ function scn2id(ks::KernelSet, clknam::AbstractString)
         end
     end
     name = String(b)
-    isempty(strip(name)) && return nothing
+    _isblank(name) && return nothing
     return bodn2c(ks, name)
 end
 

@@ -124,12 +124,9 @@ function _geo_subpnt(
     nitr = corr.converged ? 5 : 1
     robs, vobs = _ssb(ks, obscde, et, Int32(1))
     i = 0
-    ltdiff = 1.0
-    etdiff = 1.0
-    prevlt = primal(lt)
-    prevet = primal(trgepc)
+    conv = _LtConv(primal(lt), primal(trgepc))
     # invariant: `spoint` and `lt` are the sub-point and its light time after i iterations
-    while i < nitr && ltdiff > abs(primal(lt)) * 1.0e-17 && etdiff > 0.0
+    while i < nitr && _lt_open(conv, lt)
         j2pos = robs - _ssbpos(ks, trgcde, trgepc, Int32(1))
         xform = frame_rotation(ks, Int32(1), fixfid, trgepc)
         obspos = _m_mxv(xform, j2pos)
@@ -144,10 +141,7 @@ function _geo_subpnt(
         spoint, alt = _geo_subpoint(ks, sh, radii, near, obspos, trgepc, "sub-observer")
         lt = alt / CLIGHT
         trgepc = et + s * lt
-        ltdiff = abs(primal(lt) - prevlt)
-        etdiff = abs(primal(trgepc) - prevet)
-        prevlt = primal(lt)
-        prevet = primal(trgepc)
+        conv = _lt_next(conv, lt, trgepc)
         i += 1
     end
     return spoint, trgepc, spoint - obspos
@@ -183,13 +177,10 @@ function _geo_subslr(
     nitr = corr.converged ? 10 : 1
     robs = _ssbpos(ks, obscde, et, Int32(1))
     i = 0
-    ltdiff = 1.0
-    etdiff = 1.0
-    prevlt = primal(lt)
-    prevet = primal(trgepc)
+    conv = _LtConv(primal(lt), primal(trgepc))
     # invariant: `spoint` and `lt` are the sub-solar point and its light time after i
     # iterations, and `obspos` is the observer at the epoch `trgepc`
-    while i < nitr && ltdiff > abs(primal(lt)) * 1.0e-17 && etdiff > 0.0
+    while i < nitr && _lt_open(conv, lt)
         # The Sun as seen from the current sub-solar point at the current target epoch.
         f = _GeoFixed(spoint, zero(Vec3{Float64}), 0.0, trgcde, fixfid)
         sunst, _ = _geo_cv(ks, Int32(10), trgepc, fixfid, _GEO_AT_OBSERVER, corr, f)
@@ -199,10 +190,7 @@ function _geo_subslr(
         obspos = _m_mxv(xform, robs - _ssbpos(ks, trgcde, trgepc, Int32(1)))
         lt = _m_norm(obspos - spoint) / CLIGHT
         trgepc = et + s * lt
-        ltdiff = abs(primal(lt) - prevlt)
-        etdiff = abs(primal(trgepc) - prevet)
-        prevlt = primal(lt)
-        prevet = primal(trgepc)
+        conv = _lt_next(conv, lt, trgepc)
         i += 1
         xform = frame_rotation(ks, Int32(1), fixfid, trgepc)
         obspos = _m_mxv(xform, robs - _ssbpos(ks, trgcde, trgepc, Int32(1)))

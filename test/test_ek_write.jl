@@ -122,9 +122,10 @@ function ekw_depths(path)
     dat = [0, 0, 0]
     for segno in 1:eknseg(h)
         seg = Almanac._ek_segment(h, segno)
-        rec = max(rec, depth(seg.segdsc[Almanac._EK_RTIDX]))
+        segdsc = Almanac._ek_sdsc(h, segno)
+        rec = max(rec, depth(segdsc[Almanac._EK_RTIDX]))
         for t in 1:3
-            dat[t] = max(dat[t], depth(seg.segdsc[Almanac._EK_CPTIDX + t - 1]))
+            dat[t] = max(dat[t], depth(segdsc[Almanac._EK_CPTIDX + t - 1]))
         end
         for col in seg.columns
             col.ixtype == 1 && (idx = max(idx, depth(col.ixptr)))
