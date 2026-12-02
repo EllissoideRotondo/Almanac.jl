@@ -40,9 +40,6 @@ end
     )
 )
 
-"`onequal` of an interpolation on the grid 1, 2, 3, ..., where no two abscissas are equal."
-@inline _m_never(_, _) = nothing
-
 # --- Chebyshev expansions ---------------------------------------------------------------
 
 """
@@ -357,7 +354,7 @@ function lgresp(first::Real, step::Real, yvals::AbstractVector, x::Real)
     Base.require_one_based_indexing(yvals)
     newx = (_m_f(x) - _m_f(first)) / h + 1.0
     w = _m_work(yvals, typeof(newx + _m_f(zero(eltype(yvals)))))
-    return _neville!(w, n, Float64, newx, _m_never)
+    return _neville!(w, n, Float64, newx, _ignore_equal)
 end
 
 """
@@ -436,7 +433,7 @@ function hrmesp(first::Real, step::Real, yvals::AbstractVector, x::Real)
     @inbounds for i in 2:2:2n
         w1[i] = w1[i] * h
     end
-    f, df = _hermite_table!(w1, similar(w1), n, Float64, newx, _m_never)
+    f, df = _hermite_table!(w1, similar(w1), n, Float64, newx, _ignore_equal)
     return f, df / h
 end
 

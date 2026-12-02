@@ -99,6 +99,14 @@ end
     return vmax * sqrt(a * a + b * b + c * c)
 end
 
+"Norm of `(s1, s2, s3, s4)` as `vnormg_`: the components are divided by the largest magnitude before they are squared."
+@inline function _m_vnormg4(s1::T, s2::T, s3::T, s4::T) where {T <: Real}
+    smax = max(abs(primal(s1)), abs(primal(s2)), abs(primal(s3)), abs(primal(s4)))
+    smax == 0.0 && return zero(T)
+    a1, a2, a3, a4 = s1 / smax, s2 / smax, s3 / smax, s4 / smax
+    return smax * sqrt(a1 * a1 + a2 * a2 + a3 * a3 + a4 * a4)
+end
+
 "`(unit vector, norm)` as `unorm`: the zero vector for a zero input."
 @inline function _m_unorm(v::SVector{3})
     vmag = _m_norm(v)
@@ -815,4 +823,31 @@ function _m_ednmpt(a, b, c, n::SVector{3})
     )
     lambda = _m_rsqrt(arg) * scale
     return SVector(lambda * na2, lambda * nb2, lambda * nc2)
+end
+
+# --- units of `convrt_` -----------------------------------------------------------------
+
+"Unit names of `convrt_`, the factor to the base unit of the class, and the class."
+const _M_UNITS = (
+    ("RADIANS", 180.0 / Float64(pi), :angle), ("DEGREES", 1.0, :angle),
+    ("ARCMINUTES", 0.016666666666666666, :angle), ("ARCSECONDS", 2.7777777777777778e-4, :angle),
+    ("HOURANGLE", 15.0, :angle), ("MINUTEANGLE", 0.25, :angle),
+    ("SECONDANGLE", 0.0041666666666666666, :angle),
+    ("METERS", 1.0, :distance), ("KM", 1.0e3, :distance), ("CM", 0.01, :distance),
+    ("MM", 0.001, :distance), ("LIGHTSECS", 299792458.0, :distance),
+    ("AU", 149597870613.68887, :distance), ("M", 1.0, :distance),
+    ("KILOMETERS", 1.0e3, :distance), ("CENTIMETERS", 0.01, :distance),
+    ("MILLIMETERS", 0.001, :distance), ("FEET", 0.3048, :distance), ("INCHES", 0.0254, :distance),
+    ("STATUTE_MILES", 1609.344, :distance), ("NAUTICAL_MILES", 1852.0, :distance),
+    ("YARDS", 0.9144, :distance), ("LIGHTYEARS", 9460730472580800.0, :distance),
+    ("PARSECS", 30856775797231604.0, :distance),
+    ("SECONDS", 1.0, :time), ("MINUTES", 60.0, :time), ("HOURS", 3600.0, :time),
+    ("DAYS", 86400.0, :time), ("JULIAN_YEARS", 31557600.0, :time),
+    ("TROPICAL_YEARS", 31556925.976319999, :time), ("YEARS", 31557600.0, :time),
+)
+
+"Index in `_M_UNITS` of the unit `name` (ASCII case and trailing blanks ignored); 0 if unknown."
+function _m_unit(name::AbstractString)
+    s = _ucase(rstrip(name, ' '))
+    return something(findfirst(u -> u[1] == s, _M_UNITS), 0)
 end

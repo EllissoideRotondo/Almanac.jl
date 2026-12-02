@@ -510,10 +510,7 @@ Rotation matrix of the SPICE-style quaternion `q` (scalar first), as `q2m_` of C
 after the normalization that `tkfram_` applies (`vhatg_`). Requires `q` of length 4.
 """
 function _q2m(q::AbstractVector{Float64})
-    # `vnormg_`: the norm scaled by the largest component
-    qmax = max(abs(q[1]), abs(q[2]), abs(q[3]), abs(q[4]))
-    n = qmax == 0.0 ? 0.0 :
-        qmax * sqrt((q[1] / qmax)^2 + (q[2] / qmax)^2 + (q[3] / qmax)^2 + (q[4] / qmax)^2)
+    n = _m_vnormg4(q[1], q[2], q[3], q[4])
     q0, q1, q2, q3 = n > 0 ? (q[1] / n, q[2] / n, q[3] / n, q[4] / n) : (q[1], q[2], q[3], q[4])
     return _m_q2m(q0, q1, q2, q3, false)
 end

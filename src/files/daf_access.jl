@@ -317,11 +317,11 @@ recognized.
 function idw2at(idword::AbstractString)
     word = String(idword)
     slash = findfirst('/', word)
-    (isempty(strip(word)) || slash === nothing) && return "?", "?"
+    (_isblank(word) || slash === nothing) && return "?", "?"
     part1 = String(rstrip(word[1:prevind(word, slash)]))
     rest = word[nextind(word, slash):end]
     part2 = String(rstrip(rest[1:min(lastindex(rest), 8)]))
-    kind = isempty(strip(part2)) ? "?" : part2
+    kind = _isblank(part2) ? "?" : part2
     if part1 in ("DAF", "DAS", "TXT", "KPL")
         return part1, kind
     elseif part1 == "ASC"
@@ -596,7 +596,7 @@ function getfat(path::AbstractString)
     for i in eachindex(head)
         (head[i] < 0x20 || head[i] > 0x7e) && (head[i] = UInt8(' '))
     end
-    words = split(uppercase(String(head)))
+    words = split(_ucase(String(head)))
     isempty(words) && return "?", "?"
     idword = String(words[1])
     idword == "DAFETF" && return "XFR", "DAF"
@@ -658,7 +658,7 @@ julia> dafus(packed, 2, 6)
 function dafps(dc::AbstractVector{<:Real}, ic::AbstractVector{<:Integer})
     nd = length(dc)
     ni = length(ic)
-    all(i -> typemin(Int32) <= i <= typemax(Int32), ic) || throw(
+    all(_fits_int32, ic) || throw(
         SpiceError(
             :dafinvalidparams,
             "dafps: an integer component does not fit in 32 bits: [$(join(ic, ", "))]"

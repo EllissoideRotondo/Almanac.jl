@@ -1027,31 +1027,7 @@ xfmsta(
 xfmsta(istate::AbstractVector, icosys::AbstractString, ocosys::AbstractString, body::NameOrID) =
     xfmsta(default_context(), istate, icosys, ocosys, body)
 
-# --- units ----------------------------------------------------------------------------
-
-"Unit names of `convrt_`, the factor to the base unit of the class, and the class."
-const _M_UNITS = (
-    ("RADIANS", 180.0 / Float64(pi), :angle), ("DEGREES", 1.0, :angle),
-    ("ARCMINUTES", 0.016666666666666666, :angle), ("ARCSECONDS", 2.7777777777777778e-4, :angle),
-    ("HOURANGLE", 15.0, :angle), ("MINUTEANGLE", 0.25, :angle),
-    ("SECONDANGLE", 0.0041666666666666666, :angle),
-    ("METERS", 1.0, :distance), ("KM", 1.0e3, :distance), ("CM", 0.01, :distance),
-    ("MM", 0.001, :distance), ("LIGHTSECS", 299792458.0, :distance),
-    ("AU", 149597870613.68887, :distance), ("M", 1.0, :distance),
-    ("KILOMETERS", 1.0e3, :distance), ("CENTIMETERS", 0.01, :distance),
-    ("MILLIMETERS", 0.001, :distance), ("FEET", 0.3048, :distance), ("INCHES", 0.0254, :distance),
-    ("STATUTE_MILES", 1609.344, :distance), ("NAUTICAL_MILES", 1852.0, :distance),
-    ("YARDS", 0.9144, :distance), ("LIGHTYEARS", 9460730472580800.0, :distance),
-    ("PARSECS", 30856775797231604.0, :distance),
-    ("SECONDS", 1.0, :time), ("MINUTES", 60.0, :time), ("HOURS", 3600.0, :time),
-    ("DAYS", 86400.0, :time), ("JULIAN_YEARS", 31557600.0, :time),
-    ("TROPICAL_YEARS", 31556925.976319999, :time), ("YEARS", 31557600.0, :time),
-)
-
-function _m_unit(name::AbstractString)
-    s = _ucase(rstrip(name, ' '))
-    return something(findfirst(u -> u[1] == s, _M_UNITS), 0)
-end
+# --- units (the table `_M_UNITS` is in `math/kernels.jl`) -----------------------------
 
 """
     convrt(x, in, out)

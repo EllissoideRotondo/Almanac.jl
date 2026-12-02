@@ -102,13 +102,10 @@ function _geo_sfxcor(
     nitr = corr.converged ? 10 : 1
     lt = _m_norm(obspos - spoint) / CLIGHT
     trgepc = et + s * lt
-    prevlt = 0.0
-    prevet = primal(trgepc)
+    conv = _LtConv(0.0, primal(trgepc))
     i = 0
-    ltdiff = 1.0
-    etdiff = 1.0
     # invariant: `spoint` and `lt` are the intercept and its light time after i iterations
-    while i < nitr && ltdiff > abs(primal(lt)) * 1.0e-17 && etdiff > 0.0
+    while i < nitr && _lt_open(conv, lt)
         xform = frame_rotation(ks, Int32(1), fixfid, trgepc)
         obspos = _m_mxv(xform, robs - _ssbpos(ks, trgcde, trgepc, Int32(1)))
         trgdir = _m_mxv(xform, j2dir)
@@ -121,10 +118,7 @@ function _geo_sfxcor(
         end
         lt = _m_norm(obspos - spoint) / CLIGHT
         trgepc = et + s * lt
-        ltdiff = abs(primal(lt) - prevlt)
-        etdiff = abs(primal(trgepc) - prevet)
-        prevlt = primal(lt)
-        prevet = primal(trgepc)
+        conv = _lt_next(conv, lt, trgepc)
         i += 1
     end
     # The loop can end, by convergence, after a pass that found no intercept and used

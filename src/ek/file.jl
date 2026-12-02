@@ -22,7 +22,7 @@
 const _EK_ARCH = 8                # architecture code at integer address 1
 const _EK_SDSCSZ = 24             # size of a segment descriptor
 const _EK_CDSCSZ = 11             # size of a column descriptor
-const _EK_TNAMSZ = 64             # characters of a table name
+const _EK_TNAMSZ = 64             # characters of a table name or an alias (`TNAMSZ`)
 const _EK_CNAMSZ = 32             # characters of a column name
 const _EK_MXCLSG = 100            # largest number of columns of a segment
 const _EK_CPSIZE = 1014           # data characters of a character page

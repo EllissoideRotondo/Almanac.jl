@@ -7,10 +7,16 @@
 @inline _lower(c::UInt8) = (UInt8('A') <= c <= UInt8('Z')) ? c + 0x20 : c
 @inline _isdigit(c::UInt8) = UInt8('0') <= c <= UInt8('9')
 
+# A blank string of Fortran: empty, or only spaces (`s == ' '`); tabs are not blank.
+@inline _isblank(s::AbstractString) = all(==(UInt8(' ')), codeunits(s))
+
 # `ucase_`: the ASCII letters in upper case, every other character unchanged. The
 # `uppercase` of Base changes other letters too, and some of them to ASCII ('ı' to 'I').
 _ucase(c::AbstractChar) = 'a' <= c <= 'z' ? c - 32 : c
-_ucase(s::AbstractString) = map(_ucase, String(s))
+function _ucase(s::AbstractString)
+    any(c -> 'a' <= c <= 'z', s) || return String(s)
+    return map(_ucase, s)
+end
 
 # `cmprss_` with zero blanks, then `ucase_`.
 _squeeze(s::AbstractString) = _ucase(replace(s, ' ' => ""))
@@ -45,11 +51,7 @@ end
 Return `s` without leading and trailing blanks and with ASCII letters in upper case, as
 `ljust_` and `ucase_` give it before a comparison with a constant.
 """
-function _ljucase(s::AbstractString)
-    t = strip(s, ' ')
-    any(c -> 'a' <= c <= 'z', t) || return String(t)
-    return map(c -> 'a' <= c <= 'z' ? c - 32 : c, t)
-end
+_ljucase(s::AbstractString) = _ucase(strip(s, ' '))
 
 """
     _ljucrs4(s) -> NTuple{4,UInt8}

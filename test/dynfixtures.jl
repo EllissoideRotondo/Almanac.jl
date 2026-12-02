@@ -548,6 +548,7 @@ const ERROR_FRAMES = [
     ("DT_BADBODY", :notranslation), ("DT_BADABCORR", :spkinvalidoption), ("DT_BADVECDEF", :notsupported),
     ("DT_NOBASE", :kernelvarnotfound), ("DT_SWITCH_GAP", :noframeconnect),
     ("DT_SWITCH_COUNT", :countmismatch), ("DT_BADUNITS", :unitsnotrec),
+    ("DT_DISTUNITS", :incompatibleunits), ("DT_BLANKUNITS", :unitsnotrec),
     ("DT_LONGABCORR", :spkinvalidoption), ("DT_BADVELCORR", :invalidoption),
     ("DT_CONST_BADCORR", :invalidoption), ("DT_CONST_RL", :spkinvalidoption), ("DT_CONST_RL_J2000", :none),
 ]
@@ -673,19 +674,25 @@ function error_kernel()
                FRAME_1850114_STOP = ( 1.5E9, 2.5E9 )
         """
     )
-    print(
-        io, head("DT_BADUNITS", 1850115, 5), """
-               FRAME_1850115_RELATIVE = 'J2000'
-               FRAME_1850115_DEF_STYLE = 'PARAMETERIZED'
-               FRAME_1850115_FAMILY = 'EULER'
-               FRAME_1850115_EPOCH = @2010-JAN-01/12:00:00
-               FRAME_1850115_AXES = ( 3, 1, 3 )
-               FRAME_1850115_UNITS = 'FURLONGS'
-               FRAME_1850115_ANGLE_1_COEFFS = ( 0.3, 7.0E-5 )
-               FRAME_1850115_ANGLE_2_COEFFS = ( -0.41 )
-               FRAME_1850115_ANGLE_3_COEFFS = ( 1.1 )
-        """
-    )
+    # A name that is no unit, a distance unit, and an angle unit after a blank.
+    for (name, id, unit) in (
+            ("DT_BADUNITS", 1850115, "FURLONGS"), ("DT_DISTUNITS", 1850123, "km"),
+            ("DT_BLANKUNITS", 1850124, " DEGREES"),
+        )
+        print(
+            io, head(name, id, 5), """
+                   FRAME_$(id)_RELATIVE = 'J2000'
+                   FRAME_$(id)_DEF_STYLE = 'PARAMETERIZED'
+                   FRAME_$(id)_FAMILY = 'EULER'
+                   FRAME_$(id)_EPOCH = @2010-JAN-01/12:00:00
+                   FRAME_$(id)_AXES = ( 3, 1, 3 )
+                   FRAME_$(id)_UNITS = '$unit'
+                   FRAME_$(id)_ANGLE_1_COEFFS = ( 0.3, 7.0E-5 )
+                   FRAME_$(id)_ANGLE_2_COEFFS = ( -0.41 )
+                   FRAME_$(id)_ANGLE_3_COEFFS = ( 1.1 )
+            """
+        )
+    end
     # CSPICE holds a correction in five characters: 'LT + S' is read as 'LT + '.
     print(
         io, head("DT_LONGABCORR", 1850116, 5), replace(

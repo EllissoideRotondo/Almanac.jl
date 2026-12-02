@@ -43,7 +43,6 @@ const _EKQ_MAXORD = 10      # Largest number of order-by columns (`MAXORD`)
 const _EKQ_MAXSEL = 50      # Largest number of SELECT columns (`MAXSEL`)
 const _EKQ_ISIZE = 27869    # Size of the integer cell of an encoded query (`EQIMIN`)
 const _EKQ_CSIZE = 2000     # Size of the character buffer of an encoded query (`MAXCLN`)
-const _EKQ_TNAMSZ = 64      # Length of a table name or an alias in name resolution (`TNAMSZ`)
 const _EKQ_TIMLEN = 32      # Length of the time string that time resolution converts (`TIMLEN` of `zzektres`)
 const _EKQ_NPOOL = 5000     # Size of the relation, conjunction and disjunction tables of the normalizer
 const _EKQ_MAXCNJ = 1000    # Largest number of conjunctions that the normalizer can count (`MAXCNJ`)
@@ -1752,8 +1751,8 @@ function _ek_qtab(q::_EKQEnc, n::Int)
     base = (n - 1) * 12 + 19
     tb, te = _ek_qget(q, base + 9), _ek_qget(q, base + 10)
     ab, ae = _ek_qget(q, base + 15), _ek_qget(q, base + 16)
-    table = _ek_qstr(q, tb, min(te, tb + _EKQ_TNAMSZ - 1))
-    alias = ab > 0 ? _ek_qstr(q, ab, min(ae, ab + _EKQ_TNAMSZ - 1)) : ""
+    table = _ek_qstr(q, tb, min(te, tb + _EK_TNAMSZ - 1))
+    alias = ab > 0 ? _ek_qstr(q, ab, min(ae, ab + _EK_TNAMSZ - 1)) : ""
     return table, alias
 end
 

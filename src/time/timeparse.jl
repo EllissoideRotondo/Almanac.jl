@@ -1715,6 +1715,6 @@ julia> tpictr("2025-03-01T12:00:00.000")
 function tpictr(sample::AbstractString)::String
     _chkfstr("tpictr", "sample", sample)
     p = _tpartv(sample, 8)
-    strip(p.pictur, ' ') == "" && _badtime(sample, p.error, :unparsedtime)
+    _isblank(p.pictur) && _badtime(sample, p.error, :unparsedtime)
     return String(rstrip(p.pictur, ' '))
 end

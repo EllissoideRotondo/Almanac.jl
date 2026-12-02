@@ -382,9 +382,6 @@ const _CK5_MAXWND = (12, 24, 12, 24)
 "Largest number of values that one interpolation uses (24 packets, or 12 with derivatives)."
 const _CK5_MAXN = 24
 
-"No check of the abscissae in the CK kernels: `cke05_` does not check them either."
-@inline _ck_noequal(_, _) = nothing
-
 """
     _ck_lagrange!(w, dw, data, xb, yb, stride, n, sg, x::T) -> (p, dp)
 
@@ -401,7 +398,7 @@ Requires `1 <= n` and distinct abscissae.
     @inbounds for j in 1:n
         w[j] = convert(T, sg[j] * data[yb + (j - 1) * stride])
     end
-    return _neville_d!(w, dw, n, i -> @inbounds(data[xb + i]), x, _ck_noequal)
+    return _neville_d!(w, dw, n, i -> @inbounds(data[xb + i]), x, _ignore_equal)
 end
 
 """
@@ -421,7 +418,7 @@ work vectors of length `>= 2n`. Requires `1 <= n <= 12` and distinct abscissae.
         w[2j - 1] = convert(T, data[yb + (j - 1) * stride])
         w[2j] = convert(T, data[yb + doff + (j - 1) * stride] * rate)
     end
-    return _hermite_table!(w, dw, n, i -> @inbounds(data[xb + i]), x, _ck_noequal)
+    return _hermite_table!(w, dw, n, i -> @inbounds(data[xb + i]), x, _ignore_equal)
 end
 
 @noinline _ck_badsign() = throw(
@@ -438,14 +435,6 @@ end
     )
 )
 
-"Norm of `(s1, s2, s3, s4)` as `vnormg_`: the components are divided by the largest magnitude before they are squared."
-@inline function _ck_vnormg(s1::T, s2::T, s3::T, s4::T) where {T <: Real}
-    smax = max(abs(primal(s1)), abs(primal(s2)), abs(primal(s3)), abs(primal(s4)))
-    smax == 0.0 && return zero(T)
-    a1, a2, a3, a4 = s1 / smax, s2 / smax, s3 / smax, s4 / smax
-    return smax * sqrt(a1 * a1 + a2 * a2 + a3 * a3 + a4 * a4)
-end
-
 """
     _ck_qav(q, mags, ds, rate) -> Vec3
 
@@ -459,7 +448,7 @@ Angular velocity (radians per second) from the unit quaternion `q = s / mags`, w
     dq = ntuple(i -> r * ds[i] - qds * q[i], Val(4))
     # `qdq2av_` normalizes q again (`vhatg_`); qtemp = conj(q) * dq, and the angular
     # velocity is -2 times its vector part.
-    m = _ck_vnormg(q[1], q[2], q[3], q[4])
+    m = _m_vnormg4(q[1], q[2], q[3], q[4])
     s = q[1] / m
     v = Vec3{T}(-(q[2] / m), -(q[3] / m), -(q[4] / m))
     dv = Vec3{T}(dq[2], dq[3], dq[4])
@@ -514,7 +503,7 @@ in the number type of `t` and the quaternion is normalized. `av` is zero unless
         s3, d3 = _ck_hermite!(w, dw, data, xb, pb + 3, 4, packsz, n, rate, t)
         s4, d4 = _ck_hermite!(w, dw, data, xb, pb + 4, 4, packsz, n, rate, t)
     end
-    mags = _ck_vnormg(s1, s2, s3, s4)
+    mags = _m_vnormg4(s1, s2, s3, s4)
     if subtyp == 3
         # `vhatg_`: a division by the norm, and the zero quaternion for a norm of zero,
         # which `q2m_` turns into the identity matrix

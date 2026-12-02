@@ -492,7 +492,7 @@ only the blank counts as white space, as in `scps01_`. [`sctiks`](@ref) and the 
 values of EK queries share it.
 """
 function _sclk_ticks(clock::SclkType1, clkstr::AbstractString)
-    isempty(strip(clkstr, ' ')) &&
+    _isblank(clkstr) &&
         return 0.0, "Non partition part of the input clock string is blank."
     cmptks = _sclk_cmptks(clock)
     items = _lparsm(clkstr, _SCLK_DELIMS, _SCLK_MXNFLD)
@@ -509,7 +509,7 @@ function _sclk_ticks(clock::SclkType1, clkstr::AbstractString)
     for (i, field) in enumerate(items)      # invariant: ticks = sum over the fields 1:i-1
         item = _cut_bytes(field, 30)         # `scps01_` reads items of 30 characters
         value = clock.offsets[i]
-        if !isempty(strip(item, ' '))
+        if !_isblank(item)
             x = isascii(item) ? _try_nparsd(strip(item, ' ')) : nothing
             x === nothing && return 0.0, _repmc(
                     _repmc("Could not parse SCLK component # from # as a number.", item),
@@ -671,7 +671,7 @@ string is an error of its own, as in `scpars_`, which the time values of EK quer
 function _sclk_encode(clock::SclkType1, sc::Integer, sclkch::AbstractString, scencd::Bool)
     pstart, pstop, ptotls = _sclk_partitions(clock, scencd)
     nparts = length(pstart)
-    !scencd && isempty(strip(sclkch, ' ')) &&
+    !scencd && _isblank(sclkch) &&
         return 0.0, :invalidsclkstring, "Input spacecraft clock string is blank."
     pos = something(findfirst('/', sclkch), 0)
     badpart = "Unable to parse the partition number from SCLK string #."

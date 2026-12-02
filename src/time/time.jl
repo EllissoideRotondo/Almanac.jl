@@ -717,7 +717,7 @@ function _tt_cint(x::Float64)::Int
     return _cint(x)
 end
 function _tt_day32(n::Int)::Int
-    typemin(Int32) <= n <= typemax(Int32) || _tt_range_error(n)
+    _fits_int32(n) || _tt_range_error(n)
     return n
 end
 @noinline _tt_range_error(x) = throw(

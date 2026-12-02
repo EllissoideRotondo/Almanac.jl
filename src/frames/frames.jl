@@ -387,7 +387,7 @@ end
 
 "The frame `id` of the built-in frames, then of `frames`; `nothing` for neither or an ID outside the 32-bit range."
 @inline function _frame_lookup(frames::AbstractDict, id::Integer)
-    typemin(Int32) <= id <= typemax(Int32) || return nothing
+    _fits_int32(id) || return nothing
     i = Int32(id)
     f = get(BUILTIN_FRAMES, i, nothing)
     f === nothing || return f

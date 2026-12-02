@@ -157,7 +157,7 @@ function dafonw(
     )
     ttype = _daf_new_checks("dafonw", ftype, nd, ni, resv)
     # `zzddhopn` checks the name after the checks of `dafonw`.
-    isempty(strip(path)) && throw(SpiceError(:blankfilename, "dafonw: the file name is blank"))
+    _chk_blankname("dafonw", path)
     # Exclusive creation: the call fails if the path exists, so no file is ever truncated.
     io = try
         fd = Base.Filesystem.open(
@@ -189,7 +189,7 @@ The checks of `dafonw` and `dasonw` on the file type of a new file: return it wi
 its blanks, or throw `SpiceError(:blankfiletype)` or `:illegalcharacter`.
 """
 function _daf_check_ftype(who::AbstractString, ftype::AbstractString)
-    isempty(strip(ftype, ' ')) && throw(SpiceError(:blankfiletype, "$who: the file type is blank"))
+    _isblank(ftype) && throw(SpiceError(:blankfiletype, "$who: the file type is blank"))
     ttype = String(strip(ftype, ' '))
     all(c -> 0x20 <= c <= 0x7e, codeunits(ttype)) || throw(
         SpiceError(

@@ -645,7 +645,7 @@ function _badkpv(
                 "components of the kernel pool variable '$name' is $dim, which is not divisible by $divby"
         )
     )
-    t = uppercase(type)
+    t = _ucase(type)
     (t == 'C' || t == 'N') || throw(
         SpiceError(
             :invalidtype, "$caller: the expected type " *
