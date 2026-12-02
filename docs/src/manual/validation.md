@@ -9,9 +9,12 @@ to 4e-15 relative in body-fixed frames, whose rotation angles go through `sin` a
 (see the next section); a kernel written by Almanac.jl holds the same data, word for
 word, as the one that CSPICE writes from the same input. NAIF's test suite of N0067
 (tspice_c, the tests of SPICELIB, the Fortran library from which CSPICE is translated)
-also runs against Almanac.jl. When both sides use the correctly rounded elementary
-functions of [CORE-MATH](https://core-math.gitlabpages.inria.fr/), its results are those
-of SPICELIB to the last bit, apart from a few known differences.
+also runs against Almanac.jl. For that test only, both sides take their elementary
+functions from [CORE-MATH](https://core-math.gitlabpages.inria.fr/), which rounds them
+correctly; a user cannot select these functions. The results are then those of SPICELIB
+to the last bit, except for the differences from CSPICE that the docstrings state, the
+calls where Almanac.jl follows CSPICE because CSPICE differs from SPICELIB, and the calls
+that the test cannot replay.
 
 ## Known limits of accuracy
 
@@ -45,32 +48,44 @@ each case.
 
 - **Errors:** an input that CSPICE refuses gives the kind of the CSPICE error, and a check
   that CSPICE does not make throws an error kind of Almanac.jl, such as `:badarg`.
-- **Derivatives:** each order of a jet is compared with automatic differentiation of the
-  order below, and every AD backend with ForwardDiff.
+- **Derivatives:** each order of a jet (a position or a rotation together with its time
+  derivatives up to an order) is compared with automatic differentiation of the order
+  below, and every AD backend with ForwardDiff.
 - **Threads:** queries from many threads, while kernels are loaded and unloaded, give the
   answers of one thread.
 - **Allocation:** AllocCheck.jl proves that the vector, matrix, coordinate and table calls
   do not allocate on `Float64` static-array inputs, apart from their error paths, and the
-  tests measure the allocations of [`spkezr`](@ref), [`spkpos`](@ref), [`spkder`](@ref),
-  [`pxform`](@ref), [`sxform`](@ref) and [`pxder`](@ref) call by call.
-- **Compilation:** a library built with `juliac --trim=safe` calls every area of the
+  tests measured 0 bytes for [`spkezr`](@ref), [`spkpos`](@ref), `spkgeo`, `spkgps`,
+  [`pxform`](@ref), [`sxform`](@ref), [`spkder`](@ref) and [`pxder`](@ref) of orders 0
+  to 3, and the evaluation of state and rotation queries, at a `Float64` epoch with
+  integer IDs and the correction `"NONE"`.
+- **Compilation:** a library built with
+  [`juliac --trim=safe`](https://github.com/JuliaLang/JuliaC.jl) calls every area of the
   package from C and gives the results of Julia to the last bit, within the limits of
   the next section.
 
 ## Programs compiled with `--trim`
 
 A program compiled with `juliac --trim=safe` has no compiler at run time, so it can make
-only the calls that were compiled ahead of time. It loads kernels with
-[`furnsh`](@ref) of file paths, and can build kernels in memory and call
-[`add_ephemeris!`](@ref) and [`add_frame!`](@ref), whose functions are compiled for the
-epoch types of the lower orders of derivative. `juliac` refuses to build a program that
-passes such a function another epoch type: a `ForwardDiff.Dual` epoch in any call that
-reaches the function, [`spkder`](@ref) of order 4 or more for the body (order 2 or more
-with an aberration correction), and [`pxder`](@ref) of order 4 or more for the frame. In
-such a program, a dynamic frame whose definition takes a velocity in another dynamic
-frame works in `pxform`, `sxform`, `spkezr` and `spkpos`, but [`pxder`](@ref) of order 1
-or more, and [`spkder`](@ref) of order 2 or more (order 1 or more with an aberration
-correction), in that frame throw a [`SpiceError`](@ref) of kind `:recursiontoodeep`.
-The functions must be added when the program runs: a provider that a module adds at its
-top level, while the program is compiled, makes its queries throw a
-[`SpiceError`](@ref) of kind `:notsupported`.
+only the calls that were compiled ahead of time. When `juliac` builds the program, it
+compiles the function of a body of [`add_ephemeris!`](@ref) for `Float64` epochs and
+for the epochs that [`spkder`](@ref) passes up to order 3, or up to order 1 with an
+aberration correction. It compiles the function of a frame of [`add_frame!`](@ref) for
+`Float64` epochs and for the epochs that `sxform`, a state in the frame and
+[`pxder`](@ref) up to order 3 pass. A call that passes another epoch type makes `juliac`
+refuse to build the program. A dynamic frame, a frame that a frame kernel
+defines from the geometry of bodies (such as a frame aligned with the direction to the
+Sun), also has limits, and some calls throw a [`SpiceError`](@ref) when the program runs:
+
+| Call in a program compiled with `--trim` | Result |
+|---|---|
+| [`furnsh`](@ref) of a file path or of a kernel in memory | works |
+| `add_ephemeris!` and `add_frame!` | works |
+| A `ForwardDiff.Dual` epoch in a call that reaches the function of a body or a frame | `juliac` refuses |
+| `spkder` of order 4 or more for a body of `add_ephemeris!`, or of order 2 or more with an aberration correction | `juliac` refuses |
+| `pxder` of order 4 or more for a frame of `add_frame!` | `juliac` refuses |
+| `pxform`, `sxform`, `spkezr` and `spkpos` in a dynamic frame whose definition takes a velocity in another dynamic frame | works |
+| In that frame, `pxder` of order 1 or more, and `spkder` of order 2 or more, or of order 1 or more with an aberration correction | throws `:recursiontoodeep` |
+| A query of a body or frame that a module adds with `add_ephemeris!` or `add_frame!` at its top level, while the program is compiled | throws `:notsupported` |
+
+To avoid the last case, add the functions of bodies and frames when the program runs.

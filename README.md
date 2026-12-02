@@ -58,8 +58,8 @@ Beyond CSPICE:
   number of threads can query at once, even while another thread loads kernels.
 - **Independent kernel sets.** A `SpiceContext` holds its own kernels and settings, so a
   program can compare two ephemerides or keep two missions separate.
-- **Derivatives.** The routines for states, rotations and surface points support automatic
-  differentiation (AD) with respect to the epoch. To get time derivatives of any order without
+- **Derivatives.** The routines for states, rotations, sub-observer points, surface intercepts
+  and illumination angles support automatic differentiation (AD) with respect to the epoch. To get time derivatives of any order without
   an AD backend, call `spkder` for a state or `pxder` for a rotation.
 - **Fast tables.** `ephemeris_table` and `rotation_table` compress a trajectory or a rotation
   into Chebyshev coefficients, which is useful for fast inner loops and for code that runs on a GPU.

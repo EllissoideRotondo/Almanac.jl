@@ -37,15 +37,13 @@ spkcls(handle)
 spkobj(path)                                 # the bodies in the file
 ```
 
-[`spkobj`](@ref) and [`spkcov`](@ref) read the bodies and the coverage of a file, which need not be loaded:
+The DAF (double precision array file) calls of [DAF files and SPK segments](@ref) list the segments of a file, and [`spkobj`](@ref) and [`spkcov`](@ref) read its bodies and its coverage, without loading it:
 
 ```@example write
 spkcov(path, -77)
 ```
 
-SPK, CK and binary PCK files are in the DAF (double precision array file) format; [DAF files and SPK segments](@ref) shows how the DAF calls list the segments of a file.
-
-After [`furnsh`](@ref) loads the file, queries read it. A body without a name is given by its ID code, as an integer or as a string. The epoch is a number, so no leap-seconds kernel is needed.
+After [`furnsh`](@ref) loads the file, queries read it. A body without a name is given by its ID code, as an integer or as a string. The epoch is a number, so no leap-seconds kernel is needed. [`kclear`](@ref) then unloads the file, so that the next sections start from an empty context.
 
 ```@example write
 furnsh(path)

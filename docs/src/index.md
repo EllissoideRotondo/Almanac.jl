@@ -46,8 +46,21 @@ mxv(r, state[1:3])
   [`wnfetd`](@ref), the `which` of [`kdata`](@ref), the `start` of [`gnpool`](@ref),
   and the rows and segments of an EK. An index copied unchanged from C code selects the element before the one intended.
 - **No memory arguments.** String lengths, workspaces and counts such as
-  `nintvls`, which serve only C memory, are absent: [`gdpool`](@ref) takes only the
-  name of the variable.
+  `nintvls`, which serve only C memory, are absent. [`gdpool`](@ref), [`gipool`](@ref)
+  and [`gcpool`](@ref) take only the name of the variable: they have no `start` and
+  `room`, and no `found` flag (see the next item). [`gnpool`](@ref) keeps `start` and `room`. The writers also leave out the
+  counts and flags that follow from the input
+  ([SPK, CK and binary PCK writers](@ref)).
+- **`nothing` for a found flag.** A call that has a `found` flag in CSPICE returns
+  `nothing` where CSPICE sets the flag to false.
+  [Kernels, contexts and the kernel pool](@ref) names the exceptions, such as
+  [`gdpool`](@ref), which throws.
+- **Handles are objects.** A DAF or DAS file handle is a [`DAFHandle`](@ref) or a
+  [`DASHandle`](@ref), not an integer, and the DAF calls that continue a search take
+  the handle ([DAF files and SPK segments](@ref)).
+- **Loading.** A file open for write can be loaded ([Write an SPK](@ref)), a text
+  kernel can be written in JSON ([Text kernels in JSON](@ref)), and [`kinfo`](@ref)
+  gives the handle 0 for every loaded kernel.
 - **Routines left out.** Error handling (`chkin`, `failed`, `reset`) is replaced by
   exceptions: a call throws a [`SpiceError`](@ref), whose field `kind` is the CSPICE
   short message in lower case (`:noleapseconds` for SPICE(NOLEAPSECONDS)). The cell,
