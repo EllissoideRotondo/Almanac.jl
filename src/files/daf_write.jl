@@ -668,7 +668,7 @@ function _daf_moving(f, h::DAFHandle, who::AbstractString)
     _daf_inmemory(h) && return (f(); nothing)
     id = _file_id(h.io)
     if !_rewrite_claim!(id, h; handles = true)
-        id = _daf_replace!(h, who)
+        id = _daf_replace!(h, who)       # claimed for `h` when the call returns
     end
     try
         f()
@@ -683,17 +683,30 @@ end
 
 Replace the file of the write handle `h` by a copy of itself and reopen `h` on it (see
 `_daf_moving`). Return the device and inode of the copy, which is claimed for `h`
-(`_rewrite_claim!`) before it takes the place of the file.
+(`_rewrite_claim!`) before it takes the place of the file; the caller releases it. On
+failure, nothing stays claimed. `h` opens the copy before the rename, so a file whose mode
+no longer allows writing (`chmod` after [`dafopw`](@ref)) is replaced as well. Windows
+cannot rename a file that is open: there `h` opens the file again after the rename, and a
+file whose mode does not allow writing fails before anything changes.
 """
 function _daf_replace!(h::DAFHandle, who::AbstractString)
     tmp = string(h.file, ".", getpid(), ".", objectid(h), ".tmp")
     claimed = nothing
+    nio = nothing
     failure = try
         st = stat(h.io)
         _file_id(h.file) == (UInt64(st.device), UInt64(st.inode)) ||
             throw(Base.IOError("$(h.file) is no longer the file of the handle", 0))
+        mode = filemode(st) & 0o7777
+        @static if Sys.iswindows()
+            mode & 0o200 == 0 && throw(Base.IOError("$(h.file) is read-only", 0))
+        end
         cp(h.file, tmp; force = true)
-        chmod(tmp, filemode(st) & 0o7777)
+        chmod(tmp, mode | 0o200)         # the owner may write while `h` opens the copy
+        @static if !Sys.iswindows()
+            nio = open(tmp, "r+")        # the stream stays valid through the rename
+        end
+        chmod(tmp, mode)
         try
             chown(tmp, Int(st.uid), Int(st.gid))
         catch e
@@ -701,32 +714,49 @@ function _daf_replace!(h::DAFHandle, who::AbstractString)
         end
         claimed = _file_id(tmp)
         _rewrite_claim!(claimed, h; handles = false, force = true)
-        close(h.io)                      # Windows cannot replace a file that is open
+        @static if Sys.iswindows()
+            close(h.io)                  # Windows cannot replace a file that is open
+        end
         _rename_over(tmp, h.file)
         nothing
     catch e
+        nio === nothing || close(nio)
         rm(tmp; force = true)
         claimed === nothing || _rewrite_release!(claimed)
+        @static if Sys.iswindows()
+            isopen(h.io) || try          # the file is unchanged and allows writing
+                h.io = open(h.file, "r+")
+            catch
+            end
+        end
         _io_failure(e) || rethrow()
         e
-    finally
-        isopen(h.io) || (h.io = open(h.file, "r+"))
     end
-    failure === nothing || throw(
-        SpiceError(
-            :dafwritefail,
-            "$who: cannot replace the DAF $(h.path), which a context or another handle " *
-                "has open, before its records move: " * _error_text(failure)
-        )
-    )
+    failure === nothing || _daf_replace_failure(h, who, failure)
+    # The file is replaced. Nothing below may leave the copy claimed.
     try
+        @static if Sys.iswindows()
+            h.io = open(h.file, "r+")
+        else
+            close(h.io)
+            h.io = nio::IOStream
+        end
         _open_register!(h, h.file, true, who; check = false)    # the file has a new inode
-    catch
+    catch e
         _rewrite_release!(claimed)
-        rethrow()
+        _io_failure(e) || rethrow()
+        _daf_replace_failure(h, who, e)
     end
     return claimed::Tuple{UInt64, UInt64}
 end
+
+@noinline _daf_replace_failure(h::DAFHandle, who::AbstractString, @nospecialize(e)) = throw(
+    SpiceError(
+        :dafwritefail,
+        "$who: cannot replace the DAF $(h.path), which a context or another handle " *
+            "has open, before its records move: " * _error_text(e)
+    )
+)
 
 """
     _daf_add_reserved!(h, resv) -> Nothing

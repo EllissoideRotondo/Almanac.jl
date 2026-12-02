@@ -1357,20 +1357,31 @@ mutable struct _PointerTable{V}
 end
 _PointerTable{V}() where {V} = _PointerTable{V}(IdDict{Any, V}(), ReentrantLock())
 
-"The entry of `key` in `t`, or `nothing`. No allocation."
+# An absent entry reads as null pointers, not as `nothing`: Enzyme 0.13.47 on Julia 1.10
+# fails to compile a function that holds a `Union{Nothing, NTuple{N, Ptr{Cvoid}}}`
+# (`_provider_pointers_slow`), and Enzyme compiles every function that the derivative
+# points can call.
+_pointers_none(::Type{Ptr{Cvoid}}) = C_NULL
+_pointers_none(::Type{NTuple{N, Ptr{Cvoid}}}) where {N} = ntuple(_ -> C_NULL, Val(N))
+_pointers_found(p::Ptr{Cvoid}) = p != C_NULL
+_pointers_found(p::NTuple{N, Ptr{Cvoid}}) where {N} = p[1] != C_NULL
+
+"The entry of `key` in `t`, or null pointers (`_pointers_found` is then `false`). No allocation."
 @inline _pointers_get(t::_PointerTable{V}, @nospecialize(key)) where {V} =
-    get(@atomic(:acquire, t.table), key, nothing)::Union{Nothing, V}
+    get(@atomic(:acquire, t.table), key, _pointers_none(V))::V
 
 "Enter `key => v` in `t`, unless `key` has an entry, and return the entry of `key`."
 function _pointers_put!(t::_PointerTable{V}, @nospecialize(key), v::V) where {V}
+    @assert _pointers_found(v)
     return @lock t.lock begin
         old = _pointers_get(t, key)
-        if old === nothing
+        if !_pointers_found(old)
             table = copy(@atomic(:acquire, t.table))
             table[key] = v
             @atomic :release t.table = table
+            old = v
         end
-        something(old, v)
+        old
     end
 end
 
@@ -1381,7 +1392,8 @@ _pointers_reset!(t::_PointerTable{V}) where {V} = (@atomic :release t.table = Id
 
 Return `f(x)` through a dynamic call of the runtime (`jl_apply_generic`), which
 `juliac --trim` neither compiles nor verifies; the compiler does not follow the call. A
-program compiled with `--trim` has no compiler at run time, so there the call throws
+program compiled with `--trim` has no compiler at run time and keeps no method that it
+did not compile, so there the call throws a `MethodError` of `f` (`_dynamic_missing`)
 unless the method of `f(x)` was compiled for another reason; callers that make a C
 function pointer turn that error into a `SpiceError`.
 """
@@ -1391,6 +1403,15 @@ function pointer turn that error into a `SpiceError`.
         :jl_apply_generic, Any, (Any, Ptr{Any}, UInt32), f, pointer(args), UInt32(1)
     )
 end
+
+"""
+    _dynamic_missing(e, f) -> Bool
+
+Return `true` if the error `e` of `_dynamic_call(f, x)` says that the program has no
+method of `f` for `x`: a `MethodError` of `f` itself, which a program compiled with
+`juliac --trim` throws. An error that `f` throws is not one.
+"""
+_dynamic_missing(@nospecialize(e), @nospecialize(f)) = e isa MethodError && e.f === f
 
 "Pointers of `_dyn_call`, by `Tuple{mode type, number type}`."
 const _DYN_POINTERS = _PointerTable{Ptr{Cvoid}}()
@@ -1441,7 +1462,8 @@ static.
     if _dyn_deep(F)
         p = try
             _dynamic_call(_dyn_cfunction, Val(F))::Ptr{Cvoid}
-        catch
+        catch e
+            _dynamic_missing(e, _dyn_cfunction) || rethrow()
             return C_NULL
         end
     else
@@ -1453,7 +1475,7 @@ end
 "Pointer of `_dyn_call` for `F = Tuple{mode type, number type}`. No allocation after the first use."
 @inline function _dyn_pointer(::Type{F}) where {F}
     p = _pointers_get(_DYN_POINTERS, F)
-    return p === nothing ? _dyn_pointer_slow(F) : p
+    return _pointers_found(p) ? p : _dyn_pointer_slow(F)
 end
 
 """

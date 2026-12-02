@@ -3402,6 +3402,31 @@ group("9. DAF access, SPK and CK writers") do
         @test moves_state(neo_context([p])) == moves_state(neo_context([moves_spk(joinpath(dir, "reader_ref.bsp"))]))
     end
 
+    # Regression: after `chmod` of a file open for write to read-only, `dafac` of the
+    # loaded file renamed its copy over the file and could not open it again: the call
+    # threw a `SystemError`, left the handle closed and the copy claimed, and every later
+    # `furnsh` of the file waited for ever. Windows refuses to replace a read-only file.
+    @apart @testset "dafac of a loaded file made read-only after dafopw" begin
+        p = moves_spk(joinpath(dir, "readonly_loaded.bsp"))
+        h = dafopw(p)
+        chmod(p, 0o444)
+        ctx = SpiceContext()
+        furnsh(ctx, p)
+        before = moves_state(ctx)
+        added = made_or_writefail(() -> dafac(h, MOVES_LINES))
+        @test added || Sys.iswindows()
+        @test dafec(h) == (added ? MOVES_LINES : String[])
+        dafcls(h)
+        Sys.iswindows() || @test filemode(p) & 0o777 == 0o444
+        later = SpiceContext()
+        t = @async furnsh(later, p)
+        timedwait(() -> istaskdone(t), 10.0)
+        @test istaskdone(t)
+        @test moves_state(later) == moves_state(ctx) == before
+        unload(ctx, p)
+        chmod(p, 0o644)
+    end
+
     # Regression: the writers checked for a map of the file and then moved its records
     # without holding the lock of the file table, so a `furnsh` between the check and the
     # writes mapped bytes that then changed. A claimed file is not mapped until its

@@ -178,7 +178,9 @@ an atomic reference to one of them is a single word.
   bypasses them, needs a method in every extension. Lookups and string parsing on the
   way to a derivative point go into `_AD_CONSTANT`. Enzyme compiles the bodies of the
   derivative points too, and fails when two calls of different result types share a
-  storage slot (see `_ssbpos_still` in `aberration.jl`), and applies a rule only to a
+  storage slot (see `_ssbpos_still` in `aberration.jl`), fails on Julia 1.10 on a
+  `Union{Nothing, NTuple{N, Ptr{Cvoid}}}` in any function that the derivative points can
+  call, the slow paths included (see `_pointers_get`), and applies a rule only to a
   call that is not inlined (`_ad_pin` is `@noinline`); the groups `ad_enzyme`,
   `ad_mooncake`, `ad_zygote` and `ad_tracked` (fixture `test/adfixtures.jl`) cover every
   backend. Code after a derivative point builds a static array from its elements

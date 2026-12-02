@@ -70,13 +70,14 @@ _provider_register_rotations(::Type{F}) where {F} =
 "The pointers of the provider `p` in the table `t` of this process, made by `make(p.ftype)` on first use (see above)."
 @inline function _provider_pointers(t::_PointerTable, make::M, p::Union{EphemerisProvider, FrameProvider}) where {M}
     ptrs = _pointers_get(t, p.ftype)
-    return ptrs === nothing ? _provider_pointers_slow(t, make, p) : ptrs
+    return _pointers_found(ptrs) ? ptrs : _provider_pointers_slow(t, make, p)
 end
 
 @noinline function _provider_pointers_slow(t::_PointerTable{V}, make::M, p) where {V, M}
     ptrs = try
         _dynamic_call(make, p.ftype)::V
-    catch
+    catch e
+        _dynamic_missing(e, make) || rethrow()
         throw(
             SpiceError(
                 :notsupported,
