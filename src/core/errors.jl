@@ -288,28 +288,28 @@ function _open_read(f, path::AbstractString, who::AbstractString)
 end
 
 """
-    _int32_arg(x::Integer, what = "ID") -> Int32
+    _int32_arg(x::Integer, what::String = "ID") -> Int32
 
 Return `x` as an `Int32`. Throws `SpiceError(:badarg)` if `x` is outside the range of
 32-bit integers, the `SpiceInt` of CSPICE, which no call of CSPICE can receive. `what`
 names the argument in the message. Does not allocate unless it throws.
 """
-@inline function _int32_arg(x::Integer, what::AbstractString = "ID")
+@inline function _int32_arg(x::Integer, what::String = "ID")
     typemin(Int32) <= x <= typemax(Int32) || _int32_arg_error(x, what)
     return x % Int32
 end
-@noinline _int32_arg_error(x, what) = throw(
+@noinline _int32_arg_error(x::Integer, what::String) = throw(
     SpiceError(:badarg, "the $what $x is outside the range of 32-bit integers")
 )
 
 "`_int32_arg` of each integer of the collection `xs`."
-@inline function _int32_args(xs, what::AbstractString = "ID")
+@inline function _int32_args(xs, what::String = "ID")
     for x in xs                          # invariant: the integers before `x` are 32-bit
         x isa Integer && _int32_arg(x, what)
     end
     return nothing
 end
 
-"`_int32_arg(x)` for an integer `x`; any other argument as it is."
-@inline _int32_arg_or(x::Integer) = _int32_arg(x)
-@inline _int32_arg_or(x) = x
+"`_int32_arg(x, what)` for an integer `x`; any other argument (a name) as it is."
+@inline _int32_arg_or(x::Integer, what::String = "ID") = _int32_arg(x, what)
+@inline _int32_arg_or(x, ::String = "ID") = x
