@@ -1,18 +1,9 @@
 # State benchmark: Almanac against CSPICE (SPICE.jl) against ANISE (anise_jll).
-#
 #     julia --startup-file=no --threads=8 --project=benchmark benchmark/states.jl
-#
-# ANISE is optional: `anise_jll` is a local build and is not in `benchmark/Project.toml`.
-# Without it the ANISE rows are left out; `benchmark/anise.jl` says how to add it.
-#
-# The main case mirrors the benchmark of ANISE: 100 epochs from 1900-01-01 12:00 ET to 2099-01-01
-# 12:00 ET on de440s.bsp, the Earth relative to the Moon, J2000, no correction. Before any timing
-# the engines are compared on the same queries.
-#
-# Further cases: the same epochs in random order (defeats a cache of the last record), 100 epochs
-# 60 s apart (one record, the case least favorable to Almanac), the Moon relative to the Sun (a
-# longer chain), and the throughput of Almanac on all threads. CSPICE is not thread safe and is
-# never called from a task. ALMANAC_BENCH_ANISE_THREADS=1 adds the threaded throughput of ANISE.
+# `anise_jll` is optional and not in `benchmark/Project.toml` (`benchmark/anise.jl` says how to
+# add it); without it the ANISE rows are left out. The main case is that of ANISE: 100 epochs on
+# de440s.bsp, Earth relative to Moon, J2000. The engines are compared before any timing.
+# CSPICE is never called from a task. ALMANAC_BENCH_ANISE_THREADS=1 adds the threaded ANISE row.
 
 include("common.jl")
 include("anise.jl")

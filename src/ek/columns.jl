@@ -1,24 +1,6 @@
-# Reading column entries of an EK segment, for the nine column classes:
-#
-#   class   type          entry                        segment type
-#   1       INT           one value                    1
-#   2       DP, TIME      one value                    1
-#   3       CHR           one string                   1
-#   4       INT           array                        1
-#   5       DP, TIME      array                        1
-#   6       CHR           array of strings             1
-#   7       INT           one value, fixed layout      2 (fast writers)
-#   8       DP, TIME      one value, fixed layout      2
-#   9       CHR           one string, fixed layout     2
-#
-# In a segment of type 1 a row is a record: integers at the record pointer `recptr` (status
-# at `recptr + 1`, companion pointer at `recptr + 2`, then one data pointer for each
-# column). A data pointer is the DAS address of the entry or a negative code (null,
-# uninitialized). An entry that does not fit in the rest of its data page continues in the
-# page that the forward pointer names; the words of an entry form a "stream". In a segment
-# of type 2 the entries of a column are in row order in adjacent pages, and the null flags
-# in adjacent character pages. The functions only read, from a store (fields `chars`,
-# `dps`, `ints`).
+# Reading column entries of an EK segment, nine classes: 1-3 one value (INT, DP/TIME, CHR), 4-6 an array,
+# 7-9 one value of a fixed layout (segment type 2); the rest are type 1, where a row is a record at
+# `recptr` (status, companion pointer, one data pointer per column) and an entry may continue at the forward pointer.
 
 const _EK_DPTBAS = 2              # the data pointers of a record follow two integers
 

@@ -1,15 +1,6 @@
-# The DAS container (direct access, segregated): the file architecture under DSK files. A
-# DAS file is a sequence of 1024-byte records (file record, reserved records, comment
-# records, directory records, data records) with three address spaces numbered from 1:
-# characters (1024 per record), doubles (128) and 32-bit integers (256). A directory record
-# lists runs of data records of one type; a file closed with `dascls` is segregated: one
-# directory record, then all character, double and integer records.
-#
-# A `DASHandle` holds the three address spaces as plain arrays: memory-mapped for a read
-# handle on a segregated file of native byte order, an owned copy otherwise. A write handle
-# works in memory, and `dascls` writes the segregated file in place or, while a reader has
-# it mapped, to a new file that replaces it in one step. One handle is not safe for
-# concurrent use.
+# The DAS container, the file architecture under DSK files: 1024-byte records with address spaces of
+# characters, doubles and 32-bit integers, held by a `DASHandle` as plain arrays (memory-mapped for a read
+# handle on a native-order file). A write handle works in memory. One handle is not safe for concurrent use.
 
 const _DAS_RECLEN = 1024
 const _DAS_NW = (1024, 128, 256)          # words in a record of type 1 (char), 2 (dp), 3 (int)

@@ -1,22 +1,9 @@
 # The Almanac.jl side of the speed comparison of PEPPER (https://github.com/jacobwilliams/pepper)
-# with ANISE.
-#
-# It makes the queries of `test/core/bench_anise.f90` at the same epochs (100000 Park-Miller
-# epochs over 20 years from J2000, seed 4242, and 100000 epochs 60 s apart) and prints the same
-# lines, `key|n|microseconds per operation|checksum`. Each time is the fastest of
-# `ALMANAC_BENCH_RUNS` runs (default 7).
-#
+# with ANISE. It makes the queries of `test/core/bench_anise.f90` and prints `key|n|microseconds
+# per operation|checksum`, the fastest of `ALMANAC_BENCH_RUNS` runs (default 7).
 #     julia --project=benchmark benchmark/pepper.jl KERNEL_DIR
-#
-# KERNEL_DIR holds naif0012.tls, pck00011.tpc, de421.bsp, earth_latest_high_prec.bpc,
-# moon_pa_de440_200625.bpc and moon_de440_250416.tf, the kernels of PEPPER's comparison.
-#
-# Keys without a suffix call the exported functions with names and strings, as a program
-# written for CSPICE does. Keys ending in `_ids` call them on the `KernelSet` of the
-# context with NAIF codes and a parsed `Aberration`, which is the nearest Almanac.jl has
-# to PEPPER's prepared queries (`prepare_state`/`query_state`). Keys ending in `_table`
-# evaluate an `EphemerisTable` or `RotationTable` built over the epochs; a table is an
-# interpolation, so its checksum agrees with the others only to the error of the table.
+# KERNEL_DIR holds the kernels of PEPPER's comparison. Keys without a suffix call the exported
+# functions; `_ids` call them on the `KernelSet` with NAIF codes; `_table` evaluate a table.
 
 using Almanac
 using LinearAlgebra, Printf

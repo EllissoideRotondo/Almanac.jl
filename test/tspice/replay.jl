@@ -1,31 +1,8 @@
 # Replay of the calls that NAIF's test suite (tspice) made to SPICELIB against Almanac.jl, and
-# comparison of the results.
-#
+# comparison of the results, call by call, in a new `SpiceContext` per family.
 #     julia --project=test test/tspice/replay.jl LOGDIR [FAMILY ...]
-#
-# LOGDIR holds one log per tspice family (`F_XXX.log.gz`, written by record.sh). Each family is
-# replayed in a new `SpiceContext`, call by call. A call is:
-#
-# - `match`: Almanac gives the outputs of SPICELIB within `RTOL` and `ATOL` (zero with
-#   TSPICE_MATH=core, the default: equal to the last bit), or throws the `SpiceError`
-#   whose kind is the short message that SPICELIB signaled;
-# - `cspice`: Almanac differs from SPICELIB, and so does CSPICE, which Almanac agrees with:
-#   to the last bit at tolerance zero (`EXACT`), within `NEAR` otherwise (TSPICE_ORACLE=1).
-#   run.jl does not count such a call as a mismatch;
-# - `near`: the outputs differ by more than `RTOL` and less than `NEAR` relative (to the
-#   largest magnitude in each group of three numbers);
-# - `spread`: the outputs differ by more, SPICELIB and CSPICE differ from each other, and
-#   Almanac is no farther from CSPICE than twice SPICELIB's distance (TSPICE_ORACLE=1);
-# - `value`: the outputs differ by more;
-# - `error`: SPICELIB signaled an error and Almanac did not, or the reverse, or the kinds
-#   differ;
-# - `adapter`: the call could not be made (a method error of the mapping below), which
-#   is a fault of this script, not of Almanac;
-# - `skipped`: made by another recorded routine, or made while SPICELIB was in an error
-#   state (it then does nothing), or with an array too long for the log, or after a
-#   load or pool edit with such an array, or a routine with no mapping.
-#
-# Output: a table per routine, and `LOGDIR/replay.tsv` with one line per mismatch.
+# The classes of a call (`match`, `cspice`, `near`, `spread`, `value`, `error`, `adapter`,
+# `skipped`) are in test/tspice/README.md. Output: a table per routine and `LOGDIR/replay.tsv`.
 
 # The recording and the oracle take sin, cos, exp, ... from CORE-MATH (correctly rounded). With
 # TSPICE_MATH=core (the default) Almanac does too (crmath.jl, TSPICE_CRMATH_LIB) and `RTOL` and

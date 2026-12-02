@@ -1,11 +1,6 @@
-# Layouts of the SPK and binary PCK segments whose evaluator reads the places of its parts
-# from meta data at the end of the segment: SPK types 10 and 14 (generic segments,
-# `sgmeta`) and 19 (mini-segments), and binary PCK type 3. CSPICE checks these meta data at
-# each evaluation, so a file with a bad segment loads and only its evaluation fails.
-# `_daf_parse` calls `_segment_layout` once per segment: when the checks pass, the layout
-# is stored in `Segment.layout` and the evaluator reads it there; when they fail, the
-# layout stays zero and the evaluator repeats the checks at each call and throws, as in
-# CSPICE. A `Segment` that another constructor builds has a zero layout too.
+# Layouts of the SPK types 10, 14 and 19 and binary PCK type 3, whose evaluator reads the places of its parts
+# from meta data at the end of the segment. `_daf_parse` checks them once (`_segment_layout`); when the checks
+# fail the layout stays zero and the evaluator repeats them and throws at each call, as CSPICE does.
 
 @noinline _badsegment(seg::Segment, msg::String) = throw(
     SpiceError(

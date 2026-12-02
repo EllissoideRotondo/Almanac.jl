@@ -1,10 +1,6 @@
-# CK writers: `ckopn`, `ckcls` and `ckw01` to `ckw06`. Each makes the input checks of its
-# SPICELIB routine in the same order and writes data equal bit for bit to those of CSPICE.
-#
-# Counts and flags that follow from the input are not arguments (`avflag` is
-# `avvs !== nothing`). Quaternions are scalar first. A table is a vector of vectors, a
-# matrix with one row of the table in each column, or a flat vector. See `spk_write.jl` for
-# the frame argument, `ctx` and the error kinds.
+# CK writers: `ckopn`, `ckcls` and `ckw01` to `ckw06`, with the input checks of the SPICELIB routine in the same
+# order and data equal bit for bit to those of CSPICE. Quaternions are scalar first; `spk_write.jl` has the frame
+# argument, `ctx` and the error kinds.
 
 """
     ckopn(path, ifname, ncomch=0) -> DAFHandle

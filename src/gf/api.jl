@@ -1,16 +1,6 @@
-# Geometry finder, public interface: `gfdist`, `gfsep`, `gfposc`, `gfrr`, `gfpa`, `gfuds`,
-# `gfudb`, `gfevnt` and `gfstol`, as in CSPICE N0067 except that:
-#
-# - The result is a new `Window`, with no result cell, workspace or interval count, because
-#   a `Window` has no size limit.
-# - The step is an argument, the tolerance is the keyword `tol`, and the callbacks are the
-#   keywords `bail` and `report` (CSPICE keeps them in saved variables). `gfstol` sets the
-#   default of `tol` for searches on one `SpiceContext`, in an atomic field that `kclear`
-#   does not change. A search on a `KernelSet` has the default of CSPICE, $(_GF_CNVTOL) s.
-# - A search reads the kernel snapshot once, at its start, so searches can run on many
-#   threads and `furnsh` on another thread does not disturb them.
-#
-# Every call has a form on a `KernelSet`, on a `SpiceContext` and on the default context.
+# Geometry finder, public interface: `gfdist`, `gfsep`, `gfposc`, `gfrr`, `gfpa`, `gfuds`, `gfudb`, `gfevnt`
+# and `gfstol`. The differences from CSPICE (a `Window` result, `tol`, `bail` and `report` keywords) are in
+# docs/porting/conventions.md. Every call has the forms on a `KernelSet`, a `SpiceContext` and the default.
 
 """
     gfstol([ctx,] value) -> Float64

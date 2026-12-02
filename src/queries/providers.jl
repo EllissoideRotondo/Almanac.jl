@@ -3,22 +3,10 @@
 # `PROVIDER_DTYPE`, so every call that finds SPK segments (states, corrections, the
 # event searches, tables) uses it, with the priority of a file loaded at that moment.
 
-# The function of a provider is stored with the type `Any`, so a call of it from a query is
-# dynamic. `add_ephemeris!` and `add_frame!` know its type `F` and make C function pointers
-# of the evaluation, compiled for `F`, for queries with `Float64` epochs: the jets of
-# `_PROVIDER_JETS` (epoch type, order) and the rotations at the epoch types of
-# `_PROVIDER_ROTATIONS`. Such a query calls the pointer with `ccall`; any other epoch (a
-# `Dual`, a jet of higher order) calls the function dynamically. Both paths run the same
-# code. A program compiled with `juliac --trim=safe` verifies with providers as long as its
-# query epochs are `Float64`.
-#
-# The pointers are valid in one process only, and a provider can come from another (a
-# package that adds a provider at its top level is saved in a package image). The provider
-# therefore holds the type `F` (`ftype`), and the pointers are in per-process tables by `F`
-# (`_PROVIDER_JET_POINTERS`, `_PROVIDER_ROTATION_POINTERS`) that `__init__` empties. A query
-# that finds no pointers for `F` makes them with `_dynamic_call`; a program compiled with
-# `juliac --trim` cannot, and throws `SpiceError(:notsupported)` for a provider of the image
-# that it was compiled from.
+# A provider function is stored as `Any`. `add_ephemeris!` and `add_frame!` know its type `F` and
+# make C function pointers for `Float64` epochs (`_PROVIDER_JETS`, `_PROVIDER_ROTATIONS`), so a
+# `juliac --trim=safe` program works with providers. The pointers are valid in one process: they
+# are in per-process tables by `F` that `__init__` empties, and `_dynamic_call` remakes them.
 const _PROVIDER_JETS = (
     (Float64, 0), (Float64, 1), (Float64, 2), (Float64, 3),
     (Taylor{1, Float64}, 0), (Taylor{1, Float64}, 1),

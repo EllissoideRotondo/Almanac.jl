@@ -1,9 +1,6 @@
-# Orientation kernels (CK): segments of data types 1 to 6, the segment search, and the
-# CK-based frames (class 3). The functions follow `ckrNN` and `ckeNN` of CSPICE on the
-# memory-mapped data and keep no state.
-#
-# Discrete choices use `primal`; the interpolation runs in the given type, so a `Taylor`
-# clock value gives the derivatives of the rotation.
+# Orientation kernels (CK): segments of data types 1 to 6, the segment search, and the CK-based frames (class 3),
+# as `ckrNN` and `ckeNN` of CSPICE on the memory-mapped data, with no state. Discrete choices use `primal`; a
+# `Taylor` clock value gives the derivatives of the rotation.
 
 # --- searches in a sorted part of the data array ----------------------------------------
 

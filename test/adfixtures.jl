@@ -1,9 +1,6 @@
-# Groups `ad_enzyme`, `ad_mooncake`, `ad_zygote` and `ad_tracked`: the derivatives of the AD
-# backends other than ForwardDiff equal the ForwardDiff derivatives. Each group loads one backend.
-#
-# The backends and ForwardDiff use the same jets and differ only in the rounding of the chain
-# rule. `subpnt` and `sincpt` amplify it by about 60 (distance over radius), and order 2
-# amplifies it more, so those cases have looser tolerances.
+# Groups `ad_enzyme`, `ad_mooncake`, `ad_zygote` and `ad_tracked`: the derivatives of the AD backends other than
+# ForwardDiff equal the ForwardDiff derivatives, to the rounding of the chain rule; `subpnt` and `sincpt` amplify
+# it by about 60 and order 2 more, so those cases have looser tolerances.
 
 import ForwardDiff
 import DifferentiationInterface as DI

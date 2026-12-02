@@ -1,15 +1,6 @@
-# Low-level access to DAF files: open for read, array search, summaries, names, data, the
-# comment area, the file record and the file architecture (`getfat`).
-#
-# Where CSPICE keeps a table of open files and one "current array" per search, the opened
-# file is a `DAFHandle` that the caller owns, with the search state inside. One handle is
-# not safe for concurrent use: share it between tasks only under a lock.
-#
-# For kernels that are written, `furnsh` a file only after `dafcls`, `spkcls` or `ckcls`
-# has returned. `furnsh` memory-maps the file and takes its segment descriptors once;
-# writers never shorten or truncate a file, so a map already in a `KernelSet` stays valid
-# but does not see segments added later. Unload a kernel before appending to it, and load
-# it again after the close.
+# Low-level access to DAF files: open for read, array search, summaries, names, data, the comment area and
+# `getfat`. The `DAFHandle` belongs to the caller and is not safe for concurrent use. `furnsh` a written
+# file only after it is closed; a loaded map does not see segments added later.
 
 const _DAF_CRECLEN = 1000                 # characters of a comment record or name record
 const _DAF_NATIVE_LITTLE = ENDIAN_BOM == 0x04030201

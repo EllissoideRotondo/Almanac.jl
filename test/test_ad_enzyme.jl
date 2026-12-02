@@ -1,9 +1,6 @@
-# Group: AD with Enzyme, forward and reverse mode (see `adfixtures.jl`). Enzyme 0.13 on Julia 1.13
-# aborts on a forward Jacobian of an allocating function (so a pushforward of two tangents is
-# used) and cannot differentiate a `Dual` in reverse mode; the combined function is declared
-# constant (`function_annotation=Enzyme.Const`). The default run omits the cases that Enzyme
-# differentiates without a rule (`subpnt`, `unitim`, `table_position`, `subpnt NEAR POINT`; 9.5
-# min and 4.4 GB).
+# Group: AD with Enzyme, forward and reverse mode (see `adfixtures.jl`). Enzyme aborts on a forward Jacobian of an
+# allocating function (a pushforward of two tangents is used) and cannot differentiate a `Dual` in reverse mode.
+# The default run omits the cases that Enzyme differentiates without a rule (`subpnt`, `unitim`, `table_position`).
 isdefined(@__MODULE__, :ad_check) || include("adfixtures.jl")
 
 import Enzyme

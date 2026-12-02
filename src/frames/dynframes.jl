@@ -1,21 +1,6 @@
-# Dynamic frames (class 5): the parameterized families of `zzdynfrm.c` and `zzdynrot.c`.
-# Definitions are parsed once when the snapshot is built (`_dyn_parse`); evaluation reads
-# the parsed `DynFrame` only and does not allocate.
-#
-# Two modes, as for the CK frames (`ck.jl`):
-#
-# - `_CKExact()`: the rotation that `pxform` returns, as `zzdynrot_` computes it, in the
-#   number type of the epoch; a `Taylor` epoch gives its exact derivatives.
-# - `_CKState()`: the state transformation of `zzdynfrm_` at a `Float64` epoch, as a matrix
-#   of `Taylor{1,Float64}` whose derivative part is the derivative block of `sxform`. It
-#   follows CSPICE where CSPICE does not differentiate the rotation: the velocities of
-#   `spkezr`, the difference quotient of the unit velocity, the nutation rates of
-#   `zzwahr_`, a constant vector with zero derivative, `ROTATION_STATE` and `FREEZE_EPOCH`.
-#
-# A dynamic frame of the snapshot `ks` is evaluated with the states and frames of
-# `ks.inner`, one level down. The innermost snapshot has `inner === nothing` and throws
-# `SpiceError(:recursiontoodeep)`, so a definition can refer to other dynamic frames and
-# those cannot, which is the limit of `zzfrmgt1_`.
+# Dynamic frames (class 5): the families of `zzdynfrm.c` and `zzdynrot.c`, parsed once with the snapshot.
+# `_CKExact()` is the rotation of `pxform`; `_CKState()` is the state transformation of `zzdynfrm_` with
+# the derivative block of `sxform`. A frame is evaluated with `ks.inner`; the innermost throws `:recursiontoodeep`.
 
 "Family codes of `DynFrame.family`."
 const _DYN_MEAN_EQ = Int8(1)
@@ -1302,15 +1287,10 @@ function _dyn_eval(mode, ks::KernelSet, def::DynFrame, et::T) where {T <: Real}
     return _dyn_inert(mode, ks, def, et, x)::Mat3{S}
 end
 
-# --- The recursion barrier -----------------------------------------------------------
-#
-# A dynamic frame calls the state and frame functions, which call it again when a
-# definition names a dynamic frame. CSPICE limits this to two levels at run time, but the
-# compiler sees a cycle without limit in which the number types can nest (a series of
-# series), and type inference gives up on some calls of the cycle, even for kernels without
-# dynamic frames. The call from `_dyn_frame_step` to `_dyn_eval` therefore goes through a
-# typed C function pointer, which the compiler does not follow; there is one pointer for
-# each mode and number type, made on first use.
+# --- The recursion barrier ---
+# Dynamic frames can call each other, and the compiler sees a cycle in which the number types nest
+# without limit, so inference gives up even for kernels without dynamic frames. The call from
+# `_dyn_frame_step` to `_dyn_eval` goes through a typed C function pointer per mode and number type.
 
 """
     _PointerTable{V}
@@ -1406,12 +1386,10 @@ _dyn_cfunction(::Type{Tuple{_CKState, Float64}}) = @cfunction(
     Mat3{Taylor{1, Float64}}, (Ref{DynLevel{KernelSet}}, Ref{DynFrame}, Float64)
 )
 
-# A program compiled with `juliac --trim` has no compiler at run time, so the pointer of
-# every number type that can reach the barrier is compiled ahead of time. Type inference
-# gives up at the third nesting of `Taylor`, so the pointer of a number type nested twice or
-# more is made by `_dynamic_call`, which the compilation does not follow. With `--trim` it
-# cannot be made, and `_dyn_call` with such a type throws `SpiceError(:recursiontoodeep)`;
-# without `--trim` the depth is not limited.
+# The pointer of every number type that can reach the barrier is compiled ahead of time for
+# `juliac --trim`. Type inference gives up at the third nesting of `Taylor`, so the pointer for a
+# type nested twice or more is made by `_dynamic_call`; with `--trim` it cannot be made, and
+# `_dyn_call` throws `SpiceError(:recursiontoodeep)`.
 _taylor_depth(::Type{Taylor{N, S}}) where {N, S} = 1 + _taylor_depth(S)
 _taylor_depth(::Type) = 0
 _dyn_deep(::Type{Tuple{M, T}}) where {M, T} = _taylor_depth(T) > 1

@@ -1,16 +1,6 @@
-# Writing an EK file, part 2: data pages of a segment, column entries and indexes. For the
-# classes 1 to 6 (segment type 1) this file ports the routines that add, update and delete
-# one column entry (`zzekad0n`, `zzekue0n`, `zzekde0n`) and keep the index tree of an
-# indexed column in order (`zzekiii1`, `zzekiid1`, `zzekiic1`, `zzekixdl`); for all classes
-# it ports the fast-writer routine that stores a whole column (`zzekac0n`). The order of the
-# page allocations and of the words written is that of CSPICE.
-#
-# - `segdsc` and `coldsc` are copies of the 24 integers of the segment descriptor and the
-#   11 of a column descriptor; a routine changes `segdsc` and writes it back where CSPICE
-#   does.
-# - The type code `t` is 1 for character, 2 for double and 3 for integer pages.
-# - A character value is a byte vector without trailing blanks, standing for the Fortran
-#   string that continues with blanks.
+# Writing an EK file, part 2: data pages of a segment, column entries and indexes. For classes 1 to 6 it
+# ports the routines that add, update and delete an entry and keep the index tree in order, and for all
+# classes the fast-writer `zzekac0n`, with the page allocations and words of CSPICE.
 
 # Positions of the last data page and of its last word in use, by page type.
 @inline _ekw_lcp(t::Int) = _EK_LCPIDX + t - 1

@@ -1,43 +1,6 @@
-# Running an encoded EK query on a `KernelSet`: the search of `eksrch` (`ekqmgr.c`).
-#
-# The WHERE clause is a disjunction of conjunctions. For one conjunction the search does as
-# CSPICE: for each table of the FROM clause and each loaded segment of it, find the rows
-# that satisfy the constraints on that table alone (an indexed column compared with a value
-# gives a range of candidate rows in index order, else all rows in row order: `zzekkey`);
-# then join the tables from left to right (`zzekjoin`): a sort-merge join for an equality
-# constraint, a join over two sorted lists for an inequality, else a nested loop. The
-# results of the conjunctions are put together with duplicates removed (`zzekweed`), and
-# ORDER BY sorts with the Shell sort of `zzekjsrt`, so equal keys come out in the order of
-# CSPICE. The row sets are local arrays, not the global scratch file of CSPICE, so the
-# search is a pure function of the snapshot and the query and runs on many threads.
-#
-# Four defects of CSPICE N0067 change results. The switch `compat` reproduces them (the
-# tests use it to show that every difference from CSPICE comes from them); with
-# `compat = false`, as in the public calls, the results are correct.
-#
-#   (a) `zzekweed` compares each candidate row with the row vectors of every segment of an
-#       earlier conjunction, including the position of the segment vector in its row set
-#       (it reads the candidate's segment vector twice). A row that two conjunctions give
-#       can stay twice, and two different rows with the same record pointer in two segments
-#       can be taken for one.
-#   (b) `zzekillt`/`zzekille` round a double to the nearest integer when the key column has
-#       integer type, so `ID < 17.4` on an indexed column loses the rows with `ID = 17`;
-#       for a double key column and a value that is neither integer nor double they use an
-#       integer that is not set.
-#   (c) When `zzekweed` has deleted all rows of one segment vector of a conjunction,
-#       `zzekjsqz` removes the vector but keeps its row list, so each later vector gets the
-#       rows of the one before: the rows of the next segment are lost and the rows after it
-#       are read from a wrong segment.
-#   (d) `zzekqcon` converts an integer value with `i_dnnt`, which gives the smallest 32-bit
-#       integer outside the 32-bit range, and `zzekscmp` compares with it: `DCOL > 10000000000`
-#       holds for every row that is not null. The public search compares such a value as a
-#       double.
-#
-# A fifth difference is not a defect of the search: `nparsd` in the scanner of CSPICE can
-# return a double one ulp from the correctly rounded one ("2.756" gives the double after
-# 2.756), so a row with the value 2.756 is not equal to the number 2.756 of a query. The
-# public calls compare with the correctly rounded double (`dexact`); with `compat` the
-# search uses the double of `nparsd` (`dval`).
+# Running an encoded EK query on a `KernelSet`: the search of `eksrch` (`ekqmgr.c`), made on the row sets
+# of the snapshot, so that it runs on many threads. The five CSPICE differences that `compat`
+# reproduces are in docs/porting/cspice_defects.md, "EK queries".
 
 # The operator codes `_EKQ_*` of `query_parse.jl` are also the codes of a comparison result.
 const _EK_MAXSTR = 1024           # characters of a string that take part in a comparison

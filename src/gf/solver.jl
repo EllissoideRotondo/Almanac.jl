@@ -1,12 +1,6 @@
-# Geometry finder, solver core: the step-and-bracket search for the transitions of a binary
-# state (`zzgfsolv`/`zzgfsolvx`), the relation driver that turns a quantity and a relation
-# into a window (`zzgfrel`/`zzgfrelx`), the window sifter `zzgfwsts`, the refinement
-# `gfrefn` and the numerical derivative `uddf`/`uddc`.
-#
-# The core knows no geometry: a search is two functions of the epoch, the value and the
-# test "is decreasing" (`quantities.jl` builds them). The step, tolerance, reference value
-# and progress reporter that CSPICE keeps in saved variables are fields of a `_GFRun` that
-# the caller builds for one search, so many searches can run at the same time.
+# Geometry finder, solver core: the step-and-bracket search (`zzgfsolv`), the relation driver (`zzgfrel`),
+# `zzgfwsts`, `gfrefn` and `uddf`/`uddc`. A search is two functions of the epoch, the value and "is decreasing"
+# (`quantities.jl`); the saved variables of CSPICE are in a `_GFRun` built for one search.
 
 "Default convergence tolerance of the geometry finder in seconds (`CNVTOL` of CSPICE)."
 const _GF_CNVTOL = 1.0e-6

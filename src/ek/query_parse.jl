@@ -1,23 +1,6 @@
-# The query parser of the E-kernel (EK) subsystem: the part of `ekfind_c` that runs before
-# the search, and `ekpsel_c`.
-#
-# A query has the form
-#
-#     SELECT <column>, ... FROM <table> [<alias>], ... [WHERE <constraints>]
-#                                                       [ORDER BY <column> [ASC|DESC], ...]
-#
-# CSPICE turns it into an "encoded query" in six steps, ported here in the same order:
-# `zzekscan` (tokens), `zzekpars` (the clauses, each found by the first occurrence of its
-# keyword, in the order FROM, WHERE, ORDER BY, SELECT), `zzeknrml` (the WHERE clause as a
-# disjunction of conjunctions of relations: BETWEEN expands to two conjunctions, NOT is
-# pushed down by De Morgan, AND distributes over OR), `zzeknres` (names to positions),
-# `zzektres` (strings compared with a TIME column to ephemeris time) and `zzeksemc` (data
-# types and column sizes).
-#
-# The encoded query of CSPICE is an integer cell, a character buffer and a double buffer.
-# This port keeps that layout internally (`_EKQEnc`), because it fixes the limits and the
-# order of all items, and decodes the result into `_EKQuery`. Positions in a query are
-# 1-based byte positions. Known differences from CSPICE are listed at `_ek_encode_query`.
+# The query parser of the EK subsystem: the part of `ekfind_c` that runs before the search, and `ekpsel_c`,
+# in the six steps of CSPICE (`zzekscan` to `zzeksemc`). The encoded query keeps the layout of CSPICE
+# (`_EKQEnc`), which fixes the limits and the item order; differences are listed at `_ek_encode_query`.
 
 # --- Limits and codes ---
 

@@ -1,11 +1,6 @@
-# Geometry finder, coordinate searches: the solver for a coordinate of a vector
-# (`zzgfcslv`) and the treatment of longitude and right ascension (`zzgflong`), whose values
-# jump at a branch cut (pi for longitude; 0 and 2 pi for right ascension and for the
-# longitudes that run from 0 to 2 pi). Proxy functions avoid the jump: an equality is
-# solved for the sine or the cosine of the coordinate, whichever changes faster at the
-# reference value, and the roots of the wrong half of the circle are removed; an
-# inequality or an extremum is solved region by region of the unit circle, with longitude
-# on the right half (no jump) and right ascension on the left half.
+# Geometry finder, coordinate searches: the solver for a coordinate of a vector (`zzgfcslv`) and the azimuthal
+# coordinates (`zzgflong`), whose values jump at a branch cut. Proxy functions avoid the jump: an equality is
+# solved for the sine or cosine, an inequality or extremum region by region of the unit circle.
 
 "A coordinate with the vector of `q`, in the system `sys`, at the place `idx`; for the systems without radii."
 _gf_proxy(q::GFCoordinate, sys::Int, idx::Int) =

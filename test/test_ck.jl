@@ -1,9 +1,6 @@
-# Group 10: orientation kernels (CK types 1 to 6) and CK frames (class 3) against CSPICE.
-#
-# Errors are absolute for rotation matrices and relative to `CK_RATE` (2e-3 rad/s, the rate of
-# the test attitude) for angular velocities and matrix derivatives. CSPICE keeps state between
-# CK queries that changes its answers with the call history (testset "CSPICE answers that depend
-# on the call history"), so `oracle_ck_reset` clears it before each oracle query.
+# Group 10: orientation kernels (CK types 1 to 6) and CK frames (class 3) against CSPICE. Errors are absolute for
+# matrices and relative to `CK_RATE` for rates. CSPICE keeps state between CK queries that changes its answers,
+# so `oracle_ck_reset` clears it before each oracle query.
 
 # The default run compiles the test code at `@optlevel 0` (until the end of the file), because
 # compilation is most of its run time.

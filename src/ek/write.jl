@@ -1,11 +1,6 @@
-# Writing an EK file, part 3: the public calls. `ekopn` and `ekopw` give a write handle (a
-# `DASHandle`); `ekbseg`, `ekappr`, `ekinsr`, `ekdelr`, `ekac*` and `ekuc*` write segments,
-# records and entries; `ekifld`, `ekaclc`, `ekacld`, `ekacli` and `ekffld` are the fast
-# writers, which store a segment column by column. `ekcls` (in `api.jl`) closes the file.
-#
-# Segment, record and element numbers start at 1, as in the Fortran interface that this
-# file ports (the C interface counts from 0). The backup of changed records (`ekshdw`,
-# `zzekrbck`) is not ported: `ekshdw` always returns false in CSPICE.
+# Writing an EK file, part 3: the public calls (`ekopn`, `ekopw`, `ekbseg`, `ekappr`, `ekinsr`, `ekdelr`, `ekac*`,
+# `ekuc*` and the fast writers `ekifld` to `ekffld`); `ekcls` is in `api.jl`. Numbers start at 1, as in the Fortran
+# interface. The backup of changed records (`ekshdw`, `zzekrbck`) is not ported: `ekshdw` returns false in CSPICE.
 
 # --- Opening a file for write ---
 

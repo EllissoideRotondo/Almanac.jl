@@ -1,24 +1,6 @@
-# Derivative rules for automatic differentiation packages other than ForwardDiff.
-#
-# The epoch reaches every result through the "derivative points": `spk_jet`,
-# `frame_rotation`, `frame_jet`, `_exact_frame_jet` (`pxder`), `abcorr_jet`,
-# `abcorr_position`, `abcorr_state` and `_deltet_eval` (derivative 0). The derivative of
-# each is the next order of its jet, as in `spkder` and `pxder`. The extensions give it to
-# the AD packages, so none differentiates the evaluators.
-#
-# - Enzyme, Mooncake, Zygote and other users of ChainRulesCore see a `Float64` epoch and
-#   call a rule that takes value and derivative from `_ad_rule`.
-# - ReverseDiff and Tracker pass their own number type; a method of each point for it
-#   assembles the result from the plain jet with `_ad_lift`.
-#
-# The bisections of `nearpt` (`_m_nearpt_plain`) and `prop2b` (`_prop2b_root`) run on plain
-# numbers. The derivative of the root comes from Newton steps in the number type of the
-# arguments; a `Float64` takes one step through `_ad_pin(a, p)` (`src/spk/types/numeric.jl`,
-# value `p`, derivative of `a`), so the plain value stays bit for bit.
-#
-# For SPK type 3 the derivative of the position is the stored velocity. For a chain with a
-# CK, dynamic or switch frame the derivative of a rotation is the exact one, not the
-# `sxform` rate.
+# Derivative rules for automatic differentiation packages other than ForwardDiff; the derivative points
+# are in AGENTS.md ("Automatic differentiation"). For SPK type 3 the derivative of the position is the
+# stored velocity; with a CK, dynamic or switch frame the derivative of a rotation is the exact one.
 
 """
 Functions on the way from a public call to a derivative point whose results do not

@@ -1,9 +1,6 @@
-# Group EK 3: EK queries on many threads while another task loads and unloads an EK file.
-#
-# CSPICE only writes the files (it has one global query result); the reference answers come from
-# Almanac, computed serially. The writer task cycles one context through two load lists, with and
-# without `groups.bes`; a query on GROUPS has two valid answers, and one that mixes two snapshots
-# gives neither.
+# Group EK 3: EK queries on many threads while another task loads and unloads an EK file. The reference answers
+# are computed serially; the writer task cycles one context through two load lists, so a query on GROUPS has two
+# valid answers and a mixture of two snapshots gives neither.
 
 # The code of the EK groups mostly runs once, so the test module is compiled without
 # optimization while this file runs; the last line restores the level.

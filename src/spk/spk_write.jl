@@ -1,14 +1,6 @@
-# SPK writers: `spkopn`, `spkopa`, `spkcls` and the segment writers `spkwNN`. Each makes the
-# input checks of the SPICELIB routine in the same order, packs the descriptor as `spkpds`
-# does and writes the data, directory and trailer in the layout of CSPICE, so the data area
-# equals that of CSPICE bit for bit.
-#
-# Argument lists follow SPICE.jl. A table of states or packets is a vector of vectors, a
-# matrix with one state in each column, or a flat vector. The reference frame is a frame
-# name, resolved against the kernel set of the optional first argument `ctx` (a
-# `SpiceContext` or a `KernelSet`; default: the default context; built-in frames need no
-# kernel), or a frame ID. Errors have the short message of CSPICE in lower case as kind, for
-# example `SpiceError(:invaliddegree, …)` for SPICE(INVALIDDEGREE).
+# SPK writers: `spkopn`, `spkopa`, `spkcls` and the segment writers `spkwNN`, with the input checks of the
+# SPICELIB routine in the same order and the layout of CSPICE, so the data area equals that of CSPICE bit for
+# bit. Argument lists follow SPICE.jl; the frame is a name resolved against the kernel set of `ctx`, or an ID.
 
 "Where a segment writer resolves a frame name."
 const SegContext = Union{SpiceContext, KernelSet}

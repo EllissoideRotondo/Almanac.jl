@@ -1,14 +1,6 @@
-# Writing an EK file, part 1: pages and trees. This file ports the page allocator of CSPICE
-# (`zzekpage.c`) and the insert and delete operations of the EK B*-tree (`zzektr*.c`), with
-# the layouts of `file.jl`. A write handle holds the three DAS address spaces in memory, so
-# a "page read" of CSPICE is a copy of 256 integers and a "page write" copies them back.
-#
-# The port follows the C source statement by statement, because the words that a file
-# holds after a sequence of calls must be those that CSPICE writes: the order of page
-# allocations, splits and rotations, and the words in the unused part of a page. A tree
-# page is therefore handled through `_ekw_Page`, with the 0-based offsets of the f2c source
-# (`page[4]` is the fifth integer). A function `_ekw_<name>` ports `zzek<name>` (`_ekw_pgal`
-# is `zzekpgal`); `_ek_base` is `zzekpgbs`.
+# Writing an EK file, part 1: pages and trees, as the page allocator (`zzekpage.c`) and the B*-tree operations
+# (`zzektr*.c`) of CSPICE, with the layouts of `file.jl`. It follows the C source statement by statement, so
+# the words of a file equal those of CSPICE; a tree page uses `_ekw_Page` with 0-based offsets.
 
 "Data words of a page of type 1 (character), 2 (double), 3 (integer)."
 const _ekw_DSIZE = (_EK_CPSIZE, _EK_DPSIZE, _EK_IPSIZE)

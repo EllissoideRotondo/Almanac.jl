@@ -1,19 +1,9 @@
 # Latency benchmark: time to first result in a fresh Julia process.
-#
 #     julia --startup-file=no --project=benchmark benchmark/latency.jl
-#
-# The driver starts new Julia processes that run the child script below, one process per
-# repetition, and reports the median of three repetitions. One extra process runs first
-# and is not counted, so that package precompilation is not part of the numbers. The
-# rows are, in the order in which the child measures them:
-#
-#   using Almanac                       load time of the package
-#   first furnsh + first spkezr          load de440s.bsp and one state, name form
-#   first spkder Val(2)                  first jet of order 2
-#   using ForwardDiff                    load time of ForwardDiff and of the extension
-#   first spkpos with a Dual epoch       first call through the generic path
-#   using SPICE                          for comparison: the CSPICE wrapper
-#   first SPICE.furnsh + SPICE.spkezr    for comparison
+# The driver runs the child script once per repetition and reports the median of three; an extra
+# first process is not counted, so that precompilation stays out of the numbers. Rows: load of
+# Almanac, first `furnsh` + `spkezr`, first `spkder` of order 2, load of ForwardDiff, first call with
+# a `Dual` epoch, and the same loads and calls of SPICE.jl for comparison.
 
 include("common.jl")
 

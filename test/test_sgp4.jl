@@ -1,14 +1,6 @@
-# Group: two-line elements (SGP4 and SDP4) and SPK segments of type 10 against CSPICE.
-# The element sets are the 29 verification sets of Vallado et al. (2006), listed in `zzsgp4.c` of
-# CSPICE; the type 10 files are written with `spkw10_c` (through `ccall`) and with `spkw10`.
-#
-# Tolerance of the `evsgp4` and `spkgeo`/`spkezr` comparisons: the sine and cosine of Julia and of
-# the C library differ in the last bit for some arguments, and the Kepler equation amplifies this
-# by about 1/(1 - e)^2; `SGP4_RTOL` holds except for e = 0.97 (`SGP4_RTOL_E97`).
-# On Windows the C library computes `sin` and `cos` with x87 instructions (see
-# `ORACLE_LIBM_ACCURATE`), so the bounds are `ORACLE_LIBM_FACTOR` (64) times larger.
-# In a body-fixed frame the velocity of a geosynchronous object is near zero, so a velocity
-# difference is divided by the inertial speed.
+# Group: two-line elements (SGP4 and SDP4) and SPK segments of type 10 against CSPICE, on the 29 verification
+# sets of Vallado et al. (2006). The last bit of sin and cos differs between Julia and the C library and the
+# Kepler equation amplifies it by about 1/(1 - e)^2, which sets `SGP4_RTOL` and `SGP4_RTOL_E97`.
 
 # Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
 # until the end of the file).

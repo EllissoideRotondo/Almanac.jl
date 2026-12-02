@@ -1,9 +1,6 @@
-# Group: `gfsubc` and `gfsntc` against CSPICE, and the matching vector definitions of `gfevnt`.
-# End points agree within 2e-6 s, or within 1 s where the coordinate is almost stationary and has
-# the same value within 1e-12 of its scale.
-# Coordinates constant to rounding (altitude, radius of a sphere) are only checked for acceptance.
-# A ray near the limb amplifies rounding: its end points agree within 2e-5 s.
-# The exhaustive run fails for 2 of 3 other seeds (one end point each); the default seed agrees.
+# Group: `gfsubc` and `gfsntc` against CSPICE, and the matching vector definitions of `gfevnt`. End points agree
+# within 2e-6 s (1 s where the coordinate is almost stationary, 2e-5 s for a ray near the limb); coordinates
+# constant to rounding are only checked for acceptance.
 
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")
 isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")

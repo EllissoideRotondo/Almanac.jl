@@ -1,46 +1,15 @@
-# The tspice test: record NAIF's test suite calls to SPICELIB (record.sh) if no recording exists,
-# replay them against Almanac.jl in parallel processes (replay.jl), and compare the mismatches
-# with the baseline of known ones.
-# The replay takes sin, cos, exp, ... from CORE-MATH, as the recording and the oracle do
-# (crmath.jl), and compares the outputs to the last bit.
-#
+# tspice: record NAIF's SPICELIB test calls if needed, replay them against Almanac.jl and compare
+# the mismatches with the baseline (details in test/tspice/README.md).
 #     julia --project=test test/tspice/run.jl [options] [FAMILY ...]
-#
-#     --dir DIR          the recording (DIR/logs), the oracle and the functions of
-#                        CORE-MATH (DIR/oracle) and the results (DIR/results); default
-#                        ~/.cache/almanac-tspice
-#     --record           record again, even if DIR/logs has a recording
-#     --jobs N           parallel processes for recording and replay (default: the CPU
-#                        threads, at most one per 3 GB of free memory)
-#     --no-oracle        do not check the mismatches with CSPICE (then the baseline,
-#                        made with CSPICE, is not applied; failures of the harness count)
-#     --julia-math       replay with Julia's sin, cos, exp, ... and compare within 1e-12
-#                        relative and 1e-14 absolute (TSPICE_RTOL, TSPICE_ATOL), not with
-#                        the functions of CORE-MATH (DIR/oracle/lib/libcrmath.so) at
-#                        tolerance zero; then the baseline, made with CORE-MATH, is not
-#                        applied
-#     --update-baseline  make this run the baseline: baseline.tsv (counts, class and note
-#                        of each routine; a routine keeps its class), baseline_ids.tsv.gz
-#                        (every mismatch, `cspice` calls left out) and coverage.tsv (the
-#                        calls of each routine)
-#     --baseline-from DIR  write the baseline as --update-baseline does from the results
-#                        of a full run with the oracle and CORE-MATH in DIR (DIR/tally.tsv,
-#                        DIR/ids.tsv, DIR/run.tsv), without a replay (for a run made
-#                        elsewhere, such as on CI); refused for the results of a run of
-#                        some families
-#
-# Recording needs gcc, binutils, Python 3 and curl (see record.sh); it takes 15 to 40 minutes and
-# writes about 2 GB.
-# A run without FAMILY needs a complete recording and fails (exit status 1) if a family fails to
-# record or replay; if a mismatch (any kind but `match`, `cspice` and `skipped`) is not in the
-# baseline (identified by family, routine, kind and a hash of its inputs); or if a routine has
-# more calls skipped, `near` or `spread` than coverage.tsv records, or fewer compared. A `cspice`
-# call is not a mismatch.
-# A run with FAMILY checks those families only. Exit status 2: incomplete recording, no oracle
-# (unless --no-oracle), no CORE-MATH library (unless --julia-math), or a harness failure.
-# The results are in DIR/results (tally.tsv, replay.tsv, ids.tsv, run.tsv). With TSPICE_RTOL or
-# TSPICE_ATOL set, the mismatches are not compared with the baseline, which is made at tolerance
-# zero.
+#     --dir DIR            recording, oracle and results (default ~/.cache/almanac-tspice)
+#     --record             record again
+#     --jobs N             parallel processes (default: CPU threads, one per 3 GB free memory)
+#     --no-oracle          skip the check of mismatches with CSPICE (the baseline is not applied)
+#     --julia-math         replay with Julia's math functions at tolerance 1e-12 / 1e-14
+#                          (TSPICE_RTOL, TSPICE_ATOL) instead of CORE-MATH at zero
+#     --update-baseline    make this run the baseline
+#     --baseline-from DIR  write the baseline from the results of a full run in DIR
+# Exit status 1: a failure or a mismatch outside the baseline; 2: an incomplete setup.
 
 using SHA: sha256
 

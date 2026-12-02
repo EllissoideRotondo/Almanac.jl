@@ -1,9 +1,6 @@
-# CORE-MATH elementary functions in place of Julia's, for the replay with TSPICE_MATH=core (the
-# default).
-# Each method is the Float64 method of a Base function that calls CORE-MATH in TSPICE_CRMATH_LIB
-# and throws a `DomainError` where Julia's does, so only the last bit of a result changes.
-# replay.jl includes this file before `using Almanac`; the load checks that each method is the one
-# of this file.
+# CORE-MATH elementary functions in place of Julia's, for the replay with TSPICE_MATH=core. Each
+# method is the Float64 method of a Base function that calls CORE-MATH in TSPICE_CRMATH_LIB and
+# throws a `DomainError` where Julia's does. replay.jl includes this file before `using Almanac`.
 
 using Libdl: Libdl
 

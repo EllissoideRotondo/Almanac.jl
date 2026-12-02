@@ -14,12 +14,10 @@ const _GRID = -1
 @inline _abscissa(data::Vector{Float64}, xbase::Int, i::Int) =
     xbase < 0 ? Float64(i) : @inbounds data[xbase + i]
 
-# --- interpolation kernels, shared with `ck.jl` and `math/polynomials.jl` -------------
-# Each kernel works in place on a work vector that the caller has filled with the values at
-# the abscissas, and takes the abscissas as a function `xa(i)` and the reaction to two equal
-# abscissas as a function `onequal(i, j)`, so the SPK and CK evaluators keep their data
-# layout and error kinds. With the kernels inlined, a static work vector of the caller stays
-# on the stack.
+# --- interpolation kernels, shared with `ck.jl` and `math/polynomials.jl` ---
+# Each kernel works in place on a work vector that the caller has filled, and takes the abscissas as
+# `xa(i)` and the reaction to equal abscissas as `onequal(i, j)`, so the SPK and CK evaluators keep
+# their layout and error kinds. With the kernels inlined, a static work vector stays on the stack.
 
 "`onequal` of a kernel whose caller makes no check of equal abscissas (`cke05_`, or the
 grid 1, 2, 3, ... of `lgresp` and `hrmesp`)."

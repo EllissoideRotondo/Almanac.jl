@@ -208,9 +208,7 @@ group("2. rotations against CSPICE", Kernels.TEXT_SET_FILES..., Kernels.MOON_BPC
     end
 
     # Regression: a TK frame of ANGLES is `eul2m_`, which applies `rotate_` to the third angle and
-    # `rotmat_` to the other two; the product in the order `(R3 R2) R1` rounded otherwise. A
-    # sample is compared only where `rotate_` agrees to the last bit for each angle (sine and
-    # cosine come from different libraries).
+    # `rotmat_` to the other two; a sample is compared only where `rotate_` agrees to the last bit.
     # Regression: the axes are read by `gipool_`, which rounds 2.5 to 3 (`i_dnnt`), not to even.
     # Own random stream.
     @apart @testset "TK frames: ANGLES as tkfram_ and eul2m_" begin

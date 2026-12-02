@@ -31,16 +31,10 @@ group("static checks: Aqua and ExplicitImports") do
         @test EI.check_all_explicit_imports_are_public(Almanac; from = deps) === nothing
         @test EI.check_all_qualified_accesses_via_owners(Almanac) === nothing
         @test EI.check_no_self_qualified_accesses(Almanac) === nothing
-        # Names that Base does not declare public, each kept for a reason: `broadcastable`
-        # (broadcasting interface), `RefValue` (type of `Ref(x)` for a field without boxing),
-        # `setindex` (tuple copy with one element replaced),
-        # `Filesystem.open` (the only open with O_EXCL), `indexed_iterate` (`st, lt =
-        # spkezr(...)`, named in `precompile.jl`), `IOError` (failed write to a `Filesystem.File`,
-        # reported as `SpiceError`),
-        # `StringVector` (bytes to a `String` without a copy), `literal_pow` (`x^-3`, which
-        # `Taylor` defines so that its value is that of the plain number).
-        # Julia 1.10 has no `public` declaration, so names such as `Base.tail` count as internal
-        # there.
+        # Names that Base does not declare public, each kept for a reason: `broadcastable`,
+        # `RefValue`, `setindex`, `Filesystem.open` (the only open with O_EXCL), `indexed_iterate`
+        # (`st, lt = spkezr(...)`), `IOError`, `StringVector`, `literal_pow` (`x^-3` on `Taylor`).
+        # Julia 1.10 has no `public` declaration, so names such as `Base.tail` count as internal.
         @test VERSION < v"1.11" || EI.check_all_qualified_accesses_are_public(
             Almanac; from = deps,
             ignore = (:broadcastable, :RefValue, :setindex, :open, :indexed_iterate, :IOError, :StringVector, :literal_pow)

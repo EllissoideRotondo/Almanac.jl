@@ -376,33 +376,19 @@ struct NameTable <: AbstractDict{String, Int32}
     slots::Vector{Int32}
 end
 
-# Immutable snapshot of everything loaded, built by `build_kernelset` and never modified.
-# It is `mutable` with `const` fields only, so that the atomic reference in `SpiceContext`
-# is one word.
-#
-# - `loaded`: the load list, in load order.
-# - `daf`: data arrays of the DAF files; `Segment.file` indexes it.
-# - `spk`, `pck`, `ck`: segments by target body, frame class ID and instrument ID, in the
-#   CSPICE search order (later file first, later segment first), each list with the index
-#   of `find_segment` (`SegmentList`). `dsk`: DSK segments by center body ID, same order.
-# - `pool`: kernel-pool variables after all assignments, in load order.
-# - `name2code`, `code2name`: body names of the pool (keys normalized with
-#   `normalize_name`); the built-in table is consulted after these.
-# - `frames`, `framename2id`: frames of the pool (keys normalized); the built-in table is
-#   consulted before these, as in CSPICE.
-# - `tk`: fixed-offset frames by frame ID. `bodyrot`: text-PCK constants by body ID.
-#   `lsk`: leap-second data, or `nothing`.
-# - `sclk`: type 1 spacecraft clocks by clock ID.
-# - `ckmeta`: (`CK_<id>_SCLK`, `CK_<id>_SPK`) for each CK ID, with the default of `ckmeta`
-#   for a missing one.
-# - `dyn`, `switch`: definitions of the dynamic (class 5) and switch (class 6) frames by
-#   frame ID.
-# - `inner`: the snapshot that the evaluation of a dynamic frame uses, or `nothing` at the
-#   recursion limit of CSPICE.
-# - `pooledited`: true if `pool` holds direct edits (`pdpool`, `lmpool`, ...).
-# - `bodydefs`: the name and code pairs of `boddef`, oldest first.
-# - `dskfiles`, `ekfiles`: the loaded DSK and EK files, in load order; `DSKSegment.file` and
-#   `EKTable.segs` index them. `ektables`: the tables of the loaded EK files.
+# Immutable snapshot of everything loaded, built by `build_kernelset`. `mutable` with `const`
+# fields only, so that the atomic reference in `SpiceContext` is one word.
+# - `loaded`: the load list, in load order. `daf`: data of the DAF files; `Segment.file` indexes it.
+# - `spk`, `pck`, `ck`, `dsk`: segments in CSPICE search order, as `SegmentList`s.
+# - `pool`: kernel-pool variables, in load order. `pooledited`: true if `pool` has direct edits.
+# - `name2code`, `code2name`: body names of the pool (the built-in table comes after these).
+# - `frames`, `framename2id`: frames of the pool (the built-in table comes before these).
+# - `tk`: fixed-offset frames by ID. `bodyrot`: text-PCK constants. `lsk`: leap seconds.
+# - `sclk`: type 1 clocks by ID. `ckmeta`: SCLK and SPK names of each CK ID.
+# - `dyn`, `switch`: dynamic (class 5) and switch (class 6) frame definitions by ID.
+# - `inner`: snapshot for evaluating a dynamic frame, `nothing` at the recursion limit.
+# - `bodydefs`: the pairs of `boddef`, oldest first.
+# - `dskfiles`, `ekfiles`: loaded DSK and EK files; `ektables`: the tables of the EK files.
 
 """
     KernelSet(ctx::SpiceContext = default_context())

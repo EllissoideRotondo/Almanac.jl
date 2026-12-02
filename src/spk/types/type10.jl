@@ -1,12 +1,6 @@
-# SPK type 10: two-line element sets in a generic segment, propagated with SGP4/SDP4 and
-# turned from TEME to J2000, as `spkr10.f` and `spke10.f` of CSPICE N0067 with the
-# generic-segment readers (`sgmeta.f`, `sgfcon.f`, `sgfrvi.f`, `sgfpkt.f`) and `zzteme.f`
-# (`zzeprc76.f`, `zzenut80.f`, `zzwahr.f`, `zzmobliq.f`, `eul2xf`, `zztwovxf.f`). `spke10`
-# initializes the propagator for each of the two element sets at every call, and
-# `_t10_state` does the same. The element epoch is turned to UTC with the leap seconds
-# (`ttrans` in `xxsgp4i`), so this is the only type that needs a leap-second kernel: the
-# evaluator takes the `LeapSeconds` of the kernel set, and `spk_eval`, which has none,
-# cannot evaluate it.
+# SPK type 10: two-line element sets in a generic segment, propagated with SGP4/SDP4 and turned from TEME to
+# J2000, as `spkr10.f`, `spke10.f` and `zzteme.f` of CSPICE. This is the only type that needs a leap-second
+# kernel, so `spk_eval`, which has none, cannot evaluate it.
 
 # --- the generic segment ------------------------------------------------------------------
 

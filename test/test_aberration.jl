@@ -1,9 +1,6 @@
-# Group 9: aberration corrections against CSPICE. The error is the relative norm of the
-# difference from the CSPICE vector; the table has the largest value per frame and correction.
-#
-# The agreement is near 1e-13, not 1e-16: a light-time corrected state is the difference of two
-# barycentric vectors, one ulp of a barycentric coordinate (1.5e8 km) is 8e-14 of the Earth-Moon
-# distance, and the libraries sum the Chebyshev series in a different order.
+# Group 9: aberration corrections against CSPICE, as the relative norm of the difference from the CSPICE vector.
+# The agreement is near 1e-13: a light-time corrected state is the difference of two barycentric vectors, and one
+# ulp of a barycentric coordinate is 8e-14 of the Earth-Moon distance.
 
 # The default run compiles the test code of this group at `@optlevel 0` (until the end of the
 # file), because compilation is most of its run time.

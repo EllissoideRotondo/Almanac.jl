@@ -39,13 +39,10 @@ end
 
 @inline Almanac._ad_lift(k::Int, jet::Tuple, x::Dual) = lift(k, jet, x)
 
-# The methods of the derivative points (`@_ad_epoch_methods`) take the jet at the plain
-# epoch and assemble the dual result with `lift`. The value is that of the plain call and
-# the partials are the next orders of the jet. For the `LT` forms the velocity of `spkezr`
-# is not the derivative of the position, so the partial of the position and the value of
-# the velocity differ, as between `spkder` and `spkezr`. The light time has the derivative
-# of `|r| / c`, because stellar aberration and the frame change are rotations. Order 1 of
-# `frame_jet` has the `sxform` rate as value; `pxder` keeps the exact derivative.
+# The methods of the derivative points (`@_ad_epoch_methods`) take the jet at the plain epoch and
+# assemble the dual result with `lift`: the value is that of the plain call and the partials are the
+# next orders of the jet. For the `LT` forms the velocity of `spkezr` is not the derivative of the
+# position, as between `spkder` and `spkezr`; order 1 of `frame_jet` has the `sxform` rate as value.
 Almanac.@_ad_epoch_methods Dual
 
 end # module

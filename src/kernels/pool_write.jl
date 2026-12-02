@@ -1,23 +1,6 @@
-# Kernel-pool write interface (`pdpool`, `pcpool`, `pipool`, `dvpool`, `lmpool`, `ldpool`,
-# `clpool`), the read calls that `pool_api.jl` lacks (`expool`, `dtpool`, `gnpool`,
-# `szpool`, `stpool`, `badkpv`), `boddef`, and the watchers (`swpool`, `cvpool`,
-# `poolversion`).
-#
-# An edit never changes a snapshot. As `furnsh` does, it builds a new pool and a new
-# `KernelSet` from it under the lock of the context (so the names, frames, clocks and every
-# other derived table follow the edit) and swaps the reference atomically; a query that
-# runs at the same time sees the old or the new snapshot, never a mixture. As in CSPICE:
-#
-# - an edit stays through a later `furnsh` and through the `unload` of a binary kernel;
-# - the `unload` of a text kernel or a meta-kernel rebuilds the pool from the text kernels
-#   that stay loaded, so every edit is lost; `kclear` removes every edit;
-# - `clpool` empties the pool and leaves the load list as it is (a later `unload` of a text
-#   kernel brings back the variables of the other text kernels).
-#
-# CSPICE keeps one global agent table; each `SpiceContext` here has its own (`PoolWatch`),
-# guarded by the lock of the context, so `swpool` and `cvpool` are thread safe and contexts
-# do not see each other's watches. Every change of the pool increments an atomic counter,
-# `poolversion(ctx)`, that a caller can read without a lock.
+# Kernel-pool write calls (`pdpool`, `pcpool`, `pipool`, `dvpool`, `lmpool`, `ldpool`, `clpool`), the read calls
+# that `pool_api.jl` lacks, `boddef` and the watchers. An edit builds a new pool and `KernelSet` under the
+# lock of the context and swaps it in, as `furnsh` does; what an edit survives is in the docstrings.
 
 # The sizes of `szpool`: the parameters of `pool.c`.
 const _POOL_X_SIZES = (

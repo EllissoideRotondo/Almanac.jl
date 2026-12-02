@@ -1,11 +1,6 @@
-# Write access to DAF files: create a file, open one for update, add arrays, change
-# summaries and names, and grow or delete the comment area. The routines follow `dafah.f`,
-# `dafana.f`, `daffa.f`, `dafac.f`, `dafarr.f`, `dafdc.f` and `dafrrr.f` of SPICELIB, so a
-# written file has the bytes that CSPICE writes; the global state of CSPICE is in the
-# `DAFHandle`.
-#
-# Files are written in the native byte order only and never shrink. The bytes of an array
-# are in place before its summary, so a reader between two calls sees a valid DAF.
+# Write access to DAF files: create, open for update, add arrays, change summaries and names, and grow or
+# delete the comment area, as `dafah.f` and the routines of SPICELIB, so a file has the bytes of CSPICE. Files
+# are native byte order and never shrink; an array is in place before its summary, so a reader sees a valid DAF.
 
 # --- Record output ---
 

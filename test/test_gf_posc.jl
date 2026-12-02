@@ -241,12 +241,10 @@ end
     end
 
     @testset "longitude and right ascension of reclat_, as zzgfcoq" begin
-        # Regression: `zzgfcoq` and `zzgflong` take longitude from the Fortran `reclat_` and
-        # `recrad_` (arc tangent of the raw components), not from `reclat_c` and `recrad_c`, which
-        # scale first and differ in the last bit.
-        # Julia's `atan` can differ from the C `atan2` in the last bit: random vectors match
-        # `reclat_` bit for bit and the library within 4 ulps;
-        # denormal x and y (longitude 0 in `reclat_c`) match the library bit for bit.
+        # Regression: `zzgfcoq` and `zzgflong` take the azimuth from the Fortran `reclat_` and
+        # `recrad_` (arc tangent of the raw components), not from `reclat_c` and `recrad_c`. Random
+        # vectors match `reclat_` bit for bit and the library within 4 ulps; denormal x and y match
+        # the library bit for bit.
         r2 = MersenneTwister(SEED + 6301)
         qlon = Almanac._gf_position_coordinate(
             ks, "MOON", "J2000", "LT+S", "EARTH", "LATITUDINAL", "LONGITUDE"

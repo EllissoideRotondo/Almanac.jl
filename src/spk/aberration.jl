@@ -1,9 +1,6 @@
-# Aberration corrections: one-way light time and stellar aberration for reception and
-# transmission, as CSPICE applies them (`spkez`, `spkezp`, `spkacs`, `spkaps`, `spkltc`,
-# `spkapo`, `zzstelab`, `stelab`), and the time derivatives of any order of the corrected
-# position. All are pure functions of the `KernelSet` and the arguments, on `StaticArrays`
-# values and plain bits, with no allocation. Generic over the epoch type; discrete
-# decisions use `primal`.
+# Aberration corrections: one-way light time and stellar aberration for reception and transmission, as CSPICE
+# applies them (`spkez`, `spkacs`, `spkaps`, `spkltc`, `spkapo`, `stelab`), and the time derivatives of any order of
+# the corrected position. Pure functions of the `KernelSet`, without allocation; discrete decisions use `primal`.
 
 # --- the correction as a plain-bits value -------------------------------------------
 

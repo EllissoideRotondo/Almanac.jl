@@ -1,7 +1,5 @@
 # Aberration benchmark: Almanac against CSPICE (SPICE.jl).
-#
 #     julia --startup-file=no --project=benchmark benchmark/aberration.jl
-#
 # The case of `states.jl` with the corrections NONE, LT, LT+S and CN+S, then `spkder` with a
 # correction; both engines load de440s.bsp only.
 

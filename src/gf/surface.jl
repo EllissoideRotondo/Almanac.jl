@@ -1,17 +1,6 @@
-# Geometry finder, coordinates of a surface point: the vector sources `SUB-OBSERVER POINT`
-# and `SURFACE INTERCEPT POINT` of the coordinate quantity, and `gfsubc` and `gfsntc` (with
-# `zzgfcoin`, `zzgfcoq`, `zzgfcost`, `zzgfssob`, `zzgfssin` and the existence window of
-# `zzgfcslv`).
-#
-# The value comes from `subpnt` or `sincpt`. The test "is decreasing" uses the state of
-# CSPICE (`zzgfssob`, `zzgfssin`), not the exact derivative: the target epoch is held
-# fixed, the target velocity and the derivative block of the frame transformation are
-# scaled by the rate of the light time, and this repeats two or three times, so the
-# brackets of the extrema are those of CSPICE.
-#
-# As in CSPICE, only the reference ellipsoid is accepted, with the old spellings
-# `Near point: ellipsoid` and `Intercept: ellipsoid` (sub-observer point) or `Ellipsoid`
-# (intercept); any other method throws `SpiceError(:notsupported)` at the first evaluation.
+# Geometry finder, coordinates of a surface point: `SUB-OBSERVER POINT` and `SURFACE INTERCEPT POINT`,
+# `gfsubc` and `gfsntc`. "Is decreasing" uses the state of CSPICE (`zzgfssob`, `zzgfssin`), not the exact
+# derivative, so the brackets match. Only the reference ellipsoid is accepted (`:notsupported` otherwise).
 
 """
 Apply the inverse of the state transformation with the blocks `R` and `dR` to the state

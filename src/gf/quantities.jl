@@ -1,12 +1,6 @@
-# Geometry finder, quantities: for each scalar quantity of `gfevnt` the value and the test
-# "is decreasing", as the utility packages of CSPICE compute them (`zzgfdiu`/`zzgfdiq`
-# distance, `zzgfspu`/`zzsepq` angular separation, `zzgfrru`/`zzgfrrq` range rate,
-# `zzgfpau`/`zzgfpaq` phase angle, `zzgfcou`/`zzgfcoq`/`zzgfcost`/`zzgfcprx` coordinates).
-# A quantity is a small immutable object that holds the `KernelSet` snapshot and the
-# checked inputs (its constructor is the `zzgf**in` initializer), with the methods
-# `_gf_value(q, et::Float64) -> Float64`, `_gf_decreasing(q, et::Float64) -> Bool` and
-# `_gf_label(q)` (the progress message). The value uses the position of `spkezp` and the
-# test the state of `spkez`, as in CSPICE, so the brackets are the same.
+# Geometry finder, quantities: for each scalar quantity of `gfevnt` the value and the test "is decreasing", as
+# the utility packages of CSPICE compute them (`zzgfdiu`, `zzgfspu`, `zzgfrru`, `zzgfpau`, `zzgfcou`), so the
+# brackets are the same. The methods to define for a new quantity are in AGENTS.md.
 
 "A scalar quantity of the geometry finder; see the head of `gf/quantities.jl`."
 abstract type GFQuantity end

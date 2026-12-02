@@ -1,25 +1,8 @@
-# Benchmark against Ephemerides.jl: Almanac, Ephemerides.jl and CSPICE (SPICE.jl).
-#
+# Benchmark against Ephemerides.jl: Almanac, Ephemerides.jl and CSPICE (SPICE.jl), one link per case.
 #     julia --startup-file=no --project=benchmark benchmark/ephemerides.jl
-#
-# Ephemerides.jl evaluates one link of a kernel (the state of a target relative to the center of
-# its segment, in the segment frame), so every case is one link and the three engines make the
-# same computation.
-# Almanac is also timed with a prepared query, whose `spkder(q, et, Val(1))` returns the position
-# and the velocity only, as Ephemerides.jl does.
-#
-# Cases: de440s (type 2) at orders 0 to 3 and the ForwardDiff derivative; the first J2000 segment
-# of each other SPK type (test group `spktypes`); binary PCK type 2 (MOON_PA_DE440); the Moon
-# relative to the Earth (two links, Almanac and CSPICE only); the load of de440s.bsp.
-#
-# Before any timing each segment is compared with CSPICE; a case where Ephemerides.jl throws or
-# differs by more than `EPH_RTOL` is timed without it.
-#
-# One thread: Ephemerides.jl 1.2.1 indexes its caches by `Threads.threadid()`.
-#
-# Ephemerides.jl is not in `benchmark/Project.toml`, which the AirspeedVelocity job of
-# pull requests installs. Add it to the environment before a run:
-#
+# Each segment is compared with CSPICE first; a case where Ephemerides.jl throws or differs by more
+# than `EPH_RTOL` is timed without it. Run with one thread (Ephemerides.jl 1.2.1 indexes its caches
+# by `Threads.threadid()`). Ephemerides.jl is not in `benchmark/Project.toml`; add it before a run:
 #     julia --project=benchmark -e 'using Pkg; Pkg.add("Ephemerides")'
 
 include("common.jl")

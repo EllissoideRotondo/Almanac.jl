@@ -1,9 +1,6 @@
-# Reader of the DAF container (binary SPK, binary PCK and CK kernels).
-#
-# A DAF file is a sequence of 1024-byte records. Record 1 is the file record. Summary
-# records form a doubly linked list that starts at record FWARD; each holds three
-# control doubles (next, previous, count) and then the packed segment summaries. The
-# data of a segment are doubles addressed from 1 at the start of the file.
+# Reader of the DAF container (binary SPK, binary PCK and CK kernels): 1024-byte records, record 1
+# the file record, and summary records in a doubly linked list from record FWARD, each with three
+# control doubles (next, previous, count) and the packed summaries. Data are doubles addressed from 1.
 
 const _DAF_RECLEN = 1024
 const _DAF_RECWORDS = 128
@@ -30,24 +27,10 @@ function _unmap!(a::Array)
     return nothing
 end
 
-# The table of open files and of mapped files, the only global state of the package.
-# `_OPEN_FILES` holds, for each handle that a public open call returned, the device and
-# inode of its file and its access, through weak references (a `WeakKeyDict` registers a
-# finalizer that `juliac --trim` cannot compile). `_MAPPED_FILES` counts the live memory
-# maps of each file: `_mmap` adds one, and the finalizer of the map (`_unmap!` or the
-# garbage collector) takes it away with an atomic counter and no lock.
-#
-# A device and inode name one file only while it exists. On Linux and macOS a map keeps the
-# inode of a deleted file allocated. NTFS frees the index of a deleted file when its last
-# handle closes, even while a map exists, and gives it to the next new file (a rename over
-# a mapped file deletes it this way); on Windows `_mmap` therefore keeps a handle of the
-# file, which allows deletion, until the map goes.
-#
-# A writer that moves the bytes of a file in place first claims the file
-# (`_rewrite_claim!`): under the lock it checks that no map exists and enters the file in
-# `_REWRITING`. `_mmap` waits under the same lock while the file is in `_REWRITING`, so no
-# map is made between the check and the end of the writes. The lock is not held during the
-# writes.
+# The table of open files and of mapped files, the only global state of the package. `_OPEN_FILES`
+# holds weak references by device and inode; `_MAPPED_FILES` counts the live maps of each file.
+# The Windows and mapped-file rules are in AGENTS.md. A writer that moves bytes in place first
+# claims the file (`_rewrite_claim!`) under the lock, and `_mmap` waits while it is in `_REWRITING`.
 const _OPEN_FILES = Tuple{WeakRef, UInt64, UInt64, Bool}[]
 const _MAPPED_FILES = Dict{Tuple{UInt64, UInt64}, Threads.Atomic{Int}}()
 const _OPEN_FILES_LOCK = ReentrantLock()

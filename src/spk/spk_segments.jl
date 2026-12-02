@@ -1,16 +1,6 @@
-# SPK segments named by a file and a descriptor: the search of the loaded segments
-# (`spksfs`), the evaluation of one segment (`spkpvn`), unpacking a descriptor (`spkuds`),
-# and the subset of a segment written to another file (`spksub`, with `_spksNN` for the
-# `spksNN` routines).
-#
-# A loaded file has no handle (`kdata` gives 0), so `spksfs` returns the path of the loaded
-# file in place of the handle, and `spkpvn` takes that path with the context that holds the
-# file; `spkpvn` and `spksub` also take a `DAFHandle`.
-#
-# The `_spksNN` functions follow the C code line by line (same reads, same integer
-# conversions, `_cint` for a C cast and `_nint` for `i_dnnt`, same index arithmetic), so the
-# new segment equals that of CSPICE double for double. The early returns of the C routines
-# for `begin > end` are left out, because `spksub` has checked `begin <= end`.
+# SPK segments named by a file and a descriptor: `spksfs`, `spkpvn`, `spkuds` and `spksub` (with `_spksNN`).
+# A loaded file has no handle, so `spksfs` returns its path. The `_spksNN` follow the C code line by line
+# (`_cint`, `_nint`), so the new segment equals that of CSPICE double for double.
 
 # --- Descriptors ---
 
