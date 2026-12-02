@@ -570,7 +570,9 @@ end
     report!(t, family; tol=0.0, tols=Dict()) -> Float64
 
 Print the table of `t`, test each function against `tol` or `tols[name]` times
-`ORACLE_LIBM_FACTOR`, and return the largest difference. Where `ORACLE_LIBM_EXACT` is
+`ORACLE_LIBM_FACTOR`, and return the largest difference. A limit of 0 (exact) suits only
+a function whose path calls no elementary function other than `sqrt` (see
+`ORACLE_LIBM_ACCURATE`). Where `ORACLE_LIBM_ACCURATE` is
 false, the case of the largest difference of each function above its limit is printed.
 """
 function report!(t::Tally, family::AbstractString; tol::Float64 = 0.0, tols = Dict{Symbol, Float64}())
@@ -585,7 +587,7 @@ function report!(t::Tally, family::AbstractString; tol::Float64 = 0.0, tols = Di
         )
         @test t.mismatch[name] == 0
         @test t.maxdiff[name] <= limit
-        if !ORACLE_LIBM_EXACT && t.maxdiff[name] > limit
+        if !ORACLE_LIBM_ACCURATE && t.maxdiff[name] > limit
             w = t.worst[name]
             @info(
                 "largest difference against CSPICE above the limit", family, name,

@@ -39,7 +39,7 @@
 # both tiers: 4.3e-15 and 4.5e-14 (e = 0.97). The bounds were 1e-12 and 5e-11 until
 # 2026-11-17, when the remainders of `d_mod` (`f2c_dmod`) replaced the exact `rem`; with
 # `rem` the difference was 1.4e-12. On Windows the C library under CSPICE computes `sin`
-# and `cos` with x87 instructions (see `ORACLE_LIBM_EXACT`), and the bounds are
+# and `cos` with x87 instructions (see `ORACLE_LIBM_ACCURATE`), and the bounds are
 # `ORACLE_LIBM_FACTOR` (64) times larger: measured there 1.6e-13 (high eccentricity) and
 # 4.0e-14 (decaying). In a body-fixed frame the velocity of a geosynchronous object is near
 # zero, so a velocity difference is divided by the inertial speed and not by the
