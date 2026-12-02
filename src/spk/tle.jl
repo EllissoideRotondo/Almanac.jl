@@ -259,13 +259,11 @@ Throws `SpiceError`:
 """
 function spkw10(
         ctx::SegContext, h::DAFHandle, body::Integer, center::Integer,
-        frame::SegFrame, first::Real, last::Real, segid::AbstractString, consts, elems,
+        frame::NameOrID, first::Real, last::Real, segid::AbstractString, consts, elems,
         epochs
     )
     who = "spkw10"
-    frame isa AbstractString && _chkfstr(who, "string `frame`", frame)
-    _chkfstr(who, "string `segid`", segid)
-    _daf_check_write(h, who)
+    _seg_begin(who, h, frame, segid)
     con = _seg_fixed(who, "consts", consts, 8)
     el, n, _ = _seg_flat(who, "elems", elems, 10)
     ep = _seg_vec(who, "epochs", epochs, n)
@@ -289,7 +287,7 @@ function spkw10(
     return nothing
 end
 spkw10(
-    h::DAFHandle, body::Integer, center::Integer, frame::SegFrame, first::Real,
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real,
     last::Real, segid::AbstractString, consts, elems, epochs
 ) =
     spkw10(

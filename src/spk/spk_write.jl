@@ -13,8 +13,6 @@
 # have the short message of CSPICE in lower case as kind, for example
 # `SpiceError(:invaliddegree, …)` for SPICE(INVALIDDEGREE).
 
-"Reference frame of a segment writer: a frame name or a frame ID."
-const SegFrame = Union{AbstractString, Integer}
 "Where a segment writer resolves a frame name."
 const SegContext = Union{SpiceContext, KernelSet}
 
@@ -27,7 +25,7 @@ _seg_ks(ks::KernelSet) = ks
 Frame ID of `frame` (a name resolved in `ctx`, or an ID). Throws
 `SpiceError(:invalidrefframe)` if the name is unknown or the ID is 0.
 """
-function _seg_refcode(who::AbstractString, ctx::SegContext, frame::SegFrame)
+function _seg_refcode(who::AbstractString, ctx::SegContext, frame::NameOrID)
     code = frame isa Integer ? Int(frame) : _namfrm(_seg_ks(ctx), frame)
     code == 0 && throw(
         SpiceError(
@@ -36,6 +34,38 @@ function _seg_refcode(who::AbstractString, ctx::SegContext, frame::SegFrame)
         )
     )
     return code
+end
+
+"""
+    _seg_begin(who, h, frame, segid, label="string `frame`") -> Nothing
+
+The first checks of the wrapper of a segment writer (`CHKFSTR` of `frame`, if it is a
+name, and of `segid`), then the check that `h` is open for writing.
+"""
+function _seg_begin(
+        who::AbstractString, h, frame, segid::AbstractString,
+        label::AbstractString = "string `frame`"
+    )
+    frame isa AbstractString && _chkfstr(who, label, frame)
+    _chkfstr(who, "string `segid`", segid)
+    _daf_check_write(h, who)
+    return nothing
+end
+
+"""
+    _seg_descr_times(who, first, last, strict) -> Nothing
+
+Throws `SpiceError(:baddescrtimes)` if the segment start time `first` is greater than
+the end time `last`, or, if `strict`, equal to it.
+"""
+function _seg_descr_times(who::AbstractString, first::Real, last::Real, strict::Bool)
+    (strict ? first >= last : first > last) && throw(
+        SpiceError(
+            :baddescrtimes, "$who: the segment start time $first is " *
+                (strict ? "not less than" : "greater than") * " the segment end time $last"
+        )
+    )
+    return nothing
 end
 
 function _seg_idlen(who::AbstractString, segid::AbstractString)
@@ -218,7 +248,7 @@ Throws `SpiceError`:
 - [NAIF documentation of `spkpds_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/spkpds_c.html)
 """
 function spkpds(
-        ctx::SegContext, body::Integer, center::Integer, frame::SegFrame,
+        ctx::SegContext, body::Integer, center::Integer, frame::NameOrID,
         type::Integer, first::Real, last::Real
     )
     _chkfstr("spkpds", "string `frame`", frame)       # CHKFSTR of spkpds_c
@@ -235,12 +265,7 @@ function spkpds(
         )
     )
     refcod = _seg_refcode("spkpds", ctx, frame)
-    first >= last && throw(
-        SpiceError(
-            :baddescrtimes, "spkpds: the segment start time " *
-                "$first is at or after the segment stop time $last"
-        )
-    )
+    _seg_descr_times("spkpds", first, last, true)
     (type <= 0 || type > 1000) && throw(
         SpiceError(
             :unknownspktype,
@@ -250,7 +275,7 @@ function spkpds(
     return dafps(Float64[first, last], Int[body, center, refcod, type, 0, 0])
 end
 spkpds(
-    body::Integer, center::Integer, frame::SegFrame, type::Integer, first::Real,
+    body::Integer, center::Integer, frame::NameOrID, type::Integer, first::Real,
     last::Real
 ) = spkpds(default_context(), body, center, frame, type, first, last)
 
@@ -263,7 +288,7 @@ function _spk_add!(
 end
 
 function _spk_add_pds!(
-        h::DAFHandle, body::Integer, center::Integer, frame::SegFrame,
+        h::DAFHandle, body::Integer, center::Integer, frame::NameOrID,
         dtype::Int, first::Real, last::Real, segid::AbstractString, data::Vector{Float64},
         ctx::SegContext
     )
@@ -583,12 +608,7 @@ function _spk_cheby(
     )
     intlen <= 0.0 && throw(SpiceError(:intlennotpos, "$who: the interval length is not positive: $intlen"))
     refcod = _seg_refcode(who, ctx, frame)
-    first > last && throw(
-        SpiceError(
-            :baddescrtimes,
-            "$who: the segment start time $first is greater than the segment end time $last"
-        )
-    )
+    _seg_descr_times(who, first, last, false)
     tol = max(abs(first), abs(last)) * 1.0e-13
     ltime = btime + n * intlen
     _seg_coverage_gap(who, first, last, btime, ltime, tol)
@@ -613,9 +633,7 @@ function _seg_cheb_args(
         who::AbstractString, what::AbstractString, per::Int, h::DAFHandle, frame,
         first, last, segid, intlen, cdata, btime
     )
-    frame isa AbstractString && _chkfstr(who, "string `frame`", frame)
-    _chkfstr(who, "string `segid`", segid)
-    _daf_check_write(h, who)
+    _seg_begin(who, h, frame, segid)
     cd, n, ninrec = _seg_flat(who, "cdata", cdata, 0)
     first, last, intlen, btime = Float64(first), Float64(last), Float64(intlen), Float64(btime)
     n <= 0 && throw(
@@ -734,12 +752,12 @@ See also [`spkw01`](@ref), [`spkw03`](@ref), [`spkw05`](@ref), [`spkw08`](@ref),
 - [NAIF documentation of `spkw02_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/spkw02_c.html)
 """
 spkw02(
-    ctx::SegContext, h::DAFHandle, body::Integer, center::Integer, frame::SegFrame,
+    ctx::SegContext, h::DAFHandle, body::Integer, center::Integer, frame::NameOrID,
     first::Real, last::Real, segid::AbstractString, intlen::Real, cdata, btime::Real
 ) =
     _spk_cheby("spkw02", 2, 3, h, body, center, frame, first, last, segid, intlen, cdata, btime, ctx)
 spkw02(
-    h::DAFHandle, body::Integer, center::Integer, frame::SegFrame, first::Real, last::Real,
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real, last::Real,
     segid::AbstractString, intlen::Real, cdata, btime::Real
 ) =
     spkw02(default_context(), h, body, center, frame, first, last, segid, intlen, cdata, btime)
@@ -761,12 +779,12 @@ are those of [`spkw02`](@ref).
 - [NAIF documentation of `spkw03_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/spkw03_c.html)
 """
 spkw03(
-    ctx::SegContext, h::DAFHandle, body::Integer, center::Integer, frame::SegFrame,
+    ctx::SegContext, h::DAFHandle, body::Integer, center::Integer, frame::NameOrID,
     first::Real, last::Real, segid::AbstractString, intlen::Real, cdata, btime::Real
 ) =
     _spk_cheby("spkw03", 3, 6, h, body, center, frame, first, last, segid, intlen, cdata, btime, ctx)
 spkw03(
-    h::DAFHandle, body::Integer, center::Integer, frame::SegFrame, first::Real, last::Real,
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real, last::Real,
     segid::AbstractString, intlen::Real, cdata, btime::Real
 ) =
     spkw03(default_context(), h, body, center, frame, first, last, segid, intlen, cdata, btime)
@@ -805,7 +823,7 @@ Throws `SpiceError`:
 """
 function spkw20(
         ctx::SegContext, h::DAFHandle, body::Integer, center::Integer,
-        frame::SegFrame, first::Real, last::Real, segid::AbstractString, intlen::Real,
+        frame::NameOrID, first::Real, last::Real, segid::AbstractString, intlen::Real,
         cdata, dscale::Real, tscale::Real, initjd::Real, initfr::Real
     )
     frame isa AbstractString && _chkfstr("spkw20", "string `frame`", frame)       # CHKFSTR of spkw20_c
@@ -828,7 +846,7 @@ which differ in the test of the coverage (`pckw20` needs `first < last`, `spkw20
 """
 function _seg_cheb20(
         who::AbstractString, kind::AbstractString, ctx::SegContext, h::DAFHandle,
-        frame::SegFrame, first::Real, last::Real, segid::AbstractString, intlen::Real,
+        frame::NameOrID, first::Real, last::Real, segid::AbstractString, intlen::Real,
         cdata, scale::Real, tscale::Real, initjd::Real, initfr::Real
     )
     _daf_check_write(h, who)
@@ -856,21 +874,7 @@ function _seg_cheb20(
     )
     intlen <= 0.0 && throw(SpiceError(:intlennotpos, "$who: the interval length is not positive: $intlen"))
     refcod = _seg_refcode(who, ctx, frame)
-    if kind == "PCK"
-        first >= last && throw(
-            SpiceError(
-                :baddescrtimes,
-                "$who: the segment start time $first is not less than the segment end time $last"
-            )
-        )
-    else
-        first > last && throw(
-            SpiceError(
-                :baddescrtimes,
-                "$who: the segment start time $first is greater than the segment end time $last"
-            )
-        )
-    end
+    _seg_descr_times(who, first, last, kind == "PCK")
     what = kind == "PCK" ? "angle" : "distance"
     scale <= 0.0 && throw(SpiceError(:nonpositivescale, "$who: the $what scale is not positive: $scale"))
     tscale <= 0.0 && throw(SpiceError(:nonpositivescale, "$who: the time scale is not positive: $tscale"))
@@ -883,7 +887,7 @@ function _seg_cheb20(
     return refcod, data
 end
 spkw20(
-    h::DAFHandle, body::Integer, center::Integer, frame::SegFrame, first::Real,
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real,
     last::Real, segid::AbstractString, intlen::Real, cdata, dscale::Real, tscale::Real,
     initjd::Real, initfr::Real
 ) =
@@ -921,13 +925,11 @@ Throws `SpiceError`:
 """
 function spkw05(
         ctx::SegContext, h::DAFHandle, body::Integer, center::Integer,
-        frame::SegFrame, first::Real, last::Real, segid::AbstractString, gm::Real, states,
+        frame::NameOrID, first::Real, last::Real, segid::AbstractString, gm::Real, states,
         epochs
     )
     who = "spkw05"
-    frame isa AbstractString && _chkfstr(who, "string `frame`", frame)
-    _chkfstr(who, "string `segid`", segid)
-    _daf_check_write(h, who)
+    _seg_begin(who, h, frame, segid)
     st, n, _ = _seg_flat(who, "states", states, 6)
     ep = _seg_vec(who, "epochs", epochs, n)
     gm <= 0 && throw(SpiceError(:nonpositivemass, "$who: GM = $gm; non-positive gravitational parameter"))
@@ -941,12 +943,7 @@ function spkw05(
     for i in 2:n
         ep[i] <= ep[i - 1] && throw(SpiceError(:unorderedtimes, "$who: epoch $i is out of order"))
     end
-    first > last && throw(
-        SpiceError(
-            :baddescrtimes,
-            "$who: the segment start time $first is greater than the segment end time $last"
-        )
-    )
+    _seg_descr_times(who, first, last, false)
     _seg_idchars(who, segid)
     _seg_idlen(who, segid)
     data = append!(st, ep)
@@ -956,7 +953,7 @@ function spkw05(
     return nothing
 end
 spkw05(
-    h::DAFHandle, body::Integer, center::Integer, frame::SegFrame, first::Real,
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real,
     last::Real, segid::AbstractString, gm::Real, states, epochs
 ) =
     spkw05(
@@ -991,32 +988,25 @@ Throws `SpiceError`:
 """
 function spkw08(
         ctx::SegContext, h::DAFHandle, body::Integer, center::Integer,
-        frame::SegFrame, first::Real, last::Real, segid::AbstractString, degree::Integer,
+        frame::NameOrID, first::Real, last::Real, segid::AbstractString, degree::Integer,
         states, epoch1::Real, step::Real
     )
     who = "spkw08"
-    frame isa AbstractString && _chkfstr(who, "string `frame`", frame)
-    _chkfstr(who, "string `segid`", segid)
-    _daf_check_write(h, who)
+    _seg_begin(who, h, frame, segid)
     st, n, _ = _seg_flat(who, "states", states, 6)
     first, last, begtim, step = Float64(first), Float64(last), Float64(epoch1), Float64(step)
     refcod = _seg_refcode(who, ctx, frame)
     _seg_idlen(who, segid)
     _seg_idchars(who, segid)
     _seg_lagrange_degree(who, degree, n)
-    first >= last && throw(
-        SpiceError(
-            :baddescrtimes, "$who: the segment start time " *
-                "$first is greater than or equal to the segment end time $last"
-        )
-    )
+    _seg_descr_times(who, first, last, true)
     _seg_step_coverage(who, first, last, begtim, step, n)
     data = push!(st, begtim, step, Float64(degree), Float64(n))
     _spk_add!(h, body, center, refcod, 8, first, last, segid, data)
     return nothing
 end
 spkw08(
-    h::DAFHandle, body::Integer, center::Integer, frame::SegFrame, first::Real,
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real,
     last::Real, segid::AbstractString, degree::Integer, states, epoch1::Real, step::Real
 ) =
     spkw08(
@@ -1048,22 +1038,15 @@ Throws `SpiceError`:
 """
 function spkw09(
         ctx::SegContext, h::DAFHandle, body::Integer, center::Integer,
-        frame::SegFrame, first::Real, last::Real, segid::AbstractString, degree::Integer,
+        frame::NameOrID, first::Real, last::Real, segid::AbstractString, degree::Integer,
         states, epochs
     )
     who = "spkw09"
-    frame isa AbstractString && _chkfstr(who, "string `frame`", frame)
-    _chkfstr(who, "string `segid`", segid)
-    _daf_check_write(h, who)
+    _seg_begin(who, h, frame, segid)
     st, n, _ = _seg_flat(who, "states", states, 6)
     ep = _seg_vec(who, "epochs", epochs, n)
     refcod = _seg_refcode(who, ctx, frame)
-    first >= last && throw(
-        SpiceError(
-            :baddescrtimes,
-            "$who: the segment start time $first is greater than the segment end time $last"
-        )
-    )
+    _seg_descr_times(who, first, last, true)
     _seg_idchars(who, segid)
     _seg_idlen(who, segid)
     _seg_lagrange_degree(who, degree, n)
@@ -1075,7 +1058,7 @@ function spkw09(
     return nothing
 end
 spkw09(
-    h::DAFHandle, body::Integer, center::Integer, frame::SegFrame, first::Real,
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real,
     last::Real, segid::AbstractString, degree::Integer, states, epochs
 ) =
     spkw09(
@@ -1111,13 +1094,11 @@ Throws `SpiceError`:
 """
 function spkw12(
         ctx::SegContext, h::DAFHandle, body::Integer, center::Integer,
-        frame::SegFrame, first::Real, last::Real, segid::AbstractString, degree::Integer,
+        frame::NameOrID, first::Real, last::Real, segid::AbstractString, degree::Integer,
         states, epoch1::Real, step::Real
     )
     who = "spkw12"
-    frame isa AbstractString && _chkfstr(who, "string `frame`", frame)
-    _chkfstr(who, "string `segid`", segid)
-    _daf_check_write(h, who)
+    _seg_begin(who, h, frame, segid)
     st, n, _ = _seg_flat(who, "states", states, 6)
     first, last, begtim, step = Float64(first), Float64(last), Float64(epoch1), Float64(step)
     winsiz = (degree + 1) ÷ 2
@@ -1125,19 +1106,14 @@ function spkw12(
     _seg_idlen(who, segid)
     _seg_idchars(who, segid)
     _seg_hermite_degree(who, 12, degree, n)
-    first >= last && throw(
-        SpiceError(
-            :baddescrtimes,
-            "$who: the segment start time $first is greater than the segment end time $last"
-        )
-    )
+    _seg_descr_times(who, first, last, true)
     _seg_step_coverage(who, first, last, begtim, step, n)
     data = push!(st, begtim, step, Float64(winsiz - 1), Float64(n))
     _spk_add_pds!(h, body, center, frame, 12, first, last, segid, data, ctx)
     return nothing
 end
 spkw12(
-    h::DAFHandle, body::Integer, center::Integer, frame::SegFrame, first::Real,
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real,
     last::Real, segid::AbstractString, degree::Integer, states, epoch1::Real, step::Real
 ) =
     spkw12(
@@ -1170,13 +1146,11 @@ Throws `SpiceError`:
 """
 function spkw13(
         ctx::SegContext, h::DAFHandle, body::Integer, center::Integer,
-        frame::SegFrame, first::Real, last::Real, segid::AbstractString, degree::Integer,
+        frame::NameOrID, first::Real, last::Real, segid::AbstractString, degree::Integer,
         states, epochs
     )
     who = "spkw13"
-    frame isa AbstractString && _chkfstr(who, "string `frame`", frame)
-    _chkfstr(who, "string `segid`", segid)
-    _daf_check_write(h, who)
+    _seg_begin(who, h, frame, segid)
     st, n, _ = _seg_flat(who, "states", states, 6)
     ep = _seg_vec(who, "epochs", epochs, n)
     winsiz = (degree + 1) ÷ 2
@@ -1184,12 +1158,7 @@ function spkw13(
     _seg_idlen(who, segid)
     _seg_idchars(who, segid)
     _seg_hermite_degree(who, 13, degree, n)
-    first >= last && throw(
-        SpiceError(
-            :baddescrtimes,
-            "$who: the segment start time $first is greater than the segment end time $last"
-        )
-    )
+    _seg_descr_times(who, first, last, true)
     _seg_epoch_bounds(who, ep, first, last)
     data = append!(st, ep)
     _seg_directory!(data, ep, (n - 1) ÷ 100)
@@ -1198,7 +1167,7 @@ function spkw13(
     return nothing
 end
 spkw13(
-    h::DAFHandle, body::Integer, center::Integer, frame::SegFrame, first::Real,
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real,
     last::Real, segid::AbstractString, degree::Integer, states, epochs
 ) =
     spkw13(
@@ -1247,13 +1216,11 @@ Throws `SpiceError`:
 """
 function spkw18(
         ctx::SegContext, h::DAFHandle, subtyp::Union{Integer, Symbol}, body::Integer,
-        center::Integer, frame::SegFrame, first::Real, last::Real, segid::AbstractString,
+        center::Integer, frame::NameOrID, first::Real, last::Real, segid::AbstractString,
         degree::Integer, packts, epochs
     )
     who = "spkw18"
-    frame isa AbstractString && _chkfstr(who, "string `frame`", frame)
-    _chkfstr(who, "string `segid`", segid)
-    _daf_check_write(h, who)
+    _seg_begin(who, h, frame, segid)
     sub = _spk18_subtype(subtyp)
     (sub == 0 || sub == 1) || throw(
         SpiceError(
@@ -1287,12 +1254,7 @@ function spkw18(
             "$who: at least 2 packets are required for SPK type 18; number of packets supplied: $n"
         )
     )
-    first > last && throw(
-        SpiceError(
-            :baddescrtimes,
-            "$who: the segment start time $first is greater than the segment end time $last"
-        )
-    )
+    _seg_descr_times(who, first, last, false)
     _seg_epoch_bounds(who, ep, first, last)
     data = append!(pk, ep)
     _seg_directory!(data, ep, (n - 1) ÷ 100)
@@ -1302,7 +1264,7 @@ function spkw18(
 end
 spkw18(
     h::DAFHandle, subtyp::Union{Integer, Symbol}, body::Integer, center::Integer,
-    frame::SegFrame, first::Real, last::Real, segid::AbstractString, degree::Integer,
+    frame::NameOrID, first::Real, last::Real, segid::AbstractString, degree::Integer,
     packts, epochs
 ) =
     spkw18(
@@ -1349,13 +1311,11 @@ Throws `SpiceError`:
 """
 function spkw15(
         ctx::SegContext, h::DAFHandle, body::Integer, center::Integer,
-        frame::SegFrame, first::Real, last::Real, segid::AbstractString, epoch::Real, tp,
+        frame::NameOrID, first::Real, last::Real, segid::AbstractString, epoch::Real, tp,
         pa, p::Real, ecc::Real, j2flg::Real, pv, gm::Real, j2::Real, radius::Real
     )
     who = "spkw15"
-    frame isa AbstractString && _chkfstr(who, "string `frame`", frame)
-    _chkfstr(who, "string `segid`", segid)
-    _daf_check_write(h, who)
+    _seg_begin(who, h, frame, segid)
     tp = _seg_fixed(who, "tp", tp, 3)
     pa = _seg_fixed(who, "pa", pa, 3)
     pv = _seg_fixed(who, "pv", pv, 3)
@@ -1382,7 +1342,7 @@ function spkw15(
     return nothing
 end
 spkw15(
-    h::DAFHandle, body::Integer, center::Integer, frame::SegFrame, first::Real,
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real,
     last::Real, segid::AbstractString, epoch::Real, tp, pa, p::Real, ecc::Real, j2flg::Real,
     pv, gm::Real, j2::Real, radius::Real
 ) =
@@ -1431,13 +1391,11 @@ Throws `SpiceError`:
 """
 function spkw17(
         ctx::SegContext, h::DAFHandle, body::Integer, center::Integer,
-        frame::SegFrame, first::Real, last::Real, segid::AbstractString, epoch::Real, eqel,
+        frame::NameOrID, first::Real, last::Real, segid::AbstractString, epoch::Real, eqel,
         rapol::Real, decpol::Real
     )
     who = "spkw17"
-    frame isa AbstractString && _chkfstr(who, "string `frame`", frame)
-    _chkfstr(who, "string `segid`", segid)
-    _daf_check_write(h, who)
+    _seg_begin(who, h, frame, segid)
     el = _seg_fixed(who, "eqel", eqel, 9)
     record = Float64[epoch, el..., rapol, decpol]
     a = record[2]
@@ -1455,7 +1413,7 @@ function spkw17(
     return nothing
 end
 spkw17(
-    h::DAFHandle, body::Integer, center::Integer, frame::SegFrame, first::Real,
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real,
     last::Real, segid::AbstractString, epoch::Real, eqel, rapol::Real, decpol::Real
 ) =
     spkw17(
@@ -1493,7 +1451,7 @@ Throws `SpiceError`:
 """
 function spkw01(
         ctx::SegContext, h::DAFHandle, body::Integer, center::Integer,
-        frame::SegFrame, first::Real, last::Real, segid::AbstractString, dlines, epochs
+        frame::NameOrID, first::Real, last::Real, segid::AbstractString, dlines, epochs
     )
     who = "spkw01"
     _daf_check_write(h, who)
@@ -1508,12 +1466,7 @@ function spkw01(
             "$who: the difference line count was $n; the count must be at least one"
         )
     )
-    first >= last && throw(
-        SpiceError(
-            :baddescrtimes,
-            "$who: the segment start time $first is greater than the segment end time $last"
-        )
-    )
+    _seg_descr_times(who, first, last, true)
     _seg_epoch_bounds(who, ep, first, last; start = false)
     data = append!(dl, ep)
     _seg_directory!(data, ep, n ÷ 100)
@@ -1522,7 +1475,7 @@ function spkw01(
     return nothing
 end
 spkw01(
-    h::DAFHandle, body::Integer, center::Integer, frame::SegFrame, first::Real,
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real,
     last::Real, segid::AbstractString, dlines, epochs
 ) =
     spkw01(default_context(), h, body, center, frame, first, last, segid, dlines, epochs)
@@ -1544,7 +1497,7 @@ Throws `SpiceError`:
 - `:difflinetoolarge` if `dlsize > 111`, `:difflinetoosmall` if `dlsize < 71`;
 - `:segidtoolong` or `:nonprintablechars` if `segid` is not valid;
 - `:invalidcount` if there is no difference line;
-- `:baddescrtimes` unless `first < last`;
+- `:baddescrtimes` if `first > last`;
 - `:timesoutoforder` unless the epochs are strictly increasing;
 - `:coveragegap` if `epochs[n] < last`;
 - `:zerostep` if a step size inside a line is zero;
@@ -1556,7 +1509,7 @@ Throws `SpiceError`:
 """
 function spkw21(
         ctx::SegContext, h::DAFHandle, body::Integer, center::Integer,
-        frame::SegFrame, first::Real, last::Real, segid::AbstractString, dlines, epochs
+        frame::NameOrID, first::Real, last::Real, segid::AbstractString, dlines, epochs
     )
     who = "spkw21"
     _daf_check_write(h, who)
@@ -1583,12 +1536,7 @@ function spkw21(
             "$who: the difference line count was $n; the count must be at least one"
         )
     )
-    first > last && throw(
-        SpiceError(
-            :baddescrtimes,
-            "$who: the segment start time $first is greater than the segment end time $last"
-        )
-    )
+    _seg_descr_times(who, first, last, false)
     _seg_epoch_bounds(who, ep, first, last; start = false, kind = :coveragegap)
     maxdim = (dlsize - 11) ÷ 4
     kqmloc = 4 * maxdim + 8
@@ -1611,7 +1559,7 @@ function spkw21(
     return nothing
 end
 spkw21(
-    h::DAFHandle, body::Integer, center::Integer, frame::SegFrame, first::Real,
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real,
     last::Real, segid::AbstractString, dlines, epochs
 ) =
     spkw21(default_context(), h, body, center, frame, first, last, segid, dlines, epochs)
@@ -1656,18 +1604,13 @@ SPICELIB make them after their argument checks: `par` is `_SPK19_MINI` or `_CK06
 checks of the packets of mini-segment `i` that follow its bound checks (`nothing`: none).
 """
 function _seg_minis(
-        who::AbstractString, par::NamedTuple, ctx::SegContext, frame::SegFrame,
+        who::AbstractString, par::NamedTuple, ctx::SegContext, frame::NameOrID,
         first::Real, last::Real, segid::AbstractString, npkts, subtps, degres,
         pk::Vector{Float64}, ep::Vector{Float64}, rt::Union{Nothing, Vector{Float64}},
         bd::Vector{Float64}, sellst::Bool, pktcheck
     )
     nintvl = length(npkts)
-    last < first && throw(
-        SpiceError(
-            :baddescrtimes, "$who: segment start time is " *
-                "$first; stop time is $last; bounds must be in nondecreasing order"
-        )
-    )
+    _seg_descr_times(who, first, last, false)
     refcod = _seg_refcode(who, ctx, frame)
     _seg_idlen(who, segid)
     _seg_idchars(who, segid)
@@ -1838,7 +1781,7 @@ For a mini-segment it throws:
 """
 function spkw19(
         ctx::SegContext, h::DAFHandle, body::Integer, center::Integer,
-        frame::SegFrame, first::Real, last::Real, segid::AbstractString,
+        frame::NameOrID, first::Real, last::Real, segid::AbstractString,
         npkts::AbstractVector{<:Integer}, subtps::AbstractVector{<:Integer},
         degres::AbstractVector{<:Integer}, packts, epochs, ivlbds, sellst::Bool
     )
@@ -1856,7 +1799,7 @@ function spkw19(
     return nothing
 end
 spkw19(
-    h::DAFHandle, body::Integer, center::Integer, frame::SegFrame, first::Real,
+    h::DAFHandle, body::Integer, center::Integer, frame::NameOrID, first::Real,
     last::Real, segid::AbstractString, npkts::AbstractVector{<:Integer},
     subtps::AbstractVector{<:Integer}, degres::AbstractVector{<:Integer}, packts, epochs,
     ivlbds, sellst::Bool
@@ -1951,12 +1894,10 @@ true
 """
 function spk14b(
         ctx::SegContext, h::DAFHandle, segid::AbstractString, body::Integer,
-        center::Integer, frame::SegFrame, first::Real, last::Real, chbdeg::Integer
+        center::Integer, frame::NameOrID, first::Real, last::Real, chbdeg::Integer
     )
     who = "spk14b"
-    frame isa AbstractString && _chkfstr(who, "string `frame`", frame)
-    _chkfstr(who, "string `segid`", segid)
-    _daf_check_write(h, who)
+    _seg_begin(who, h, frame, segid)
     chbdeg < 0 && throw(
         SpiceError(
             :invalidargument, "$who: the degree of the " *
@@ -1969,7 +1910,7 @@ function spk14b(
     return SPK14Writer(h, descr, String(segid), Int(chbdeg) + 1, Float64[], Float64[], true)
 end
 spk14b(
-    h::DAFHandle, segid::AbstractString, body::Integer, center::Integer, frame::SegFrame,
+    h::DAFHandle, segid::AbstractString, body::Integer, center::Integer, frame::NameOrID,
     first::Real, last::Real, chbdeg::Integer
 ) =
     spk14b(default_context(), h, segid, body, center, frame, first, last, chbdeg)
