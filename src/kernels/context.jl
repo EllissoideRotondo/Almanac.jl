@@ -175,7 +175,7 @@ end
 
 Read the kernel at `path` and return its load-list entries: one entry for the kernel
 and, for a meta-kernel, one entry for each listed file (in order, `source == path`).
-The meta-kernel variables of the pool `base` take part, as in `metakernel_files`.
+The meta-kernel variables of the pool `base` count as assigned before the kernel.
 """
 function load_entries(
         path::AbstractString, yearbound::Int = 1969, check::Bool = false,
@@ -186,22 +186,57 @@ function load_entries(
     entries = Loaded[Loaded(p, "", content)]
     if content isa TextKernel && is_metakernel(content)
         try
-            for file in metakernel_files(content, base)
-                sub = read_kernel(file, yearbound, check)
-                push!(entries, Loaded(String(file), p, sub))
-                if sub isa TextKernel && is_metakernel(sub)
-                    throw(
-                        SpiceError(
-                            :recursiveloading,
-                            "meta-kernel $p lists the meta-kernel $file; CSPICE does not allow this"
-                        )
-                    )
-                end
-            end
+            _metakernel_entries!(entries, content, base, yearbound, check)
         catch
             _release_entries!(entries)
             rethrow()
         end
+    end
+    return entries
+end
+
+"""
+    _metakernel_entries!(entries, tk, base, yearbound, check) -> entries
+
+Read the files of the meta-kernel `tk` and push their entries to `entries`, as the loop
+of `furnsh` in `keeper.c`: the next name is read from `KERNELS_TO_LOAD` as it stands
+after the files before it, from the element after the last one read, and its path
+symbols are replaced with the values of that time. A file that leaves one of these
+variables open at its end changes them, since it notifies no watcher.
+"""
+function _metakernel_entries!(
+        entries::Vector{Loaded}, tk::TextKernel, base::AbstractDict{String, PoolValue},
+        yearbound::Int, check::Bool
+    )
+    pool = Dict{String, PoolValue}()
+    for name in METAKERNEL_VARIABLES
+        haskey(base, name) && (pool[name] = base[name])
+    end
+    _metakernel_pool!(pool, tk)
+    npaths = _metakernel_npaths(tk, pool)
+    last = nothing
+    next = _sepool(pool, "KERNELS_TO_LOAD", 1)
+    while next !== nothing      # invariant: `entries` holds tk and the files read
+        name, lidx = next
+        length(entries) >= _MAX_METAKERNEL_FILES && throw(
+            SpiceError(
+                :nomoreroom,
+                "meta-kernel $(tk.path) and its files are more than $_MAX_METAKERNEL_FILES files"
+            )
+        )
+        file, last = _metakernel_substitute(name, pool, npaths, last)
+        sub = read_kernel(file, yearbound, check)
+        push!(entries, Loaded(file, tk.path, sub))
+        if sub isa TextKernel
+            is_metakernel(sub) && throw(
+                SpiceError(
+                    :recursiveloading,
+                    "meta-kernel $(tk.path) lists the meta-kernel $file; CSPICE does not allow this"
+                )
+            )
+            _metakernel_pool!(pool, sub)
+        end
+        next = _sepool(pool, "KERNELS_TO_LOAD", lidx + 1)
     end
     return entries
 end
@@ -241,6 +276,8 @@ CSPICE.
 - A line of a text kernel is cut at 132 characters, as in CSPICE. A vector left open at
   the end of the file, for example by a closing parenthesis past the cut, keeps its
   values but makes no meta-kernel: write one file name per line in `KERNELS_TO_LOAD`.
+  In a file of a meta-kernel, such a vector of `KERNELS_TO_LOAD`, `PATH_SYMBOLS` or
+  `PATH_VALUES` changes the files that the meta-kernel loads after it, as in CSPICE.
 
 !!! warning "Difference from CSPICE"
     A file that is open for write can be loaded. CSPICE refuses it with
@@ -251,21 +288,30 @@ CSPICE.
     `KERNELS_TO_LOAD`, `PATH_SYMBOLS` and `PATH_VALUES` in the pool.
 
     A segment whose addresses are reversed or outside the file throws `:baddaf` at the
-    load. CSPICE loads the file and reads the addresses only at a query.
+    load. CSPICE loads the file and reads the addresses only at a query. This holds for
+    an old `NAIF/DAF` file too, whose type is decided first as in CSPICE.
+
+    CSPICE loads at most 5300 files in all. Here only a meta-kernel is limited: with its
+    files, it loads fewer than 5300.
 
     A vector left open at the end with no value, as in `A = (`, deletes `A` and notifies no
     watcher. CSPICE deletes the values but leaves a damaged entry of the name, which
-    `gnpool` of CSPICE returns and on which later calls can signal an error.
+    `gnpool` of CSPICE returns and on which later calls can signal an error. `A += (`
+    with no value leaves a defined `A` unchanged, as in CSPICE; for an undefined `A`, it
+    changes nothing, where CSPICE leaves the same damaged entry.
 
 Throws `SpiceError(:emptystring)` if `path` is empty, `SpiceError(:blankfilename)` if it
 holds only blanks, `SpiceError(:nosuchfile)` if the file (or a file that a meta-kernel
 lists) does not exist, and `SpiceError(:recursiveloading)` if a meta-kernel lists a
 meta-kernel. A file of fewer than 12 bytes and no complete line throws
 `SpiceError(:filereadfailed)`, a transfer format file `:transferfile`, a DAF or DAS file
-of another type `:unknownkerneltype`, and a damaged binary file `:baddaf`. A malformed
+of another type `:unknownkerneltype`, and a damaged binary file `:baddaf`. An old
+`NAIF/DAF` file whose first summary has an address below 1 throws `:dafnegaddr`, as in
+CSPICE. A malformed
 assignment in a text kernel throws the kinds that [`ldpool`](@ref) lists, and a
 meta-kernel whose numbers of `PATH_SYMBOLS` and `PATH_VALUES` differ throws
-`:pathmismatch`.
+`:pathmismatch`, and one that would load 5300 files or more with itself throws
+`:nomoreroom`.
 
 # Examples
 ```julia

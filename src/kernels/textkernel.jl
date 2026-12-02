@@ -648,23 +648,28 @@ Throws `SpiceError(:typemismatch)` when `+=` mixes numeric and string values.
 """
 function apply_assignments!(pool::Dict{String, PoolValue}, tk::TextKernel)
     for a in tk.assignments
-        old = a.append ? get(pool, a.name, nothing) : nothing
-        if !a.append && isempty(a.value)
-            delete!(pool, a.name)
-        elseif old === nothing
-            pool[a.name] = a.value
-        elseif old isa Vector{Float64} && a.value isa Vector{Float64}
-            pool[a.name] = vcat(old, a.value)
-        elseif old isa Vector{String} && a.value isa Vector{String}
-            pool[a.name] = vcat(old, a.value)
-        else
-            throw(
-                SpiceError(
-                    :typemismatch, "'+=' on kernel variable '$(a.name)' in " *
-                        "'$(tk.path)' mixes numeric and string values"
-                )
+        _apply_assignment!(pool, a, tk.path)
+    end
+    return pool
+end
+
+function _apply_assignment!(pool::Dict{String, PoolValue}, a::Assignment, path::AbstractString)
+    old = a.append ? get(pool, a.name, nothing) : nothing
+    if !a.append && isempty(a.value)
+        delete!(pool, a.name)
+    elseif old === nothing
+        pool[a.name] = a.value
+    elseif old isa Vector{Float64} && a.value isa Vector{Float64}
+        pool[a.name] = vcat(old, a.value)
+    elseif old isa Vector{String} && a.value isa Vector{String}
+        pool[a.name] = vcat(old, a.value)
+    else
+        throw(
+            SpiceError(
+                :typemismatch, "'+=' on kernel variable '$(a.name)' in " *
+                    "'$path' mixes numeric and string values"
             )
-        end
+        )
     end
     return pool
 end
@@ -717,50 +722,94 @@ notified_assignments(tk::TextKernel) = view(tk.assignments, 1:(length(tk.assignm
 "Return whether `tk` assigns a variable of `METAKERNEL_VARIABLES`, which makes it a meta-kernel in `furnsh`."
 is_metakernel(tk::TextKernel) = any(a -> a.name in METAKERNEL_VARIABLES, notified_assignments(tk))
 
-"""
-    _metakernel_plan(tk, base) -> (files, syms, values)
+# Past this number of files a meta-kernel throws `:nomoreroom`, as `furnsh_c` past the
+# 5300 files of KEEPER; a list that each of its files extends would not end.
+const _MAX_METAKERNEL_FILES = 5300
 
-Return the logical strings of `KERNELS_TO_LOAD`, the `PATH_SYMBOLS` (`nothing` if they
-are not strings) and the logical strings of `PATH_VALUES`, read as `furnsh` reads them
-from the pool `base` after the assignments of `tk`. Throws `SpiceError(:pathmismatch)`
-if the numbers of symbols and values differ.
 """
-function _metakernel_plan(tk::TextKernel, base::AbstractDict{String, PoolValue})
-    pool = Dict{String, PoolValue}()
-    for name in METAKERNEL_VARIABLES
-        haskey(base, name) && (pool[name] = base[name])
+    _metakernel_pool!(pool, tk) -> pool
+
+Apply the assignments of `tk` to the meta-kernel variables in `pool` and return `pool`.
+"""
+function _metakernel_pool!(pool::Dict{String, PoolValue}, tk::TextKernel)
+    for a in tk.assignments
+        a.name in METAKERNEL_VARIABLES && _apply_assignment!(pool, a, tk.path)
     end
-    apply_assignments!(pool, tk)
-    ktl = get(pool, "KERNELS_TO_LOAD", nothing)
-    files = ktl isa Vector{String} ? pool_strings_joined(ktl, "+") : String[]
-    syms = get(pool, "PATH_SYMBOLS", nothing)
-    syms isa Vector{String} || return files, nothing, String[]
-    vals = get(pool, "PATH_VALUES", nothing)
-    values = vals isa Vector{String} ? pool_strings_joined(vals, "+") : String[]
-    length(values) == length(syms) || throw(
-        SpiceError(
-            :pathmismatch,
-            "meta-kernel '$(tk.path)': number of path symbols is $(length(syms)); " *
-                "number of path values is $(length(values)); counts must match"
-        )
-    )
-    return files, syms, values
+    return pool
+end
+
+"Return the logical strings of the string variable `name` of `pool`, empty if there is none."
+function _pool_logical_strings(pool::Dict{String, PoolValue}, name::String)
+    v = get(pool, name, nothing)
+    return v isa Vector{String} ? pool_strings_joined(v, "+") : String[]
 end
 
 """
-    metakernel_files(tk, base=Dict()) -> Vector{String}
+    _metakernel_npaths(tk, pool) -> Int
 
-Return the files of `KERNELS_TO_LOAD` of `tk` in load order, with the `\$SYMBOL`s of
-`PATH_SYMBOLS` replaced by their `PATH_VALUES` entries. The meta-kernel variables of the
-pool `base` count as assigned before `tk`, as in CSPICE. Empty if there is no file to
-load. A relative path is relative to the current directory, as in CSPICE.
+Return the number of path symbols of the meta-kernel `tk`, from its meta-kernel
+variables `pool`, as `furnsh` counts them once before it loads the files: 0 if
+`PATH_SYMBOLS` holds no strings. Throws `SpiceError(:pathmismatch)` if the numbers of
+symbols and of logical strings of `PATH_VALUES` differ.
 """
-function metakernel_files(
-        tk::TextKernel, base::AbstractDict{String, PoolValue} = Dict{String, PoolValue}()
-    )::Vector{String}
-    files, syms, values = _metakernel_plan(tk, base)
-    syms === nothing && return files
-    return [_substitute_symbols(f, syms, values) for f in files]
+function _metakernel_npaths(tk::TextKernel, pool::Dict{String, PoolValue})
+    syms = get(pool, "PATH_SYMBOLS", nothing)
+    syms isa Vector{String} || return 0
+    nvalues = length(_pool_logical_strings(pool, "PATH_VALUES"))
+    nvalues == length(syms) || throw(
+        SpiceError(
+            :pathmismatch,
+            "meta-kernel '$(tk.path)': number of path symbols is $(length(syms)); " *
+                "number of path values is $nvalues; counts must match"
+        )
+    )
+    return length(syms)
+end
+
+"""
+    _sepool(pool, name, fidx) -> Union{Nothing, Tuple{String, Int}}
+
+Return the string of the variable `name` of `pool` that starts at element `fidx`, with
+the elements that end in `+` joined to the next, and the index of its last element, as
+`sepool_`. The index is one past the end when the last element ends in `+`. The result is
+`nothing` if there is no such element of a string variable.
+"""
+function _sepool(pool::Dict{String, PoolValue}, name::String, fidx::Int)
+    v = get(pool, name, nothing)
+    (v isa Vector{String} && 1 <= fidx <= length(v)) || return nothing
+    buf = IOBuffer()
+    for comp in fidx:length(v)      # invariant: the elements fidx:comp-1 end in `+`
+        part = rstrip(v[comp], ' ')
+        if endswith(part, '+')
+            print(buf, chop(part))
+        else
+            print(buf, part)
+            return String(take!(buf)), comp
+        end
+    end
+    return String(take!(buf)), length(v) + 1
+end
+
+"""
+    _metakernel_substitute(file, pool, npaths, last) -> (String, Union{Nothing, String})
+
+Return `file` with its path symbols replaced as `furnsh` replaces them: from the first
+`npaths` elements of `PATH_SYMBOLS` and the logical strings of `PATH_VALUES` that `pool`
+holds at that time, and the last symbol read. `gcpool_` leaves its buffer as it was for an
+element it does not find, so with no symbol in `pool` the symbol `last` read before takes
+their place (`nothing` for none); a missing value is empty, as `stpool_` gives it.
+"""
+function _metakernel_substitute(
+        file::String, pool::Dict{String, PoolValue}, npaths::Int, last::Union{Nothing, String}
+    )
+    (npaths > 0 && '$' in file) || return file, last
+    live = get(pool, "PATH_SYMBOLS", nothing)
+    syms = live isa Vector{String} ? live[1:min(npaths, length(live))] : String[]
+    isempty(syms) && last !== nothing && push!(syms, last)
+    isempty(syms) && return file, last
+    live_values = _pool_logical_strings(pool, "PATH_VALUES")
+    values = String[i <= length(live_values) ? live_values[i] : "" for i in eachindex(syms)]
+    return _substitute_symbols(file, syms, values), syms[end]
 end
 
 # True when `sym` follows the byte `buf[dollar]`, with `buf` padded by blanks as a

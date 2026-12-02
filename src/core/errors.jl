@@ -65,7 +65,7 @@ const ERROR_KINDS = (
     :missingframevar, :missingkpv, :missingtimeinfo, :missingvalue, :namesnotresolved,
     :noclass, :noconverg, :noconvergence, :nocurrentarray, :nodetoofull, :nodsksegments,
     :noframe, :noframeconnect, :noframedata, :noframeinfo, :nofreenodes, :nointerval, :noleapseconds,
-    :noloadeddskfiles, :noloadedfiles, :nonconicmotion, :nonemptyentry, :nonemptytree,
+    :noloadeddskfiles, :noloadedfiles, :nomoreroom, :nonconicmotion, :nonemptyentry, :nonemptytree,
     :nonpositiveaxis, :nonpositivemass, :nonpositiveradius, :nonpositivescale,
     :nonpositivevalue, :nonpospacketsize, :nonprintablechars, :nonprintingchar, :nonprintingchars, :nopartition,
     :nosegmentsfound, :noseparation, :nosuchfile, :nosuchhandle, :notarotation,

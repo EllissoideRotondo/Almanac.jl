@@ -69,33 +69,34 @@ function _pool_x_bodydefs!(
 end
 
 """
-    _pool_x_notify!(ctx, names, changed=false) -> Nothing
+    _pool_x_notify!(ctx, names, old, new) -> Nothing
 
 Mark an update pending for every agent that watches one of the variables `names` (or
-`:all`), and increase the pool version of `ctx` by one. For an empty list, increase the
-version only if `changed`: the pool changed without a notice to a watcher. Call it under
-the lock of `ctx`.
+`:all`), and increase the pool version of `ctx` by one if the pool `new` differs from the
+pool `old`. Call it under the lock of `ctx`.
 """
-function _pool_x_notify!(ctx::SpiceContext, names, changed::Bool = false)
+function _pool_x_notify!(
+        ctx::SpiceContext, names, old::Dict{String, PoolValue}, new::Dict{String, PoolValue}
+    )
     w = ctx.watch
-    if names !== :all && isempty(names)
-        changed && @atomic w.version += 1
-        return nothing
-    end
     for (agent, watched) in w.agents
         if names === :all ? !isempty(watched) : any(in(names), watched)
             push!(w.notify, agent)
         end
     end
-    @atomic w.version += 1
+    _pool_same(old, new) || @atomic w.version += 1
     return nothing
 end
 
-"Return whether `e` is a text kernel whose vector left open stays in the pool, a change that notifies no watcher."
-function _pool_x_open_kept(e::Loaded)
-    c = e.content
-    c isa TextKernel && c.open || return false
-    return !(is_metakernel(c) && c.assignments[end].name in METAKERNEL_VARIABLES)
+"Return whether the pools `a` and `b` hold the same variables with equal values."
+function _pool_same(a::Dict{String, PoolValue}, b::Dict{String, PoolValue})
+    a === b && return true
+    length(a) == length(b) || return false
+    for (k, v) in a     # invariant: the variables seen so far are in `b`, with equal values
+        u = get(b, k, nothing)
+        (u === v || (u !== nothing && typeof(u) === typeof(v) && isequal(u, v))) || return false
+    end
+    return true
 end
 
 """
@@ -162,7 +163,7 @@ function _pool_x_swap_loaded!(ctx::SpiceContext, list::Vector{Loaded}, entries::
     end
     ks = build_kernelset(list, pool, old.bodydefs)
     @atomic ctx.ks = ks
-    _pool_x_notify!(ctx, _pool_x_assigned(entries, old.pool), any(_pool_x_open_kept, entries))
+    _pool_x_notify!(ctx, _pool_x_assigned(entries, old.pool), old.pool, ks.pool)
     return nothing
 end
 
@@ -186,7 +187,7 @@ function _pool_x_swap_unloaded!(ctx::SpiceContext, list::Vector{Loaded})
     end
     ks = build_kernelset(list, pool, old.bodydefs)
     @atomic ctx.ks = ks
-    textgone && _pool_x_notify!(ctx, :all)
+    textgone && _pool_x_notify!(ctx, :all, old.pool, ks.pool)
     return nothing
 end
 
@@ -197,9 +198,10 @@ Swap in the snapshot without kernels and without pool edits, keeping the pairs o
 `boddef`, and notify every watcher. Call it under the lock of `ctx`.
 """
 function _pool_x_swap_cleared!(ctx::SpiceContext)
-    ks = build_kernelset(Loaded[], nothing, KernelSet(ctx).bodydefs)
+    old = KernelSet(ctx)
+    ks = build_kernelset(Loaded[], nothing, old.bodydefs)
     @atomic ctx.ks = ks
-    _pool_x_notify!(ctx, :all)
+    _pool_x_notify!(ctx, :all, old.pool, ks.pool)
     return nothing
 end
 
@@ -220,7 +222,7 @@ function _pool_x_edit!(f!, ctx::SpiceContext)
         names === nothing && return
         ks = build_kernelset(old.loaded, pool, old.bodydefs)
         @atomic ctx.ks = ks
-        _pool_x_notify!(ctx, names, true)
+        _pool_x_notify!(ctx, names, old.pool, ks.pool)
     end
     return nothing
 end
@@ -393,7 +395,9 @@ then unchanged.
 !!! warning "Difference from CSPICE"
     A vector left open at the end with no value, as in `A = (`, deletes `A` and notifies no
     watcher. CSPICE deletes the values but leaves a damaged entry of the name, which
-    `gnpool` of CSPICE returns and on which later calls can signal an error.
+    `gnpool` of CSPICE returns and on which later calls can signal an error. `A += (`
+    with no value leaves a defined `A` unchanged, as in CSPICE; for an undefined `A`, it
+    changes nothing, where CSPICE leaves the same damaged entry.
 
 # Examples
 ```jldoctest
@@ -441,7 +445,9 @@ Throws `SpiceError`:
 !!! warning "Difference from CSPICE"
     A vector left open at the end with no value, as in `A = (`, deletes `A` and notifies no
     watcher. CSPICE deletes the values but leaves a damaged entry of the name, which
-    `gnpool` of CSPICE returns and on which later calls can signal an error.
+    `gnpool` of CSPICE returns and on which later calls can signal an error. `A += (`
+    with no value leaves a defined `A` unchanged, as in CSPICE; for an undefined `A`, it
+    changes nothing, where CSPICE leaves the same damaged entry.
 
 # References
 
@@ -939,8 +945,10 @@ This call has no CSPICE counterpart.
 
 Keep the value and compare it later to find out whether the pool changed. The call
 takes no lock; [`cvpool`](@ref) takes the lock of the context, because it clears the
-pending update. A change of the list of loaded kernels that assigns no variable (a binary kernel)
-does not count.
+pending update. A call counts once if the pool after it differs from the pool before
+it. A call that leaves every variable with the same values does not count, even when it
+notifies watchers: the load of a binary kernel, [`pdpool`](@ref) of the values that the
+variable has, or [`dvpool`](@ref) of a variable that does not exist.
 
 # Examples
 ```jldoctest

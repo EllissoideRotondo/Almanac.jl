@@ -205,6 +205,8 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
             cp(Kernels.LSK, joinpath(tmp, "naif0012.tls"))
             mk(name, body) = (p = joinpath(tmp, name); write(p, "KPL/MK\n\\begindata\n$body\n\\begintext\n"); p)
             raw(name, bytes) = (p = joinpath(tmp, name); write(p, bytes); p)
+            tk = raw("tk.tpc", "KPL/PCK\n\\begindata\nKERNELS_TO_LOAD = ( 'q'\n")
+            raw("tv.tpc", "KPL/PCK\n\\begindata\nPATH_VALUES = ( 'zz'\n")
             cases = [
                 # Regression: a symbol inside an inserted value is replaced too.
                 mk("nested.tm", "PATH_SYMBOLS = ('A', 'B')\nPATH_VALUES = ('/\$B', '$tmp')\nKERNELS_TO_LOAD = ('\$A/naif0012.tls')"),
@@ -225,6 +227,10 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
                 # second case is open because the line is cut at 132 characters.
                 mk("open.tm", "KERNELS_TO_LOAD = ('$tmp/naif0012.tls'"),
                 mk("cut.tm", "KERNELS_TO_LOAD = ('$tmp/naif0012.tls'" * " "^132 * ")"),
+                # Regression: a file that leaves KERNELS_TO_LOAD or PATH_VALUES open changes
+                # the files after it, as the loop of `furnsh` reads the live pool.
+                mk("m6.tm", "KERNELS_TO_LOAD = ('$tk', '$tmp/naif0012.tls')"),
+                mk("m8.tm", "PATH_SYMBOLS = ('D')\nPATH_VALUES = ('$tmp')\nKERNELS_TO_LOAD = ('\$D/tv.tpc', '\$D/naif0012.tls')"),
             ]
             for p in cases
                 ctx = SpiceContext()

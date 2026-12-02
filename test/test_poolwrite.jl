@@ -564,7 +564,9 @@ group(
         unload(c1, Kernels.DE440S); v6 = poolversion(c1)
         kclear(c1); v7 = poolversion(c1)
         lmpool(c1, ["W = ( 1"]); v8 = poolversion(c1)      # a change that notifies no watcher
-        @test v0 < v1 == v2 < v3 < v4 == v5 == v6 < v7 < v8
+        # Regression: an edit that leaves the pool as it was counted.
+        lmpool(c1, ["W_ABSENT = ("]); pdpool(c1, "W", [1.0]); v9 = poolversion(c1)
+        @test v0 < v1 == v2 < v3 < v4 == v5 == v6 < v7 < v8 == v9
         @test (@inferred poolversion(c1)) isa Int
         @test poolversion(c2) < v7
     end
@@ -601,6 +603,12 @@ group(
             v = poolversion(ctx)
             load!(ctx, ["PW_A = ("])
             @test (expool(ctx, "PW_A"), cvpool(ctx, "PW_AGENT"), poolversion(ctx) > v) == (false, false, true)
+            # `A += (` changes nothing; CSPICE leaves a damaged entry of an undefined `A`.
+            pdpool(ctx, "PW_B", [5.0])
+            v = poolversion(ctx)
+            load!(ctx, ["PW_A += ("])
+            load!(ctx, ["PW_B += ("])
+            @test (expool(ctx, "PW_A"), gdpool(ctx, "PW_B"), poolversion(ctx)) == (false, [5.0], v)
         end
     end
 

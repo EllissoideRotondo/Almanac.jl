@@ -557,7 +557,10 @@ recognized; a text kernel without the `KPL/<type>` first line is one.
 
 Throws `SpiceError(:emptystring)` if `path` is empty, `:blankfilename` if it holds only
 blanks, `:filenotfound` if the file does not exist, and `:filereadfailed` if the file has
-fewer than 12 bytes and no complete line.
+fewer than 12 bytes and no complete line. For a DAF without a type in its ID word, it
+throws the errors of [`dafopr`](@ref), and `:dafnegaddr` if an address of the first
+summary that the type test reads is not positive. A word that the file does not hold
+reads as 0, as in CSPICE.
 
 # References
 
@@ -602,7 +605,10 @@ function _daf_ckspk(h::DAFHandle)
     dafbfs(h)
     daffna(h) || return "?"
     _, ic = dafus(dafgs(h), 2, 6)
-    return String(_daf_ckspk(a -> dafgda(h, a, a)[1], ic))
+    # dafgda of CSPICE reads a record that the file does not hold in full as zeros.
+    nwords = _daf_size(h) ÷ 8
+    word(a) = (_daf_check_range("dafgda", a, a); _daf_record_held(a, nwords) ? dafgda(h, a, a)[1] : 0.0)
+    return String(_daf_ckspk(word, ic))
 end
 
 # --- Summaries ---
@@ -920,18 +926,6 @@ function dafgn(h::DAFHandle)
 end
 
 # --- Data ---
-
-"Throws `SpiceError(:dafnegaddr)` if `first < 1` and `:dafbeggtend` if `first > last`."
-function _daf_check_range(who::AbstractString, first::Integer, last::Integer)
-    first <= 0 && throw(SpiceError(:dafnegaddr, "$who: negative value for the first address: $first"))
-    first > last && throw(
-        SpiceError(
-            :dafbeggtend,
-            "$who: beginning address ($first) greater than ending address ($last)"
-        )
-    )
-    return nothing
-end
 
 """
     dafgda(handle, first, last) -> Vector{Float64}

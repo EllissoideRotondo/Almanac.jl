@@ -2562,6 +2562,31 @@ group("9. DAF access, SPK and CK writers") do
         @test getfat(p) == SPICE.getfat(p) == ("DAF", "CK")
         @test Almanac._daf_ckspk(zeros(nwords), Tuple(ic), nwords) === :CK
         @test throws_kind(() -> neo_context([p]), :baddaf)
+        # Regression: the type test reads a word of a record that the file does not hold in
+        # full as 0, as `dafgda` of CSPICE. 1.0 at address 594 (`nspk`) makes the file an SPK.
+        function old_with(ic5, ic6, tail)
+            b = copy(bytes)
+            c = copy(ic)
+            c[2], c[3], c[5], c[6] = 3, 1, ic5, ic6
+            b[(off + 1):(off + 24)] = reinterpret(UInt8, c)
+            write(p, vcat(b, reinterpret(UInt8, tail)))
+            return Tuple(c)
+        end
+        x = zeros(128)
+        x[594 - nwords] = 1.0
+        for (tail, want) in ((Float64[], "CK"), (x[1:88], "CK"), (x, "SPK"))
+            c = old_with(522, 594, tail)
+            @test getfat(p) == SPICE.getfat(p) == ("DAF", want)
+            n = nwords + length(tail)
+            @test Almanac._daf_ckspk(vcat(zeros(nwords), tail), c, n) === Symbol(want)
+        end
+        old_with(522, 594, Float64[])
+        @test throws_kind(() -> neo_context([p]), :baddaf)     # CSPICE loads it (conventions.md)
+        # Regression: an address below 1 is `:dafnegaddr` of `dafgda`, as in CSPICE.
+        c = old_with(-100, -28, Float64[])
+        @test throws_kind(() -> Almanac._daf_ckspk(zeros(nwords), c, nwords), :dafnegaddr)
+        @test throws_kind(() -> getfat(p), :dafnegaddr)
+        @test_throws SPICE.SpiceError SPICE.getfat(p)
         # Without the string, a DAF without summaries has no byte order.
         pe = joinpath(dir, "no_bff_empty.bsp")
         dafcls(spkopn(pe, "EMPTY", 0))

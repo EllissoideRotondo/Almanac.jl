@@ -95,7 +95,7 @@ include("spk/spk_layout.jl")         # layouts of SPK 10, 14, 19 and PCK 3 segme
 include("files/daf.jl")              # open_daf, segment descriptors
 include("spk/spk_eval.jl")           # spk_eval, pck_eval, find_segment
 include("spk/spk_more.jl")           # SPK types 1, 5, 8, 9, 12 to 15, 17 to 21
-include("kernels/textkernel.jl")     # parse_text_kernel, kernel_arch, metakernel_files
+include("kernels/textkernel.jl")     # parse_text_kernel, kernel_arch, meta-kernel lists
 include("kernels/jsonkernel.jl")     # parse_json_kernel, is_json_kernel
 include("kernels/names.jl")          # body names and codes, built-in and pool-defined
 include("frames/frames.jl")          # frame definitions, built-in and pool-defined

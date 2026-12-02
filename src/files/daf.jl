@@ -284,20 +284,36 @@ function _daf_sizeok(size::Int, psize::Int, dsize::Int, offset::Int)
     return true, dsize * q + a ÷ psize
 end
 
+"Throws `SpiceError(:dafnegaddr)` if `first < 1` and `:dafbeggtend` if `first > last`."
+function _daf_check_range(who::AbstractString, first::Integer, last::Integer)
+    first <= 0 && throw(SpiceError(:dafnegaddr, "$who: negative value for the first address: $first"))
+    first > last && throw(
+        SpiceError(
+            :dafbeggtend,
+            "$who: beginning address ($first) greater than ending address ($last)"
+        )
+    )
+    return nothing
+end
+
 """
     _daf_ckspk(data, ic, nwords) -> Symbol
 
 Return `:SPK` or `:CK` for an old `NAIF/DAF` file with ND = 2 and NI = 6, from the
-integer part `ic` of its first summary, as `zzckspk_` decides it and as `getfat` does
-through `dafgda`. Throws `SpiceError(:filereadfailed)` if a word that the test reads is
-not in the file.
+integer part `ic` of its first summary, as `zzckspk_` decides it. A word is read as
+`dafgda_` reads it: a word of a record that the file does not hold in full is 0.
+Throws `SpiceError(:dafnegaddr)` if an address that the test reads is not positive.
 """
 function _daf_ckspk(data::Vector{Float64}, ic::NTuple{6, Int32}, nwords::Int)
-    word(a) = 1 <= a <= nwords ? data[a] : throw(
-            SpiceError(:filereadfailed, "the address $a of the first summary is not inside the file")
-        )
+    function word(a)
+        _daf_check_range("dafgda", a, a)
+        return _daf_record_held(a, nwords) ? data[a] : 0.0
+    end
     return _daf_ckspk(word, ic)
 end
+
+"Return whether a file of `nwords` doubles holds the whole record of the DAF address `a`."
+_daf_record_held(a::Integer, nwords::Integer) = cld(a, _DAF_RECWORDS) * _DAF_RECWORDS <= nwords
 
 """
     _daf_ckspk(word, ic) -> Symbol
