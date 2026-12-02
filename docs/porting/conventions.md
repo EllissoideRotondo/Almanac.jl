@@ -77,6 +77,9 @@ calls that change a context or set or read one of its settings take only a conte
   instrument, clock or surface ID, a frame class, the count of comment characters or
   reserved records of a new file) throws `SpiceError(:badarg)` outside the range of
   `Int32`, which no call of CSPICE can receive.
+- A [`furnsh`](@ref) that fails leaves the context unchanged. When a file of a
+  meta-kernel fails, CSPICE keeps the meta-kernel, the files loaded before that one,
+  and the variables `KERNELS_TO_LOAD`, `PATH_SYMBOLS` and `PATH_VALUES` in the pool.
 - Because each kind is that of the routine a call ports, two calls can report one
   failure with different kinds, as in CSPICE; [`SpiceError`](@ref) gives examples.
 - Missing SPK data throw the subtype [`SpkInsufficientDataError`](@ref), whose fields

@@ -11,38 +11,19 @@ const _TK_MAXSTR = 80       # MAXCHR: longest string value
 """
     kernel_arch(path) -> Symbol
 
-Return `:SPK`, `:PCK` or `:CK` for a binary DAF of that type (the old `NAIF/DAF` too, as
-`open_daf` reads it), `:DSK` or `:EK` for a DAS file of that type, and `:TEXT` for any
-other file, with the checks of `zzldker` on the result of [`getfat`](@ref).
+Return `:SPK`, `:PCK` or `:CK` for a binary DAF of that type, `:DSK` or `:EK` for a DAS
+file of that type, and `:TEXT` for any other file, with the checks of `zzldker` on the
+result of [`getfat`](@ref). An old `NAIF/DAF` file is an SPK or a CK only with ND = 2,
+NI = 6 and a first segment, as `zzckspk` decides.
 
 Throws `SpiceError(:filenotfound)` for a missing file, `:filereadfailed` for a file of
 fewer than 12 bytes and no complete line, `:transferfile` for a transfer format file,
-and `:unknownkerneltype` for another DAF or DAS type.
+`:unknownkerneltype` for another DAF or DAS type, and the kinds of [`dafopr`](@ref) for
+an old `NAIF/DAF` file that cannot be read.
 """
 function kernel_arch(path::AbstractString)::Symbol
     _isfile(path) || throw(SpiceError(:filenotfound, "kernel file '$path' does not exist"))
     is_json_kernel(path) && return :TEXT
-    head = open(io -> read(io, 16), path)
-    n = length(head)
-    if n >= 8 && String(head[1:8]) == "NAIF/DAF"
-        n >= 16 || throw(SpiceError(:badfile, "DAF file '$path' is truncated"))
-        nd = reinterpret(Int32, head[9:12])[1]
-        ni = reinterpret(Int32, head[13:16])[1]
-        for (d, i) in ((nd, ni), (bswap(nd), bswap(ni)))
-            if d == 2 && i == 6
-                daf = open_daf(path)
-                _unmap!(daf.data)            # only the kind is needed; see `_unmap!`
-                return daf.kind
-            end
-            d == 2 && i == 5 && return :PCK
-        end
-        throw(
-            SpiceError(
-                :unknownkerneltype,
-                "old-style DAF '$path' has a summary format that is neither SPK nor PCK"
-            )
-        )
-    end
     arch, typ = getfat(path)
     (arch == "XFR" || arch == "DEC") && throw(
         SpiceError(
@@ -784,15 +765,18 @@ function _substitute_symbols(file::String, syms::Vector{String}, values::Vector{
     dollar = findfirst(==(UInt8('$')), buf)
     while dollar !== nothing
         use, size = 0, 0
+        # The name is blank-padded as in Fortran; RTRIM keeps one blank of a blank symbol.
+        padded(i) = i <= length(buf) ? buf[i] : UInt8(' ')
         for (k, s) in enumerate(syms)
-            sym = codeunits(rstrip(s, ' '))
+            t = rstrip(s, ' ')
+            sym = codeunits(isempty(t) ? " " : t)
             r = length(sym)
-            if r > size && dollar + r <= length(buf) && view(buf, (dollar + 1):(dollar + r)) == sym
+            if r > size && all(j -> padded(dollar + j) == sym[j], 1:r)
                 use, size = k, r
             end
         end
         if use > 0
-            splice!(buf, dollar:(dollar + size), codeunits(values[use]))
+            splice!(buf, dollar:min(dollar + size, length(buf)), codeunits(values[use]))
             length(buf) > _MAX_KERNEL_NAME && throw(
                 SpiceError(
                     :nosuchfile,

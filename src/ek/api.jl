@@ -287,8 +287,9 @@ EK.
 All segments of a table must have columns with the same names and attributes.
 
 Throws `SpiceError(:emptystring)` if `path` is empty, `SpiceError(:blankfilename)` if it
-holds only blanks, `SpiceError(:filenotfound)` if the file does not exist,
-`SpiceError(:wrongarchitecture)` if it is not an EK, and
+holds only blanks, `SpiceError(:filenotfound)` if the file does not exist, the kinds of
+[`ekopr`](@ref) if it is not an EK, as `eklef_c` (`:filarchmismatch` for a DAF,
+`:wrongarchitecture` for a DSK), and
 `SpiceError(:ekcolnummismatch)`, `SpiceError(:ekmissingcolumn)` or
 `SpiceError(:badattributes)` if a segment of the file does not have the columns of a
 loaded table of the same name. After an error the context is unchanged.
@@ -302,13 +303,12 @@ See also [`ekfind`](@ref), [`ekntab`](@ref).
 function eklef(ctx::SpiceContext, path::AbstractString)::String
     _chk_filename("eklef", path)
     p = String(path)
-    _isfile(p) || throw(SpiceError(:filenotfound, "eklef: kernel file not found: $p"))
-    kernel_arch(p) === :EK || throw(
-        SpiceError(
-            :wrongarchitecture,
-            "eklef: the file $p is not an EK file"
-        )
-    )
+    h = _das_load(p, "eklef", false)     # the checks of `ekopr`, which `eklef_c` calls
+    try
+        _ek_check(h, h.path, "eklef")
+    finally
+        _das_release!(h)
+    end
     furnsh(ctx, p)
     return p
 end

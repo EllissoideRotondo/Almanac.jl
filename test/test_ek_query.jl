@@ -700,7 +700,17 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         ekuef(c, h)                                         # not loaded: no change
         @test ktotal(c, "ALL") == 0
         @test neo_kind(() -> eklef(c, joinpath(dirname(paths[1]), "none.bes"))) == :filenotfound
-        @test neo_kind(() -> eklef(c, Kernels.LSK)) == :wrongarchitecture
+        # Regression: a file that is not an EK fails with the kind of `eklef_c`.
+        mktempdir() do d
+            xfr = joinpath(d, "x.xsp")
+            write(xfr, "DAFETF NAIF DAF ENCODED TRANSFER FILE\n")
+            spk = joinpath(d, "e.bsp")
+            Almanac.dafcls(Almanac.spkopn(spk, "E", 0))
+            for p in (Kernels.LSK, xfr, spk)
+                ccall((:eklef_c, EKLIB), Cvoid, (Cstring, Ref{Cint}), p, Ref{Cint}(0))
+                @test neo_kind(() -> eklef(c, p)) == cspice_kind()
+            end
+        end
         @test ktotal(c, "ALL") == 0
     end
 

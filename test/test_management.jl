@@ -214,6 +214,8 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
                 # counts that differ, is :pathmismatch.
                 mk("values.tm", "PATH_VALUES = ('x')"),
                 mk("symbols.tm", "PATH_SYMBOLS = ('x')"),
+                # Regression: a blank symbol is one blank, as RTRIM gives it, so `\$ ` matches.
+                mk("blank.tm", "PATH_SYMBOLS = (' ')\nPATH_VALUES = ('$tmp/naif0012.tls')\nKERNELS_TO_LOAD = ('\$ ')"),
                 # Regression: transfer files, a short file and unknown binary types.
                 raw("transfer.xsp", "DAFETF NAIF DAF ENCODED TRANSFER FILE\n"),
                 raw("empty.tls", ""),
@@ -226,6 +228,15 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
                 @test kind === cfurnsh(p)
                 kind === :none && @test files(ctx) == cfiles()
             end
+            # A failed file of a meta-kernel leaves the context unchanged; CSPICE keeps
+            # the meta-kernel, the files before it and the meta-kernel variables.
+            p = mk("partial.tm", "KERNELS_TO_LOAD = ('$tmp/naif0012.tls', '$tmp/absent.tls')")
+            ctx = SpiceContext()
+            SPICE.kclear()
+            @test nfurnsh(ctx, p) === :nosuchfile === cfurnsh(p)
+            @test ktotal(ctx) == 0 && SPICE.ktotal("ALL") == 2
+            @test SPICE.gcpool("KERNELS_TO_LOAD") !== nothing
+            @test throws_kind(() -> gcpool(ctx, "KERNELS_TO_LOAD"), :kernelvarnotfound)
         end
     end
 

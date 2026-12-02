@@ -218,7 +218,6 @@ meta-kernel. A file whose name ends in `.json` is a
 `KERNELS_TO_LOAD` list in order, with `PATH_SYMBOLS` and `PATH_VALUES` applied as in
 CSPICE.
 
-- A load that fails leaves `ctx` unchanged.
 - A later kernel has priority over an earlier one, as in CSPICE.
 - A path that is already loaded gets a second entry, as in CSPICE.
 - Direct edits of the kernel pool ([`pdpool`](@ref), [`lmpool`](@ref), ...) stay; the
@@ -228,6 +227,10 @@ CSPICE.
 !!! warning "Difference from CSPICE"
     A file that is open for write can be loaded. CSPICE refuses it with
     `SPICE(RWCONFLICT)`. `ctx` sees only the segments written before the load.
+
+    A load that fails leaves `ctx` unchanged. When a file of a meta-kernel fails,
+    CSPICE keeps the meta-kernel, the files loaded before that one, and the variables
+    `KERNELS_TO_LOAD`, `PATH_SYMBOLS` and `PATH_VALUES` in the pool.
 
 Throws `SpiceError(:emptystring)` if `path` is empty, `SpiceError(:blankfilename)` if it
 holds only blanks, `SpiceError(:nosuchfile)` if the file (or a file that a meta-kernel

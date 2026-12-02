@@ -2530,6 +2530,17 @@ group("9. DAF access, SPK and CK writers") do
             w = Dict(3313 => 46.0, 3310 => w1, 3311 => w2)
             @test Almanac._daf_ckspk(ckspk_word(w), ckspk_ic(1, 3313)) === want
         end
+        # Regression: an old `NAIF/DAF` file loads only with ND = 2, NI = 6 and a first
+        # segment (`zzckspk`); a PCK (NI = 5) or an SPK without segments does not.
+        for (open_fn, tag) in ((spkopn, "spk"), (pckopn, "pck"))
+            p = joinpath(dir, "old_empty_$tag.bin")
+            dafcls(open_fn(p, "EMPTY", 0))
+            bytes = read(p)
+            bytes[1:8] = codeunits("NAIF/DAF")
+            write(p, bytes)
+            @test throws_kind(() -> neo_context([p]), :unknownkerneltype)
+            @test_throws SPICE.SpiceError SPICE.furnsh(p)
+        end
         # Without the string, a DAF without summaries has no byte order.
         pe = joinpath(dir, "no_bff_empty.bsp")
         dafcls(spkopn(pe, "EMPTY", 0))

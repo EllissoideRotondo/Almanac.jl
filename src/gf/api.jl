@@ -123,8 +123,8 @@ The errors of [`spkezr`](@ref), such as missing ephemeris data, come from the ep
 that the search samples.
 
 !!! warning "Difference from CSPICE"
-    A NaN `step` or `tol` throws, in every search. CSPICE tests only `<= 0` and runs the
-    search with the NaN.
+    A NaN `step` or `tol` throws where CSPICE refuses a value `<= 0`, with the same kind.
+    CSPICE runs the search with the NaN.
 
 # Examples
 The example needs a leap seconds kernel and an SPK with the Earth and the Moon.
@@ -623,7 +623,7 @@ Throws `SpiceError` with the kind
 - `:notsupported` if the vector definition is not known;
 - `:invalidtolerance` if `tol <= 0` or NaN, checked as in CSPICE after the quantity and
   `adjust`, and not at all for an empty `cnfine`; for `COORDINATE`,
-  `:valueoutofrange` if `adjust < 0` or `tol <= 0`, before the quantity.
+  `:valueoutofrange` if `adjust < 0` or `tol <= 0` or NaN, before the quantity.
 
 Also throws the errors of the search for the quantity: [`gfdist`](@ref),
 [`gfrr`](@ref), [`gfpa`](@ref), [`gfsep`](@ref), [`gfposc`](@ref), [`gfsubc`](@ref),
