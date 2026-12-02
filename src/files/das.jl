@@ -278,8 +278,8 @@ function _das_load(path::AbstractString, who::AbstractString, writable::Bool)
             comments = raw[(_DAS_RECLEN * (1 + nresvr) + 1):(_DAS_RECLEN * (1 + nresvr + ncomr))]
             h = DASHandle(
                 String(path), realpath(path), writable, true, idword, ifname, nresvr, nresvc,
-                ncomr, ncomc, resv, comments, chars, dps, ints, lastrec + 1, Tuple(lastrc),
-                Tuple(lastwd)
+                ncomr, ncomc, resv, comments, chars, dps, ints, lastrec + 1, _das_triple(lastrc),
+                _das_triple(lastwd)
             )
             writable && _das_layout!(h)
             h
@@ -288,6 +288,8 @@ function _das_load(path::AbstractString, who::AbstractString, writable::Bool)
         end
     end
 end
+
+_das_triple(v::Vector{Int}) = (v[1], v[2], v[3])
 
 _das_nrecs(h::DASHandle) = (
     cld(length(h.chars), _DAS_NW[1]), cld(length(h.dps), _DAS_NW[2]),
@@ -312,8 +314,8 @@ function _das_layout!(h::DASHandle)
         lastwd[t] = pos
         pos += 1
     end
-    h.lastrc = Tuple(lastrc)
-    h.lastwd = Tuple(lastwd)
+    h.lastrc = _das_triple(lastrc)
+    h.lastwd = _das_triple(lastwd)
     h.free = dirrec + sum(_das_nrecs(h)) + 1
     return h
 end
@@ -421,7 +423,7 @@ function _das_write_image(h::DASHandle)
         throw(
             SpiceError(
                 :daswritefail,
-                "cannot write the DAS file $(h.path): $(sprint(showerror, e))"
+                "cannot write the DAS file $(h.path): $(_io_message(e))"
             )
         )
     end
@@ -560,7 +562,7 @@ function dasonw(
         throw(
             SpiceError(
                 :fileopenfail,
-                "dasonw: cannot create $path: $(sprint(showerror, e))"
+                "dasonw: cannot create $path: $(_io_message(e))"
             )
         )
     end

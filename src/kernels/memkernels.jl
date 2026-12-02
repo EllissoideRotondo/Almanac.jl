@@ -195,7 +195,7 @@ function save_kernel(h::DAFHandle, path::AbstractString)
         throw(
             SpiceError(
                 :fileopenfail,
-                "save_kernel: attempt to create the new file $path failed: $(sprint(showerror, e))"
+                "save_kernel: attempt to create the new file $path failed: $(_io_message(e))"
             )
         )
     end

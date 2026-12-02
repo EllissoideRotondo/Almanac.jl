@@ -257,7 +257,7 @@ function parse_json_kernel(
         _json_expect!(r, UInt8(':'), "':' after the name '$key'")
         _json_skip!(r)
         valat = r.pos
-        items = Tuple{Int, Any}[]
+        items = Tuple{Int, Union{String, Float64}}[]
         if !_json_eof(r) && r.text[r.pos] == UInt8('[')
             r.pos += 1
             while true
@@ -288,17 +288,17 @@ function parse_json_kernel(
             push!(
                 out, Assignment(
                     name, append,
-                    String[_json_string_value(r, it[2], valat) for it in items]
+                    String[_json_string_value(r, it[2]::String, valat) for it in items]
                 )
             )
         else
             nums = Float64[]
             for (k, v) in items
                 if k == 3
-                    isempty(strip(v)) && _json_fail(r, "'@' is not followed by a time", valat)
-                    push!(nums, _tparse(String(v), yearbound, check))
+                    isempty(strip(v::String)) && _json_fail(r, "'@' is not followed by a time", valat)
+                    push!(nums, _tparse(v::String, yearbound, check))
                 else
-                    push!(nums, v)
+                    push!(nums, v::Float64)
                 end
             end
             push!(out, Assignment(name, append, nums))

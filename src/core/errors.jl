@@ -252,6 +252,12 @@ end
 # `SpiceError`; any other error (an interrupt, a fault of the code) passes through.
 _io_failure(e) = e isa SystemError || e isa Base.IOError
 
+# The text of an error for which `_io_failure` is true. The extra information of a
+# `SystemError` is left out: its type is not known, so printing it is a dynamic call.
+_io_message(e) = e isa SystemError ?
+    string("SystemError: ", e.prefix, ": ", Libc.strerror(e.errnum)) :
+    sprint(showerror, e::Base.IOError)
+
 # `open(path, "r")` of a DAF or DAS file, with a failure of the system open (a file that
 # the process may not read) as SPICE(FILEOPENFAILED), the message of `dafopr_c` and
 # `dasopr_c`.
@@ -260,7 +266,7 @@ function _open_read(path::AbstractString, who::AbstractString)
         return open(path, "r")
     catch e
         _io_failure(e) || rethrow()
-        throw(SpiceError(:fileopenfailed, "$who: cannot open $path: $(sprint(showerror, e))"))
+        throw(SpiceError(:fileopenfailed, "$who: cannot open $path: $(_io_message(e))"))
     end
 end
 function _open_read(f, path::AbstractString, who::AbstractString)
