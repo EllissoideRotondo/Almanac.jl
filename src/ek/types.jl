@@ -96,23 +96,19 @@ end
 """
     _EKSegment
 
-One segment of a loaded EK file. `stype` is the segment type (1: rows are records
-found through the record tree; 2: fixed layout of the fast writers). `recptrs[r]` is
-the record pointer of row `r` (for type 2 the row number itself). `ixvals[j]` holds the
+One segment of a loaded EK file. `recptrs[r]` is the record pointer of row `r` (for a
+segment of type 2, the fixed layout of the fast writers, the row number itself). `ixvals[j]` holds the
 record pointers of the index of column `columns[j]` in index order, or nothing (an
 empty vector) if the column has no index or its index could not be decoded at load.
-`segdsc` holds the 24 integers of the segment descriptor. Never modified after it was
-built.
+Never modified after it was built.
 """
 struct _EKSegment
     segno::Int32
-    stype::Int32
     table::String
     nrows::Int32
     columns::Vector{_EKColumn}
     recptrs::Vector{Int32}
     ixvals::Vector{Vector{Int32}}
-    segdsc::Vector{Int32}
 end
 
 """

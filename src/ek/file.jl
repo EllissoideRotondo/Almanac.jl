@@ -349,7 +349,7 @@ a descriptor whose counts are not possible.
 """
 function _ek_segment(s, segno::Integer)
     _, base = _ek_mloc(s, segno)
-    segdsc = Vector{Int32}(s.ints[(base + 1):(base + _EK_SDSCSZ)])
+    segdsc = view(s.ints, (base + 1):(base + _EK_SDSCSZ))
     ncols = Int(segdsc[_EK_NCIDX])
     nrows = Int(segdsc[_EK_NRIDX])
     stype = Int(segdsc[_EK_EKTIDX])
@@ -377,9 +377,7 @@ function _ek_segment(s, segno::Integer)
         throw(SpiceError(:invalidtype, "The segment type $stype is not supported."))
     end
     ixvals = Vector{Int32}[_ek_index_values(s, c, nrows) for c in columns]
-    return _EKSegment(
-        Int32(segno), Int32(stype), table, Int32(nrows), columns, recptrs, ixvals, segdsc
-    )
+    return _EKSegment(Int32(segno), table, Int32(nrows), columns, recptrs, ixvals)
 end
 
 "An empty vector of record pointers: no decoded index. Never modified."

@@ -127,9 +127,8 @@ const _MONTH_NAMES = (
     "September", "October", "November", "December",
 )
 
-# Indices of the five modifiers of a time string.
+# Indices of the modifiers of a time string; index 2, the weekday, is not read.
 const _MOD_ERA = 1
-const _MOD_WDAY = 2
 const _MOD_ZONE = 3
 const _MOD_AMPM = 4
 const _MOD_SYSTEM = 5
@@ -644,12 +643,11 @@ function _tokval(s::AbstractVector{UInt8}, j::Int, k::Int, old::Float64)::Float6
 end
 
 """
-    _zzunpck!(pic, st, yabbrv) -> (ok, tvec, ntvec, type, np, error)
+    _zzunpck!(pic, st, yabbrv) -> (ok, tvec, type, np, error)
 
-Return the time vector `tvec` (eight components, the absent ones 0), the number of
-components `ntvec` that the string gives, the type `"YMD"`, `"YD"` or `"JD"`, and the
-length `np` of the `timout` picture of the string, which is written into `pic` (the
-picture `st.pictur`, which changes); or `ok == false` and a message that says which token has no meaning or
+Return the time vector `tvec` (eight components, the absent ones 0), the type `"YMD"`,
+`"YD"` or `"JD"`, and the length `np` of the `timout` picture of the string, which is
+written into `pic` (the picture `st.pictur`, which changes); or `ok == false` and a message that says which token has no meaning or
 which component is absent or given twice (`zzunpck`). Every token of `st` is one of the
 resolved classes `Y m D y H M S J`. The picture is blank (`np == 0`) when a token has no
 meaning, and it is set in every other case.
@@ -659,7 +657,6 @@ meaning, and it is set in every other case.
     tvec = zero(SVector{8, Float64})
     h = m = sec = 0.0
     nyear = nmon = nday = nhour = nmin = nsec = ndoy = njd = 0
-    ntvec = 0
     # Loop invariant: tokens `i+1:size` are counted, their values are stored and their
     # picture marks are written (from the right, so the positions to the left hold).
     for i in _ntok(st):-1:1
@@ -667,11 +664,11 @@ meaning, and it is set in every other case.
         j, k = st.begs[i], st.ends[i]
         tok = @view s[j:k]
         if item == 'Y'
-            nyear += 1; ntvec += 1
+            nyear += 1
             tvec = Base.setindex(tvec, _tokval(s, j, k, tvec[1]), 1)
             _repsub!(pic, st.pbegs[i], st.pends[i], yabbrv ? "YR" : "YYYY")
         elseif item == 'm'
-            nmon += 1; ntvec += 1
+            nmon += 1
             value = _month_abbr_index(s, j, k)
             if value === nothing
                 tvec = Base.setindex(tvec, _tokval(s, j, k, tvec[2]), 2)
@@ -680,33 +677,33 @@ meaning, and it is set in every other case.
                 tvec = Base.setindex(tvec, Float64(value), 2)
             end
         elseif item == 'D'
-            nday += 1; ntvec += 1
+            nday += 1
             tvec = Base.setindex(tvec, _tokval(s, j, k, tvec[3]), 3)
             _repsub!(pic, st.pbegs[i], st.pends[i], "DD", _zzmkpc(tok))
         elseif item == 'y'
-            ndoy += 1; ntvec += 1
+            ndoy += 1
             tvec = Base.setindex(tvec, _tokval(s, j, k, tvec[2]), 2)
             _repsub!(pic, st.pbegs[i], st.pends[i], "DOY", _zzmkpc(tok))
         elseif item == 'H'
-            nhour += 1; ntvec += 1
+            nhour += 1
             h = _tokval(s, j, k, h)
             _repsub!(pic, st.pbegs[i], st.pends[i], _ampm(st) ? "AP" : "HR", _zzmkpc(tok))
         elseif item == 'M'
-            nmin += 1; ntvec += 1
+            nmin += 1
             m = _tokval(s, j, k, m)
             _repsub!(pic, st.pbegs[i], st.pends[i], "MN", _zzmkpc(tok))
         elseif item == 'S'
-            nsec += 1; ntvec += 1
+            nsec += 1
             sec = _tokval(s, j, k, sec)
             _repsub!(pic, st.pbegs[i], st.pends[i], "SC", _zzmkpc(tok))
         elseif item == 'J'
-            njd += 1; ntvec += 1
+            njd += 1
             # A token such as `- jd 2451545.0` is not a number. CSPICE leaves the value
             # of an earlier call in the vector; NaN marks the date as having no value.
             tvec = Base.setindex(tvec, _tokval(s, j, k, NaN), 1)
             _repsub!(pic, st.pbegs[i], st.pends[i], "JULIAND", _zzmkpc(tok))
         else
-            return false, tvec, 0, "", 0, _unpck_token_error(s, item, j, k)
+            return false, tvec, "", 0, _unpck_token_error(s, item, j, k)
         end
     end
     np = length(pic)
@@ -716,17 +713,17 @@ meaning, and it is set in every other case.
     if nyear == 1 && nmon == 1 && nday == 1 && ndoy == 0 && njd == 0 && nhour <= 1 &&
             nmin <= nhour && nsec <= nmin
         tvec = SVector(tvec[1], tvec[2], tvec[3], h, m, sec, tvec[7], tvec[8])
-        return true, tvec, ntvec, "YMD", np, ""
+        return true, tvec, "YMD", np, ""
     elseif nyear == 1 && nmon == 0 && nday == 0 && njd == 0 && ndoy == 1 && nhour <= 1 &&
             nmin <= nhour && nsec <= nmin
         tvec = SVector(tvec[1], tvec[2], h, m, sec, tvec[6], tvec[7], tvec[8])
-        return true, tvec, ntvec, "YD", np, ""
+        return true, tvec, "YD", np, ""
     elseif nyear == 0 && nmon == 0 && nday == 0 && njd == 1 && ndoy == 0 && nhour <= 0 &&
             nmin <= 0 && nsec <= 0
-        return true, tvec, ntvec, "JD", np, ""
+        return true, tvec, "JD", np, ""
     end
     error = _unpck_count_error(s, nyear, nmon, nday, nhour, nmin, nsec, ndoy, njd)
-    return false, tvec, 0, "", np, error
+    return false, tvec, "", np, error
 end
 
 "The message of `zzunpck` for the token `s[j:k]` of class `item`, which has no meaning."
@@ -795,8 +792,8 @@ end
 """
     _TimeParts
 
-Result of `_tpartv`: `ok` and, if it is false, `error`; the time vector `tvec` with
-`ntvec` components given and its `type` (`"YMD"`, `"YD"`, `"JD"`); the five modifiers
+Result of `_tpartv`: `ok` and, if it is false, `error`; the time vector `tvec` and its
+`type` (`"YMD"`, `"YD"`, `"JD"`); the five modifiers
 `modify` (era `A.D.`/`B.C.`, weekday, zone as `UTC+h:mm`, `A.M.`/`P.M.`, system), `""`
 when absent, and `mods` (one is present); `yabbrv` (the year has the form `'yy`); and
 the `timout` picture `pictur` of the string (`""` if it has none, or if it was not
@@ -805,7 +802,6 @@ asked for).
 struct _TimeParts
     ok::Bool
     tvec::SVector{8, Float64}
-    ntvec::Int
     type::String
     modify::NTuple{5, String63}
     mods::Bool
@@ -864,7 +860,7 @@ end
     for name in ("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
         codeunit(name, 1) == c1 && codeunit(name, 2) == c2 && return String63(name)
     end
-    return String63("")
+    throw(SpiceError(:bug, "the token at $b is not a weekday"))
 end
 
 "The time system of a token of class `s` (`TDB`, `TDT` or `UTC`, any case), in upper case."
@@ -877,7 +873,7 @@ const _NOMODS = ntuple(_ -> String63(""), Val(5))
 
 "The result of `_tpartv` for a string that does not parse; `modify` holds the modifiers found before the error."
 @noinline _fail_parts(error::String, modify::NTuple{5, String63} = _NOMODS) =
-    _TimeParts(false, zero(SVector{8, Float64}), 0, "", modify, false, false, "", error)
+    _TimeParts(false, zero(SVector{8, Float64}), "", modify, false, false, "", error)
 
 """
     _tpartv(str, modlen, wantpic = true) -> _TimeParts
@@ -933,10 +929,10 @@ function _tpartv(str::AbstractString, modlen::Int, wantpic::Bool = true)::_TimeP
         _zzist(st, 'n') || _zzsubt!(st, "i", "n", l2r)
         _zzcmbt!(st, "-n", 'n', l2r)
         _zzsubt!(st, "n", "J", l2r)
-        ok, tvec, ntvec, type, np, error = _zzunpck!(pic, st, false)
+        ok, tvec, type, np, error = _zzunpck!(pic, st, false)
         modify = (era, wday, zone, ampm, system)
         pictur = wantpic ? _picture_string(pic, np, "JULIAND.", modify, false) : ""
-        return _TimeParts(ok, tvec, ntvec, type, modify, mods, false, pictur, error)
+        return _TimeParts(ok, tvec, type, modify, mods, false, pictur, error)
     end
 
     # Calendar date: an integer of 1000 or more is a year.
@@ -948,10 +944,10 @@ function _tpartv(str::AbstractString, modlen::Int, wantpic::Bool = true)::_TimeP
             "The input string uses the ISO \"T\" date/time delimiter but does " *
                 "not match any of the accepted ISO formats."
         )
-        ok, tvec, ntvec, type, np, error = _zzunpck!(pic, st, false)
+        ok, tvec, type, np, error = _zzunpck!(pic, st, false)
         modify = (era, wday, zone, ampm, system)
         pictur = wantpic ? _picture_string(pic, np, ".#", modify, true) : ""
-        return _TimeParts(ok, tvec, ntvec, type, modify, false, false, pictur, error)
+        return _TimeParts(ok, tvec, type, modify, false, false, pictur, error)
     end
 
     # Abbreviated years: a quote and an integer below 100.
@@ -1068,11 +1064,11 @@ function _tpartv(str::AbstractString, modlen::Int, wantpic::Bool = true)::_TimeP
         end
     end
 
-    ok, tvec, ntvec, type, np, error = _zzunpck!(pic, st, yabbrv)
+    ok, tvec, type, np, error = _zzunpck!(pic, st, yabbrv)
     # A string that matches a built-in pattern always gets its picture; another one
     # has none when a token has no meaning.
     pictur = wantpic && (known || np > 0) ? _picture_string(pic, np, ".#", modify, true) : ""
-    return _TimeParts(ok, tvec, ntvec, type, modify, mods, yabbrv, pictur, error)
+    return _TimeParts(ok, tvec, type, modify, mods, yabbrv, pictur, error)
 end
 
 "The delimiter `c` (one of `,/-:.`) as a `String` of one character."
