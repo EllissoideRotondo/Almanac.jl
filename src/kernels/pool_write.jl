@@ -116,8 +116,11 @@ function _pool_x_swap_loaded!(ctx::SpiceContext, list::Vector{Loaded}, entries::
             c = e.content
             c isa TextKernel && apply_assignments!(pool, c)
         end
-        for name in METAKERNEL_VARIABLES
-            delete!(pool, name)
+        # `furnsh` deletes the meta-kernel variables only when the kernel assigned one.
+        if any(e -> e.content isa TextKernel && is_metakernel(e.content), entries)
+            for name in METAKERNEL_VARIABLES
+                delete!(pool, name)
+            end
         end
         # Only a pair of direct edits may be incomplete between two calls: a kernel that
         # assigns the body names is checked at the load, as in CSPICE.

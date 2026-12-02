@@ -163,6 +163,7 @@ gfv_d3(t) = 1.0e-3 * ((t - 11.0) * (t - 17.5) + (t - 3.0) * (t - 17.5) + (t - 3.
             @test gfstol(ctx) == 1.0e-9                # `kclear` keeps it, as in CSPICE
             @test throws_kind(() -> gfstol(ctx, 0.0), :invalidtolerance)
             @test throws_kind(() -> gfstol(ctx, -1.0), :invalidtolerance)
+            @test throws_kind(() -> gfstol(ctx, NaN), :invalidtolerance)
             @test GFO.kind(() -> GFO.gfstol(0.0)) === :invalidtolerance
             @test gfstol(ctx) == 1.0e-9
             # a coarse tolerance moves the root by less than the tolerance
@@ -237,6 +238,9 @@ gfv_d3(t) = 1.0e-3 * ((t - 11.0) * (t - 17.5) + (t - 3.0) * (t - 17.5) + (t - 3.
         @test throws_kind(() -> gfuds(f1, qdec, "<", NaN, 0.0, 0.3, cn), :invalidvalue)
         @test throws_kind(() -> gfuds(f1, qdec, "=", 0.0, 0.0, 0.3, cn; tol = 0.0), :invalidtolerance)
         @test throws_kind(() -> gfudb(GFState(t -> true), 0.3, cn; tol = -1.0), :invalidtolerance)
+        # Difference from CSPICE: a NaN step or tolerance throws (CSPICE tests only `<= 0`).
+        @test throws_kind(() -> gfudb(GFState(t -> true), NaN, cn), :invalidstep)
+        @test throws_kind(() -> gfuds(f1, qdec, "=", 0.0, 0.0, 0.3, cn; tol = NaN), :invalidtolerance)
         # relations are read without regard to case and outer blanks
         @test gfuds(f1, qdec, " locmax ", 0.0, 0.0, 0.3, cn) == gfuds(f1, qdec, "LOCMAX", 0.0, 0.0, 0.3, cn)
         @test collect(gfuds(f1, qdec, " = ", 0.0, 0.0, 0.3, cn)) ==

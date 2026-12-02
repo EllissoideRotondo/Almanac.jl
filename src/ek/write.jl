@@ -18,7 +18,8 @@ reserve. The new file holds no segment: start one with [`ekbseg`](@ref) or
 `ekcls` returns.
 
 Throws `SpiceError(:emptystring)` if `path` or `ifname` is empty,
-`SpiceError(:invalidcount)` if `ncomch < 0`, `SpiceError(:badarg)` if `ncomch` is
+`SpiceError(:invalidcount)` if `ncomch < 0` or, as the 32-bit sum of CSPICE wraps,
+`ncomch > typemax(Int32) - 1023`, `SpiceError(:badarg)` if `ncomch` is
 outside the 32-bit range, and `SpiceError(:fileopenfail)` if `path` exists or cannot be
 created.
 
@@ -90,7 +91,8 @@ function ekopn(path::AbstractString, ifname::AbstractString, ncomch::Integer = 0
         )
     )
     _int32_arg(ncomch, "number of comment characters")
-    return _ekw_init!(dasonw(path, "EK", ifname, (Int(ncomch) + 1023) ÷ 1024))
+    # The sum is 32-bit in `ekopn_`: near typemax(Int32) it wraps to a negative count.
+    return _ekw_init!(dasonw(path, "EK", ifname, _wrap32(Int(ncomch) + 1023) ÷ 1024))
 end
 
 "Make the new DAS file of `h` an EK without segments: the page counts and the empty segment tree in the first integer page."

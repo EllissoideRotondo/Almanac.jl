@@ -1,9 +1,6 @@
 # Kernel management: the load list, the immutable `KernelSet` snapshot that is built
 # from it, and the `SpiceContext` that holds the current snapshot.
 
-"Pool variables that `furnsh` uses for a meta-kernel and then deletes, as CSPICE does."
-const METAKERNEL_VARIABLES = ("KERNELS_TO_LOAD", "PATH_SYMBOLS", "PATH_VALUES")
-
 empty_kernelset() = build_kernelset(Loaded[])
 
 """
@@ -159,21 +156,25 @@ function read_kernel(path::AbstractString, yearbound::Int = 1969, check::Bool = 
 end
 
 """
-    load_entries(path, yearbound=1969, check=false) -> Vector{Loaded}
+    load_entries(path, yearbound=1969, check=false, base=Dict()) -> Vector{Loaded}
 
 Read the kernel at `path` and return its load-list entries: one entry for the kernel
 and, for a meta-kernel, one entry for each listed file (in order, `source == path`).
+The meta-kernel variables of the pool `base` take part, as in `metakernel_files`.
 """
-function load_entries(path::AbstractString, yearbound::Int = 1969, check::Bool = false)
+function load_entries(
+        path::AbstractString, yearbound::Int = 1969, check::Bool = false,
+        base::AbstractDict{String, PoolValue} = Dict{String, PoolValue}()
+    )
     p = String(path)
     content = read_kernel(p, yearbound, check)
     entries = Loaded[Loaded(p, "", content)]
-    if content isa TextKernel
+    if content isa TextKernel && is_metakernel(content)
         try
-            for file in metakernel_files(content)
+            for file in metakernel_files(content, base)
                 sub = read_kernel(file, yearbound, check)
                 push!(entries, Loaded(String(file), p, sub))
-                if sub isa TextKernel && !isempty(metakernel_files(sub))
+                if sub isa TextKernel && is_metakernel(sub)
                     throw(
                         SpiceError(
                             :recursiveloading,
@@ -231,9 +232,12 @@ CSPICE.
 Throws `SpiceError(:emptystring)` if `path` is empty, `SpiceError(:blankfilename)` if it
 holds only blanks, `SpiceError(:nosuchfile)` if the file (or a file that a meta-kernel
 lists) does not exist, and `SpiceError(:recursiveloading)` if a meta-kernel lists a
-meta-kernel. A damaged binary file throws `SpiceError(:baddaf)`, a malformed assignment
-in a text kernel throws the kinds that [`ldpool`](@ref) lists, and a meta-kernel that is
-not consistent throws `SpiceError(:badkernel)`.
+meta-kernel. A file of fewer than 12 bytes and no complete line throws
+`SpiceError(:filereadfailed)`, a transfer format file `:transferfile`, a DAF or DAS file
+of another type `:unknownkerneltype`, and a damaged binary file `:baddaf`. A malformed
+assignment in a text kernel throws the kinds that [`ldpool`](@ref) lists, and a
+meta-kernel whose numbers of `PATH_SYMBOLS` and `PATH_VALUES` differ throws
+`:pathmismatch`.
 
 # Examples
 ```julia
@@ -256,8 +260,8 @@ function furnsh(ctx::SpiceContext, path::AbstractString)
     _chk_filename("furnsh", path)
     lock(ctx.lock) do
         defs = @atomic ctx.timedefs
-        entries = load_entries(path, defs.yearbound, defs.check)
         old = KernelSet(ctx)
+        entries = load_entries(path, defs.yearbound, defs.check, old.pool)
         list = copy(old.loaded)
         append!(list, entries)
         try

@@ -190,6 +190,45 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
         end
     end
 
+    @apart @testset "furnsh: meta-kernels and file types as in keeper.c and zzldker.c" begin
+        oracle_load(String[])
+        cfurnsh(p) = (ccall((:furnsh_c, SPICE.libcspice), Cvoid, (Cstring,), p); cspice_kind())
+        nfurnsh(ctx, p) = try
+            furnsh(ctx, p); :none
+        catch e
+            e isa Almanac.SpiceError ? e.kind : rethrow()
+        end
+        files(ctx) = [kdata(ctx, i)[1:2] for i in 1:ktotal(ctx)]
+        cfiles() = [SPICE.kdata(i, "ALL")[1:2] for i in 1:SPICE.ktotal("ALL")]
+        mktempdir() do tmp
+            @assert length(tmp) <= 70 "PATH_VALUES entry longer than a pool string"
+            cp(Kernels.LSK, joinpath(tmp, "naif0012.tls"))
+            mk(name, body) = (p = joinpath(tmp, name); write(p, "KPL/MK\n\\begindata\n$body\n\\begintext\n"); p)
+            raw(name, bytes) = (p = joinpath(tmp, name); write(p, bytes); p)
+            cases = [
+                # Regression: a symbol inside an inserted value is replaced too.
+                mk("nested.tm", "PATH_SYMBOLS = ('A', 'B')\nPATH_VALUES = ('/\$B', '$tmp')\nKERNELS_TO_LOAD = ('\$A/naif0012.tls')"),
+                # A value that holds its own symbol ends in a missing file.
+                mk("self.tm", "PATH_SYMBOLS = ('A')\nPATH_VALUES = ('x\$A')\nKERNELS_TO_LOAD = ('\$A/f')"),
+                # Regression: PATH_VALUES alone makes a meta-kernel; PATH_SYMBOLS alone, or
+                # counts that differ, is :pathmismatch.
+                mk("values.tm", "PATH_VALUES = ('x')"),
+                mk("symbols.tm", "PATH_SYMBOLS = ('x')"),
+                # Regression: transfer files, a short file and unknown binary types.
+                raw("transfer.xsp", "DAFETF NAIF DAF ENCODED TRANSFER FILE\n"),
+                raw("empty.tls", ""),
+                raw("unknown.bin", "DAF/XYZ " * " "^1016),
+            ]
+            for p in cases
+                ctx = SpiceContext()
+                SPICE.kclear()
+                kind = nfurnsh(ctx, p)
+                @test kind === cfurnsh(p)
+                kind === :none && @test files(ctx) == cfiles()
+            end
+        end
+    end
+
     @apart @testset "errors" begin
         ctx = neo_context(Kernels.full_set())
         lo, hi = -4.734072e9, 4.735368e9

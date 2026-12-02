@@ -16,7 +16,11 @@ The default of a new context is $(_GF_CNVTOL) s. The keyword `tol` of a search o
 it for that search. A search reads the default once, at its start, so a change does not
 reach a search that is running. `kclear`, `furnsh` and `unload` do not change it.
 
-Throws `SpiceError(:invalidtolerance)` if `value <= 0`; the default is then unchanged.
+Throws `SpiceError(:invalidtolerance)` if `value <= 0` or NaN; the default is then
+unchanged.
+
+!!! warning "Difference from CSPICE"
+    CSPICE accepts a NaN tolerance, since it tests only `value <= 0`.
 
 # Examples
 ```jldoctest
@@ -105,8 +109,8 @@ another thread does not change a search that runs, and several searches can run 
 same time.
 
 Throws `SpiceError` with the kind
-- `:invalidstep` if `step <= 0` or a step does not advance the time (CSPICE then
-  loops for ever), `:invalidtolerance` if `tol <= 0`;
+- `:invalidstep` if `step <= 0`, NaN, or does not advance the time (CSPICE then
+  loops for ever), `:invalidtolerance` if `tol <= 0` or NaN;
 - `:notrecognized` if `relate` is not a relation;
 - `:valueoutofrange` if `adjust < 0`, `:invalidvalue` if `adjust` is NaN or infinite,
   or not zero with a relation other than `"ABSMIN"` and `"ABSMAX"`, or if `refval` is
@@ -117,6 +121,10 @@ Throws `SpiceError` with the kind
 
 The errors of [`spkezr`](@ref), such as missing ephemeris data, come from the epochs
 that the search samples.
+
+!!! warning "Difference from CSPICE"
+    A NaN `step` or `tol` throws, in every search. CSPICE tests only `<= 0` and runs the
+    search with the NaN.
 
 # Examples
 The example needs a leap seconds kernel and an SPK with the Earth and the Moon.
@@ -436,9 +444,9 @@ The search reads no kernel, and `ctx` only gives the default of `tol`. A kernel 
 in `udfuns` reads the kernels that are loaded at the time of that call, not those of
 the start of the search.
 
-Throws `SpiceError(:invalidstep)` if `step <= 0` or a step does not advance the time
+Throws `SpiceError(:invalidstep)` if `step <= 0`, NaN, or does not advance the time
 (CSPICE then loops for ever), `SpiceError(:invalidtolerance)` if
-`tol <= 0`, `SpiceError(:notrecognized)` if `relate` is not a relation,
+`tol <= 0` or NaN, `SpiceError(:notrecognized)` if `relate` is not a relation,
 `SpiceError(:valueoutofrange)` if `adjust < 0`, and `SpiceError(:invalidvalue)` if
 `adjust` is NaN or infinite, or not zero with a relation other than `"ABSMIN"` and
 `"ABSMAX"`, or if `refval` is NaN.
@@ -496,9 +504,9 @@ the bracket is not longer than `tol`. `step` must therefore be shorter than the 
 interval on which `udfunb` keeps one value. The keywords are those of [`gfdist`](@ref),
 and `ctx` acts as in [`gfuds`](@ref).
 
-Throws `SpiceError(:invalidstep)` if `step <= 0` or a step does not advance the time
+Throws `SpiceError(:invalidstep)` if `step <= 0`, NaN, or does not advance the time
 (CSPICE then loops for ever) and `SpiceError(:invalidtolerance)` if
-`tol <= 0`.
+`tol <= 0` or NaN.
 
 # Examples
 ```jldoctest
@@ -613,7 +621,7 @@ Throws `SpiceError` with the kind
   than names, or fewer than 3 values in `qdpars` where a vector is needed;
 - `:missingvalue` if a parameter of the quantity is not in `qpnams`;
 - `:notsupported` if the vector definition is not known;
-- `:invalidtolerance` if `tol <= 0`, checked as in CSPICE after the quantity and
+- `:invalidtolerance` if `tol <= 0` or NaN, checked as in CSPICE after the quantity and
   `adjust`, and not at all for an empty `cnfine`; for `COORDINATE`,
   `:valueoutofrange` if `adjust < 0` or `tol <= 0`, before the quantity.
 

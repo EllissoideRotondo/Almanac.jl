@@ -13,21 +13,18 @@ const _TK_MAXSTR = 80       # MAXCHR: longest string value
 
 Return `:SPK`, `:PCK` or `:CK` for a binary DAF of that type (the old `NAIF/DAF` too, as
 `open_daf` reads it), `:DSK` or `:EK` for a DAS file of that type, and `:TEXT` for any
-other file. Throws `SpiceError(:filenotfound)` for a missing file and
-`SpiceError(:notsupported)` for another binary kernel type.
+other file, with the checks of `zzldker` on the result of [`getfat`](@ref).
+
+Throws `SpiceError(:filenotfound)` for a missing file, `:filereadfailed` for a file of
+fewer than 12 bytes and no complete line, `:transferfile` for a transfer format file,
+and `:unknownkerneltype` for another DAF or DAS type.
 """
 function kernel_arch(path::AbstractString)::Symbol
     _isfile(path) || throw(SpiceError(:filenotfound, "kernel file '$path' does not exist"))
+    is_json_kernel(path) && return :TEXT
     head = open(io -> read(io, 16), path)
     n = length(head)
-    idword = String(head[1:min(n, 8)])
-    if startswith(idword, "DAF/")
-        typ = strip(idword[5:end])
-        typ == "SPK" && return :SPK
-        typ == "PCK" && return :PCK
-        typ == "CK" && return :CK
-        throw(SpiceError(:notsupported, "DAF kernel type '$typ' of '$path' is not supported"))
-    elseif idword == "NAIF/DAF"
+    if n >= 8 && String(head[1:8]) == "NAIF/DAF"
         n >= 16 || throw(SpiceError(:badfile, "DAF file '$path' is truncated"))
         nd = reinterpret(Int32, head[9:12])[1]
         ni = reinterpret(Int32, head[13:16])[1]
@@ -41,16 +38,29 @@ function kernel_arch(path::AbstractString)::Symbol
         end
         throw(
             SpiceError(
-                :notsupported,
+                :unknownkerneltype,
                 "old-style DAF '$path' has a summary format that is neither SPK nor PCK"
             )
         )
-    elseif startswith(idword, "DAS/")
-        strip(idword[5:end]) == "DSK" && return :DSK
-        strip(idword[5:end]) == "EK" && return :EK
-        throw(SpiceError(:notsupported, "DAS kernel '$path' is not supported"))
     end
-    return :TEXT
+    arch, typ = getfat(path)
+    (arch == "XFR" || arch == "DEC") && throw(
+        SpiceError(
+            :transferfile,
+            "'$path' is a transfer format file. Transfer format files cannot be loaded."
+        )
+    )
+    if arch == "DAF"
+        typ == "SPK" && return :SPK
+        typ == "PCK" && return :PCK
+        typ == "CK" && return :CK
+    elseif arch == "DAS"
+        typ == "DSK" && return :DSK
+        typ == "EK" && return :EK
+    else
+        return :TEXT
+    end
+    throw(SpiceError(:unknownkerneltype, "'$path' is a \"$typ\" $arch file, which is not a kernel type"))
 end
 
 # --- Numbers: port of NPARSD ---
@@ -705,59 +715,93 @@ function pool_string_joined(values::Vector{String}, nth::Integer, contin::Abstra
     return 1 <= nth <= length(all) ? all[nth] : nothing
 end
 
-"""
-    metakernel_files(tk) -> Vector{String}
+"Pool variables that `furnsh` uses for a meta-kernel and then deletes, as CSPICE does."
+const METAKERNEL_VARIABLES = ("KERNELS_TO_LOAD", "PATH_SYMBOLS", "PATH_VALUES")
 
-Return the files of `KERNELS_TO_LOAD` of `tk` in load order, with every `\$SYMBOL` of
-`PATH_SYMBOLS` replaced by its `PATH_VALUES` entry; empty if `tk` is not a meta-kernel.
-A relative path is relative to the current directory, as in CSPICE.
+# Past this length a name is no file on any system; it ends the path symbol substitution.
+const _MAX_KERNEL_NAME = 1 << 15
+
+"Return whether `tk` assigns a variable of `METAKERNEL_VARIABLES`, which makes it a meta-kernel in `furnsh`."
+is_metakernel(tk::TextKernel) = any(a -> a.name in METAKERNEL_VARIABLES, tk.assignments)
+
 """
-function metakernel_files(tk::TextKernel)::Vector{String}
-    pool = apply_assignments!(Dict{String, PoolValue}(), tk)
+    _metakernel_plan(tk, base) -> (files, syms, values)
+
+Return the logical strings of `KERNELS_TO_LOAD`, the `PATH_SYMBOLS` (`nothing` if they
+are not strings) and the logical strings of `PATH_VALUES`, read as `furnsh` reads them
+from the pool `base` after the assignments of `tk`. Throws `SpiceError(:pathmismatch)`
+if the numbers of symbols and values differ.
+"""
+function _metakernel_plan(tk::TextKernel, base::AbstractDict{String, PoolValue})
+    pool = Dict{String, PoolValue}()
+    for name in METAKERNEL_VARIABLES
+        haskey(base, name) && (pool[name] = base[name])
+    end
+    apply_assignments!(pool, tk)
     ktl = get(pool, "KERNELS_TO_LOAD", nothing)
-    ktl isa Vector{String} || return String[]
-    files = pool_strings_joined(ktl, "+")
+    files = ktl isa Vector{String} ? pool_strings_joined(ktl, "+") : String[]
     syms = get(pool, "PATH_SYMBOLS", nothing)
-    syms isa Vector{String} || return files
+    syms isa Vector{String} || return files, nothing, String[]
     vals = get(pool, "PATH_VALUES", nothing)
-    vals isa Vector{String} || throw(
-        SpiceError(
-            :badkernel,
-            "meta-kernel '$(tk.path)' has PATH_SYMBOLS but no PATH_VALUES"
-        )
-    )
-    values = pool_strings_joined(vals, "+")
+    values = vals isa Vector{String} ? pool_strings_joined(vals, "+") : String[]
     length(values) == length(syms) || throw(
         SpiceError(
-            :badkernel,
-            "meta-kernel '$(tk.path)' has $(length(syms)) path symbols and " *
-                "$(length(values)) path values"
+            :pathmismatch,
+            "meta-kernel '$(tk.path)': number of path symbols is $(length(syms)); " *
+                "number of path values is $(length(values)); counts must match"
         )
     )
+    return files, syms, values
+end
+
+"""
+    metakernel_files(tk, base=Dict()) -> Vector{String}
+
+Return the files of `KERNELS_TO_LOAD` of `tk` in load order, with the `\$SYMBOL`s of
+`PATH_SYMBOLS` replaced by their `PATH_VALUES` entries. The meta-kernel variables of the
+pool `base` count as assigned before `tk`, as in CSPICE. Empty if there is no file to
+load. A relative path is relative to the current directory, as in CSPICE.
+"""
+function metakernel_files(
+        tk::TextKernel, base::AbstractDict{String, PoolValue} = Dict{String, PoolValue}()
+    )::Vector{String}
+    files, syms, values = _metakernel_plan(tk, base)
+    syms === nothing && return files
     return [_substitute_symbols(f, syms, values) for f in files]
 end
 
-"Return `file` with each `\$SYMBOL` replaced by its value; the longest matching symbol wins, and inserted text is not scanned again."
+"""
+    _substitute_symbols(file, syms, values) -> String
+
+Return `file` with each `\$SYMBOL` replaced by its value, as `furnsh` does: the longest
+matching symbol wins, and the search for the next `\$` starts one character after the
+last one, so a symbol in an inserted value is replaced too unless the value starts with
+the `\$`. Throws `SpiceError(:nosuchfile)` once the name exceeds `_MAX_KERNEL_NAME`
+bytes, which is where a value that holds its own symbol leads.
+"""
 function _substitute_symbols(file::String, syms::Vector{String}, values::Vector{String})
-    out = IOBuffer()
-    i = firstindex(file)
-    while i <= lastindex(file)
-        c = file[i]
-        if c == '$'
-            rest = SubString(file, nextind(file, i))
-            use = 0
-            for (k, s) in enumerate(syms)
-                !isempty(s) && startswith(rest, s) &&
-                    (use == 0 || length(s) > length(syms[use])) && (use = k)
-            end
-            if use > 0
-                print(out, values[use])
-                i = nextind(file, i, length(syms[use]) + 1)
-                continue
+    buf = Vector{UInt8}(codeunits(file))
+    dollar = findfirst(==(UInt8('$')), buf)
+    while dollar !== nothing
+        use, size = 0, 0
+        for (k, s) in enumerate(syms)
+            sym = codeunits(rstrip(s, ' '))
+            r = length(sym)
+            if r > size && dollar + r <= length(buf) && view(buf, (dollar + 1):(dollar + r)) == sym
+                use, size = k, r
             end
         end
-        print(out, c)
-        i = nextind(file, i)
+        if use > 0
+            splice!(buf, dollar:(dollar + size), codeunits(values[use]))
+            length(buf) > _MAX_KERNEL_NAME && throw(
+                SpiceError(
+                    :nosuchfile,
+                    "the path symbols of '$file' expand to a name of more than " *
+                        "$_MAX_KERNEL_NAME bytes"
+                )
+            )
+        end
+        dollar = findnext(==(UInt8('$')), buf, dollar + 1)
     end
-    return String(take!(out))
+    return String(buf)
 end

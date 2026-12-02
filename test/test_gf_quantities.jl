@@ -362,6 +362,8 @@ const GF_DAY = 86400.0
         @test throws_kind(() -> evt("COORDINATE", cnames, cvals("POSITION"), 0.0, 0.0, cn), :valueoutofrange)
         @test throws_kind(() -> evt("COORDINATE", cnames, cvals("VELOCITY"), 1.0e-6, -1.0, cn; op = "ABSMAX"), :valueoutofrange)
         @test throws_kind(() -> evt(" ", tpar..., 1.0e-6, 0.0, cn), :notrecognized)
+        # a NaN tolerance throws too (CSPICE tests only `tol <= 0`)
+        @test throws_kind(() -> evt("DISTANCE", tpar..., NaN, 0.0, cn), :invalidtolerance)
     end
 
     @testset "errors, with the kinds of CSPICE" begin

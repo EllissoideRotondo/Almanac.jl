@@ -1121,6 +1121,12 @@ group("EK write: input checks give the errors of CSPICE") do
         expect = :invalidcount, handle = false
     )
     @test !ispath(joinpath(dir, "neg.bes"))
+    # Regression: the comment record count of `ekopn_` is a 32-bit sum that wraps.
+    same(
+        "ekopn with typemax(Int32) comment characters", :ekopn, joinpath(dir, "wrap.bes"), "X",
+        typemax(Int32); expect = :invalidcount, handle = false
+    )
+    @test !ispath(joinpath(dir, "wrap.bes"))
     same("ekopw of a missing file", :ekopw, joinpath(dir, "missing.bes"); handle = false)
     isempty(mismatch) || foreach(println, mismatch)
 

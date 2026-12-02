@@ -132,7 +132,7 @@
     @testset "the name decides, not the content" begin
         ctx = SpiceContext()
         @test_throws SpiceError furnsh(ctx, put("text.json", "\\begindata\nA = 1\n\\begintext\n"))
-        furnsh(ctx, put("json.tpc", """{"A": 1}"""))     # no \\begindata: nothing loads
+        furnsh(ctx, put("json.tpc", """{"A": 1}\n"""))     # no \\begindata: nothing loads
         @test isempty(gnpool(ctx, "*"))
         @test Almanac.is_json_kernel("X.JSON") && !Almanac.is_json_kernel("x.json.tpc")
     end

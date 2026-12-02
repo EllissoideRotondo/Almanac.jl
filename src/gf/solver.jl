@@ -145,7 +145,7 @@ function _gf_solve!(
         start::Float64, finish::Float64
     ) where {F}
     tol = run.tol
-    tol <= 0 && _gf_throw_tol(tol)       # zzgfsolvx; for `gfevnt` the first check of `tol`
+    !(tol > 0) && _gf_throw_tol(tol)    # zzgfsolvx (NaN too); for `gfevnt` the first check of `tol`
     start > finish && throw(
         SpiceError(
             :badtimecase,

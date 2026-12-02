@@ -160,6 +160,28 @@ group(
         println("  pool equal to CSPICE after each of ", steps, " steps")
     end
 
+    @apart @testset "furnsh and the meta-kernel variables of direct edits" begin
+        # Regression: furnsh deletes KERNELS_TO_LOAD, PATH_SYMBOLS and PATH_VALUES only when
+        # the kernel assigns one of them, and a meta-kernel reads the edited path symbols.
+        oracle_load(String[])
+        ctx = SpiceContext()
+        mktempdir() do tmp
+            @assert length(tmp) <= 80 "PATH_VALUES entry longer than a pool string"
+            lsk = cp(Kernels.LSK, joinpath(tmp, "naif0012.tls"))
+            mk = joinpath(tmp, "q.tm")
+            write(mk, "KPL/MK\n\\begindata\nKERNELS_TO_LOAD = ( '\$Q/naif0012.tls' )\n\\begintext\n")
+            pw_both(() -> SPICE.pcpool("KERNELS_TO_LOAD", ["abc"]), () -> pcpool(ctx, "KERNELS_TO_LOAD", ["abc"]))
+            pw_both(() -> SPICE.furnsh(lsk), () -> furnsh(ctx, lsk))
+            @test dtpool(ctx, "KERNELS_TO_LOAD") == SPICE.dtpool("KERNELS_TO_LOAD") == (1, :C)
+            pw_both(() -> SPICE.pcpool("PATH_SYMBOLS", ["Q"]), () -> pcpool(ctx, "PATH_SYMBOLS", ["Q"]))
+            pw_both(() -> SPICE.pcpool("PATH_VALUES", [tmp]), () -> pcpool(ctx, "PATH_VALUES", [tmp]))
+            pw_both(() -> SPICE.furnsh(mk), () -> furnsh(ctx, mk))
+            @test isempty(pw_pool_differences(ctx))
+            @test [kdata(ctx, i)[1:3] for i in 1:ktotal(ctx)] ==
+                [SPICE.kdata(i, "ALL")[1:3] for i in 1:SPICE.ktotal("ALL")]
+        end
+    end
+
     @apart @testset "random sequence of operations" begin
         SPICE.kclear()
         ctx = SpiceContext()

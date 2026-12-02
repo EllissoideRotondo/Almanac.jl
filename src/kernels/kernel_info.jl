@@ -42,12 +42,13 @@ end
     kernel_filetype(entry::Loaded) -> String
 
 Return the type of a load-list entry as CSPICE reports it: `"SPK"`, `"CK"`, `"PCK"`,
-`"DSK"`, `"EK"`, `"META"` for a text kernel that assigns `KERNELS_TO_LOAD`, or `"TEXT"`.
+`"DSK"`, `"EK"`, `"META"` for a text kernel that assigns `KERNELS_TO_LOAD`,
+`PATH_SYMBOLS` or `PATH_VALUES`, or `"TEXT"`.
 """
 function kernel_filetype(entry::Loaded)
     content = entry.content
     content isa TextKernel || return String(content.kind)
-    return any(a -> a.name == "KERNELS_TO_LOAD", content.assignments) ? "META" : "TEXT"
+    return is_metakernel(content) ? "META" : "TEXT"
 end
 
 """
