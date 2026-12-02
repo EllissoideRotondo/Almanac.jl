@@ -390,7 +390,7 @@ function load_function!(
                 "$who: the function returned $(length(r)) numbers at ET $et s; it must return $n"
             )
         )
-        return SVector{N, Float64}(ntuple(k -> Float64(r[k]), Val(N)))
+        return SVector{N, Float64}(ntuple(k -> Float64(r[k]), Val(N))...)
     end
     if n == 6
         coef, dt, nint, poserr, velerr = _tab_refine(
