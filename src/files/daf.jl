@@ -31,9 +31,11 @@ function _unmap!(a::Array)
 end
 
 # The table of open files and of mapped files, the only global state of the package.
-# `_OPEN_FILES` maps a handle that a public open call returned to the device and inode of
-# its file and its access; its keys are weak, so a handle that is no longer referenced
-# leaves the table when the garbage collector frees it. `_MAPPED_FILES` counts the live
+# `_OPEN_FILES` holds, for each handle that a public open call returned, the device and
+# inode of its file and its access. The handles are weak references, so a handle that is
+# no longer referenced leaves the table at the next registration after the garbage
+# collector frees it. (A `WeakKeyDict` registers a finalizer of a type that
+# `juliac --trim` cannot compile.) `_MAPPED_FILES` counts the live
 # memory maps of each file (device, inode): `_mmap` adds one, and the finalizer of the
 # map, which `_unmap!` or the garbage collector runs, takes it away. The finalizer
 # changes an atomic counter and closes a handle; it takes no lock.
@@ -43,7 +45,7 @@ end
 # when its last handle closes, even while a map of it exists, and gives the index to the
 # next new file; a rename over a mapped file deletes it in this way. On Windows `_mmap`
 # therefore keeps a handle of the file, which allows deletion, until the map goes.
-const _OPEN_FILES = WeakKeyDict{Any, Tuple{UInt64, UInt64, Bool}}()
+const _OPEN_FILES = Tuple{WeakRef, UInt64, UInt64, Bool}[]
 const _MAPPED_FILES = Dict{Tuple{UInt64, UInt64}, Threads.Atomic{Int}}()
 const _OPEN_FILES_LOCK = ReentrantLock()
 

@@ -26,6 +26,10 @@ const _DAF_EOL = 0x00                     # end of a comment line
 # open, for read or for write, cannot be opened for write again; unlike CSPICE, a file
 # that is open for write can be opened for read.
 
+# `isopen` of a handle of `_OPEN_FILES`, a `DAFHandle` or a `DASHandle`, both of which
+# have the field `isopen`; the type is not known, so the call `isopen(h)` would be dynamic.
+_handle_isopen(@nospecialize(h)) = getfield(h, :isopen)::Bool
+
 """
     _open_register!(h, path, writable, who; check=writable) -> h
 
@@ -41,9 +45,13 @@ function _open_register!(
     dev, ino = _file_id(path)
     lock(_OPEN_FILES_LOCK) do
         if check
-            for (other, (odev, oino, ow)) in _OPEN_FILES
-                # invariant: no handle before `other` has the file open
-                (odev == dev && oino == ino && other !== h && isopen(other)) &&
+            for (ref, odev, oino, ow) in _OPEN_FILES
+                # invariant: no handle before `ref` has the file open
+                other = ref.value
+                (
+                    other !== nothing && other !== h && odev == dev && oino == ino &&
+                        _handle_isopen(other)
+                ) &&
                     throw(
                     SpiceError(
                         :fileopenconflict, "$who: the file $path is open " *
@@ -52,12 +60,21 @@ function _open_register!(
                 )
             end
         end
-        _OPEN_FILES[h] = (dev, ino, writable)
+        filter!(r -> r[1].value !== nothing && r[1].value !== h, _OPEN_FILES)
+        push!(_OPEN_FILES, (WeakRef(h), dev, ino, writable))
     end
     return h
 end
 
-_open_unregister!(h) = lock(() -> delete!(_OPEN_FILES, h), _OPEN_FILES_LOCK)
+function _open_unregister!(h)
+    lock(_OPEN_FILES_LOCK) do
+        filter!(r -> r[1].value !== nothing && r[1].value !== h, _OPEN_FILES)
+    end
+    return nothing
+end
+
+"True if the handle `h` is in the table of open files."
+_open_registered(h) = lock(() -> any(r -> r[1].value === h, _OPEN_FILES), _OPEN_FILES_LOCK)
 
 """
     DAFHandle
@@ -323,15 +340,15 @@ function _daf_probe(path::AbstractString, who::AbstractString)
     _chk_filename(who, path)
     _isfile(path) || throw(SpiceError(:filenotfound, "$who: the file $path does not exist"))
     raw, little = _open_read(path, who) do io
-        raw = read(io, _DAF_RECLEN)
-        length(raw) == _DAF_RECLEN || throw(
+        rec = read(io, _DAF_RECLEN)
+        length(rec) == _DAF_RECLEN || throw(
             SpiceError(
                 :filereadfailed,
-                "$who: $path is too short ($(length(raw)) bytes) to hold a DAF file record"
+                "$who: $path is too short ($(length(rec)) bytes) to hold a DAF file record"
             )
         )
-        _daf_check_arch(raw, path, who, "DAF")
-        raw, _daf_little(io, raw, path, who)
+        _daf_check_arch(rec, path, who, "DAF")
+        rec, _daf_little(io, rec, path, who)
     end
     swap = little != _DAF_NATIVE_LITTLE
     nd = Int(_daf_i32(raw, 8, little))
@@ -605,7 +622,7 @@ function dafps(dc::AbstractVector{<:Real}, ic::AbstractVector{<:Integer})
     all(i -> typemin(Int32) <= i <= typemax(Int32), ic) || throw(
         SpiceError(
             :dafinvalidparams,
-            "dafps: an integer component does not fit in 32 bits: $(collect(ic))"
+            "dafps: an integer component does not fit in 32 bits: [$(join(ic, ", "))]"
         )
     )
     sum = zeros(Float64, _daf_sumsize(nd, ni))
@@ -671,7 +688,7 @@ function _daf_load_sumrec!(h::DAFHandle, recno::Int, who::AbstractString)
     ) || throw(
         SpiceError(
             :baddaf,
-            "$who: summary record $recno of $(h.path) has the control words $(rec[1:3])"
+            "$who: summary record $recno of $(h.path) has the control words [$(join(view(rec, 1:3), ", "))]"
         )
     )
     h.sthis = recno

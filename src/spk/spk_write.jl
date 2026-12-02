@@ -165,7 +165,7 @@ function _seg_order_msg(who::AbstractString, what::AbstractString, t::Vector{Flo
     isempty(what) &&
         return "$who: epoch $(t[i]) having index $i is not greater than its predecessor $(t[i - 1])"
     return "$who: the $what times are not strictly increasing: " *
-        "$what($(i - 1)) = $(t[i - 1]) and $what($i) = $(t[i])"
+        "$what($(i - 1)) = $(t[i - 1])" * " and $what($i) = $(t[i])"
 end
 
 """

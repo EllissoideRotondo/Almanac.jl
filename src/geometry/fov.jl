@@ -29,7 +29,8 @@ function _geo_fov_vec3(ks::KernelSet, instid::Integer, suffix::String, missing::
         bad,
         "the variable INS$(instid)$suffix must hold 3 numbers"
     )
-    return @inbounds Vec3{Float64}(v[1], v[2], v[3])
+    x = v::Vector{Float64}
+    return @inbounds Vec3{Float64}(x[1], x[2], x[3])
 end
 
 "The angle `INS<instid><suffix>` in radians; `missing` is the error kind for a variable that is absent."

@@ -44,7 +44,7 @@ function _tle_number(text::AbstractString, term::Int, integer::Bool)
         err isa SpiceError || rethrow()
         _tle_error(
             "An error occurred while trying to parse the term $where. The " *
-                "diagnostic was:  $(err.msg) "
+                "diagnostic was:  $((err::SpiceError).msg::String) "
         )
     end
 end

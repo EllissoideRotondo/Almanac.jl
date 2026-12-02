@@ -423,7 +423,7 @@ function _das_write_image(h::DASHandle)
         throw(
             SpiceError(
                 :daswritefail,
-                "cannot write the DAS file $(h.path): $(_io_message(e))"
+                "cannot write the DAS file $(h.path): $(_error_text(e))"
             )
         )
     end
@@ -562,7 +562,7 @@ function dasonw(
         throw(
             SpiceError(
                 :fileopenfail,
-                "dasonw: cannot create $path: $(_io_message(e))"
+                "dasonw: cannot create $path: $(_error_text(e))"
             )
         )
     end
