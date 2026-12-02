@@ -240,6 +240,118 @@ group(
         @test isempty(fails)
     end
 
+    # (regression: an integer ID outside the 32-bit range threw `InexactError`, or was
+    # taken as an unknown ID.) The `SpiceInt` of CSPICE is 32-bit, so no such call reaches
+    # CSPICE; each public call that takes an integer ID or count throws
+    # `SpiceError(:badarg)`. The files named here do not exist, which the calls report
+    # after that check.
+    @apart @testset "integer IDs outside 32 bits" begin
+        ks = KernelSet(ctx)
+        nofile = "no_such_file.bsp"
+        calls = Pair{String, Function}[
+            "bodc2n" => id -> bodc2n(ks, id),
+            "bodc2s" => id -> bodc2s(ks, id),
+            "bodfnd" => id -> bodfnd(ks, id, "RADII"),
+            "bodvcd" => id -> bodvcd(ks, id, "RADII"),
+            "bodvrd" => id -> bodvrd(ks, id, "RADII"),
+            "scid2n" => id -> scid2n(ks, id),
+            "srfc2s surface" => id -> srfc2s(ks, id, 499),
+            "srfc2s body" => id -> srfc2s(ks, 1, id),
+            "srfcss" => id -> srfcss(ks, id, "MARS"),
+            "srfscc" => id -> srfscc(ks, "X", id),
+            "frmnam" => id -> frmnam(ks, id),
+            "frinfo" => id -> frinfo(ks, id),
+            "cidfrm" => id -> cidfrm(ks, id),
+            "ccifrm class" => id -> ccifrm(ks, id, 1),
+            "ccifrm class ID" => id -> ccifrm(ks, 2, id),
+            "tkfram" => id -> tkfram(ks, id),
+            "kplfrm" => id -> kplfrm(ks, id),
+            "bltfrm" => id -> bltfrm(id),
+            "tipbod frame" => id -> tipbod(ks, id, 399, 0.0),
+            "tisbod body" => id -> tisbod(ks, "J2000", id, 0.0),
+            "pxform" => id -> pxform(ks, id, "J2000", 0.0),
+            "sxform" => id -> sxform(ks, "J2000", id, 0.0),
+            "pxfrm2" => id -> pxfrm2(ks, id, "J2000", 0.0, 0.0),
+            "pxder" => id -> pxder(ks, "J2000", id, 0.0, Val(1)),
+            "rotation_query" => id -> rotation_query(ks, id, "J2000"),
+            "rotation_table" => id -> rotation_table(ks, "J2000", id, 0.0, 1.0),
+            "spkezr target" => id -> spkezr(ks, id, 0.0, "J2000", "NONE", 399),
+            "spkezr frame" => id -> spkezr(ks, 301, 0.0, id, "NONE", 399),
+            "spkezr observer" => id -> spkezr(ks, 301, 0.0, "J2000", "LT+S", id),
+            "spkpos" => id -> spkpos(ks, id, 0.0, "J2000", "NONE", 399),
+            "spkder" => id -> spkder(ks, id, 0.0, "J2000", 399, Val(2)),
+            "spkez" => id -> spkez(ks, id, 0.0, "J2000", "NONE", 399),
+            "spkezp" => id -> spkezp(ks, 301, 0.0, "J2000", "NONE", id),
+            "spkgeo" => id -> spkgeo(ks, id, 0.0, "J2000", 399),
+            "spkgps" => id -> spkgps(ks, 301, 0.0, "J2000", id),
+            "spkssb" => id -> spkssb(ks, id, 0.0, "J2000"),
+            "spkacs" => id -> spkacs(ks, 301, 0.0, "J2000", "LT", id),
+            "spkapo" => id -> spkapo(ks, id, 0.0, "J2000", zeros(6), "LT"),
+            "spkaps" => id -> spkaps(ks, id, 0.0, "J2000", "LT", zeros(6), zeros(3)),
+            "spkltc" => id -> spkltc(ks, id, 0.0, "J2000", "LT", zeros(6)),
+            "spksfs" => id -> spksfs(ks, id, 0.0),
+            "ltime" => id -> ltime(ks, 0.0, 399, "->", id),
+            "state_query" => id -> state_query(ks, id, "J2000", "NONE", 399),
+            "ephemeris_table" => id -> ephemeris_table(ks, 301, 0.0, 1.0, "J2000", "NONE", id),
+            "ckgp" => id -> ckgp(ks, id, 0.0, 0.0, "J2000"),
+            "ckgpav" => id -> ckgpav(ks, id, 0.0, 0.0, "J2000"),
+            "ckfrot" => id -> ckfrot(ks, id, 0.0),
+            "ckfxfm" => id -> ckfxfm(ks, id, 0.0),
+            "ckmeta" => id -> ckmeta(ks, id, "SCLK"),
+            "sctype" => id -> sctype(ks, id),
+            "scpart" => id -> scpart(ks, id),
+            "sce2c" => id -> sce2c(ks, id, 0.0),
+            "sce2s" => id -> sce2s(ks, id, 0.0),
+            "sct2e" => id -> sct2e(ks, id, 0.0),
+            "scdecd" => id -> scdecd(ks, id, 0.0),
+            "scfmt" => id -> scfmt(ks, id, 0.0),
+            "scencd" => id -> scencd(ks, id, "1/0"),
+            "scs2e" => id -> scs2e(ks, id, "1/0"),
+            "sctiks" => id -> sctiks(ks, id, "0"),
+            "spkcov" => id -> spkcov(nofile, id),
+            "pckcov" => id -> pckcov(nofile, id),
+            "ckcov" => id -> ckcov(ks, nofile, id, false, "SEGMENT", 0.0, "TDB"),
+            "dsksrf" => id -> dsksrf(nofile, id),
+            "dskxsi surface list" => id -> dskxsi(ks, false, 499, [1, id], 0.0, "IAU_MARS", zeros(3), ones(3)),
+            "dskxv surface list" => id -> dskxv(ks, false, 499, [id], 0.0, "IAU_MARS", [zeros(3)], [ones(3)]),
+            "getfov" => id -> getfov(ks, id),
+            "et2lst" => id -> et2lst(ks, 0.0, id, 0.0, "PLANETOCENTRIC"),
+            "lspcn" => id -> lspcn(ks, id, 0.0, "NONE"),
+            "srfrec" => id -> srfrec(ks, id, 0.0, 0.0),
+            "pgrrec" => id -> pgrrec(ks, id, 0.0, 0.0, 0.0, 1.0, 0.0),
+            "xfmsta" => id -> xfmsta(ks, ones(6), "PLANETOGRAPHIC", "RECTANGULAR", id),
+            "latsrf" => id -> latsrf(ks, "ELLIPSOID", id, 0.0, "IAU_EARTH", [(0.0, 0.0)]),
+            "subpnt" => id -> subpnt(ks, "INTERCEPT/ELLIPSOID", 399, 0.0, "IAU_EARTH", "NONE", id),
+            "sincpt" => id -> sincpt(ks, "ELLIPSOID", 399, 0.0, "IAU_EARTH", "NONE", 301, id, [1.0, 0, 0]),
+            "tangpt" => id -> tangpt(ks, "ELLIPSOID", 399, 0.0, "IAU_EARTH", "NONE", "TANGENT POINT", id, "J2000", [1.0, 0, 0]),
+            "edterm" => id -> edterm(ks, "UMBRAL", id, 399, 0.0, "IAU_EARTH", "NONE", 301, 3),
+            "azlcpo" => id -> azlcpo(ks, "ELLIPSOID", id, 0.0, "NONE", false, false, zeros(3), 399, "IAU_EARTH"),
+            "spkcpo" => id -> spkcpo(ks, 301, 0.0, "J2000", "OBSERVER", "NONE", zeros(3), id, "IAU_EARTH"),
+            "fovtrg" => id -> fovtrg(ks, id, 301, "POINT", " ", "NONE", 399, 0.0),
+            "phaseq" => id -> phaseq(ks, 0.0, 301, id, 399, "NONE"),
+            "occult" => id -> occult(ks, id, "POINT", " ", 10, "POINT", " ", "NONE", 399, 0.0),
+            "gfsep" => id -> gfsep(ks, 301, "POINT", " ", 10, "POINT", " ", "NONE", id, "=", 0.0, 0.0, 1.0, Window([0.0, 1.0])),
+            # counts that CSPICE holds in 32 bits
+            "spkops comment characters" => n -> spkops("x", n),
+            "dafops reserved records" => n -> dafops("SPK", 2, 6, "x", n),
+            "dasonw comment records" => n -> dasonw(nofile, "DSK", "x", n),
+            "dlaopn comment characters" => n -> dlaopn(nofile, "DSK", "x", n),
+        ]
+        bad = [(name, id) for (name, f) in calls, id in (2^40, -2^40) if !throws_kind(() -> f(id), :badarg)]
+        @test isempty(bad)
+        # The limits of the 32-bit range are IDs that CSPICE takes: an unknown ID.
+        for id in (typemax(Int32), typemin(Int32))
+            @test bodc2n(ctx, id) == SPICE.bodc2n(id)
+            @test frmnam(ctx, id) == SPICE.frmnam(id)
+            @test frinfo(ctx, id) == SPICE.frinfo(id)
+            @test cidfrm(ctx, id) == SPICE.cidfrm(id)
+            @test ccifrm(ctx, 4, id) == SPICE.ccifrm(4, id)
+            @test bodfnd(ctx, id, "RADII") == SPICE.bodfnd(id, "RADII")
+            @test throws_kind(() -> bodvcd(ctx, id, "RADII"), :kernelvarnotfound)
+            @test_throws r"could not be found in the kernel pool" SPICE.bodvcd(id, "RADII")
+        end
+    end
+
     @apart @testset "no leap-second kernel" begin
         empty = SpiceContext()
         @test_throws Almanac.SpiceError utc2et(empty, "2000-01-01T12:00:00")

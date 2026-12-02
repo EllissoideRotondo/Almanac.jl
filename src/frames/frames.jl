@@ -357,7 +357,7 @@ function frame_id(ks::KernelSet, name::AbstractString)::Int32
     id === nothing || return id
     throw(SpiceError(:unknownframe, "the frame name '$name' is not known"))
 end
-frame_id(::KernelSet, id::Integer) = Int32(id)
+frame_id(::KernelSet, id::Integer) = _int32_arg(id)
 
 """
     frame_name(ks, id) -> Union{String,Nothing}

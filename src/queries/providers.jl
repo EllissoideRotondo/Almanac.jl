@@ -128,25 +128,11 @@ function _kernel_bodies(who::AbstractString, bodies)
         nm = String(strip(first(p)))
         isempty(nm) && throw(SpiceError(:badarg, "$who: a body name of `bodies` is blank"))
         code = last(p)
-        (code isa Integer && typemin(Int32) <= code <= typemax(Int32)) || throw(
-            SpiceError(:badarg, "$who: the code $(repr(code)) of $(repr(nm)) is not a 32-bit integer")
-        )
-        push!(out, (nm, Int32(code)))
+        code isa Integer ||
+            throw(SpiceError(:badarg, "$who: the code of the body name \"$nm\" is not an integer"))
+        push!(out, (nm, _int32_arg(code, "body code")))
     end
     return out
-end
-
-"""
-    _check_int32(who, what, x) -> Nothing
-
-Throw `SpiceError(:badarg)` if `x` is an integer outside the range of `Int32`; NAIF codes
-and frame IDs are 32-bit integers.
-"""
-function _check_int32(who::AbstractString, what::AbstractString, x)
-    (x isa Integer && !(typemin(Int32) <= x <= typemax(Int32))) && throw(
-        SpiceError(:badarg, "$who: the $what $x is not a 32-bit integer")
-    )
-    return nothing
 end
 
 """
@@ -233,9 +219,9 @@ function add_ephemeris!(
             "add_ephemeris!: the interval [$t0, $t1] ends before it starts"
         )
     )
-    _check_int32("add_ephemeris!", "body", body)
-    _check_int32("add_ephemeris!", "center", center)
-    _check_int32("add_ephemeris!", "frame", frame)
+    _int32_arg_or(body, "body")
+    _int32_arg_or(center, "center")
+    _int32_arg_or(frame, "frame")
     kb = _kernel_bodies("add_ephemeris!", bodies)
     lock(ctx.lock) do
         ks = KernelSet(ctx)
@@ -373,9 +359,9 @@ function add_frame!(
     ) where {F}
     nn = normalize_name(name)
     _chkfstr("add_frame!", "frame name", nn)
-    _check_int32("add_frame!", "frame ID", id)
-    _check_int32("add_frame!", "center", center)
-    _check_int32("add_frame!", "relative frame", relative)
+    _int32_arg(id, "frame ID")
+    _int32_arg_or(center, "center")
+    _int32_arg_or(relative, "relative frame")
     (haskey(BUILTIN_FRAMENAME2ID, nn) || haskey(BUILTIN_FRAMES, Int32(id))) &&
         throw(SpiceError(:badframe, "add_frame!: '$name' or ID $id is a built-in frame"))
     lock(ctx.lock) do

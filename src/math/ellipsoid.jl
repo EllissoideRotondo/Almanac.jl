@@ -1568,7 +1568,7 @@ function _m_edterm(
 end
 
 function _m_bodyid(ks::KernelSet, name::NameOrID, kind::Symbol)
-    name isa Integer && return Int32(name)
+    name isa Integer && return _int32_arg(name)
     try
         return body_code(ks, name)
     catch e

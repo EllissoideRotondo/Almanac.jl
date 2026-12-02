@@ -73,6 +73,10 @@ calls that change a context or set or read one of its settings take only a conte
 - An epoch that is NaN or infinite throws `SpiceError(:badarg)` in the state, rotation
   and geometry calls ([`spkezr`](@ref), [`pxform`](@ref), [`spkcvo`](@ref), ...), where
   CSPICE has no check.
+- An integer argument that CSPICE takes as a 32-bit `SpiceInt` (a body, frame,
+  instrument, clock or surface ID, a frame class, the count of comment characters or
+  reserved records of a new file) throws `SpiceError(:badarg)` outside the range of
+  `Int32`, which no call of CSPICE can receive.
 - Because each kind is that of the routine a call ports, two calls can report one
   failure with different kinds, as in CSPICE; [`SpiceError`](@ref) gives examples.
 - Missing SPK data throw the subtype [`SpkInsufficientDataError`](@ref), whose fields

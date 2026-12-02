@@ -1015,7 +1015,7 @@ function body_code(ks::KernelSet, name::AbstractString)::Int32
     )
     return c
 end
-body_code(::KernelSet, id::Integer) = Int32(id)
+body_code(::KernelSet, id::Integer) = _int32_arg(id)
 
 """
     body_name(ks, code) -> Union{String,Nothing}

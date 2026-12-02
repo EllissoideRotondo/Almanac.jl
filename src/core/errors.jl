@@ -121,7 +121,8 @@ report one failure with different kinds, as in CSPICE: a file that does not exis
 docstring of the call lists. A call throws `:emptystring` for an empty string argument
 where its C function in CSPICE does, in most calls before any other check. Not every
 docstring lists this kind. A failure that CSPICE does not check has a kind of this
-package, mainly `:badarg` for an argument of the wrong size or type.
+package, mainly `:badarg` for an argument of the wrong size or type, or for an integer
+ID outside the 32-bit range of the `SpiceInt` of CSPICE.
 [`Almanac.ERROR_KINDS`](@ref) lists every kind; a kind that is not in the list cannot be
 constructed. A call that has a `found` flag in CSPICE returns `nothing` when nothing is found.
 
@@ -285,3 +286,30 @@ function _open_read(f, path::AbstractString, who::AbstractString)
         close(io)
     end
 end
+
+"""
+    _int32_arg(x::Integer, what::String = "ID") -> Int32
+
+Return `x` as an `Int32`. Throws `SpiceError(:badarg)` if `x` is outside the range of
+32-bit integers, the `SpiceInt` of CSPICE, which no call of CSPICE can receive. `what`
+names the argument in the message. Does not allocate unless it throws.
+"""
+@inline function _int32_arg(x::Integer, what::String = "ID")
+    typemin(Int32) <= x <= typemax(Int32) || _int32_arg_error(x, what)
+    return x % Int32
+end
+@noinline _int32_arg_error(x::Integer, what::String) = throw(
+    SpiceError(:badarg, "the $what $x is outside the range of 32-bit integers")
+)
+
+"`_int32_arg` of each integer of the collection `xs`."
+@inline function _int32_args(xs, what::String = "ID")
+    for x in xs                          # invariant: the integers before `x` are 32-bit
+        x isa Integer && _int32_arg(x, what)
+    end
+    return nothing
+end
+
+"`_int32_arg(x, what)` for an integer `x`; any other argument (a name) as it is."
+@inline _int32_arg_or(x::Integer, what::String = "ID") = _int32_arg(x, what)
+@inline _int32_arg_or(x, ::String = "ID") = x

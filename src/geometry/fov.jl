@@ -197,9 +197,10 @@ See also [`getfvn`](@ref), [`fovtrg`](@ref), [`fovray`](@ref).
 
 - [NAIF documentation of `getfov_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/getfov_c.html)
 """
-getfov(ks::KernelSet, instid::Integer, room::Integer = _GEO_MAXVRT) = _geo_getfov(ks, instid, room)
+getfov(ks::KernelSet, instid::Integer, room::Integer = _GEO_MAXVRT) =
+    _geo_getfov(ks, _int32_arg(instid), room)
 getfov(ctx::SpiceContext, instid::Integer, room::Integer = _GEO_MAXVRT) =
-    _geo_getfov(KernelSet(ctx), instid, room)
+    getfov(KernelSet(ctx), instid, room)
 getfov(instid::Integer, room::Integer = _GEO_MAXVRT) = getfov(default_context(), instid, room)
 
 """

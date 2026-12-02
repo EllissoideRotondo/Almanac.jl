@@ -109,9 +109,10 @@ of a conversion call are thrown: `:kernelvarnotfound` for incomplete data and
 - [NAIF documentation of `sctype`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/sctype.html)
 """
 function sctype(ks::KernelSet, sc::Integer)
-    t = _sctype_value(ks, sc)
+    id = _int32_arg(sc)
+    t = _sctype_value(ks, id)
     # `scty01` loads a type 1 clock through `zzscup01`, which signals on bad data
-    (t == 1 && !haskey(ks.sclk, Int32(sc))) && _sclk_missing(ks, sc)
+    (t == 1 && !haskey(ks.sclk, id)) && _sclk_missing(ks, id)
     return t
 end
 
@@ -158,7 +159,7 @@ incomplete data), `:numpartsunequal` (partition start and end lists of different
 lengths) or `:notsupported` (a clock type other than 1).
 """
 @inline function _sclk(ks::KernelSet, sc::Integer)
-    clock = get(ks.sclk, Int32(sc), nothing)
+    clock = get(ks.sclk, _int32_arg(sc), nothing)
     clock === nothing && _sclk_missing(ks, sc)
     return clock
 end
