@@ -527,6 +527,7 @@ function dasonw(
         path::AbstractString, ftype::AbstractString, ifname::AbstractString,
         ncomr::Integer
     )
+    _int32_arg(ncomr, "number of comment records")
     _chkfstr("dasonw", "string `fname`", path)       # CHKFSTR of dasonw_c
     _chkfstr("dasonw", "string `ftype`", ftype)
     _chkfstr("dasonw", "string `ifname`", ifname)

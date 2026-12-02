@@ -678,14 +678,10 @@ See also [`dsksrf!`](@ref).
 
 - [NAIF documentation of `dsksrf_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dsksrf_c.html)
 """
-dsksrf(path::AbstractString, bodyid::Integer) = sort!(
-    unique!(
-        Int[
-            d.surfce
-                for d in _dsk_file_descrs(path, "dsksrf") if d.center == bodyid
-        ]
-    )
-)
+function dsksrf(path::AbstractString, bodyid::Integer)
+    id = _int32_arg(bodyid)
+    return sort!(unique!(Int[d.surfce for d in _dsk_file_descrs(path, "dsksrf") if d.center == id]))
+end
 
 """
     dsksrf!(ids, path, bodyid) -> ids
@@ -828,6 +824,7 @@ dskxsi(pri::Bool, target::NameOrID, srflst, et::Real, fixref::NameOrID, vertex, 
         ks::KernelSet, tols::DSKTolerances, pri::Bool, target, srflst,
         et::Real, fixref, vertex, raydir
     )
+    _int32_args(srflst, "surface ID")
     _chkfstr("dskxsi", "string `target`", target)       # CHKFSTR of dskxsi_c
     _chkfstr("dskxsi", "string `fixref`", fixref)
     pri && _dsk_bad_pri()
@@ -896,6 +893,7 @@ function _dsk_xv!(
         ks::KernelSet, tols::DSKTolerances, pri::Bool, target, srflst, et::Real, fixref,
         vtxarr, dirarr
     )
+    _int32_args(srflst, "surface ID")
     _dskxv_chkfstr(target, fixref)
     pri && _dsk_bad_pri()
     nrays = _dsk_count3(vtxarr)

@@ -84,6 +84,7 @@ function dlaopn(
         path::AbstractString, ftype::AbstractString, ifname::AbstractString,
         ncomch::Integer
     )
+    _int32_arg(ncomch, "number of comment characters")
     _chkfstr("dlaopn", "file name", path)       # CHKFSTR of dlaopn_c
     _chkfstr("dlaopn", "string `ftype`", ftype)
     _chkfstr("dlaopn", "string `ifname`", ifname)

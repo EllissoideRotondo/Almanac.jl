@@ -797,8 +797,9 @@ Throws the errors of [`spkgeo`](@ref).
 - [NAIF documentation of `spkssb_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/spkssb_c.html)
 """
 function spkssb(ks::KernelSet, targ::Integer, et::Real, ref::NameOrID)
+    t = _int32_arg(targ)
     _chkfstr("spkssb", "string `ref`", ref)       # CHKFSTR of spkssb_c
-    r, v = spk_jet(ks, Int32(targ), check_epoch(et), frame_id(ks, ref), Int32(0), Val(1))
+    r, v = spk_jet(ks, t, check_epoch(et), frame_id(ks, ref), Int32(0), Val(1))
     return vcat(r, v)
 end
 spkssb(ctx::SpiceContext, targ::Integer, et::Real, ref::NameOrID) =
@@ -845,12 +846,13 @@ function spkltc(
         ks::KernelSet, targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg,
         stobs::AbstractVector
     )
+    t = _int32_arg(targ)
     _chkfstr("spkltc", "string `ref`", ref)       # CHKFSTR of spkltc_c
     _chkfstr("spkltc", "string `abcorr`", abcorr)
     corr = Aberration(abcorr)
     robs, vobs = _m_pv(_m_v6(stobs))
     q = _ltc(
-        ks, Int32(targ), check_epoch(et), _need_inertial(ks, frame_id(ks, ref)),
+        ks, t, check_epoch(et), _need_inertial(ks, frame_id(ks, ref)),
         corr, robs, vobs
     )
     return vcat(q.r, q.v), q.lt, q.dlt
@@ -892,12 +894,13 @@ function spkaps(
         ks::KernelSet, targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg,
         stobs::AbstractVector, accobs::AbstractVector
     )
+    t = _int32_arg(targ)
     _chkfstr("spkaps", "string `ref`", ref)       # CHKFSTR of spkaps_c
     _chkfstr("spkaps", "string `abcorr`", abcorr)
     corr = Aberration(abcorr)
     robs, vobs = _m_pv(_m_v6(stobs))
     q = _aps(
-        ks, Int32(targ), check_epoch(et), _need_inertial(ks, frame_id(ks, ref)),
+        ks, t, check_epoch(et), _need_inertial(ks, frame_id(ks, ref)),
         corr, robs, vobs, _m_v3(accobs)
     )
     return vcat(q.r, q.v), q.lt, q.dlt
@@ -937,13 +940,14 @@ function spkacs(
         ks::KernelSet, targ::Integer, et::Real, ref::NameOrID, abcorr::AbcorrArg,
         obs::Integer
     )
+    t, o = _int32_arg(targ), _int32_arg(obs)
     _chkfstr("spkacs", "string `ref`", ref)       # CHKFSTR of spkacs_c
     _chkfstr("spkacs", "string `abcorr`", abcorr)
     corr = Aberration(abcorr)
     e = check_epoch(et)
     iref = _need_inertial(ks, frame_id(ks, ref))
-    robs, vobs, accobs = _obs_state(ks, Int32(obs), e, iref, corr)
-    q = _aps(ks, Int32(targ), e, iref, corr, robs, vobs, accobs)
+    robs, vobs, accobs = _obs_state(ks, o, e, iref, corr)
+    q = _aps(ks, t, e, iref, corr, robs, vobs, accobs)
     return vcat(q.r, q.v), q.lt, q.dlt
 end
 spkacs(
@@ -987,12 +991,13 @@ function spkapo(
         ks::KernelSet, targ::Integer, et::Real, ref::NameOrID, sobs::AbstractVector,
         abcorr::AbcorrArg
     )
+    t = _int32_arg(targ)
     _chkfstr("spkapo", "string `ref`", ref)       # CHKFSTR of spkapo_c
     _chkfstr("spkapo", "string `abcorr`", abcorr)
     corr = _spk_abcorr(abcorr)
     robs, vobs = _m_pv(_m_v6(sobs))
     return _apo(
-        ks, Int32(targ), check_epoch(et), _need_inertial(ks, frame_id(ks, ref)),
+        ks, t, check_epoch(et), _need_inertial(ks, frame_id(ks, ref)),
         corr, robs, vobs
     )
 end
@@ -1027,18 +1032,19 @@ finite (CSPICE does not check this), and the SPK errors of [`spkgeo`](@ref).
 - [NAIF documentation of `ltime_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/ltime_c.html)
 """
 function ltime(ks::KernelSet, etobs::Real, obs::Integer, dir::AbstractString, targ::Integer)
+    o, t = _int32_arg(obs), _int32_arg(targ)
     _chkfstr("ltime", "direction", dir)
     d = codeunits(dir)
     head = length(d) >= 2 ? (d[1], d[2]) : (0x00, 0x00)   # s_cmp(dir, "->", 2, 2)
     s = head == (UInt8('-'), UInt8('>')) ? 1 : head == (UInt8('<'), UInt8('-')) ? -1 :
         throw(SpiceError(:baddirection, "ltime: the direction must be \"->\" or \"<-\", not \"$dir\""))
     et = check_epoch(etobs)
-    robs = _ssbpos(ks, Int32(obs), et, Int32(1))
-    elapsd = _m_norm(_ssbpos(ks, Int32(targ), et, Int32(1)) - robs) / CLIGHT
+    robs = _ssbpos(ks, o, et, Int32(1))
+    elapsd = _m_norm(_ssbpos(ks, t, et, Int32(1)) - robs) / CLIGHT
     ettarg = et + s * elapsd
     # invariant: `ettarg = et + s * elapsd`, with `elapsd` from i - 1 iterations
     for _ in 1:3
-        elapsd = _m_norm(_ssbpos(ks, Int32(targ), ettarg, Int32(1)) - robs) / CLIGHT
+        elapsd = _m_norm(_ssbpos(ks, t, ettarg, Int32(1)) - robs) / CLIGHT
         ettarg = et + s * elapsd
     end
     return ettarg, elapsd

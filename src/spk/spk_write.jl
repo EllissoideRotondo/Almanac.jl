@@ -468,7 +468,10 @@ _seg_ops(type::AbstractString, ni::Int, ifname::AbstractString, ncomch::Integer)
     dafops(type, 2, ni, ifname, _seg_ncomr(ncomch))
 
 "The number of comment records that `ncomch` characters need, as `spkopn` computes it."
-_seg_ncomr(ncomch::Integer) = ncomch > 0 ? (Int(ncomch) - 1) ÷ _DAF_CRECLEN + 1 : 0
+function _seg_ncomr(ncomch::Integer)
+    n = _int32_arg(ncomch, "number of comment characters")
+    return n > 0 ? (Int(n) - 1) ÷ _DAF_CRECLEN + 1 : 0
+end
 
 """
     spkops(ifname="", ncomch=0) -> DAFHandle

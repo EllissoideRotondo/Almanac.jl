@@ -35,6 +35,7 @@ See also [`namfrm`](@ref), [`ccifrm`](@ref).
 - [NAIF documentation of `frinfo_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/frinfo_c.html)
 """
 function frinfo(ks::KernelSet, frcode::Integer)
+    frcode = _int32_arg(frcode)
     f = _frame_def_or_nothing(ks, frcode)
     return f === nothing ? nothing : (Int(f.center), Int(f.class), Int(f.classid))
 end
@@ -113,6 +114,7 @@ See also [`cnmfrm`](@ref).
 - [NAIF documentation of `cidfrm_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/cidfrm_c.html)
 """
 function cidfrm(ks::KernelSet, cent::Integer)
+    cent = _int32_arg(cent)
     v = get(ks.pool, _pool_key("OBJECT_", cent, "_FRAME"), nothing)
     if v === nothing
         name = body_name(ks, cent)
@@ -205,6 +207,8 @@ See also [`frinfo`](@ref).
 - [NAIF documentation of `ccifrm_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/ccifrm_c.html)
 """
 function ccifrm(ks::KernelSet, frclss::Integer, clssid::Integer)
+    frclss = _int32_arg(frclss)
+    clssid = _int32_arg(clssid)
     if frclss == 1 && 1 <= clssid <= N_INERTIAL_FRAMES
         return Int(clssid), INERTIAL_FRAME_DEFS[clssid][1], 0
     end
@@ -311,6 +315,7 @@ julia> length(bltfrm(1)), bltfrm(1)[1:3], bltfrm(3)
 - [NAIF documentation of `bltfrm_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/bltfrm_c.html)
 """
 function bltfrm(frmcls::Integer)
+    frmcls = _int32_arg(frmcls)
     _check_frame_class("bltfrm", frmcls)
     return Int[id for (id, class) in _BUILTIN_FRAME_CLASSES if frmcls == -1 || class == frmcls]
 end
@@ -352,6 +357,7 @@ julia> kplfrm(ctx, 4), kplfrm(ctx, 3)
 - [NAIF documentation of `kplfrm_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/kplfrm_c.html)
 """
 function kplfrm(ks::KernelSet, frmcls::Integer)
+    frmcls = _int32_arg(frmcls)
     _check_frame_class("kplfrm", frmcls)
     pool = ks.pool
     # `gipool_` gives the first value of a numeric variable, rounded; names are 32
@@ -430,6 +436,7 @@ julia> try tkfram(ctx, -1000) catch err; err.kind end
 - [NAIF documentation of `tkfram_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/tkfram_c.html)
 """
 function tkfram(ks::KernelSet, frcode::Integer)
+    frcode = _int32_arg(frcode)
     r = frcode == 0 ? nothing : ccifrm(ks, 4, frcode)
     if r !== nothing
         tk = get(ks.tk, Int32(r[1]), nothing)
@@ -473,8 +480,8 @@ function _tis_jet(ks::KernelSet, ref::NameOrID, body::Integer, et::Real)
     t = check_epoch(et)
     # `tisbod_`: the matrix of the native frame of the PCK data, times `irfrot_` from
     # `req` to that frame if the two differ
-    m = t isa Float64 ? _body_state(ks, Int32(body), t, req) :
-        _body_rotation(ks, Int32(body), taylor_var(t, Val(1)), req)
+    m = t isa Float64 ? _body_state(ks, _int32_arg(body), t, req) :
+        _body_rotation(ks, _int32_arg(body), taylor_var(t, Val(1)), req)
     return map(x -> x.v, m), map(x -> x.d[1], m)
 end
 
@@ -510,6 +517,8 @@ See also [`tisbod`](@ref), [`pxform`](@ref).
 - [NAIF documentation of `tipbod_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/tipbod_c.html)
 """
 function tipbod(ks::KernelSet, ref::NameOrID, body::Integer, et::Real)
+    ref = _int32_arg_or(ref)
+    body = _int32_arg(body)
     _chkfstr("tipbod", "string `ref`", ref)       # CHKFSTR of tipbod_c
     return _tis_jet(ks, ref, body, et)[1]
 end
@@ -537,6 +546,8 @@ See also [`sxform`](@ref).
 - [NAIF documentation of `tisbod_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/tisbod_c.html)
 """
 function tisbod(ks::KernelSet, ref::NameOrID, body::Integer, et::Real)
+    ref = _int32_arg_or(ref)
+    body = _int32_arg(body)
     _chkfstr("tisbod", "string `ref`", ref)       # CHKFSTR of tisbod_c
     r, dr = _tis_jet(ks, ref, body, et)
     return vcat(hcat(r, zero(r)), hcat(dr, r))
@@ -613,6 +624,7 @@ The result is the union of the old content of `cover` with the new intervals. Se
 - [NAIF documentation of `pckcov_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pckcov_c.html)
 """
 function pckcov!(cover::Window, pck::AbstractString, idcode::Integer)
+    idcode = _int32_arg(idcode)
     _require_binary_kernel("pckcov", pck, "PCK")
     _each_summary(pck) do dc, ic, h
         ic[1] == idcode && wninsd!(cover, dc[1], dc[2])
@@ -660,6 +672,7 @@ See also [`bodvcd`](@ref).
 - [NAIF documentation of `bodfnd_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/bodfnd_c.html)
 """
 function bodfnd(ks::KernelSet, body::Integer, item::AbstractString)
+    body = _int32_arg(body)
     _chkfstr("bodfnd", "string `item`", item)       # CHKFSTR_VAL of bodfnd_c
     return haskey(ks.pool, _body_key(body, item))
 end
@@ -695,6 +708,7 @@ julia> bodvcd(ctx, 399, "RADII")
 - [NAIF documentation of `bodvcd_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/bodvcd_c.html)
 """
 function bodvcd(ks::KernelSet, bodyid::Integer, item::AbstractString)
+    bodyid = _int32_arg(bodyid)
     _chkfstr("bodvcd", "string `item`", item)       # CHKFSTR of bodvcd_c
     return gdpool(ks, _body_key(bodyid, item))
 end

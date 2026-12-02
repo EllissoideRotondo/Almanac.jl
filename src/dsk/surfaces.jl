@@ -133,6 +133,7 @@ See also [`srfcss`](@ref), [`srfscc`](@ref), [`srfs2c`](@ref).
 - [NAIF documentation of `srfc2s_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/srfc2s_c.html)
 """
 function srfc2s(ks::KernelSet, code::Integer, bodyid::Integer)
+    code, bodyid = _int32_arg(code, "surface ID"), _int32_arg(bodyid)
     name = _dsk_surface_c2n(ks, code, bodyid)
     return name === nothing ? (string(code), false) : (name, true)
 end
@@ -154,6 +155,7 @@ Throws `SpiceError(:emptystring)` if `bodstr` is empty, and the error kinds of
 - [NAIF documentation of `srfcss_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/srfcss_c.html)
 """
 function srfcss(ks::KernelSet, code::Integer, bodstr::AbstractString)
+    code = _int32_arg(code, "surface ID")
     _chkfstr("srfcss", "string `bodstr`", bodstr)
     bodyid = bods2c(ks, bodstr)
     bodyid === nothing && return string(code), false
@@ -179,6 +181,7 @@ Throws `SpiceError(:emptystring)` if `srfstr` is empty, and the error kinds of
 - [NAIF documentation of `srfscc_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/srfscc_c.html)
 """
 function srfscc(ks::KernelSet, srfstr::AbstractString, bodyid::Integer)
+    bodyid = _int32_arg(bodyid)
     _chkfstr("srfscc", "string `srfstr`", srfstr)
     code = _dsk_surface_n2c(ks, srfstr, bodyid)
     return code === nothing ? _try_nparsi(srfstr) : code

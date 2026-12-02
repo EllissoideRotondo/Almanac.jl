@@ -130,8 +130,8 @@ See also [`ckgpav`](@ref), [`ckcov`](@ref), [`pxform`](@ref).
 - [NAIF documentation of `ckgp_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/ckgp_c.html)
 """
 function ckgp(ks::KernelSet, inst::Integer, sclkdp::Real, tol::Real, ref::NameOrID)
+    i = _int32_arg(inst)
     _chkfstr("ckgp", "string `ref`", ref)       # CHKFSTR of ckgp_c
-    i = Int32(inst)
     tol < 0 && return nothing                # `ckgp_`/`ckgpav_`: not found, no error
     found, cmat, _, clkout, refseg = _ck_search(ks, i, Float64(sclkdp), Float64(tol), false)
     found || return nothing
@@ -160,8 +160,8 @@ pointing. The other arguments, results and errors are those of [`ckgp`](@ref).
 - [NAIF documentation of `ckgpav_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/ckgpav_c.html)
 """
 function ckgpav(ks::KernelSet, inst::Integer, sclkdp::Real, tol::Real, ref::NameOrID)
+    i = _int32_arg(inst)
     _chkfstr("ckgpav", "string `ref`", ref)       # CHKFSTR of ckgpav_c
-    i = Int32(inst)
     tol < 0 && return nothing                # `ckgp_`/`ckgpav_`: not found, no error
     found, cmat, av, clkout, refseg = _ck_search(ks, i, Float64(sclkdp), Float64(tol), true)
     found || return nothing
@@ -228,7 +228,7 @@ See also [`ckfxfm`](@ref), [`ckgp`](@ref).
 - [NAIF documentation of `ckfrot_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/ckfrot_c.html)
 """
 function ckfrot(ks::KernelSet, inst::Integer, et::Real)
-    i = Int32(inst)
+    i = _int32_arg(inst)
     t = check_epoch(et)
     clock = _ck_link_clock(ks, i)
     clock === nothing && return nothing
@@ -256,7 +256,7 @@ number.
 - [NAIF documentation of `ckfxfm_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/ckfxfm_c.html)
 """
 function ckfxfm(ks::KernelSet, inst::Integer, et::Real)
-    i = Int32(inst)
+    i = _int32_arg(inst)
     t = Float64(check_epoch(et))
     clock = _ck_link_clock(ks, i)
     clock === nothing && return nothing
@@ -295,6 +295,7 @@ julia> ckmeta(-77000, "SCLK"), ckmeta(5, "SPK")
 - [NAIF documentation of `ckmeta_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/ckmeta_c.html)
 """
 function ckmeta(ks::KernelSet, ckid::Integer, meta::AbstractString)
+    id = _int32_arg(ckid)
     _chkfstr("ckmeta", "string `meta`", meta)       # CHKFSTR of ckmeta_c
     item = uppercase(strip(meta))
     k = item == "SCLK" ? 1 : item == "SPK" ? 2 : throw(
@@ -303,7 +304,6 @@ function ckmeta(ks::KernelSet, ckid::Integer, meta::AbstractString)
                 "the CK meta data item \"$meta\" is not SCLK or SPK"
             )
         )
-    id = Int32(ckid)
     m = get(ks.ckmeta, id, nothing)
     return Int(m === nothing ? _ckmeta_default(id) : m[k])
 end
@@ -505,6 +505,7 @@ function ckcov!(
         cover::Window, ks::KernelSet, ck, idcode::Integer,
         needav::Bool, level::AbstractString, tol::Real, timsys::AbstractString
     )
+    id = _int32_arg(idcode)
     ck isa AbstractString && _chkfstr("ckcov", "string `ckfnm`", ck)       # CHKFSTR of ckcov_c
     _chkfstr("ckcov", "string `level`", level)
     _chkfstr("ckcov", "string `timsys`", timsys)
@@ -526,7 +527,7 @@ function ckcov!(
     raw = NTuple{2, Float64}[]
     _ck_open(ck, "ckcov") do daf
         for seg in daf.cksegments
-            (seg.inst == idcode && (seg.avflag || !needav)) || continue
+            (seg.inst == id && (seg.avflag || !needav)) || continue
             if lev == "SEGMENT"
                 push!(raw, (seg.t0, seg.t1))
             else
@@ -534,7 +535,7 @@ function ckcov!(
             end
         end
     end
-    clkid = _ck_sclkid(ks, Int32(idcode))
+    clkid = _ck_sclkid(ks, id)
     # invariant: `cover` is the union of its old content and the intervals before (a, b)
     for (a, b) in raw
         if tolf > 0 || lev == "SEGMENT"

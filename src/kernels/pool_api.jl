@@ -167,7 +167,7 @@ _body_key(code::Integer, item::AbstractString) = _pool_key("BODY", code, "_", st
 
 # `bodvrd_c` signals SPICE(NOTRANSLATION) for a name without a code, where the state
 # calls signal SPICE(IDCODENOTFOUND).
-_bodvrd_code(::KernelSet, body::Integer) = Int32(body)
+_bodvrd_code(::KernelSet, body::Integer) = _int32_arg(body)
 function _bodvrd_code(ks::KernelSet, body::AbstractString)
     c = _body_code_lookup(ks.name2code, body)
     c === nothing && throw(SpiceError(:notranslation, "bodvrd: the body name '$body' has no NAIF ID code"))
@@ -305,7 +305,7 @@ end
 )
 
 "The body code of `body` (a code, or a name or an integer string for `bods2c`); `what` names it in the error."
-@inline _body_id(::KernelSet, id::Integer, ::AbstractString) = Int32(id)
+@inline _body_id(::KernelSet, id::Integer, ::AbstractString) = _int32_arg(id)
 function _body_id(ks::KernelSet, name::AbstractString, what::AbstractString)
     # The lookup of `bods2c` without the CHKFSTR of `bods2c_c`: an empty name that the C
     # function of the call does not check is a blank name for SPICELIB, which no body has.
@@ -364,7 +364,7 @@ See also [`bodn2c`](@ref).
 
 - [NAIF documentation of `bodc2n_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/bodc2n_c.html)
 """
-bodc2n(ks::KernelSet, code::Integer) = body_name(ks, code)
+bodc2n(ks::KernelSet, code::Integer) = body_name(ks, _int32_arg(code))
 
 """
     bodc2s([ctx,] code) -> String
@@ -388,7 +388,7 @@ See also [`bods2c`](@ref).
 - [NAIF documentation of `bodc2s_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/bodc2s_c.html)
 """
 function bodc2s(ks::KernelSet, code::Integer)
-    name = body_name(ks, code)
+    name = body_name(ks, _int32_arg(code))
     return name === nothing ? string(code) : name
 end
 
@@ -456,7 +456,7 @@ See also [`scn2id`](@ref).
 - [NAIF documentation of `scid2n`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/scid2n.html)
 """
 function scid2n(ks::KernelSet, clkid::Integer)
-    name = body_name(ks, clkid)
+    name = body_name(ks, _int32_arg(clkid))
     return name === nothing ? nothing : string(rstrip(name), " SCLK")
 end
 
@@ -495,7 +495,7 @@ function _namfrm(ks::KernelSet, name::AbstractString)
 end
 
 "The frame ID of `ref`: an ID as it is, a name through `_namfrm` (0 if it is not known)."
-@inline _frame_code(::KernelSet, ref::Integer) = Int32(ref)
+@inline _frame_code(::KernelSet, ref::Integer) = _int32_arg(ref)
 _frame_code(ks::KernelSet, ref::AbstractString) = Int32(_namfrm(ks, ref))
 
 """
@@ -517,7 +517,7 @@ See also [`namfrm`](@ref).
 - [NAIF documentation of `frmnam_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/frmnam_c.html)
 """
 function frmnam(ks::KernelSet, id::Integer)
-    name = frame_name(ks, id)
+    name = frame_name(ks, _int32_arg(id))
     return name === nothing ? "" : name
 end
 

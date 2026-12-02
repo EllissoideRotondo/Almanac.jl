@@ -315,6 +315,7 @@ The result is the union of the old content of `cover` with the new intervals. Se
 - [NAIF documentation of `spkcov_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/spkcov_c.html)
 """
 function spkcov!(cover::Window, path::AbstractString, idcode::Integer)
+    idcode = _int32_arg(idcode)
     _require_binary_kernel("spkcov", path, "SPK")
     _each_summary(path) do dc, ic, h
         ic[1] == idcode && wninsd!(cover, dc[1], dc[2])

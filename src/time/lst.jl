@@ -62,6 +62,7 @@ hr, mn, sc, time, ampm = et2lst(et, 399, deg2rad(-118.0), "PLANETOCENTRIC")
 - [NAIF documentation of `et2lst_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/et2lst_c.html)
 """
 function et2lst(ks::KernelSet, et::Real, body::Integer, lon::Real, type::AbstractString)
+    body = _int32_arg(body)
     _plain_epoch(et, "et2lst")
     _chkfstr("et2lst", "coordinate system", type)          # CHKFSTR of et2lst_c
     system = strip(type)

@@ -107,7 +107,7 @@ See also [`spksub`](@ref), [`spkobj`](@ref), [`spkcov`](@ref).
 - [NAIF documentation of `spksfs_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/spksfs_c.html)
 """
 function spksfs(ks::KernelSet, body::Integer, et::Real)
-    segs = get(ks.spk, Int32(body), nothing)
+    segs = get(ks.spk, _int32_arg(body), nothing)
     i = segs === nothing ? 0 : find_segment(segs, primal(et))
     if i == 0
         any(e -> e.content isa DAF && e.content.kind === :SPK, ks.loaded) ||

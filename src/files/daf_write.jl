@@ -209,6 +209,7 @@ and return the file type without its blanks.
 function _daf_new_checks(
         who::AbstractString, ftype::AbstractString, nd::Integer, ni::Integer, resv::Integer
     )
+    _int32_arg(resv, "number of reserved records")
     ttype = _daf_check_ftype(who, ftype)
     (0 <= nd <= 124) || throw(SpiceError(:dafinvalidparams, "$who: ND was $nd, should be in range [0,124]"))
     (2 <= ni <= 250) || throw(SpiceError(:dafinvalidparams, "$who: NI was $ni, should be in range [2,250]"))
