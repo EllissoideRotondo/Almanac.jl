@@ -3377,6 +3377,56 @@ group("9. DAF access, SPK and CK writers") do
         unload(ctx, replaced)
     end
 
+    # Regression: `dafac` and `dafdc` moved the records in place while a read handle of
+    # `dafopr` had the file open, and the handle then read the moved records (`dafgda`
+    # gave 5.85e170 for 50.0). The handle keeps reading the file that it opened.
+    @apart @testset "dafac and dafdc keep the data of an open read handle" begin
+        p = moves_spk(joinpath(dir, "reader_moves.bsp"))
+        h = dafopw(p)
+        r = dafopr(p)                     # a file open for write can be opened for read
+        function view(r)
+            dafbfs(r)
+            daffna(r)
+            s = dafgs(r)
+            ic = dafus(s, 2, 6)[2]
+            return s, dafgda(r, ic[5], ic[6])
+        end
+        before = view(r)
+        added = made_or_writefail(() -> dafac(h, MOVES_LINES))
+        @test view(r) == before
+        deleted = made_or_writefail(() -> dafdc(h))
+        @test view(r) == before
+        @test (added && deleted) || Sys.iswindows()
+        dafcls(h)
+        dafcls(r)
+        @test moves_state(neo_context([p])) == moves_state(neo_context([moves_spk(joinpath(dir, "reader_ref.bsp"))]))
+    end
+
+    # Regression: the writers checked for a map of the file and then moved its records
+    # without holding the lock of the file table, so a `furnsh` between the check and the
+    # writes mapped bytes that then changed. A claimed file is not mapped until its
+    # release, and a mapped or otherwise open file is not claimed.
+    @apart @testset "a file that is written in place is not mapped meanwhile" begin
+        p = moves_spk(joinpath(dir, "claimed.bsp"))
+        id = Almanac._file_id(p)
+        @test Almanac._rewrite_claim!(id, nothing; handles = true)
+        ctx = SpiceContext()
+        t = @async furnsh(ctx, p)
+        for _ in 1:20
+            yield()
+        end
+        @test !istaskdone(t)                          # `_mmap` waits for the release
+        Almanac._rewrite_release!(id)
+        wait(t)
+        @test moves_state(ctx) == moves_state(neo_context([p]))
+        @test !Almanac._rewrite_claim!(id, nothing; handles = true)    # mapped
+        unload(ctx, p)
+        q = moves_spk(joinpath(dir, "claimed_open.bsp"))
+        r = dafopr(q)
+        @test !Almanac._rewrite_claim!(Almanac._file_id(q), nothing; handles = true)
+        dafcls(r)
+    end
+
     # CSPICE N0067 cuts a path to 255 characters (`zzddhopn`, `rdker`, `rdtext`), so two
     # files whose paths have the same first 255 characters are confused. Almanac keeps
     # the whole path. CSPICE is not called.

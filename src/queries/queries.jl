@@ -121,6 +121,35 @@ end
 RotationQuery(ks::KernelSet, from::Int32, to::Int32) =
     RotationQuery(ks, from, to, _frame_plan(ks, from, to))
 
+# The default `show` would print the whole snapshot of the query.
+function _show_named(io::IO, name::Union{Nothing, String}, id::Int32)
+    name === nothing || print(io, name, " ")
+    return print(io, "(", id, ")")
+end
+_show_plan(io::IO, plan) = print(io, plan === nothing ? "no chain plan" : "chain plan")
+
+function Base.show(io::IO, q::StateQuery)
+    print(io, "StateQuery(target ")
+    _show_named(io, body_name(q.ks, q.targ), q.targ)
+    print(io, ", observer ")
+    _show_named(io, body_name(q.ks, q.obs), q.obs)
+    print(io, ", frame ")
+    _show_named(io, frame_name(q.ks, q.ref), q.ref)
+    print(io, ", ", string(q.corr), ", ")
+    _show_plan(io, q.plan)
+    return print(io, ")")
+end
+
+function Base.show(io::IO, q::RotationQuery)
+    print(io, "RotationQuery(from ")
+    _show_named(io, frame_name(q.ks, q.from), q.from)
+    print(io, " to ")
+    _show_named(io, frame_name(q.ks, q.to), q.to)
+    print(io, ", ")
+    _show_plan(io, q.plan)
+    return print(io, ")")
+end
+
 """
     rotation_query([ctx,] from, to) -> RotationQuery
 

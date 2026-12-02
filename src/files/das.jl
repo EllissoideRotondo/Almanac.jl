@@ -392,14 +392,22 @@ end
 Write the segregated file of the write handle `h` to its file `h.file`: the file record,
 the reserved and comment records, one directory record, and the character, double and
 integer records. The file is written in place, as in SPICELIB. While a memory map of it
-exists (a read handle or a context has it), a new file is written beside it, with the
-same mode and, where the process may set it, the same owner, and renamed over it in one
-step, so the map keeps the earlier file. Throws `SpiceError(:daswritefail)` if the file
-cannot be written or replaced.
+exists (a read handle or a context has it) or another handle has it open, a new file is
+written beside it, with the same mode and, where the process may set it, the same owner,
+and renamed over it in one step, so the map keeps the earlier file. No map of the file is
+made while it is written in place (`_rewrite_claim!`). Throws
+`SpiceError(:daswritefail)` if the file cannot be written or replaced.
 """
 function _das_write_image(h::DASHandle)
     try
-        if ispath(h.file) && _file_mapped(h.file)
+        id = ispath(h.file) ? _file_id(h.file) : nothing
+        if id === nothing || _rewrite_claim!(id, h; handles = true)
+            try
+                open(io -> _das_write_records(io, h), h.file; read = true, write = true, create = true)
+            finally
+                id === nothing || _rewrite_release!(id)
+            end
+        else
             st = stat(h.file)
             tmp = string(h.file, ".", getpid(), ".", objectid(h), ".tmp")
             try
@@ -415,8 +423,6 @@ function _das_write_image(h::DASHandle)
                 rm(tmp; force = true)
                 rethrow()
             end
-        else
-            open(io -> _das_write_records(io, h), h.file; read = true, write = true, create = true)
         end
     catch e
         _io_failure(e) || rethrow()

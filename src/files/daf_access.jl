@@ -77,6 +77,45 @@ end
 _open_registered(h) = lock(() -> any(r -> r[1].value === h, _OPEN_FILES), _OPEN_FILES_LOCK)
 
 """
+    _rewrite_claim!(id, h; handles, force=false) -> Bool
+
+Enter the file `id` (device and inode) in `_REWRITING` and return `true` if no memory map
+of it exists and, with `handles`, no open handle other than `h` has it; else return
+`false` and change nothing. With `force`, enter the file without the checks. Until
+`_rewrite_release!(id)`, `_mmap` of the file waits.
+"""
+function _rewrite_claim!(id::Tuple{UInt64, UInt64}, h; handles::Bool, force::Bool = false)
+    return lock(_OPEN_FILES_LOCK) do
+        @assert !(id in _REWRITING)
+        if !force
+            c = get(_MAPPED_FILES, id, nothing)
+            (c !== nothing && c[] > 0) && return false
+            if handles
+                for (ref, odev, oino, _) in _OPEN_FILES
+                    # invariant: no handle before `ref`, other than `h`, has the file open
+                    other = ref.value
+                    (
+                        other !== nothing && other !== h && (odev, oino) == id &&
+                            _handle_isopen(other)
+                    ) && return false
+                end
+            end
+        end
+        push!(_REWRITING, id)
+        return true
+    end
+end
+
+"Remove the file `id` from `_REWRITING` and wake the calls of `_mmap` that wait for it."
+function _rewrite_release!(id::Tuple{UInt64, UInt64})
+    lock(_OPEN_FILES_LOCK) do
+        delete!(_REWRITING, id)
+        notify(_REWRITE_DONE)
+    end
+    return nothing
+end
+
+"""
     DAFHandle
 
 An open DAF file. It replaces the integer handle of CSPICE.
@@ -104,7 +143,7 @@ call that throws for an invalid input does not change the file.
 mutable struct DAFHandle
     const path::String               # the path as given to the open call
     const file::String               # the absolute path of the file, links resolved; "" in memory
-    io::Union{IOStream, IOBuffer}    # an `IOBuffer` for a handle in memory (`dafops`); see `_daf_detach!`
+    io::Union{IOStream, IOBuffer}    # an `IOBuffer` for a handle in memory (`dafops`); see `_daf_moving`
     const writable::Bool
     const swap::Bool                 # the file has the other byte order (read only)
     const nd::Int

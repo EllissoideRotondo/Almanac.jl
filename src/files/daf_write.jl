@@ -650,22 +650,44 @@ function _rename_over(src::AbstractString, dst::AbstractString)
 end
 
 """
-    _daf_detach!(h, who) -> Nothing
+    _daf_moving(f, h, who) -> Nothing
 
-Prepare the write handle `h` for a move of its records in place. While a memory map of
-its file exists (a context loaded the file), replace the file by a copy of itself,
-written beside `h.file` with the same mode and, where the process may set it, the same
-owner, and reopen `h` on the copy; the map keeps the earlier file. Otherwise, and for a
-handle in memory, do nothing: the records move in place, as in SPICELIB.
+Call `f()`, which moves the records of the write handle `h` in place. While a memory map
+of the file of `h` exists (a context loaded the file) or another handle has it open (a
+read handle of `dafopr`), first replace the file by a copy of itself, written beside
+`h.file` with the same mode and, where the process may set it, the same owner, and reopen
+`h` on the copy; the map and the other handle keep the earlier file. Otherwise, and for a
+handle in memory, the records move in place, as in SPICELIB. No map of the file that `f`
+changes is made while `f` runs (`_rewrite_claim!`).
 
 Throws `SpiceError(:dafwritefail)` if the file cannot be replaced: the directory is not
 writable, the file at `h.file` is no longer the file of `h`, or Windows refuses to
-replace a mapped file. The file and `h` are then unchanged.
+replace a mapped file. The file and `h` are then unchanged, and `f` is not called.
 """
-function _daf_detach!(h::DAFHandle, who::AbstractString)
-    _daf_inmemory(h) && return nothing
-    _file_mapped(h.io) || return nothing
+function _daf_moving(f, h::DAFHandle, who::AbstractString)
+    _daf_inmemory(h) && return (f(); nothing)
+    id = _file_id(h.io)
+    if !_rewrite_claim!(id, h; handles = true)
+        id = _daf_replace!(h, who)
+    end
+    try
+        f()
+    finally
+        _rewrite_release!(id)
+    end
+    return nothing
+end
+
+"""
+    _daf_replace!(h, who) -> Tuple{UInt64, UInt64}
+
+Replace the file of the write handle `h` by a copy of itself and reopen `h` on it (see
+`_daf_moving`). Return the device and inode of the copy, which is claimed for `h`
+(`_rewrite_claim!`) before it takes the place of the file.
+"""
+function _daf_replace!(h::DAFHandle, who::AbstractString)
     tmp = string(h.file, ".", getpid(), ".", objectid(h), ".tmp")
+    claimed = nothing
     failure = try
         st = stat(h.io)
         _file_id(h.file) == (UInt64(st.device), UInt64(st.inode)) ||
@@ -677,11 +699,14 @@ function _daf_detach!(h::DAFHandle, who::AbstractString)
         catch e
             e isa Base.IOError || rethrow()      # the process may not give the file away
         end
+        claimed = _file_id(tmp)
+        _rewrite_claim!(claimed, h; handles = false, force = true)
         close(h.io)                      # Windows cannot replace a file that is open
         _rename_over(tmp, h.file)
         nothing
     catch e
         rm(tmp; force = true)
+        claimed === nothing || _rewrite_release!(claimed)
         _io_failure(e) || rethrow()
         e
     finally
@@ -690,12 +715,17 @@ function _daf_detach!(h::DAFHandle, who::AbstractString)
     failure === nothing || throw(
         SpiceError(
             :dafwritefail,
-            "$who: cannot replace the DAF $(h.path), which a context has loaded, before " *
-                "its records move: " * _error_text(failure)
+            "$who: cannot replace the DAF $(h.path), which a context or another handle " *
+                "has open, before its records move: " * _error_text(failure)
         )
     )
-    _open_register!(h, h.file, true, who; check = false)    # the file has a new inode
-    return nothing
+    try
+        _open_register!(h, h.file, true, who; check = false)    # the file has a new inode
+    catch
+        _rewrite_release!(claimed)
+        rethrow()
+    end
+    return claimed::Tuple{UInt64, UInt64}
 end
 
 """
@@ -708,7 +738,12 @@ where SPICELIB extends the file with an uninitialized buffer, this routine write
 """
 function _daf_add_reserved!(h::DAFHandle, resv::Int)
     resv < 1 && return nothing
-    _daf_detach!(h, "dafarr")
+    _daf_moving(() -> _daf_add_reserved_in_place!(h, resv), h, "dafarr")
+    return nothing
+end
+
+"Add `resv` reserved records to the file of `h`: the part of `dafarr` that moves the records."
+function _daf_add_reserved_in_place!(h::DAFHandle, resv::Int)
     _, fward, bward, free = _daf_filerecord(h, "dafarr")
     incr = resv * _DAF_RECWORDS
     lastrec = _daf_arw(free)[1]
@@ -763,12 +798,14 @@ Throws `SpiceError`:
 - `:illegalcharacter` if a line has a character outside the printable ASCII codes 32 to
   126;
 - `:dafnewconflict` if an array is begun and not ended on the handle;
-- `:dafwritefail` if the file of a loaded kernel cannot be replaced before the data
-  move: its directory is not writable or Windows refuses to replace a mapped file.
+- `:dafwritefail` if the file of a loaded kernel, or of a file that another handle has
+  open, cannot be replaced before the data move: its directory is not writable or
+  Windows refuses to replace the file.
 
-The records move in place, as in CSPICE, unless a context has the file loaded: the file
-is then replaced by a copy of itself, with the same mode, before the data move, and the
-context keeps the data that it loaded. A call that throws does not change the file.
+The records move in place, as in CSPICE, unless a context has the file loaded or a read
+handle of [`dafopr`](@ref) has it open: the file is then replaced by a copy of itself,
+with the same mode, before the data move, and the context and the read handle keep the
+data that they read. A call that throws does not change the file.
 
 # Examples
 ```jldoctest
@@ -880,10 +917,10 @@ end. The change is on disk when the call returns. The file does not get shorter 
 as in CSPICE.
 
 Throws `SpiceError(:dafnewconflict)` if an array is begun and not ended on the handle,
-and `:dafwritefail` if the file of a loaded kernel cannot be replaced before the data
-move, as for [`dafac`](@ref). The records move in place, or in a copy of the file while
-a context has it loaded, as for [`dafac`](@ref). A call that throws does not change the
-file.
+and `:dafwritefail` if the file cannot be replaced before the data move, as for
+[`dafac`](@ref). The records move in place, or in a copy of the file while a context has
+it loaded or a read handle has it open, as for [`dafac`](@ref). A call that throws does
+not change the file.
 
 # References
 
@@ -900,7 +937,15 @@ function dafdc(h::DAFHandle)
     _, fward, bward, free = _daf_filerecord(h, "dafdc")
     remove = fward - 2
     remove < 1 && return nothing
-    _daf_detach!(h, "dafdc")
+    _daf_moving(h, "dafdc") do
+        _daf_delete_reserved!(h, fward, bward, free)
+    end
+    return nothing
+end
+
+"Remove the reserved records of `h`, whose file record holds `fward`, `bward` and `free`: the part of `dafdc` that moves the records."
+function _daf_delete_reserved!(h::DAFHandle, fward::Integer, bward::Integer, free::Integer)
+    remove = fward - 2
     decr = remove * _DAF_RECWORDS
     begblk = fward
     while begblk > 0

@@ -294,4 +294,41 @@ import Random
         add_frame!(et -> [1.0 0; 0 1], ctx, "BAD", 1_400_001, 399, "J2000")
         @test kind(() -> pxform(ctx, "BAD", "J2000", 0.0)) === :badarraysize
     end
+
+    # Regression: a provider held the C pointers of its function, which are valid in one
+    # process only. A package that adds providers to a context at its top level is saved
+    # in a package image, and its first query in another process called a stale pointer
+    # (segmentation fault). The fixture package is precompiled in a new process.
+    @testset "providers saved in a package image" begin
+        root = mktempdir()
+        name = "AlmanacProviderImage"
+        mkpath(joinpath(root, name, "src"))
+        # Without a project file, the package loads Almanac from the environment of the tests.
+        write(
+            joinpath(root, name, "src", "$name.jl"), """
+            module $name
+            using Almanac: SpiceContext, add_ephemeris!, add_frame!
+            const CTX = SpiceContext()
+            probe(et) = (7000.0 + et, 0.0, 0.0, 1.0, 7.5, 0.0)
+            spin(et) = [cos(et) -sin(et) 0.0; sin(et) cos(et) 0.0; 0.0 0.0 1.0]
+            add_ephemeris!(probe, CTX, -999, 399, "J2000", -1.0e6, 1.0e6)
+            add_frame!(spin, CTX, "IMAGE_SPIN", 1_400_001, 399, "J2000")
+            end
+            """
+        )
+        pushfirst!(LOAD_PATH, root)
+        pushfirst!(DEPOT_PATH, mktempdir())     # the image of the fixture goes there
+        try
+            m = Base.require(Main, Symbol(name))
+            ctx = Base.invokelatest(getfield, m, :CTX)::SpiceContext
+            ref = SpiceContext()
+            add_ephemeris!(et -> (7000.0 + et, 0.0, 0.0, 1.0, 7.5, 0.0), ref, -999, 399, "J2000", -1.0e6, 1.0e6)
+            add_frame!(et -> [cos(et) -sin(et) 0.0; sin(et) cos(et) 0.0; 0.0 0.0 1.0], ref, "IMAGE_SPIN", 1_400_001, 399, "J2000")
+            state(c) = Base.invokelatest(() -> spkezr(c, -999, 10.0, "IMAGE_SPIN", "NONE", 399)[1])
+            @test state(ctx) == state(ref)
+        finally
+            popfirst!(DEPOT_PATH)
+            popfirst!(LOAD_PATH)
+        end
+    end
 end

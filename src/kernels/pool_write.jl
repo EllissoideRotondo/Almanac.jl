@@ -448,8 +448,9 @@ CSPICE. A lookup ignores letter case and blanks around the name;
 the first 36 characters of a name count, as in CSPICE: a longer name is stored and
 looked up by them.
 
-Throws `SpiceError(:emptystring)` if `name` is the empty string and
-`SpiceError(:blanknameassigned)` if it is blank.
+Throws `SpiceError(:emptystring)` if `name` is the empty string,
+`SpiceError(:blanknameassigned)` if it is blank, and `SpiceError(:badarg)` if `code` is
+not a 32-bit integer.
 
 # Examples
 ```jldoctest
@@ -474,10 +475,11 @@ function boddef(ctx::SpiceContext, name::AbstractString, code::Integer)
             "boddef: an attempt to assign the code $code to a blank string was made"
         )
     )
+    id = _int32_arg(code, "body code")
     lock(ctx.lock) do
         old = KernelSet(ctx)
         defs = copy(old.bodydefs)
-        push!(defs, (nm, Int32(code)))
+        push!(defs, (nm, id))
         ks = build_kernelset(old.loaded, old.pooledited ? old.pool : nothing, defs)
         @atomic ctx.ks = ks
     end
