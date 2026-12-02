@@ -340,6 +340,8 @@ end
         end
         @test throws_kind(() -> load_samples!(ctx, "bad", -1000, 399, "J2000", Float64[], states), :toofewstates)
         @test throws_kind(() -> load_samples!(ctx, "bad", "NOBODY", 399, "J2000", ets, states), :idcodenotfound)
+        # Regression: a code outside 32 bits threw an `InexactError`.
+        @test throws_kind(() -> load_samples!(ctx, "bad", 2^40, 399, "J2000", ets, states), :badarg)
         @test ktotal(ctx) == 1
     end
 end
@@ -379,6 +381,7 @@ end
             @test throws_kind(() -> load_function!(ctx, "bad", f, -1000, 399, "J2000", 0.0, 86400.0; kw...), :badarg)
         end
         @test throws_kind(() -> load_function!(ctx, "bad", f, -1000, 399, "J2000", 0.0, 86400.0; tol = 1.0e-12, maxintervals = 2), :noconvergence)
+        @test throws_kind(() -> load_function!(ctx, "bad", f, -1000, 2^40, "J2000", 0.0, 86400.0), :badarg)
         @test ktotal(ctx) == 0
     end
 end

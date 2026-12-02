@@ -260,6 +260,7 @@ Throws `SpiceError`:
 - `:emptystring` or `:blankfilename` if `name` is empty or blank;
 - `:invalidargument` if `method` is not `:hermite` or `:lagrange`;
 - `:toofewstates` if `ets` is empty;
+- `:badarg` if `body`, `center` or `frame` is an integer that is not a 32-bit integer;
 - `:idcodenotfound` for an unknown body name;
 - the errors of [`spkw13`](@ref) or [`spkw09`](@ref) (degree, order of the epochs, ...).
 
@@ -296,6 +297,9 @@ function load_samples!(
         )
     )
     isempty(ets) && throw(SpiceError(:toofewstates, "$who: there are no epochs"))
+    _check_int32(who, "body", body)
+    _check_int32(who, "center", center)
+    _check_int32(who, "frame", frame)
     kb = _kernel_bodies(who, bodies)
     ks = KernelSet(ctx)
     b, c = _resolve_body(ks, body, kb), _resolve_body(ks, center, kb)
@@ -336,7 +340,8 @@ Throws `SpiceError`:
 
 - `:emptystring` or `:blankfilename` if `name` is empty or blank;
 - `:badarg` unless `t0 < t1` are finite, `2 <= ncoef <= 28`, `tol > 0` and
-  `maxintervals >= 1`;
+  `maxintervals >= 1`, and if `body`, `center` or `frame` is an integer that is not a
+  32-bit integer;
 - `:badarraysize` if `f` returns something other than three or six numbers;
 - `:noconvergence` if `maxintervals` intervals do not reach the tolerance;
 - `:idcodenotfound` for an unknown body name, and the errors of `f`.
@@ -370,6 +375,9 @@ function load_function!(
     who = "load_function!"
     _chk_filename(who, name)
     a, b = _tab_checks(who, t0, t1, ncoef, tol, maxintervals, 28)
+    _check_int32(who, "body", body)
+    _check_int32(who, "center", center)
+    _check_int32(who, "frame", frame)
     kb = _kernel_bodies(who, bodies)
     ks = KernelSet(ctx)
     bc, cc = _resolve_body(ks, body, kb), _resolve_body(ks, center, kb)

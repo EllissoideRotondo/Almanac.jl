@@ -71,6 +71,19 @@ function _kernel_bodies(who::AbstractString, bodies)
 end
 
 """
+    _check_int32(who, what, x) -> Nothing
+
+Throw `SpiceError(:badarg)` if `x` is an integer outside the range of `Int32`; NAIF codes
+and frame IDs are 32-bit integers.
+"""
+function _check_int32(who::AbstractString, what::AbstractString, x)
+    (x isa Integer && !(typemin(Int32) <= x <= typemax(Int32))) && throw(
+        SpiceError(:badarg, "$who: the $what $x is not a 32-bit integer")
+    )
+    return nothing
+end
+
+"""
     _resolve_body(ks, x, bodies) -> Int32
 
 Return the code of the body `x`: a name of the pairs `bodies` (the later pair first),
@@ -105,8 +118,8 @@ one of them.
 
 `f` is called from any thread that makes a query, so it must not change shared data. It
 receives the epoch type of the query: `Float64`, a `ForwardDiff.Dual` for a dual-number
-epoch, and for a derivative of order 2 or more (the acceleration that an `LT+S` state
-of an observer needs, [`spkder`](@ref)) a Taylor number of this package. On a Taylor
+epoch, and a Taylor number of this package from [`spkder`](@ref) for a geometric
+derivative of order 2 or more or a corrected derivative of order 1 or more. On a Taylor
 number `f` may use arithmetic, powers, `abs`, `sqrt`, `cbrt`, `hypot`, `exp`, `log`
 and their variants (`exp2`, `expm1`, `log10`, ...), and the trigonometric (in radians)
 and hyperbolic functions and their inverses, but no comparison. `f` may query `ctx` for
@@ -117,6 +130,7 @@ known to `ctx` at the call. This call has no CSPICE counterpart.
 
 Throws `SpiceError`:
 
+- `:badarg` if `body`, `center` or `frame` is an integer that is not a 32-bit integer;
 - `:idcodenotfound` for an unknown body or center name;
 - `:unknownframe` for an unknown frame;
 - `:baddescrtimes` if `t1 < t0`;
@@ -149,6 +163,9 @@ function add_ephemeris!(
             "add_ephemeris!: the interval [$t0, $t1] ends before it starts"
         )
     )
+    _check_int32("add_ephemeris!", "body", body)
+    _check_int32("add_ephemeris!", "center", center)
+    _check_int32("add_ephemeris!", "frame", frame)
     kb = _kernel_bodies("add_ephemeris!", bodies)
     lock(ctx.lock) do
         ks = KernelSet(ctx)
@@ -238,6 +255,8 @@ the call. This call has no CSPICE counterpart.
 Throws `SpiceError`:
 
 - `:emptystring` if `name` is empty or blank;
+- `:badarg` if `id`, or `center` or `relative` given as an integer, is not a 32-bit
+  integer;
 - `:idcodenotfound` for an unknown center name;
 - `:unknownframe` for an unknown relative frame;
 - `:badframe` if `name` or `id` is a frame built into the package, or `id` is the ID
@@ -270,6 +289,9 @@ function add_frame!(
     )
     nn = normalize_name(name)
     _chkfstr("add_frame!", "frame name", nn)
+    _check_int32("add_frame!", "frame ID", id)
+    _check_int32("add_frame!", "center", center)
+    _check_int32("add_frame!", "relative frame", relative)
     (haskey(BUILTIN_FRAMENAME2ID, nn) || haskey(BUILTIN_FRAMES, Int32(id))) &&
         throw(SpiceError(:badframe, "add_frame!: '$name' or ID $id is a built-in frame"))
     lock(ctx.lock) do

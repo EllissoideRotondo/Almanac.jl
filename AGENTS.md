@@ -46,8 +46,8 @@ Use `julia-docstrings`, `julia-manual` and `julia-readme` for documentation,
   `ERROR_KINDS` in `core/errors.jl`: the constructor refuses an unknown kind, and a test
   compares the registry with the source. Public calls make the input checks of CSPICE
   in the order of CSPICE.
-- No hidden state. The only global state is the table of open files in
-  `files/daf_access.jl`. State that CSPICE hides in saved variables is either an object the
+- No hidden state. The only global state is the table of open files and mapped files in
+  `files/daf.jl` (`_OPEN_FILES`, `_MAPPED_FILES`). State that CSPICE hides in saved variables is either an object the
   caller owns (`DAFHandle`, `DASHandle`, `EKResult`, `EKFastLoad`, `SPK14Writer`,
   `CKW04Writer`, `PCK03Writer`) or an atomic field of the `SpiceContext` (`ks`,
   `timedefs`, `dsktols`, `gftol`).
@@ -141,6 +141,14 @@ an atomic reference to one of them is a single word.
 - **Memory maps on Windows.** Windows cannot delete or replace a mapped file, so a map
   that is needed only temporarily is released with `_unmap!` (or `_das_release!`), not
   left to the garbage collector. The maps of a `KernelSet` stay mapped.
+- **Mapped files.** Every map is made by `_mmap`, which counts it in `_MAPPED_FILES`
+  until its finalizer runs (`_unmap!` or the garbage collector). `dafac`, `dafdc`
+  (`_daf_detach!`) and `dascls` (`_das_write_image`) write in place, as CSPICE, unless
+  `_file_mapped` is true; then they write a copy beside the file (the resolved path
+  `file` of the handle, with its mode) and rename it over the file with `_rename_over`.
+  On Windows `_mmap` also holds a handle of the file until the map goes: NTFS gives the
+  index of a deleted file to a new file when its last handle closes, even while a map of
+  it exists, and the new file would then count as mapped.
 - **Writers.** Each writer makes the SPICELIB checks in the same order, and the data it
   writes are equal word for word to what CSPICE writes from the same input. Bytes go
   in before their summary, so a reader always sees a valid file.

@@ -1645,6 +1645,31 @@ function write_other_endian(src::AbstractString, dst::AbstractString)
     return dst
 end
 
+"Write an SPK file at `p` with one type 2 segment of body 499 relative to 4; return `p`."
+function moves_spk(p)
+    h = spkopn(p, "MOVES", 0)
+    spkw02(h, 499, 4, "J2000", 0.0, 100.0, "moves", 100.0, [[1.0, 0.5, 2.0, 0.0, 3.0, 0.0]], 0.0)
+    spkcls(h)
+    return p
+end
+
+"The state of the segment of [`moves_spk`](@ref) in the context `c`."
+moves_state(c) = spkgeo(c, 499, 50.0, "J2000", 4)
+
+"Comment lines that need two comment records."
+const MOVES_LINES = ["line $i " * "x"^70 for i in 1:200]
+
+"`true` if `f()` returns, `false` if it throws `SpiceError(:dafwritefail)`."
+function made_or_writefail(f)
+    try
+        f()
+        return true
+    catch e
+        (e isa SpiceError && e.kind === :dafwritefail) || rethrow()
+        return false
+    end
+end
+
 # ---------------------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------------------
@@ -3245,6 +3270,111 @@ group("9. DAF access, SPK and CK writers") do
         dafcls(h)
         @test state(neo_context([p])) == before
         unload(ctx, p)
+    end
+
+    # Regression: `dafac` copied a symbolic link as a link and renamed the copy over it,
+    # so the records moved in place under the map of a context that loaded the file
+    # through the link. The link, the mode of the file and the loaded data stay.
+    @apart @testset "dafac and dafdc through a symbolic link of a loaded file" begin
+        p = moves_spk(joinpath(dir, "link_target.bsp"))
+        lnk = joinpath(dir, "link.bsp")
+        linked = try
+            symlink(p, lnk)
+            true
+        catch e
+            e isa Base.IOError || rethrow()
+            false
+        end
+        if !linked          # Windows without the privilege to create a symbolic link
+            skip_notice("9. dafac through a symbolic link", "the process cannot create a symbolic link")
+        else
+            Sys.iswindows() || chmod(p, 0o664)
+            ctx = SpiceContext()
+            furnsh(ctx, lnk)
+            before = moves_state(ctx)
+            h = dafopw(lnk)
+            added = made_or_writefail(() -> dafac(h, MOVES_LINES))
+            @test moves_state(ctx) == before
+            @test length(dafec(h)) == (added ? length(MOVES_LINES) : 0)
+            deleted = made_or_writefail(() -> dafdc(h))
+            @test moves_state(ctx) == before
+            dafcls(h)
+            @test (added && deleted) || Sys.iswindows()    # Windows cannot replace a mapped file
+            @test islink(lnk)
+            Sys.iswindows() || @test filemode(p) & 0o777 == 0o664
+            @test moves_state(neo_context([lnk])) == before
+            unload(ctx, lnk)
+        end
+    end
+
+    # Regression: a handle kept the path as given, so after a change of the working
+    # directory `dafac` of a loaded file replaced another file of the same name.
+    @apart @testset "dafac of a loaded file opened by a relative path, after cd" begin
+        top = mktempdir(dir)
+        sub = mkdir(joinpath(top, "sub"))
+        p = moves_spk(joinpath(top, "k.bsp"))
+        other = moves_spk(joinpath(sub, "k.bsp"))
+        bytes = read(other)
+        ctx = SpiceContext()
+        furnsh(ctx, p)
+        before = moves_state(ctx)
+        h = cd(() -> dafopw("k.bsp"), top)
+        added = cd(() -> made_or_writefail(() -> dafac(h, MOVES_LINES)), sub)
+        dafcls(h)
+        @test added || Sys.iswindows()
+        @test read(other) == bytes
+        @test moves_state(ctx) == before
+        h = dafopr(p)
+        @test length(dafec(h)) == (added ? length(MOVES_LINES) : 0)
+        dafcls(h)
+        unload(ctx, p)
+    end
+
+    # Regression: `dafac` replaced every file by a copy, which needs a writable
+    # directory; CSPICE writes a file that is not loaded in place.
+    @apart @testset "dafac in place: a file in a read-only directory" begin
+        if Sys.iswindows()
+            # `chmod` of a directory on Windows makes the files in it read-only too.
+            skip_notice("9. dafac in a read-only directory", "Windows has no read-only directories")
+        elseif ccall(:geteuid, UInt32, ()) == 0
+            skip_notice("9. dafac in a read-only directory", "root may write in any directory")
+        else
+            ro = mktempdir(dir)
+            p = moves_spk(joinpath(ro, "ro.bsp"))
+            chmod(ro, 0o555)
+            try
+                h = dafopw(p)
+                dafac(h, MOVES_LINES)
+                @test dafec(h) == MOVES_LINES
+                dafcls(h)
+            finally
+                chmod(ro, 0o755)
+            end
+            ref = moves_spk(joinpath(dir, "ro_reference.bsp"))
+            @test moves_state(neo_context([p])) == moves_state(neo_context([ref]))
+        end
+    end
+
+    # Regression: the copy of `dafac` split a hard link; the other name kept the file
+    # without the comments. First a loaded file is replaced while a context maps it:
+    # NTFS gave its index to the next new file, which then counted as mapped.
+    @apart @testset "dafac in place: both names of a hard link see the comments" begin
+        replaced = moves_spk(joinpath(dir, "hard_replaced.bsp"))
+        ctx = SpiceContext()
+        furnsh(ctx, replaced)
+        h = dafopw(replaced)
+        made_or_writefail(() -> dafac(h, MOVES_LINES))
+        dafcls(h)
+        p = moves_spk(joinpath(dir, "hard_a.bsp"))
+        q = joinpath(dir, "hard_b.bsp")
+        hardlink(p, q)
+        h = dafopw(q)
+        dafac(h, MOVES_LINES)
+        dafcls(h)
+        h = dafopr(p)
+        @test dafec(h) == MOVES_LINES
+        dafcls(h)
+        unload(ctx, replaced)
     end
 
     # CSPICE N0067 cuts a path to 255 characters (`zzddhopn`, `rdker`, `rdtext`), so two

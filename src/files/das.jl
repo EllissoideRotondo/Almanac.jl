@@ -13,8 +13,8 @@
 # three address spaces as plain arrays: memory-mapped for a read handle on a
 # segregated file of native byte order, an owned copy in every other case. A write
 # handle works on the arrays in memory, and `dascls` writes the complete, segregated
-# file and moves it into place in one step, so a reader that has the old file mapped
-# keeps a consistent image. The only global state is the table of open files of
+# file: in place, or, while a reader has the file mapped, to a new file that replaces it
+# in one step, so the reader keeps a consistent image. The only global state is the table of open files of
 # `daf_access.jl`. One handle is not safe for concurrent use: a caller that shares a
 # handle between tasks must hold a lock.
 
@@ -47,7 +47,8 @@ which do nothing. A write call on a handle open for reading throws
 nor the file.
 """
 mutable struct DASHandle
-    const path::String
+    const path::String               # the path as given to the open call
+    const file::String               # the absolute path of the file, links resolved; "" for scratch
     const writable::Bool
     isopen::Bool
     const idword::String
@@ -156,7 +157,7 @@ function _das_extent(
         adjacent &= clusters[k - 1][1] + clusters[k - 1][2] == clusters[k][1]
     end
     if adjacent && !swap && !copy
-        return Mmap.mmap(io, Vector{T}, (n,), (clusters[1][1] - 1) * _DAS_RECLEN)
+        return _mmap(io, Vector{T}, (n,), (clusters[1][1] - 1) * _DAS_RECLEN)
     end
     out = Vector{T}(undef, n)
     nbytes = n * sizeof(T)
@@ -196,7 +197,7 @@ function _das_load(path::AbstractString, who::AbstractString, writable::Bool)
     bad(msg) = throw(SpiceError(:baddasdirectory, "$who: $msg in $path"))
     return open(path, "r") do io
         nrecords = Int(filesize(io) ÷ _DAS_RECLEN)
-        raw = Mmap.mmap(io, Vector{UInt8}, (nrecords * _DAS_RECLEN,))
+        raw = _mmap(io, Vector{UInt8}, (nrecords * _DAS_RECLEN,))
         try
             (nresvr >= 0 && ncomr >= 0) ||
                 bad("the file record gives $nresvr reserved and $ncomr comment records")
@@ -276,7 +277,7 @@ function _das_load(path::AbstractString, who::AbstractString, writable::Bool)
             resv = raw[(_DAS_RECLEN + 1):(_DAS_RECLEN * (1 + nresvr))]
             comments = raw[(_DAS_RECLEN * (1 + nresvr) + 1):(_DAS_RECLEN * (1 + nresvr + ncomr))]
             h = DASHandle(
-                String(path), writable, true, idword, ifname, nresvr, nresvc,
+                String(path), realpath(path), writable, true, idword, ifname, nresvr, nresvc,
                 ncomr, ncomc, resv, comments, chars, dps, ints, lastrec + 1, Tuple(lastrc),
                 Tuple(lastwd)
             )
@@ -370,28 +371,52 @@ function _das_write_padded(io::IO, data::Vector, fillbyte::UInt8)
     return nothing
 end
 
+"Write the segregated file of `h` to `io` from its start and cut the file there."
+function _das_write_records(io::IOStream, h::DASHandle)
+    write(io, _das_file_record(h))
+    write(io, h.resv)
+    write(io, h.comments)
+    write(io, _das_directory_record(h))
+    _das_write_padded(io, h.chars, UInt8(' '))
+    _das_write_padded(io, h.dps, 0x00)
+    _das_write_padded(io, h.ints, 0x00)
+    truncate(io, position(io))
+    return nothing
+end
+
 """
     _das_write_image(h) -> Nothing
 
-Write the segregated file of the write handle `h` to a temporary file beside `h.path`
-and move it into place: the file record, the reserved and comment records, one directory
-record, and the character, double and integer records.
+Write the segregated file of the write handle `h` to its file `h.file`: the file record,
+the reserved and comment records, one directory record, and the character, double and
+integer records. The file is written in place, as in SPICELIB. While a memory map of it
+exists (a read handle or a context has it), a new file is written beside it, with the
+same mode and, where the process may set it, the same owner, and renamed over it in one
+step, so the map keeps the earlier file. Throws `SpiceError(:daswritefail)` if the file
+cannot be written or replaced.
 """
 function _das_write_image(h::DASHandle)
-    tmp = string(h.path, ".", getpid(), ".", objectid(h), ".tmp")
     try
-        open(tmp, "w") do io
-            write(io, _das_file_record(h))
-            write(io, h.resv)
-            write(io, h.comments)
-            write(io, _das_directory_record(h))
-            _das_write_padded(io, h.chars, UInt8(' '))
-            _das_write_padded(io, h.dps, 0x00)
-            _das_write_padded(io, h.ints, 0x00)
+        if ispath(h.file) && _file_mapped(h.file)
+            st = stat(h.file)
+            tmp = string(h.file, ".", getpid(), ".", objectid(h), ".tmp")
+            try
+                open(io -> _das_write_records(io, h), tmp, "w")
+                chmod(tmp, filemode(st) & 0o7777)
+                try
+                    chown(tmp, Int(st.uid), Int(st.gid))
+                catch e
+                    e isa Base.IOError || rethrow()  # the process may not give the file away
+                end
+                _rename_over(tmp, h.file)
+            catch
+                rm(tmp; force = true)
+                rethrow()
+            end
+        else
+            open(io -> _das_write_records(io, h), h.file; read = true, write = true, create = true)
         end
-        mv(tmp, h.path; force = true)
     catch e
-        rm(tmp; force = true)
         _io_failure(e) || rethrow()
         throw(
             SpiceError(
@@ -519,7 +544,7 @@ function dasonw(
     )
     idword = rpad("DAS/" * ttype[1:min(4, lastindex(ttype))], 8)
     h = DASHandle(
-        String(path), true, true, idword, String(rstrip(ifname)), 0, 0, Int(ncomr),
+        String(path), _new_file_path(path), true, true, idword, String(rstrip(ifname)), 0, 0, Int(ncomr),
         0, UInt8[], zeros(UInt8, Int(ncomr) * _DAS_RECLEN), UInt8[], Float64[], Int32[],
         0, (0, 0, 0), (0, 0, 0)
     )
@@ -578,7 +603,7 @@ julia> dascls(h)
 """
 function dasops()
     h = DASHandle(
-        "", true, true, rpad("DAS/SCR", 8), "", 0, 0, 0, 0, UInt8[], UInt8[], UInt8[],
+        "", "", true, true, rpad("DAS/SCR", 8), "", 0, 0, 0, 0, UInt8[], UInt8[], UInt8[],
         Float64[], Int32[], 0, (0, 0, 0), (0, 0, 0)
     )
     _das_layout!(h)
@@ -591,13 +616,16 @@ end
 Close the DAS file of `handle`, as
 `dascls_c`.
 
-A handle open for writing writes the complete file in segregated form, to a temporary
-file that is then moved into place. A scratch file ([`dasops`](@ref)) is not written. The
-call does nothing on a closed handle.
+A handle open for writing writes the complete file in segregated form, in place. While
+another handle has the file open for reading or a context has it loaded, the call writes
+a new file beside it, with the same mode, and renames it over the file, so that the reader
+keeps the data that it read. A scratch file ([`dasops`](@ref)) is not written. The call
+does nothing on a closed handle.
 
 Throws `SpiceError(:daswritefail)` if the file cannot be written; the handle then stays
-open. On Windows the file cannot be replaced, and the call throws, while another handle
-has it open for reading or a context has it loaded.
+open. Windows can refuse to replace a mapped file; the call then throws while another
+handle has the file open for reading or a context has it loaded, and can be repeated
+after that handle is closed or the kernel unloaded.
 
 # References
 
