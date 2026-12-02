@@ -4,8 +4,9 @@
 # the "derivative points": `spk_jet`, `frame_rotation`, `frame_jet`, `_exact_frame_jet`
 # (`pxder`), `abcorr_jet`, `abcorr_position` and `abcorr_state`. The derivative of each
 # with respect to the epoch is known analytically: it is the next order of the same jet,
-# as in `spkder` and `pxder`. The package extensions give these derivatives to the AD packages, so that no
-# package differentiates the evaluators themselves:
+# as in `spkder` and `pxder`. `_deltet_eval` (`deltet`) is a derivative point too, with
+# the derivative 0. The package extensions give these derivatives to the AD packages, so
+# that no package differentiates the evaluators themselves:
 #
 # - packages that transform the code (Enzyme, Mooncake, Zygote and the other users of
 #   ChainRulesCore) see a `Float64` epoch and call a rule at a derivative point. The rule
@@ -63,6 +64,7 @@ const _AD_POINTS = (
     (abcorr_jet, (KernelSet, Int32, Real, Int32, Aberration, Int32, Val), 3),
     (abcorr_position, (KernelSet, Int32, Real, Int32, Aberration, Int32), 3),
     (abcorr_state, (KernelSet, Int32, Real, Int32, Aberration, Int32), 3),
+    (_deltet_eval, (KernelSet, Real, Bool), 2),
     (_spk_plan_jet, (_SPKPlan, Real, Val), 2),
     (_plan_rotation, (_FramePlan, Real), 2),
     (_plan_frame_jet, (_FramePlan, Real, Val), 2),
@@ -144,6 +146,11 @@ function _ad_rule(
     r = s[SVector(1, 2, 3)]
     return (s, lt), (vcat(jet[2], jet[3]), _ad_lt_rate(r, jet[2]))
 end
+
+# `deltet` rounds the epoch to a whole second: the derivative is the number 0, not
+# a zero tangent, which Zygote would return as `nothing`.
+_ad_rule(::typeof(_deltet_eval), ks::KernelSet, et::Real, isutc::Bool) =
+    _deltet_eval(ks, et, isutc), 0.0
 
 "The derivative `dy` of a rule times the tangent `s`, over the structure of `dy`."
 _ad_scale(dy::Tuple, s) = map(d -> _ad_scale(d, s), dy)
@@ -234,6 +241,11 @@ function _ad_exact_frame_jet(
     return _ad_lift_jet(jet, et, v)
 end
 
+function _ad_deltet_eval(ks::KernelSet, et::T, isutc::Bool) where {T <: Real}
+    jet = ntuple(i -> i == 1 ? _deltet_eval(ks, primal(et), isutc) : 0.0, Val(_ad_order(T) + 1))
+    return _ad_lift(0, jet, et)
+end
+
 function _ad_abcorr_jet(
         ks::KernelSet, targ::Int32, et::T, ref::Int32, corr::Aberration,
         obs::Int32, v::Val{N}
@@ -305,6 +317,8 @@ macro _ad_epoch_methods(T)
                 ks::$KernelSet, targ::Int32, et::$T, ref::Int32,
                 corr::$Aberration, obs::Int32
             ) = $A._ad_abcorr_state(ks, targ, et, ref, corr, obs)
+            $A._deltet_eval(ks::$KernelSet, et::$T, isutc::Bool) =
+                $A._ad_deltet_eval(ks, et, isutc)
         end
     )
 end

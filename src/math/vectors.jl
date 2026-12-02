@@ -600,7 +600,7 @@ See also [`xpose`](@ref), [`xposeg`](@ref).
 """
 function xpose6(m1::AbstractMatrix)
     m = _m_m6(m1)
-    return SMatrix{6, 6}(ntuple(k -> m[(k - 1) ÷ 6 + 1, (k - 1) % 6 + 1], Val(36)))
+    return _m_6x6(_m_blockt(m, 1, 1), _m_blockt(m, 4, 1), _m_blockt(m, 1, 4), _m_blockt(m, 4, 4))
 end
 
 """
@@ -632,14 +632,7 @@ See also [`xpose6`](@ref), [`invert`](@ref).
 """
 function invstm(mat::AbstractMatrix)
     m = _m_m6(mat)
-    # element k in column order is (i, j); its source is the transposed place in its block
-    return SMatrix{6, 6}(
-        ntuple(Val(36)) do k
-            i, j = (k - 1) % 6, (k - 1) ÷ 6
-            bi, bj = 3 * (i ÷ 3), 3 * (j ÷ 3)
-            m[bi + j - bj + 1, bj + i - bi + 1]
-        end
-    )
+    return _m_6x6(_m_blockt(m, 1, 1), _m_blockt(m, 1, 4), _m_blockt(m, 4, 1), _m_blockt(m, 4, 4))
 end
 
 """
@@ -971,13 +964,9 @@ end
 
 @inline function _m_xform(r::SMatrix{3, 3}, d::SMatrix{3, 3})
     z = zero(r[1, 1] + d[1, 1])
-    return SMatrix{6, 6}(
-        ntuple(Val(36)) do k
-            i = (k - 1) % 6 + 1
-            j = (k - 1) ÷ 6 + 1
-            j <= 3 ? (i <= 3 ? r[i, j] + z : d[i - 3, j] + z) : (i <= 3 ? z : r[i - 3, j - 3] + z)
-        end
-    )
+    rz = SMatrix{3, 3}(ntuple(k -> r[(k - 1) % 3 + 1, (k - 1) ÷ 3 + 1] + z, Val(9))...)
+    dz = SMatrix{3, 3}(ntuple(k -> d[(k - 1) % 3 + 1, (k - 1) ÷ 3 + 1] + z, Val(9))...)
+    return _m_6x6(rz, SMatrix{3, 3}(ntuple(_ -> z, Val(9))...), dz, rz)
 end
 
 """
@@ -1566,7 +1555,7 @@ end
 @inline _m_ordsum(g::G, ::Val{0}) where {G} = 0.0
 
 mxvg(m1::StaticMatrix{N, M}, v2::StaticVector{M}) where {N, M} =
-    SVector{N}(ntuple(i -> _m_ordsum(k -> _m_f(m1[i, k]) * _m_f(v2[k]), Val(M)), Val(N)))
+    SVector{N}(ntuple(i -> _m_ordsum(k -> _m_f(m1[i, k]) * _m_f(v2[k]), Val(M)), Val(N))...)
 
 """
     mtxvg(m1, v2)
@@ -1592,7 +1581,7 @@ function mtxvg(m1::AbstractMatrix, v2::AbstractVector)
     return out
 end
 mtxvg(m1::StaticMatrix{N, M}, v2::StaticVector{N}) where {N, M} =
-    SVector{M}(ntuple(i -> _m_ordsum(k -> _m_f(m1[k, i]) * _m_f(v2[k]), Val(N)), Val(M)))
+    SVector{M}(ntuple(i -> _m_ordsum(k -> _m_f(m1[k, i]) * _m_f(v2[k]), Val(N)), Val(M))...)
 
 """
     mxmg(m1, m2)
@@ -1619,7 +1608,7 @@ function mxmg(m1::AbstractMatrix, m2::AbstractMatrix)
     return out
 end
 mxmg(m1::StaticMatrix{N, M}, m2::StaticMatrix{M, P}) where {N, M, P} =
-    SMatrix{N, P}(ntuple(q -> _m_ordsum(k -> _m_f(m1[(q - 1) % N + 1, k]) * _m_f(m2[k, (q - 1) ÷ N + 1]), Val(M)), Val(N * P)))
+    _m_smatrix((i, j) -> _m_ordsum(k -> _m_f(m1[i, k]) * _m_f(m2[k, j]), Val(M)), Val(N), Val(P))
 
 """
     mtxmg(m1, m2)
@@ -1645,7 +1634,7 @@ function mtxmg(m1::AbstractMatrix, m2::AbstractMatrix)
     return out
 end
 mtxmg(m1::StaticMatrix{N, M}, m2::StaticMatrix{N, P}) where {N, M, P} =
-    SMatrix{M, P}(ntuple(q -> _m_ordsum(k -> _m_f(m1[k, (q - 1) % M + 1]) * _m_f(m2[k, (q - 1) ÷ M + 1]), Val(N)), Val(M * P)))
+    _m_smatrix((i, j) -> _m_ordsum(k -> _m_f(m1[k, i]) * _m_f(m2[k, j]), Val(N)), Val(M), Val(P))
 
 """
     mxmtg(m1, m2)
@@ -1671,7 +1660,7 @@ function mxmtg(m1::AbstractMatrix, m2::AbstractMatrix)
     return out
 end
 mxmtg(m1::StaticMatrix{N, M}, m2::StaticMatrix{P, M}) where {N, M, P} =
-    SMatrix{N, P}(ntuple(q -> _m_ordsum(k -> _m_f(m1[(q - 1) % N + 1, k]) * _m_f(m2[(q - 1) ÷ N + 1, k]), Val(M)), Val(N * P)))
+    _m_smatrix((i, j) -> _m_ordsum(k -> _m_f(m1[i, k]) * _m_f(m2[j, k]), Val(M)), Val(N), Val(P))
 
 """
     xposeg(matrix)

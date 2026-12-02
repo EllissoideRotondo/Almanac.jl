@@ -84,25 +84,25 @@ end
         change = _m_change(Int(axis2), 1.0, c, sign, Int(axis3), 1.0)
         t = _m_mtxm(change, _m_mxm(t0, change))
         # f2c elements 6, 7 are (1,3), (2,3); 2, 5 are (3,1), (3,2); 8 is (3,3)
-        degen = (_m_p0(t[7]) && _m_p0(t[8])) || (_m_p0(t[3]) && _m_p0(t[6])) ||
-            abs(primal(t[9])) == 1.0
-        angle2 = _m_acos(t[9])
+        degen = (_m_p0(t[1, 3]) && _m_p0(t[2, 3])) || (_m_p0(t[3, 1]) && _m_p0(t[3, 2])) ||
+            abs(primal(t[3, 3])) == 1.0
+        angle2 = _m_acos(t[3, 3])
         if degen
-            return zero(angle2), angle2, atan(t[4], t[1]) - zero(angle2)
+            return zero(angle2), angle2, atan(t[1, 2], t[1, 1]) - zero(angle2)
         end
-        return atan(t[7], t[8]) - zero(angle2), angle2, atan(t[3], -t[6]) - zero(angle2)
+        return atan(t[1, 3], t[2, 3]) - zero(angle2), angle2, atan(t[3, 1], -t[3, 2]) - zero(angle2)
     end
     # a-b-c sequence: the factorization of a 1-2-3 rotation after the axis change
     change = _m_change(Int(axis3), 1.0, Int(axis2), 1.0, Int(axis1), sign)
     t = _m_mtxm(change, _m_mxm(t0, change))
     # f2c elements 0, 3 are (1,1), (1,2); 7, 8 are (2,3), (3,3); 6 is (1,3)
-    degen = (_m_p0(t[1]) && _m_p0(t[4])) || (_m_p0(t[8]) && _m_p0(t[9])) ||
-        abs(primal(t[7])) == 1.0
-    angle2 = _m_asin(-t[7])
+    degen = (_m_p0(t[1, 1]) && _m_p0(t[1, 2])) || (_m_p0(t[2, 3]) && _m_p0(t[3, 3])) ||
+        abs(primal(t[1, 3])) == 1.0
+    angle2 = _m_asin(-t[1, 3])
     if degen
-        return zero(angle2), angle2, sign * atan(-t[2], t[5]) - zero(angle2)
+        return zero(angle2), angle2, sign * atan(-t[2, 1], t[2, 2]) - zero(angle2)
     end
-    return atan(t[8], t[9]) - zero(angle2), angle2, sign * atan(t[4], t[1]) - zero(angle2)
+    return atan(t[2, 3], t[3, 3]) - zero(angle2), angle2, sign * atan(t[1, 2], t[1, 1]) - zero(angle2)
 end
 
 """

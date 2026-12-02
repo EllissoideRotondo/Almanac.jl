@@ -83,6 +83,10 @@ JAN 01 12:00:00 UTC with 86400 seconds in every day (the result of [`tparse`](@r
 CSPICE, only the first four characters count and a leading blank is not ignored. A
 leap-second kernel must be loaded.
 
+The call rounds the epoch to a whole second before it evaluates the periodic term, as in
+CSPICE, so its derivative is 0. An epoch with derivatives, such as a `ForwardDiff.Dual`,
+gives a result of its own type with the derivative 0.
+
 Throws `SpiceError(:emptystring)` if `eptype` is the empty string,
 `SpiceError(:kernelvarnotfound)` if no leap-second kernel is loaded and
 `SpiceError(:invalidepoch)` if `eptype` is not `"UTC"` or `"ET"`.
@@ -99,10 +103,22 @@ See also [`unitim`](@ref), [`str2et`](@ref).
 
 - [NAIF documentation of `deltet_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/deltet_c.html)
 """
-function deltet(ks::KernelSet, epoch::Real, eptype::AbstractString)::Float64
+function deltet(ks::KernelSet, epoch::Real, eptype::AbstractString)
     _chkfstr("deltet", "epoch type", eptype)                # CHKFSTR of deltet_c
+    _lsk(ks, :kernelvarnotfound)
+    return _deltet_eval(ks, epoch, _deltet_isutc(eptype))
+end
+
+"""
+    _deltet_eval(ks, epoch, isutc) -> Float64
+
+The value of `deltet` after its checks. It depends on the epoch only through the epoch
+rounded to a whole second, so its derivative is 0: it is a derivative point (`src/ad.jl`),
+whose rules give the derivative 0 as a number, and an epoch with derivatives gives a
+result of its own type with the derivative 0.
+"""
+function _deltet_eval(ks::KernelSet, epoch::Real, isutc::Bool)::Float64
     l = _lsk(ks, :kernelvarnotfound)
-    isutc = _deltet_isutc(eptype)
     t = primal(epoch)
     dleap = l.delta_at
     dta, k, eb = l.delta_t_a, l.k, l.eb

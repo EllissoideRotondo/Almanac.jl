@@ -10,10 +10,12 @@
     _GeoFixed
 
 An object with a constant velocity relative to the body `ctr`: the saved values of
-`zzcvssta`. `pos` and `vel` are in the frame `ref` at the epoch `epoch`.
+`zzcvssta`. `pos` and `vel` are in the frame `ref` at the epoch `epoch`. `pos` has the
+number type of the epoch when it depends on the epoch (the sub-solar point of `subslr`),
+so that a derivative includes the motion of the object.
 """
-struct _GeoFixed
-    pos::Vec3{Float64}
+struct _GeoFixed{T <: Real}
+    pos::Vec3{T}
     vel::Vec3{Float64}
     epoch::Float64
     ctr::Int32
