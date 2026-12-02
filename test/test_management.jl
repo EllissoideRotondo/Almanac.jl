@@ -239,7 +239,7 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
             p = joinpath(tmp, "cut.tm")
             furnsh(ctx, p)
             SPICE.furnsh(p)
-            @test gcpool(ctx, "KERNELS_TO_LOAD") == SPICE.gcpool("KERNELS_TO_LOAD") == [joinpath(tmp, "naif0012.tls")]
+            @test gcpool(ctx, "KERNELS_TO_LOAD") == SPICE.gcpool("KERNELS_TO_LOAD") == ["$tmp/naif0012.tls"]
             # A failed file of a meta-kernel leaves the context unchanged; CSPICE keeps
             # the meta-kernel, the files before it and the meta-kernel variables.
             p = mk("partial.tm", "KERNELS_TO_LOAD = ('$tmp/naif0012.tls',\n'$tmp/absent.tls')")
