@@ -67,8 +67,9 @@ dafdc
 
 ## SPK segments
 
-A loaded file has no handle, so [`spksfs`](@ref) returns the path of the file, which
-[`spkpvn`](@ref) takes with the same context.
+A loaded file has no handle, so [`spksfs`](@ref) returns the path of the file, or the
+`name` given to [`furnsh`](@ref) for a kernel loaded from a handle in memory.
+[`spkpvn`](@ref) takes that path or name with the same context.
 
 ```@docs
 spksfs

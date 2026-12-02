@@ -32,7 +32,6 @@ spk14b
 spk14a
 spk14e
 SPK14Writer
-spkw10
 ```
 
 ## Two-line element sets
@@ -40,6 +39,7 @@ spkw10
 [`spkw10`](@ref) writes element sets to an SPK segment.
 
 ```@docs
+spkw10
 getelm
 evsgp4
 ```

@@ -1,6 +1,6 @@
 # Time derivatives
 
-CSPICE gives a position and its velocity. Almanac.jl gives derivatives of any order, either from a direct call or by automatic differentiation of the ordinary calls. The direct calls and automatic differentiation agree to rounding.
+CSPICE gives a position and its velocity. Almanac.jl gives derivatives of any order, either from a direct call or by automatic differentiation of the ordinary calls, and the two agree to rounding. Both give the derivative of the result of the call, except for the SPK types that store the velocity separately, where order 1 is the stored velocity ([Differences from `spkezr` and `sxform`](@ref "Differences from spkezr and sxform")).
 
 ## Differentiate with `spkder` and `pxder`
 
@@ -33,7 +33,7 @@ rate[1, 1]                                  # 1/s
 
 With ForwardDiff.jl loaded, the epoch can be a `ForwardDiff.Dual` in these calls:
 
-- states: `spkezr`, `spkpos`, `spkgeo`, `spkssb`, `spkez`, `spkezp` and `spkgps`, `spkltc`, `spkaps`, `spkapo`, `spkacs`, `spkcpo`, `spkcpt`, `spkcvo`, `spkcvt`;
+- states: `spkezr`, `spkpos`, `spkgeo`, `spkssb`, `spkez`, `spkezp`, `spkgps`, `spkltc`, `spkaps`, `spkapo`, `spkacs`, `spkcpo`, `spkcpt`, `spkcvo`, `spkcvt`;
 - rotations: `pxform`, `sxform`, `pxfrm2`;
 - `spkder`, `pxder`, and the evaluation of an [`EphemerisTable`](@ref) or a [`RotationTable`](@ref);
 - surface calls: `subpnt`, `subslr`, `sincpt`, `ilumin`, `illumg`, `illumf`, `phaseq`, `azlcpo`;
@@ -62,18 +62,19 @@ import Enzyme, ForwardDiff, Zygote
 using LinearAlgebra: norm
 
 range_km(t) = norm(spkpos("MOON", t, "J2000", "LT+S", "EARTH")[1])
-DI.derivative(range_km, AutoEnzyme(), et)   # km/s
+DI.derivative(range_km, AutoEnzyme(), et)   # km/s, Enzyme in forward mode
+DI.derivative(range_km, AutoEnzyme(mode = Enzyme.Reverse), et)
 DI.gradient(ts -> sum(range_km, ts), AutoZygote(), [et, et + 3600])
 DI.second_derivative(range_km, DI.SecondOrder(AutoForwardDiff(), AutoZygote()), et)  # km/s²
 ```
 
-Reverse mode is faster when one number depends on many epochs, as in the gradient over two epochs above. For a second derivative, as in the last line, ForwardDiff differentiates the first derivative that another package computes, and that package must accept dual numbers: Zygote, ReverseDiff or Enzyme in forward mode, but not Mooncake, Tracker or Enzyme in reverse mode. ReverseDiff must record the operations again at each call, which `AutoReverseDiff()` does by default. A tape that it records once and compiles (`AutoReverseDiff(compile = true)`) repeats the operations of the first epoch at every later epoch, with the same segment (the block of data of one body or frame over one time span in a kernel) and the same record (a set of coefficients or states for one time step of a segment), and so gives wrong values at an epoch in another record.
+For `DI.derivative`, `AutoEnzyme()` selects the forward mode of Enzyme, and `AutoEnzyme(mode = Enzyme.Reverse)` the reverse mode. Reverse mode is faster when one number depends on many epochs, as in the gradient over two epochs above. For a second derivative, as in the last line, ForwardDiff differentiates the first derivative that another package computes, and that package must accept dual numbers: Zygote, ReverseDiff or Enzyme in forward mode, but not Mooncake, Tracker or Enzyme in reverse mode. ReverseDiff must record the operations again at each call, which `AutoReverseDiff()` does by default. A tape that it records once and compiles (`AutoReverseDiff(compile = true)`) repeats the operations of the first epoch at every later epoch, with the same [segment and record](@ref "Ephemeris and rotation tables"), and so gives wrong values at an epoch in another record.
 
 ## Differences from `spkezr` and `sxform`
 
-Order 0 of [`spkder`](@ref) and [`pxder`](@ref) is the result of `spkpos` and `pxform`, and each higher order is the derivative of that result with respect to the epoch, except for the SPK types that store the velocity separately, such as type 9: there order 1 of a geometric position is the stored velocity, as in `spkezr`, and the higher orders are its derivatives. The docstring of [`spkder`](@ref) gives the function that is differentiated for each aberration correction.
+Order 0 of [`spkder`](@ref) and [`pxder`](@ref) is the result of `spkpos` and `pxform`, and each higher order is the derivative of that result with respect to the epoch, except for the SPK types that store the velocity separately, such as type 9: there order 1 of a geometric position is the stored velocity, as in `spkezr`, and the higher orders are its derivatives. Automatic differentiation of `spkpos` returns the same stored velocity, not the derivative of the position. The docstring of [`spkder`](@ref) gives the function that is differentiated for each aberration correction.
 
-Where CSPICE approximates a rate, its result differs from order 1. With the `LT` corrections, CSPICE takes the rate of the light time from the converged light-time equation, although it does not iterate to convergence, so the velocity of `spkezr` differed from order 1 by up to 8e-9 relative in inertial frames and 7e-8 in body-fixed frames with `de440s.bsp`; with `+S`, it takes the acceleration of the observer from a difference of velocities 1 s apart, which gave less than 1e-13 relative. The derivative block of `sxform` follows the rates of CSPICE for CK frames, some dynamic frames and switch frames, which the docstring of [`pxder`](@ref) lists.
+Where CSPICE approximates a rate, its result differs from order 1. With the `LT` corrections, CSPICE takes the rate of the light time from the light-time equation as if the light time had converged, so the velocity of `spkezr` differed from order 1 by up to 8e-9 relative in inertial frames and 7e-8 in body-fixed frames with `de440s.bsp`; with `+S`, it takes the acceleration of the observer from a difference of velocities 1 s apart, which gave less than 1e-13 relative. The derivative block of `sxform` follows the rates of CSPICE for CK frames, some dynamic frames and switch frames (frames aligned, at each epoch, with the first frame of a list that has data at that epoch), which the docstring of [`pxder`](@ref) lists.
 
 ### Smoothness at record boundaries
 

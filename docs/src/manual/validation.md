@@ -27,8 +27,9 @@ unit in the last place moves by 3e-3 km in CSPICE itself.
 Three limits come from the size of a number or from the method, and hold in CSPICE as
 well:
 
-- The rotation angle of `IAU_EARTH` reaches about 50,000 rad this century, and its
-  rounding alone moves the Sun by some meters in that frame.
+- The rotation angle of `IAU_EARTH` grows by 6.3 rad per day, from 3.3 rad at J2000
+  to 2.3e5 rad at 2100 JAN 01 TDB; at that size, the rounding of the angle alone moves
+  the Sun by about 2 m in that frame.
 - An aberration-corrected position has millimeter steps at the boundaries between SPK
   [records](@ref "Smoothness at record boundaries"), which target and observer cross at
   different epochs.
@@ -53,6 +54,23 @@ each case.
   tests measure the allocations of [`spkezr`](@ref), [`spkpos`](@ref), [`spkder`](@ref),
   [`pxform`](@ref), [`sxform`](@ref) and [`pxder`](@ref) call by call.
 - **Compilation:** a library built with `juliac --trim=safe` calls every area of the
-  package from C and gives the results of Julia to the last bit; in such a program, a
-  dynamic frame whose evaluation nests the epoch in two Taylor numbers throws
-  `:recursiontoodeep`.
+  package from C and gives the results of Julia to the last bit, within the limits of
+  the next section.
+
+## Programs compiled with `--trim`
+
+A program compiled with `juliac --trim=safe` has no compiler at run time, so it can make
+only the calls that were compiled ahead of time. It loads kernels with
+[`furnsh`](@ref) of file paths, and can build kernels in memory and call
+[`add_ephemeris!`](@ref) and [`add_frame!`](@ref), whose functions are compiled for the
+epoch types of the lower orders of derivative. `juliac` refuses to build a program that
+passes such a function another epoch type: a `ForwardDiff.Dual` epoch in any call that
+reaches the function, [`spkder`](@ref) of order 4 or more for the body (order 2 or more
+with an aberration correction), and [`pxder`](@ref) of order 4 or more for the frame. In
+such a program, a dynamic frame whose definition takes a velocity in another dynamic
+frame works in `pxform`, `sxform`, `spkezr` and `spkpos`, but [`pxder`](@ref) of order 1
+or more, and [`spkder`](@ref) of order 2 or more (order 1 or more with an aberration
+correction), in that frame throw a [`SpiceError`](@ref) of kind `:recursiontoodeep`.
+The functions must be added when the program runs: a provider that a module adds at its
+top level, while the program is compiled, makes its queries throw a
+[`SpiceError`](@ref) of kind `:notsupported`.
