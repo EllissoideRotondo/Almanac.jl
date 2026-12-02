@@ -1,9 +1,10 @@
 # State benchmark: Almanac against CSPICE (SPICE.jl) against ANISE (anise_jll).
 #     julia --startup-file=no --threads=8 --project=benchmark benchmark/states.jl
-# `anise_jll` is optional and not in `benchmark/Project.toml` (`benchmark/anise.jl` says how to
-# add it); without it the ANISE rows are left out. The main case is that of ANISE: 100 epochs on
-# de440s.bsp, Earth relative to Moon, J2000. The engines are compared before any timing.
-# CSPICE is never called from a task. ALMANAC_BENCH_ANISE_THREADS=1 adds the threaded ANISE row.
+# `anise_jll` is optional and not in `benchmark/Project.toml` (`benchmark/anise.jl` says how
+# to add it); without it the ANISE rows are left out. The main case is that of ANISE: 100
+# epochs on de440s.bsp, Earth relative to Moon, J2000. The engines are compared before any
+# timing. CSPICE is never called from a task. ALMANAC_BENCH_ANISE_THREADS=1 adds the
+# threaded ANISE row.
 
 include("common.jl")
 include("anise.jl")

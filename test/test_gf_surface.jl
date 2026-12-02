@@ -231,9 +231,9 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
     end
 
     @testset "gfsntc: a ray that meets the target for a part of each month" begin
-        # The ray passes 0.0166 rad from the center of the Earth, so the intercept is always near
-        # the limb, where rounding of the ray is amplified: the tolerance of an end point is 2e-5
-        # s.
+        # The ray passes 0.0166 rad from the center of the Earth, so the intercept is always
+        # near the limb, where rounding of the ray is amplified: the tolerance of an end
+        # point is 2e-5 s.
         dvec = [1.0, 0.0166, 0.0]
         nexist = 0
         i = 0
@@ -256,7 +256,8 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
             nexist = max(nexist, wncard(exist))
             refval, adjust = gfs_reference(rng, q, exist, rel, wadj)
             if !FULL
-                # (default run: the window to 2.5 days after the first gap of the existence window)
+                # (default run: the window to 2.5 days after the first gap of the existence
+                # window)
                 cn = Window([t0, exist[3] + 2.5 * day])
                 exist = Almanac._gf_vecexist(q.vec, cn, Almanac._gf_run(step, 1.0e-6))
                 @test wncard(exist) == 2
@@ -354,8 +355,8 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
                 te = t + (isodd(i) ? dt : -dt)
                 nfound = sincpt(ctx, a[3], a[1], te, a[2], corr, a[5], a[6], a[7]) !== nothing
                 check!(fails, nfound == (g_sincpt(a[3], a[1], te, a[2], corr, a[5], a[6], a[7]) !== nothing), "sincpt found flag = CSPICE", corr, k, te)
-                # (the ray near the limb can meet the target again after an interval ends, so the
-                # side is checked for the other ray)
+                # (the ray near the limb can meet the target again after an interval ends,
+                # so the side is checked for the other ray)
                 iseven(k) && check!(fails, nfound == (dt > -1.0), "sincpt found on the inner side", corr, k, te)
             end
         end

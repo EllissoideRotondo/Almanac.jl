@@ -1,8 +1,8 @@
-# Group: files written by Almanac and read back by Almanac and CSPICE; both engines must return
-# the same states and pointing (type 13 SPK and type 3 CK segments).
+# Group: files written by Almanac and read back by Almanac and CSPICE; both engines must
+# return the same states and pointing (type 13 SPK and type 3 CK segments).
 
-# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
-# until the end of the file).
+# Compile time: in the default run the test code is compiled without optimization
+# (`@optlevel 0` until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 

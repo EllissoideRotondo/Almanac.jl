@@ -172,7 +172,8 @@ Also throws the errors of [`spkcpo`](@ref).
 
 # Examples
 ```julia
-# Needs an SPK, a PCK with the radii and the rotation of the Earth, and a leap seconds kernel.
+# Needs an SPK, a PCK with the radii and the rotation of the Earth, and a leap seconds
+# kernel.
 et = str2et("2025 MAR 01 12:00:00 UTC")
 station = georec(-116.79 * rpd(), 35.25 * rpd(), 1.0, 6378.1366, 1 / 298.257)   # km
 azlsta, lt = azlcpo("ELLIPSOID", "MOON", et, "LT+S", false, true, station, "EARTH", "IAU_EARTH")

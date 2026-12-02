@@ -4,16 +4,16 @@
 
 import ForwardDiff
 
-# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
-# until the end of the file).
+# Compile time: in the default run the test code is compiled without optimization
+# (`@optlevel 0` until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
 isdefined(@__MODULE__, :CKFix) || include("ckfixtures.jl")
 
-# ET is below 4e9 s at the end of the last partition (one unit in the last place 5e-7 s). The
-# engines do the same operations, so the measured difference is 0; the thresholds leave room for a
-# `sin` that differs in the last place (TDT clock).
+# ET is below 4e9 s at the end of the last partition (one unit in the last place 5e-7 s).
+# The engines do the same operations, so the measured difference is 0; the thresholds leave
+# room for a `sin` that differs in the last place (TDT clock).
 const SCLK_TOL_ET = 1.0e-7          # seconds, over the whole clock range
 const SCLK_TOL_TICKS = 1.0e-6       # ticks, continuous conversion over the whole clock range
 
@@ -180,7 +180,8 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
             ccall((:scencd_c, SPICE.libcspice), Cvoid, (Cint, Cstring, Ref{Cdouble}), sc, str, Ref(0.0))
             @test throws_kind(() -> scencd(ctx, sc, str), cspice_kind())
         end
-        # A character of several bytes in a field is an error of the string, not of the code.
+        # A character of several bytes in a field is an error of the string, not of the
+        # code.
         @test all(
             s -> try
                 scencd(ctx, sc, s); false
@@ -200,9 +201,9 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
         lmpool(other, ["SCLK_DATA_TYPE_90 = ( 2 )"])
         @test sctype(other, -90) == 2
         @test throws_kind(() -> sct2e(other, -90, 0.0), :notsupported)
-        # A clock of type 1 whose partition start and end lists have different lengths (`zzscup01`
-        # signals NUMPARTSUNEQUAL), and one that has its type only. Both are set in the pool of
-        # the two engines and removed from that of CSPICE afterwards.
+        # A clock of type 1 whose partition start and end lists have different lengths
+        # (`zzscup01` signals NUMPARTSUNEQUAL), and one that has its type only. Both are set
+        # in the pool of the two engines and removed from that of CSPICE afterwards.
         lines = [
             "SCLK_DATA_TYPE_91 = ( 1 )", "SCLK01_TIME_SYSTEM_91 = ( 1 )",
             "SCLK01_N_FIELDS_91 = ( 2 )", "SCLK01_MODULI_91 = ( 4294967296 256 )",
@@ -225,8 +226,8 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
         finally
             foreach(l -> SPICE.dvpool(String(strip(first(split(l, '='))))), lines)
         end
-        # Regression: the type of a clock is the first value of SCLK_DATA_TYPE_<n>, rounded as
-        # `gipool_` of `scty01_` reads it.
+        # Regression: the type of a clock is the first value of SCLK_DATA_TYPE_<n>, rounded
+        # as `gipool_` of `scty01_` reads it.
         lines = [
             "SCLK_DATA_TYPE_93 = ( 1.2 7 )", "SCLK01_TIME_SYSTEM_93 = ( 1 )",
             "SCLK01_N_FIELDS_93 = ( 2 )", "SCLK01_MODULI_93 = ( 4294967296 256 )",
@@ -249,9 +250,10 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
     end
 
     @apart @testset "scfmt where ticks / modulus rounds up to a whole number" begin
-        # A field of 1e9 (nanoseconds). Above about 9e18 ticks the quotient x / 1e9 can round up
-        # to k, so `DMOD` of f2c is negative and its magnitude is printed; the exact remainder
-        # counts y - 1024 ticks twice (Almanac wrote "999999488" where CSPICE writes "000001024").
+        # A field of 1e9 (nanoseconds). Above about 9e18 ticks the quotient x / 1e9 can
+        # round up to k, so `DMOD` of f2c is negative and its magnitude is printed; the
+        # exact remainder counts y - 1024 ticks twice (Almanac wrote "999999488" where
+        # CSPICE writes "000001024").
         lines = [
             "SCLK_KERNEL_ID = ( @2000-01-01 )", "SCLK_DATA_TYPE_91 = ( 1 )",
             "SCLK01_TIME_SYSTEM_91 = ( 1 )", "SCLK01_N_FIELDS_91 = ( 2 )",

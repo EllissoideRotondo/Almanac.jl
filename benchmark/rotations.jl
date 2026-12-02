@@ -1,7 +1,7 @@
 # Rotation benchmark: Almanac against CSPICE (SPICE.jl).
 #     julia --startup-file=no --project=benchmark benchmark/rotations.jl
-# `pxform` from J2000 to IAU_EARTH and MOON_PA, `sxform` and `pxder` for orders 0 to 3, at the 100
-# epochs of the state benchmark.
+# `pxform` from J2000 to IAU_EARTH and MOON_PA, `sxform` and `pxder` for orders 0 to 3, at
+# the 100 epochs of the state benchmark.
 
 include("common.jl")
 using Almanac

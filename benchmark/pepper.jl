@@ -1,9 +1,11 @@
-# The Almanac.jl side of the speed comparison of PEPPER (https://github.com/jacobwilliams/pepper)
-# with ANISE. It makes the queries of `test/core/bench_anise.f90` and prints `key|n|microseconds
-# per operation|checksum`, the fastest of `ALMANAC_BENCH_RUNS` runs (default 7).
+# The Almanac.jl side of the speed comparison of PEPPER
+# (https://github.com/jacobwilliams/pepper) with ANISE. It makes the queries of
+# `test/core/bench_anise.f90` and prints `key|n|microseconds per operation|checksum`, the
+# fastest of `ALMANAC_BENCH_RUNS` runs (default 7).
 #     julia --project=benchmark benchmark/pepper.jl KERNEL_DIR
-# KERNEL_DIR holds the kernels of PEPPER's comparison. Keys without a suffix call the exported
-# functions; `_ids` call them on the `KernelSet` with NAIF codes; `_table` evaluate a table.
+# KERNEL_DIR holds the kernels of PEPPER's comparison. Keys without a suffix call the
+# exported functions; `_ids` call them on the `KernelSet` with NAIF codes; `_table` evaluate
+# a table.
 
 using Almanac
 using LinearAlgebra, Printf

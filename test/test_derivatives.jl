@@ -1,6 +1,7 @@
-# Group 3: time derivatives of states and rotations (`spkder`, `pxder`) against `spkezr`/`sxform`,
-# central differences and nested `ForwardDiff`. Tolerance: 40 times h^2/6 |f'''|.
-# Test code compiles at `@optlevel 0` (until the end of the file); compilation dominates.
+# Group 3: time derivatives of states and rotations (`spkder`, `pxder`) against
+# `spkezr`/`sxform`, central differences and nested `ForwardDiff`. Tolerance: 40 times h^2/6
+# |f'''|. Test code compiles at `@optlevel 0` (until the end of the file); compilation
+# dominates.
 
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")

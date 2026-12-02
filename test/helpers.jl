@@ -550,7 +550,8 @@ function assert_states(label::AbstractString, d, tol::StateTol)
         @test rv.q75 <= tol.rel_q75
         @test rv.q99 <= tol.rel_q99
         @test av.max <= tol.max_vel_kms
-        # Light time is |r|/c: the relative error of the norm plus a square root and a division.
+        # Light time is |r|/c: the relative error of the norm plus a square root and a
+        # division.
         @test lt.q99 <= max(tol.rel_q99, 4eps())
         @test lt.max <= max(10 * tol.rel_q99, 4eps())
     end

@@ -1,9 +1,9 @@
-# Group: windows (sets of disjoint closed intervals) against the SPICE cells of CSPICE.
-# The endpoint vectors must be equal bit for bit; endpoints are small integers and halves, so
+# Group: windows (sets of disjoint closed intervals) against the SPICE cells of CSPICE. The
+# endpoint vectors must be equal bit for bit; endpoints are small integers and halves, so
 # equal endpoints, touching and singleton intervals occur often.
 
-# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
-# until the end of the file).
+# Compile time: in the default run the test code is compiled without optimization
+# (`@optlevel 0` until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -173,7 +173,8 @@ group("10. windows") do
         @test throws_kind(() -> wnextd!(w, 'X'), :invalidendpntspec)
         @test_throws SPICE.SpiceError SPICE.wnextd!(cell_window(w.data), 'X')
         @test collect(w) == [1.0, 2.0, 5.0, 6.0]
-        # Trailing blanks of the operator are ignored and leading ones are not, as in CSPICE.
+        # Trailing blanks of the operator are ignored and leading ones are not, as in
+        # CSPICE.
         @test wnreld(w, "<= ", w) && SPICE.wnreld(cell_window(w.data), "<= ", cell_window(w.data))
         @test throws_kind(() -> wnreld(w, " =", w), :invalidoperation)
         @test_throws SPICE.SpiceError SPICE.wnreld(cell_window(w.data), " =", cell_window(w.data))

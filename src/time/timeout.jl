@@ -213,7 +213,8 @@ to the first digit, the exponent form of `dpstr` when the integer part does not 
         return _puts(buf, _dpfmt_exp(x, sign, sgnlen, lastch, expont))
     end
     if shift
-        # The first character that is neither a blank nor the sign moves the sign next to it.
+        # The first character that is neither a blank nor the sign moves the sign next to
+        # it.
         frstch = 0
         for k in (s0 + 1):_blen(buf)
             c = _bget(buf, k)
@@ -874,7 +875,8 @@ end
     end
     k > hw && return hw
     shift = k - appnd
-    # Loop invariant: `out[appnd:j-1]` holds the moved text; the bytes read are at or after `j`.
+    # Loop invariant: `out[appnd:j-1]` holds the moved text; the bytes read are at or after
+    # `j`.
     for j in appnd:hw
         src = j + shift
         out[j] = src <= hw ? out[src] : _BLANK

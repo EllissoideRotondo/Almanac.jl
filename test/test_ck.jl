@@ -3,8 +3,8 @@
 # between CK queries that changes its answers, so `oracle_ck_reset` clears it before each
 # oracle query.
 
-# The default run compiles the test code at `@optlevel 0` (until the end of the file), because
-# compilation is most of its run time.
+# The default run compiles the test code at `@optlevel 0` (until the end of the file),
+# because compilation is most of its run time.
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -187,7 +187,8 @@ function oracle_ckgr(type::Integer, h::Integer, descr::Vector{Float64}, recno::I
     return rec[1:len]
 end
 
-# Record readers of types 1, 4, 5 and 6: SPICELIB routines without a C wrapper (`cknr01_`, ...).
+# Record readers of types 1, 4, 5 and 6: SPICELIB routines without a C wrapper (`cknr01_`,
+# ...).
 cfun(name::Symbol) = Base.Libc.Libdl.dlsym(Base.Libc.Libdl.dlopen(SPICE.libcspice), name)
 function oracle_cknr_f(name::Symbol, h::Integer, descr::Vector{Float64})
     n = Ref{Cint}(0)
@@ -720,8 +721,8 @@ group(
         nock = neo_context([Kernels.LSK, CKFix.sclk_kernel(), CKFix.frame_kernel()])
         @test throws_kind(() -> pxform(nock, "J2000", "TESTSC_T3", et), :noframeconnect)
         @test throws_kind(() -> sxform(nock, "J2000", "TESTSC_T3", et), :noframeconnect)
-        # The single link: `nothing` without the SCLK kernel, without any CK (checked first, as in
-        # `ckfrot_`), for clock ID 0 of a CK ID above -1000, and outside the coverage.
+        # The single link: `nothing` without the SCLK kernel, without any CK (checked first,
+        # as in `ckfrot_`), for clock ID 0 of a CK ID above -1000, and outside the coverage.
         @test ckfrot(noclock, -77003, et) === nothing && ckfxfm(noclock, -77003, et) === nothing
         @test ckfrot(nock, -77003, -1.0e6) === nothing && ckfxfm(nock, -77003, -1.0e6) === nothing
         @test ckfrot(ctx, -5, et) === nothing && oracle_ckfrot(-5, et) === nothing
@@ -1031,9 +1032,9 @@ group(
         @test Almanac._lstcld([1.0, 1.0, 2.0], 0, 3, 0.5) == 2
     end
 
-    # Regression: a type 1 segment whose record count is not a number threw an InexactError; the
-    # count is cut as the cast `(integer)` of `ckr01_`, and the segment is refused. CSPICE is not
-    # called: it would read outside the segment.
+    # Regression: a type 1 segment whose record count is not a number threw an InexactError;
+    # the count is cut as the cast `(integer)` of `ckr01_`, and the segment is refused.
+    # CSPICE is not called: it would read outside the segment.
     @apart @testset "a type 1 segment with a record count that is not a number" begin
         p = joinpath(mktempdir(), "ck01_nan_count.bc")
         hw = ckopn(p, "NAN")
@@ -1046,9 +1047,10 @@ group(
         @test throws_kind(() -> ckgp(nanctx, -77001, 5.0, 0.0, 1), :baddaf)
     end
 
-    # Regression: a type 5 quaternion of subtype 3 that interpolates to zero threw `:dividebyzero`;
-    # `cke05_` normalizes it with `vhatg_`, which gives the zero quaternion, so `q2m_` gives the
-    # identity. The scalar parts lie on 4(t - 1.5)^2, so the interpolation is zero at tick 1.5.
+    # Regression: a type 5 quaternion of subtype 3 that interpolates to zero threw
+    # `:dividebyzero`; `cke05_` normalizes it with `vhatg_`, which gives the zero
+    # quaternion, so `q2m_` gives the identity. The scalar parts lie on 4(t - 1.5)^2, so the
+    # interpolation is zero at tick 1.5.
     @apart @testset "a type 5 quaternion that interpolates to zero" begin
         p = joinpath(mktempdir(), "ck05_zero_quaternion.bc")
         hw = ckopn(p, "ZERO")
@@ -1100,8 +1102,9 @@ group(
     end
 
     @apart @testset "many segments of one instrument: the later one with a pointing" begin
-        # 40 type 3 segments of one instrument with constant rotations over random ranges, the even
-        # ones with a gap. The reference is the priority rule of the CK Required Reading.
+        # 40 type 3 segments of one instrument with constant rotations over random ranges,
+        # the even ones with a gap. The reference is the priority rule of the CK Required
+        # Reading.
         lrng = Random.Xoshiro(SEED)
         own = SpiceContext()
         path = joinpath(mktempdir(), "many.bc")

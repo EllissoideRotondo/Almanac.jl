@@ -1,8 +1,8 @@
-# Group: `gfdist`, `gfrr`, `gfsep`, `gfpa` and `gfevnt` against CSPICE.
-# End points must agree within 2e-6 s, twice the default tolerance.
-# Range rate, and separation with stellar aberration: CSPICE decides "is decreasing" from
-# differences of velocities, so the extremum is noise within hundredths of a second, and there an
-# end point may differ if the quantity has the same value at both epochs.
+# Group: `gfdist`, `gfrr`, `gfsep`, `gfpa` and `gfevnt` against CSPICE. End points must
+# agree within 2e-6 s, twice the default tolerance. Range rate, and separation with stellar
+# aberration: CSPICE decides "is decreasing" from differences of velocities, so the extremum
+# is noise within hundredths of a second, and there an end point may differ if the quantity
+# has the same value at both epochs.
 
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")
 
@@ -36,7 +36,8 @@ const GF_DAY = 86400.0
             ref = GFO.gfdist(targ, abcorr, obs, rel, refval, adjust, step, collect(cn))
             @test gf_compare("gfdist " * gf_family(rel, adjust), w, ref)
         end
-        # integer IDs, an `Aberration` value, the form on a snapshot and on the default context
+        # integer IDs, an `Aberration` value, the form on a snapshot and on the default
+        # context
         cn = Window([et("2024 JAN 01"), et("2024 JUL 01")])
         a = gfdist(ctx, "MOON", "LT+S", "EARTH", "=", 3.9e5, 0.0, GF_DAY, cn)
         @test gfdist(ctx, 301, Aberration("LT+S"), 399, "=", 3.9e5, 0.0, GF_DAY, cn) == a
@@ -110,7 +111,8 @@ const GF_DAY = 86400.0
             @test gf_compare("gfpa " * gf_family(rel, adjust), w, ref)
         end
         cn = Window([0.0, 100 * GF_DAY])
-        # a transmission correction (one branch of the code: the flag of the parsed correction)
+        # a transmission correction (one branch of the code: the flag of the parsed
+        # correction)
         @test throws_kind(
             () -> gfpa(ctx, "MOON", "SUN", "XLT+S", "EARTH", "=", 1.0, 0.0, GF_DAY, cn),
             :invalidoption
@@ -248,8 +250,8 @@ const GF_DAY = 86400.0
             "TARGET", "OBSERVER", "ABCORR", "COORDINATE SYSTEM", "COORDINATE", "REFERENCE FRAME",
             "VECTOR DEFINITION", "METHOD", "DVEC", "DREF",
         ]
-        # The default run takes each relation once and the quantities in turn; the exhaustive run
-        # takes the product.
+        # The default run takes each relation once and the quantities in turn; the
+        # exhaustive run takes the product.
         nev = 0
         for (iv, (rel, wadj)) in enumerate(GF_VARIANTS), iq in 1:5
             FULL || iq == mod1(iv, 5) || continue

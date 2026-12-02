@@ -1,8 +1,8 @@
-# Group EK 3: writing EK files, against CSPICE. A seeded random model is written by both engines
-# with the same calls, and the three DAS address spaces of the files must be equal word for word;
-# so must random edit scripts that either engine applies. CSPICE reads and queries the files of
-# Almanac, and every input check gives the error of CSPICE. The calls are qualified
-# (`Almanac.ekopn`), although the writers are exported.
+# Group EK 3: writing EK files, against CSPICE. A seeded random model is written by both
+# engines with the same calls, and the three DAS address spaces of the files must be equal
+# word for word; so must random edit scripts that either engine applies. CSPICE reads and
+# queries the files of Almanac, and every input check gives the error of CSPICE. The calls
+# are qualified (`Almanac.ekopn`), although the writers are exported.
 
 # The code of the EK groups mostly runs once, so the test module is compiled without
 # optimization while this file runs; the last line restores the level.
@@ -392,10 +392,11 @@ group("EK write: trees of depth 3 (records, indexes, data pages)") do
     dir = mktempdir()
     rng = MersenneTwister(SEED + 3)
     nrows = 5600
-    # CSPICE needs 0.6 ms per row that `ekappr` and `ekace*` add to KEYS and 9 ms per row of DEEP
-    # (51 s), so the default run compares word for word only the segments of the fast writers (trees
-    # of depth 3). In the default run Almanac alone writes KEYS row by row, and both engines then
-    # edit and read it; the exhaustive run compares the row-by-row segments.
+    # CSPICE needs 0.6 ms per row that `ekappr` and `ekace*` add to KEYS and 9 ms per row of
+    # DEEP (51 s), so the default run compares word for word only the segments of the fast
+    # writers (trees of depth 3). In the default run Almanac alone writes KEYS row by row,
+    # and both engines then edit and read it; the exhaustive run compares the row-by-row
+    # segments.
     deepslow = FULL ? [ekw_deep_segment(rng, "DEEP", nrows)] : EKSegSpec[]
     deep = [deepslow..., ekw_deep_segment(rng, "DEEP", nrows; fast = true)]
     keyslow = ek_random_segment(rng, "KEYS", EKW_KEY_COLS, 6000; keyrange = 1:3000)
@@ -478,7 +479,8 @@ group("EK write: CSPICE loads and queries files that Almanac wrote") do
     path = ekw_write(EKW_N, joinpath(dir, "query.bes"), [k1, k2, fx])
     nent, bad = ekw_read_check(path, [k1, k2, fx])
     @test bad == 0
-    # The index searches (`zzekillt`, `zzekille`) count on the written files as the model does.
+    # The index searches (`zzekillt`, `zzekille`) count on the written files as the model
+    # does.
     h = ekopr(path)
     searches = 0
     fails = Failures()
@@ -974,10 +976,9 @@ group("EK write: input checks give the errors of CSPICE") do
         "fixed-count and other columns", :ekbseg, "T", ["A", "B"],
         ["DATATYPE = INTEGER", "DATATYPE = INTEGER, FIXED_COUNT = TRUE"]; expect = :badattributes
     )
-    # Segment and row numbers.
-    # `_ekw_segment` checks the segment number of the record calls and `_ekw_locate` segment, column
-    # and row of the entry calls: both bounds through one call of each kind, one bad number through
-    # the others.
+    # Segment and row numbers. `_ekw_segment` checks the segment number of the record calls
+    # and `_ekw_locate` segment, column and row of the entry calls: both bounds through one
+    # call of each kind, one bad number through the others.
     for segno in (0, 3)
         same("ekappr segment $segno", :ekappr, segno; expect = :invalidindex)
         same("ekacei segment $segno", :ekacei, segno, 1, "I", [1], false; expect = :invalidindex, oracle = false)
@@ -1043,8 +1044,8 @@ group("EK write: input checks give the errors of CSPICE") do
         "wrong entry size (strings)", :ekacec, 1, 13, "CA", ["a", "b", "c"], false;
         expect = :invalidcount
     )
-    # Regression: an update that throws deleted the old entry first, as CSPICE does; now the entry
-    # stays as it was. A valid update then brings the two files together.
+    # Regression: an update that throws deleted the old entry first, as CSPICE does; now the
+    # entry stays as it was. A valid update then brings the two files together.
     old_ia = Almanac.ekrcei(hn, 1, 2, "IA")
     old_c = Almanac.ekrcec(hn, 1, 3, "C")
     old_ca = Almanac.ekrcec(hn, 1, 3, "CA")
@@ -1066,9 +1067,9 @@ group("EK write: input checks give the errors of CSPICE") do
     both((w, h) -> w.ekucei(h, 1, 2, "IA", [4, 5, 6], false))
     both((w, h) -> w.ekucec(h, 1, 3, "C", ["new"], false))
     both((w, h) -> w.ekucec(h, 1, 3, "CA", ["p", "q"], false))
-    # Regression: a second `ekacec`, or `ekacei`/`ekaced` of an array column, wrote the entry again
-    # and left the first pages in use, as CSPICE does; now the three calls throw for every column
-    # class (Almanac only: CSPICE has no check).
+    # Regression: a second `ekacec`, or `ekacei`/`ekaced` of an array column, wrote the
+    # entry again and left the first pages in use, as CSPICE does; now the three calls throw
+    # for every column class (Almanac only: CSPICE has no check).
     for (fname, col, vals) in (
             (:ekacec, "C", ["x"]), (:ekacec, "CA", ["x", "y"]),
             (:ekacei, "IA", [1, 2, 3]), (:ekaced, "DA", [1.0]),
@@ -1142,8 +1143,8 @@ group("EK write: input checks give the errors of CSPICE") do
     @test neo_kind(() -> Almanac.ekacli(h, s1 + 1, "K", [1, 2, 3], [1, 1, 1], falses(3), r1)) === :invalidindex
     Almanac.ekacli(h, s1, "K", [1, 2, 3], [1, 1, 1], falses(3), r1)
     @test neo_kind(() -> Almanac.ekffld(h, s1, r1)) === :invalidaddress     # a column is missing
-    # Regression: a column stored twice was not detected when every column was stored before;
-    # `ekffld` of CSPICE reads the pointers of one column for another.
+    # Regression: a column stored twice was not detected when every column was stored
+    # before; `ekffld` of CSPICE reads the pointers of one column for another.
     @test neo_kind(() -> Almanac.ekacli(h, s1, "K", [1, 2, 3], [1, 1, 1], falses(3), r1)) === :columnstoredtwice
     Almanac.ekacld(h, s1, "D", [1.0, 2.0, 3.0], [1, 1, 1], falses(3), r1)
     Almanac.ekffld(h, s1, r1)
@@ -1154,7 +1155,8 @@ group("EK write: input checks give the errors of CSPICE") do
     Almanac.ekacli(h, s2, "K", [7, 8], Int[], Bool[], r2)
     @test neo_kind(() -> Almanac.ekacli(h, s2, "K", [7, 8], Int[], Bool[], r2)) === :columnstoredtwice
     Almanac.ekffld(h, s2, r2)
-    # Records of a segment with fixed-count columns cannot be changed (CSPICE damages the file).
+    # Records of a segment with fixed-count columns cannot be changed (CSPICE damages the
+    # file).
     @test neo_kind(() -> Almanac.ekappr(h, s2)) === :invalidtype
     @test neo_kind(() -> Almanac.ekinsr(h, s2, 1)) === :invalidtype
     @test neo_kind(() -> Almanac.ekdelr(h, s2, 1)) === :invalidtype
@@ -1235,8 +1237,8 @@ group("EK write: a new record has no entries until they are written") do
         w.ekcls(h)
     end
     @test kinds["n"] == kinds["c"] == (:uninitializedvalue, :uninitialized)
-    # Regression: an integer outside `Int32` threw `InexactError`; it is a `SpiceError`, and the
-    # entry stays unwritten.
+    # Regression: an integer outside `Int32` threw `InexactError`; it is a `SpiceError`, and
+    # the entry stays unwritten.
     h = ekopw(cp(paths["n"], joinpath(dir, "n_range.bes")))
     r = ekappr(h, 1)
     @test neo_kind(() -> ekacei(h, 1, r, "I", [2^31], false)) === :valueoutofrange

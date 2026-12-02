@@ -735,9 +735,9 @@ bad_w15(a) = Any[
     ("zero periapsis vector", merge(a, (pa = zeros(3),)), :badvector, true),
     ("zero central pole", merge(a, (pv = zeros(3),)), :badvector, true),
     ("negative radius", merge(a, (radius = -1.0,)), :badradius, true),
-    # `spkw15` compares the dot product of the unit vectors with 1e-5 (spkw15.c, line 463); the
-    # variant is built from the unit vectors, because the scaled vectors with the factor 1e-3 give
-    # 1e-5, on the limit.
+    # `spkw15` compares the dot product of the unit vectors with 1e-5 (spkw15.c, line 463);
+    # the variant is built from the unit vectors, because the scaled vectors with the factor
+    # 1e-3 give 1e-5, on the limit.
     (
         "pole not orthogonal to periapsis", merge(a, (pa = normalize(a.tp) .+ 0.1 .* normalize(a.pa),)),
         :badinitstate, true,
@@ -1748,7 +1748,8 @@ group("9. DAF access, SPK and CK writers") do
         h = spkopn(p, "FRAME")
         b = merge(a, (frame = "WRITER_TEST_FRAME",))
         @test throws_kind(() -> c.neo(h, b), :invalidrefframe)      # not in the default context
-        # The writers without a context are compared above; these calls give the context first.
+        # The writers without a context are compared above; these calls give the context
+        # first.
         spkw13(ctx, h, b.body, b.center, b.frame, b.first, b.last, b.segid, b.degree, b.states, b.epochs)
         spkw13(
             KernelSet(ctx), h, b.body, b.center, b.frame, b.first, b.last, b.segid,
@@ -1813,8 +1814,8 @@ group("9. DAF access, SPK and CK writers") do
                         @test cok
                     end
                 end
-                # A rejected call leaves nothing in the file: the file with the rejected calls
-                # and one valid segment is the file with the valid segment only.
+                # A rejected call leaves nothing in the file: the file with the rejected
+                # calls and one valid segment is the file with the valid segment only.
                 c.neo(hn, a)
                 neo_close(c.kind, hn)
                 c.cspice(hc, a)
@@ -2401,7 +2402,8 @@ group("9. DAF access, SPK and CK writers") do
         @test throws_kind(() -> dafec(h), :dafnosuchhandle)
         @test occursin("closed", sprint(show, h))
 
-        # Change summaries and names with both engines (dafrs keeps the addresses, dafws does not).
+        # Change summaries and names with both engines (dafrs keeps the addresses, dafws
+        # does not).
         for (engine, p) in ((:c, pc), (:n, pn))
             if engine === :c
                 hw = SPICE.dafopw(p)
@@ -3206,8 +3208,9 @@ group("9. DAF access, SPK and CK writers") do
         unload(ctx, p)
     end
 
-    # Regression: `dafac` copied a symbolic link as a link and renamed the copy over it, so the
-    # records moved in place under the map of a context that loaded the file through the link.
+    # Regression: `dafac` copied a symbolic link as a link and renamed the copy over it, so
+    # the records moved in place under the map of a context that loaded the file through the
+    # link.
     @apart @testset "dafac and dafdc through a symbolic link of a loaded file" begin
         p = moves_spk(joinpath(dir, "link_target.bsp"))
         lnk = joinpath(dir, "link.bsp")
@@ -3288,9 +3291,9 @@ group("9. DAF access, SPK and CK writers") do
         end
     end
 
-    # Regression: the copy of `dafac` split a hard link; the other name kept the file without the
-    # comments. First a loaded file is replaced while a context maps it (NTFS gave its index to the
-    # next new file, which counted as mapped).
+    # Regression: the copy of `dafac` split a hard link; the other name kept the file
+    # without the comments. First a loaded file is replaced while a context maps it (NTFS
+    # gave its index to the next new file, which counted as mapped).
     @apart @testset "dafac in place: both names of a hard link see the comments" begin
         replaced = moves_spk(joinpath(dir, "hard_replaced.bsp"))
         ctx = SpiceContext()
@@ -3335,10 +3338,10 @@ group("9. DAF access, SPK and CK writers") do
         @test moves_state(neo_context([p])) == moves_state(neo_context([moves_spk(joinpath(dir, "reader_ref.bsp"))]))
     end
 
-    # Regression: after `chmod` of a file open for write to read-only, `dafac` of the loaded file
-    # renamed its copy over the file and could not open it again: it threw a `SystemError`, left the
-    # handle closed and the copy claimed, and later `furnsh` waited for ever. Windows refuses to
-    # replace a read-only file.
+    # Regression: after `chmod` of a file open for write to read-only, `dafac` of the loaded
+    # file renamed its copy over the file and could not open it again: it threw a
+    # `SystemError`, left the handle closed and the copy claimed, and later `furnsh` waited
+    # for ever. Windows refuses to replace a read-only file.
     @apart @testset "dafac of a loaded file made read-only after dafopw" begin
         p = moves_spk(joinpath(dir, "readonly_loaded.bsp"))
         h = dafopw(p)
@@ -3360,9 +3363,10 @@ group("9. DAF access, SPK and CK writers") do
         chmod(p, 0o644)
     end
 
-    # Regression: the writers checked for a map and then moved the records without the lock of the
-    # file table, so a `furnsh` between them mapped bytes that then changed. A claimed file is not
-    # mapped until its release, and a mapped or open file is not claimed.
+    # Regression: the writers checked for a map and then moved the records without the lock
+    # of the file table, so a `furnsh` between them mapped bytes that then changed. A
+    # claimed file is not mapped until its release, and a mapped or open file is not
+    # claimed.
     @apart @testset "a file that is written in place is not mapped meanwhile" begin
         p = moves_spk(joinpath(dir, "claimed.bsp"))
         id = Almanac._file_id(p)

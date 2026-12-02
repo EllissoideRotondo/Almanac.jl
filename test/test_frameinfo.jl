@@ -1,10 +1,10 @@
 # Group 19: frame information, frame lists, body constants, body-fixed rotations, binary PCK
-# coverage, local solar time and L_s against CSPICE. `frinfo`, `cidfrm`, `cnmfrm` and `ccifrm`
-# return `nothing` where CSPICE returns `found = false`; `tkfram` throws where `tkfram_c` signals
-# an error (`tkfram_` is called through `ccall`).
+# coverage, local solar time and L_s against CSPICE. `frinfo`, `cidfrm`, `cnmfrm` and
+# `ccifrm` return `nothing` where CSPICE returns `found = false`; `tkfram` throws where
+# `tkfram_c` signals an error (`tkfram_` is called through `ccall`).
 
-# The default run compiles the test code at `@optlevel 0` (until the end of the file), because
-# compilation is most of its run time.
+# The default run compiles the test code at `@optlevel 0` (until the end of the file),
+# because compilation is most of its run time.
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -291,9 +291,9 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         end
     end
 
-    # Regression (CSPICE defect): `ccifrm_` finds the name variable by replacing the first `_CLASS`
-    # of the key, so for frame A_CLASS_B it reads FRAME_A_NAME_B_CLASS and signals INVALIDFRAMEDEF.
-    # Almanac replaces the trailing `_CLASS`.
+    # Regression (CSPICE defect): `ccifrm_` finds the name variable by replacing the first
+    # `_CLASS` of the key, so for frame A_CLASS_B it reads FRAME_A_NAME_B_CLASS and signals
+    # INVALIDFRAMEDEF. Almanac replaces the trailing `_CLASS`.
     @apart @testset "ccifrm: a frame name that contains _CLASS" begin
         lines = [
             "FRAME_A_CLASS_B = -1500001", "FRAME_-1500001_NAME = 'A_CLASS_B'",
@@ -318,8 +318,8 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         end
     end
 
-    # Regression: an integer of the pool is read by `gipool_`, which rounds a tie away from zero
-    # (`i_dnnt`), not to even (class 2, center 398, frame 10014 here).
+    # Regression: an integer of the pool is read by `gipool_`, which rounds a tie away from
+    # zero (`i_dnnt`), not to even (class 2, center 398, frame 10014 here).
     @apart @testset "integer pool values with a fraction of one half" begin
         lines = [
             "FRAME_HALFTEST = -1977130.5", "FRAME_-1977131_NAME = 'HALFTEST'",
@@ -342,7 +342,8 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
     @apart @testset "tipbod and tisbod" begin
         dp = Float64[]; ds = Float64[]; dd = Float64[]
         structure_ok = true
-        # 31008 is the frame class of the lunar binary PCK; the others use text PCK constants.
+        # 31008 is the frame class of the lunar binary PCK; the others use text PCK
+        # constants.
         for body in (399, 301, 499, 599, 10, 199, 299, 699, 799, 899, 401, 502, 606, 31008),
                 ref in ("J2000", "ECLIPJ2000", "B1950", "FK4", "GALACTIC", 1, 17)
             for et in random_epochs(rng, 6, -6.0e8, 6.0e8)
@@ -380,8 +381,8 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
     # the rate of the cubic term by the square of the seconds per century, so its derivative
     # misses that term.
     @apart @testset "tisbod: the derivative block of cubic nutation angles" begin
-        # The Moon of pck00011.tpc as body 1301 (its own system), with the 13 angles made cubic: no
-        # quadratic term, 100 degrees per century cubed.
+        # The Moon of pck00011.tpc as body 1301 (its own system), with the 13 angles made
+        # cubic: no quadratic term, 100 degrees per century cubed.
         angles = [
             125.045, -1935.5364525, 250.089, -3871.072905, 260.008, 475263.3328725,
             176.625, 487269.629985, 357.529, 35999.0509575, 311.589, 964468.49931,
@@ -424,9 +425,9 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         end
     end
 
-    # Regression: Almanac took the first of two forms of the epoch or frame variable and checked
-    # the phase angle degree only for a body with terms that use it; `tisbod_` signals
-    # COMPETINGEPOCHSPEC, COMPETINGFRAMESPEC and DEGREEOUTOFRANGE.
+    # Regression: Almanac took the first of two forms of the epoch or frame variable and
+    # checked the phase angle degree only for a body with terms that use it; `tisbod_`
+    # signals COMPETINGEPOCHSPEC, COMPETINGFRAMESPEC and DEGREEOUTOFRANGE.
     @apart @testset "tisbod: competing specifications and the phase degree, as CSPICE" begin
         base = [
             "BODY1399_POLE_RA" => [10.0, 0.1, 0.0], "BODY1399_POLE_DEC" => [80.0, 0.0, 0.0],

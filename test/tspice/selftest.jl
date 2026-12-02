@@ -2,14 +2,15 @@
 #
 #     julia --project=test test/tspice/selftest.jl [DIR]
 #
-# DIR is a recording of run.jl with the families F_LTIME, F_POOL, F_DWPOOL and F_TANGPT3, the
-# oracle and CORE-MATH. Each case runs run.jl on F_LTIME and F_POOL in a scratch copy of the
-# recording and checks the exit status: 0 for the recording as it is, 1 for a mismatch that the
-# baseline lacks or an injected fault (TSPICE_FAULT), 2 for an unusable recording. The baseline
-# files are copied, changed and restored.
+# DIR is a recording of run.jl with the families F_LTIME, F_POOL, F_DWPOOL and F_TANGPT3,
+# the oracle and CORE-MATH. Each case runs run.jl on F_LTIME and F_POOL in a scratch copy of
+# the recording and checks the exit status: 0 for the recording as it is, 1 for a mismatch
+# that the baseline lacks or an injected fault (TSPICE_FAULT), 2 for an unusable recording.
+# The baseline files are copied, changed and restored.
 #
-# One case checks that the oracle keeps no state between families: in one process, F_TANGPT3 after
-# F_DWPOOL (which fills the watchers of the CSPICE pool) gives the mismatches of F_TANGPT3 alone.
+# One case checks that the oracle keeps no state between families: in one process, F_TANGPT3
+# after F_DWPOOL (which fills the watchers of the CSPICE pool) gives the mismatches of
+# F_TANGPT3 alone.
 
 const HERE = @__DIR__
 include(joinpath(HERE, "oracle.jl"))

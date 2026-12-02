@@ -376,11 +376,13 @@ struct NameTable <: AbstractDict{String, Int32}
     slots::Vector{Int32}
 end
 
-# Immutable snapshot of everything loaded, built by `build_kernelset`. `mutable` with `const`
-# fields only, so that the atomic reference in `SpiceContext` is one word.
-# - `loaded`: the load list, in load order. `daf`: data of the DAF files; `Segment.file` indexes it.
+# Immutable snapshot of everything loaded, built by `build_kernelset`. `mutable` with
+# `const` fields only, so that the atomic reference in `SpiceContext` is one word.
+# - `loaded`: the load list, in load order. `daf`: data of the DAF files; `Segment.file`
+#   indexes it.
 # - `spk`, `pck`, `ck`, `dsk`: segments in CSPICE search order, as `SegmentList`s.
-# - `pool`: kernel-pool variables, in load order. `pooledited`: true if `pool` has direct edits.
+# - `pool`: kernel-pool variables, in load order. `pooledited`: true if `pool` has direct
+#   edits.
 # - `name2code`, `code2name`: body names of the pool (the built-in table comes after these).
 # - `frames`, `framename2id`: frames of the pool (the built-in table comes before these).
 # - `tk`: fixed-offset frames by ID. `bodyrot`: text-PCK constants. `lsk`: leap seconds.

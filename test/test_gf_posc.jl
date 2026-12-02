@@ -1,5 +1,5 @@
-# Group: `gfposc` against CSPICE, with the branch cut of longitude and right ascension.
-# End points agree within 2e-6 s, or more where the coordinate is almost stationary and has the
+# Group: `gfposc` against CSPICE, with the branch cut of longitude and right ascension. End
+# points agree within 2e-6 s, or more where the coordinate is almost stationary and has the
 # same value at both epochs.
 
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")
@@ -71,8 +71,8 @@ end
                 (sys, crds) in GF_SYSTEMS, crd in crds, (rel, wadj) in GF_VARIANTS
 
             i += 1
-            # (every run: the error cases, and each relation on the longitude positive west, which
-            # has its own branch)
+            # (every run: the error cases, and each relation on the longitude positive west,
+            # which has its own branch)
             gf_pick(i, 10) || (!hasradii && sys in ("GEODETIC", "PLANETOGRAPHIC")) ||
                 (frame == "IAU_MARS" && sys == "PLANETOGRAPHIC" && crd == "LONGITUDE") || continue
             abcorr = rand(rng, abcorrs)
@@ -191,7 +191,8 @@ end
             @test wncard(w) in (4, 5)
             @test all(t -> abs(ra(t) - refval) < 1.0e-9, w[1:2:end])
         end
-        # The same events as a longitude: RA = 3 is longitude = 3, RA = 4 is longitude 4 - 2 pi.
+        # The same events as a longitude: RA = 3 is longitude = 3, RA = 4 is longitude 4 - 2
+        # pi.
         for refval in (3.0, 4.0)
             a = gfposc(
                 ctx, "MOON", "J2000", "NONE", "EARTH", "RA/DEC", "RIGHT ASCENSION", "=",
@@ -217,11 +218,10 @@ end
     end
 
     @testset "ABSMIN and ABSMAX of longitude with adjust and no extremum" begin
-        # Regression for a defect of CSPICE N0067 (`zzgflong`): when no region holds an extremum,
-        # CSPICE reads the first interval of the empty window to apply the adjust value, so it is
-        # not called.
-        # At this epoch the Moon seen from the Earth is on the negative x axis of J2000, in none
-        # of the regions where extrema are searched.
+        # Regression for a defect of CSPICE N0067 (`zzgflong`): when no region holds an
+        # extremum, CSPICE reads the first interval of the empty window to apply the adjust
+        # value, so it is not called. At this epoch the Moon seen from the Earth is on the
+        # negative x axis of J2000, in none of the regions where extrema are searched.
         t = 1.0125953371533352e8
         p = spkpos(ctx, "MOON", t, "J2000", "NONE", "EARTH")[1]
         @test p[1] < 0 && abs(p[2] / p[1]) < 1.0e-12
@@ -232,10 +232,10 @@ end
     end
 
     @testset "longitude and right ascension of reclat_, as zzgfcoq" begin
-        # Regression: `zzgfcoq` and `zzgflong` take the azimuth from the Fortran `reclat_` and
-        # `recrad_` (arc tangent of the raw components), not from `reclat_c` and `recrad_c`. Random
-        # vectors match `reclat_` bit for bit and the library within 4 ulps; denormal x and y match
-        # the library bit for bit.
+        # Regression: `zzgfcoq` and `zzgflong` take the azimuth from the Fortran `reclat_`
+        # and `recrad_` (arc tangent of the raw components), not from `reclat_c` and
+        # `recrad_c`. Random vectors match `reclat_` bit for bit and the library within 4
+        # ulps; denormal x and y match the library bit for bit.
         r2 = MersenneTwister(SEED + 6301)
         qlon = Almanac._gf_position_coordinate(
             ks, "MOON", "J2000", "LT+S", "EARTH", "LATITUDINAL", "LONGITUDE"
@@ -271,9 +271,9 @@ end
     end
 
     @testset "planetographic coordinates without a lookup in the kernel pool" begin
-        # Regression: a planetographic coordinate called `recpgr`, which reads the sense of the
-        # longitude from the pool, at each evaluation. The coordinates equal those of `recpgr` bit
-        # for bit and the conversion does not allocate.
+        # Regression: a planetographic coordinate called `recpgr`, which reads the sense of
+        # the longitude from the pool, at each evaluation. The coordinates equal those of
+        # `recpgr` bit for bit and the conversion does not allocate.
         r3 = MersenneTwister(SEED + 6302)
         for (targ, frame) in (("SUN", "IAU_MARS"), ("MOON", "IAU_EARTH"))
             q = Almanac._gf_position_coordinate(
@@ -317,8 +317,8 @@ end
             @test neo(a...) === kind
             @test ora(a...) === kind
         end
-        # Regression: a NaN reference value is `:invalidvalue` for longitude and right ascension
-        # too (CSPICE takes the NaN).
+        # Regression: a NaN reference value is `:invalidvalue` for longitude and right
+        # ascension too (CSPICE takes the NaN).
         for (sys, crd) in (("LATITUDINAL", "LONGITUDE"), ("RA/DEC", "RIGHT ASCENSION"), ("RECTANGULAR", "X")),
                 rel in ("<", "="), w in (cn, Window())
             @test neo_kind(

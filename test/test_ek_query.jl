@@ -631,7 +631,8 @@ engines give the same error and message), `default` the same for the public `ekf
 function ek_compare_query(ctx, query::String)
     signal = c_kind(() -> c_ekfind(query))
     if signal !== :none
-        # CSPICE signals an error (it does not set the error flag): Almanac throws the same kind.
+        # CSPICE signals an error (it does not set the error flag): Almanac throws the same
+        # kind.
         same = neo_kind(() -> ekfind(ctx, query)) === signal
         return (
             cerr = true, nerr = true, msgsame = same, nc = 0, compat = same, default = same, sameset = same, nd = 0,
@@ -757,8 +758,8 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
 
     rng = MersenneTwister(SEED + 2)
     generated = EKQGen[]
-    # The model answers a join by brute force over all row combinations (1.8 million for EVENTS,
-    # LINKS and GROUPS), which is most of the time of the generated queries.
+    # The model answers a join by brute force over all row combinations (1.8 million for
+    # EVENTS, LINKS and GROUPS), which is most of the time of the generated queries.
     for _ in 1:nsample(60, 110)
         push!(generated, ekq_single(rng, ctx, events))
     end

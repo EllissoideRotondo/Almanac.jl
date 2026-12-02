@@ -1,8 +1,8 @@
-# Group: rotation calls (Euler angles, axis and angle, quaternions, state transformations) against
-# CSPICE.
+# Group: rotation calls (Euler angles, axis and angle, quaternions, state transformations)
+# against CSPICE.
 
-# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
-# until the end of the file).
+# Compile time: in the default run the test code is compiled without optimization
+# (`@optlevel 0` until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -96,8 +96,8 @@ group("13. math: rotations") do
             versus!(t, :xf2eul, () -> xf2eul(xr, ax...), () -> CS.xf2eul(xr, ax...))
         end
         @test isempty(fails)
-        # Fixed cases near the degenerate middle angle (see `euler_roundtrip_limit`): the error is
-        # far above rounding but inside the limit, and CSPICE has the same error.
+        # Fixed cases near the degenerate middle angle (see `euler_roundtrip_limit`): the
+        # error is far above rounding but inside the limit, and CSPICE has the same error.
         for (e, ax) in (
                 ((2.072415747618665, 3.141592674250949, -3.121188829648567), (1, 3, 1)),
                 ((-2.0000268387200544, 1.570796306753901, -0.028901714353209762), (2, 3, 1)),
@@ -183,8 +183,8 @@ group("13. math: rotations") do
 
     @apart @testset "differences against CSPICE" begin
         # Sine, cosine, arcsine and arctangent of Julia and of the C library differ by one
-        # rounding for some arguments; an Euler angle near a degenerate case has the matrix error
-        # divided by the sine of the middle angle.
+        # rounding for some arguments; an Euler angle near a degenerate case has the matrix
+        # error divided by the sine of the middle angle.
         report!(
             t, "rotations"; tol = 0.0, tols = Dict(
                 :eul2m => 1.0e-15, :m2eul => 4.0e-15, :eul2xf => 4.0e-15,

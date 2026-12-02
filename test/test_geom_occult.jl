@@ -1,5 +1,5 @@
-# Group: `occult` against CSPICE; the codes are compared exactly, except at a contact (CSPICE
-# gives two codes within 1e-3 s).
+# Group: `occult` against CSPICE; the codes are compared exactly, except at a contact
+# (CSPICE gives two codes within 1e-3 s).
 
 isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
 
@@ -75,8 +75,8 @@ occ_alloc_ep(ks, et, c) = @allocated occult(ks, 301, "ELLIPSOID", 10020, 10, "PO
         ncase = 0
         codes_syn = Set{Int}()
         nscan, npoint = nsample(50, 250), nsample(25, 100)
-        # Radii of the back body: larger than the front body (annular), smaller (total), equal
-        # (partial only).
+        # Radii of the back body: larger than the front body (annular), smaller (total),
+        # equal (partial only).
         for radb in ([200.0, 150.0, 120.0], [9.0, 7.0, 5.0], [50.0, 40.0, 25.0], [80.0, 60.0, 50.0])
             both_pdpool(ctx, "BODY-5002_RADII", radb)
             for cor in GEO_CORRS

@@ -1,14 +1,16 @@
-# Replay of the calls that NAIF's test suite (tspice) made to SPICELIB against Almanac.jl, and
-# comparison of the results, call by call, in a new `SpiceContext` per family.
+# Replay of the calls that NAIF's test suite (tspice) made to SPICELIB against Almanac.jl,
+# and comparison of the results, call by call, in a new `SpiceContext` per family.
 #     julia --project=test test/tspice/replay.jl LOGDIR [FAMILY ...]
 # The classes of a call (`match`, `cspice`, `near`, `spread`, `value`, `error`, `adapter`,
-# `skipped`) are in test/tspice/README.md. Output: a table per routine and `LOGDIR/replay.tsv`.
+# `skipped`) are in test/tspice/README.md. Output: a table per routine and
+# `LOGDIR/replay.tsv`.
 
-# The recording and the oracle take sin, cos, exp, ... from CORE-MATH (correctly rounded). With
-# TSPICE_MATH=core (the default) Almanac does too (crmath.jl, TSPICE_CRMATH_LIB) and `RTOL` and
-# `ATOL` are zero, so a change in the last bit of an output is a mismatch. TSPICE_MATH=julia keeps
-# Julia's functions, which differ in the last bit for some arguments, and compares within 1e-12
-# relative and 1e-14 absolute. TSPICE_RTOL and TSPICE_ATOL replace either default.
+# The recording and the oracle take sin, cos, exp, ... from CORE-MATH (correctly rounded).
+# With TSPICE_MATH=core (the default) Almanac does too (crmath.jl, TSPICE_CRMATH_LIB) and
+# `RTOL` and `ATOL` are zero, so a change in the last bit of an output is a mismatch.
+# TSPICE_MATH=julia keeps Julia's functions, which differ in the last bit for some
+# arguments, and compares within 1e-12 relative and 1e-14 absolute. TSPICE_RTOL and
+# TSPICE_ATOL replace either default.
 const MATH = get(ENV, "TSPICE_MATH", "core")
 MATH in ("core", "julia") || error("TSPICE_MATH=$MATH: give core or julia")
 MATH == "core" && include(joinpath(@__DIR__, "crmath.jl"))
@@ -21,11 +23,11 @@ MATH == "core" && (
         error("Almanac.rotate($CRMATH_X, 3) does not take its sine from CORE-MATH (crmath.jl)")
 )
 
-# With TSPICE_ORACLE=1 each mismatch is also computed by CSPICE (through SPICE.jl, with the loads
-# of the family mirrored): a call where Almanac agrees with CSPICE and both differ from SPICELIB
-# is counted as `cspice` (some CSPICE routines are not translations of SPICELIB's: vperp_c, the
-# time defaults). The oracle is built by cspice/build_cspice.sh; SPICE.jl loads it through
-# `oracle_env` (oracle.jl), with TSPICE_ORACLE_LIB its path.
+# With TSPICE_ORACLE=1 each mismatch is also computed by CSPICE (through SPICE.jl, with the
+# loads of the family mirrored): a call where Almanac agrees with CSPICE and both differ
+# from SPICELIB is counted as `cspice` (some CSPICE routines are not translations of
+# SPICELIB's: vperp_c, the time defaults). The oracle is built by cspice/build_cspice.sh;
+# SPICE.jl loads it through `oracle_env` (oracle.jl), with TSPICE_ORACLE_LIB its path.
 const ORACLE = get(ENV, "TSPICE_ORACLE", "0") == "1"
 # SPICE.jl is loaded also without the oracle: the wrappers below name its library
 import SPICE
@@ -105,7 +107,8 @@ function foreach_call(f, path; want = _ -> true)
                     m = match(r"([^/]+\.log\.files/[^/]+)$", snap)
                     (!isdir(snap) && m !== nothing) && (snap = joinpath(dirname(path), m[1]))
                 elseif startswith(l, "B ")
-                    # the values of the next argument, too long for the log, in a binary file
+                    # the values of the next argument, too long for the log, in a binary
+                    # file
                     bin = l[3:end]
                     m = match(r"([^/]+\.log\.files/bin/[^/]+)$", bin)
                     (!isfile(bin) && m !== nothing) && (bin = joinpath(dirname(path), m[1]))
@@ -241,9 +244,9 @@ end
 
 # --- the mapping of each routine ---------------------------------------------------------
 # A mapping takes the context and the input arguments by name, and returns `[(name, expected
-# values, actual values)]`. The default mapping calls the Almanac function of the same name with
-# the inputs in SPICELIB's order (the context first when a method exists) and pairs its results
-# with SPICELIB's outputs; a `found` output is `nothing` in Almanac.
+# values, actual values)]`. The default mapping calls the Almanac function of the same name
+# with the inputs in SPICELIB's order (the context first when a method exists) and pairs its
+# results with SPICELIB's outputs; a `found` output is `nothing` in Almanac.
 
 
 # Input arguments that SPICELIB needs and Almanac does not (sizes of output arrays).
@@ -369,9 +372,10 @@ function jl_named(a::Arg, routine::AbstractString)
 end
 
 # --- files opened by handle ------------------------------------------------------------
-# The integer handles of SPICELIB in the log map to the handles that Almanac returned for the same
-# open. A file is opened in the working directory of the replay (new for each family), not in the
-# snapshot, which stays unchanged; a file that the open reads is first copied from it.
+# The integer handles of SPICELIB in the log map to the handles that Almanac returned for
+# the same open. A file is opened in the working directory of the replay (new for each
+# family), not in the snapshot, which stays unchanged; a file that the open reads is first
+# copied from it.
 
 const OPENERS = r"^(daf|das|spk|ck|pck|ek|dsk|dla)(opn|opr|opw|onw|opa)$"
 const CLOSERS = r"^(daf|das|spk|ck|pck|ek|dsk)cls$"
@@ -718,7 +722,8 @@ function default_mapping(ctx, c::Call)
             failed || push!(pairs, ("nmrows", out["nmrows"].values, Any[res.nmrows]))
             return pairs
         end
-        # the fetch routines read the result of the last EKFIND; Almanac takes it as an argument
+        # the fetch routines read the result of the last EKFIND; Almanac takes it as an
+        # argument
         CURRENT_EK[] === nothing && throw(UnmappedHandle())
         res, s, r = CURRENT_EK[], jl(a["selidx"]), jl(a["row"])
         name == "eknelt" && return [("nelt", out["nelt"].values, Any[eknelt(res, s, r)])]
@@ -879,17 +884,18 @@ function default_mapping(ctx, c::Call)
             haskey(LOADDIR, path) || isempty(LAST_LOAD[]) || (LOADDIR[String(path)] = LAST_LOAD[])
         end
         # Almanac's handle is 0 (documented), so the comparison says nothing; where SPICELIB
-        # reuses the number of an unloaded file, the mismatch kind depended on CSPICE's handles.
+        # reuses the number of an unloaded file, the mismatch kind depended on CSPICE's
+        # handles.
         filter!(p -> p[1] != "handle", pairs)
     end
     return pairs
 end
 
-# --- the files that the writers wrote -------------------------------------------------
-# At the close of a file that SPICELIB wrote, the file that Almanac wrote is compared with the
-# copy that the recorder made, through Almanac's readers: the content, not the bytes, since the
-# layouts differ (a DAS file is segregated at the close, the reserved records of a DAF are not
-# kept).
+# --- the files that the writers wrote ------------------------------------------------- At
+# the close of a file that SPICELIB wrote, the file that Almanac wrote is compared with the
+# copy that the recorder made, through Almanac's readers: the content, not the bytes, since
+# the layouts differ (a DAS file is segregated at the close, the reserved records of a DAF
+# are not kept).
 
 """
 Add the pair `name` of SPICELIB's values `e` and Almanac's `g` to `pairs`: the lengths
@@ -1012,7 +1018,8 @@ function compare_files(mine, theirs; ifname = nothing, spcopn = false)
     ft[1] == "DAF" && compare_daf!(pairs, mine, theirs)
     ft == ("DAS", "EK") && compare_ek!(pairs, mine, theirs)
     ft[1] == "DAS" && ft[2] != "EK" && compare_das!(pairs, mine, theirs)
-    # the internal name `replay` that the open gave for SPICELIB's blank one (open_by_handle)
+    # the internal name `replay` that the open gave for SPICELIB's blank one
+    # (open_by_handle)
     ifname === nothing || replace!(
         p -> startswith(p[1], "nd,ni,ifname") || startswith(p[1], "idword,ifname") ||
             startswith(p[1], "ifname,") ? (p[1], p[2], Any[x == ifname ? "" : x for x in p[3]]) : p, pairs
@@ -1229,10 +1236,11 @@ CSPICE_EXTRA["timdef"] = cspice_timdef
 CSPICE_EXTRA["evsgp4"] = cspice_evsgp4
 CSPICE_EXTRA["azlcpo"] = cspice_azlcpo
 
-# Routines whose SPICE.jl wrapper takes the arguments differently from the log: general matrix
-# routines (Julia matrices of their own shape), spkaps (acceleration of 6 numbers), latsrf, srfnrm
-# and dskrb2 (lists of points), vequ (an output vector). The matrix routines are called at the
-# level of the f2c translation (`mxvg_` ...), the others through the C interface.
+# Routines whose SPICE.jl wrapper takes the arguments differently from the log: general
+# matrix routines (Julia matrices of their own shape), spkaps (acceleration of 6 numbers),
+# latsrf, srfnrm and dskrb2 (lists of points), vequ (an output vector). The matrix routines
+# are called at the level of the f2c translation (`mxvg_` ...), the others through the C
+# interface.
 const SpI = Cint
 "An array of the log as a vector of doubles; an array of one value can come as a number."
 _dv(x) = Float64.(vec(vcat(x)))
@@ -1388,9 +1396,9 @@ function cspice_pltvol(vrtces, plates)
 end
 CSPICE_EXTRA["pltar"] = cspice_pltar
 CSPICE_EXTRA["pltvol"] = cspice_pltvol
-# swpool is mirrored into CSPICE as the loads are, so the watchers fill the CSPICE tables as they
-# fill SPICELIB's, and a call refused for a full table is refused by CSPICE too. Its agents are
-# kept, so that cspice_reset deletes their watchers.
+# swpool is mirrored into CSPICE as the loads are, so the watchers fill the CSPICE tables as
+# they fill SPICELIB's, and a call refused for a full table is refused by CSPICE too. Its
+# agents are kept, so that cspice_reset deletes their watchers.
 const ORACLE_AGENTS = Set{String}()
 function cspice_swpool(agent, nnames, names)
     push!(ORACLE_AGENTS, String(agent))
@@ -1918,7 +1926,8 @@ const MAPPINGS = Dict{String, Function}(
     "furnsh" => function (ctx, c)
         path = jl(c.inputs[1])
         in_snapshot(() -> furnsh(ctx, path), c)
-        # a later call that takes the handle of the file (kinfo) reads it where it was loaded
+        # a later call that takes the handle of the file (kinfo) reads it where it was
+        # loaded
         isempty(c.snapshot) || (LOADDIR[path] = c.snapshot; LAST_LOAD[] = c.snapshot)
         return []
     end,
@@ -2007,8 +2016,8 @@ const MAPPINGS = Dict{String, Function}(
 # --- the GF searches ---------------------------------------------------------------------
 #
 # The recorder logs a window as its size, cardinality and endpoints (CELL_ROUTINES of
-# cspice/tables.py), not the workspace. Almanac takes SPICELIB's arguments without MW, NW, WORK
-# and RESULT and returns a `Window`.
+# cspice/tables.py), not the workspace. Almanac takes SPICELIB's arguments without MW, NW,
+# WORK and RESULT and returns a `Window`.
 const GF_SEARCHES = Set(
     ["gfdist", "gfilum", "gfoclt", "gfpa", "gfposc", "gfrfov", "gfrr", "gfsep", "gfsntc", "gfsubc", "gftfov"]
 )
@@ -2151,11 +2160,13 @@ const GF_MAXDIFF = Dict{String, Float64}()
 
 foreach(n -> (MAPPINGS[n] = gf_search_mapping), GF_SEARCHES)
 
-# --- the GF searches that take procedures --------------------------------------------------
+# --- the GF searches that take procedures
+# --------------------------------------------------
 #
-# GFEVNT, GFFOVE and GFOCCE take the step, refinement, progress report and interrupt check as
-# procedures, which are not logged. Every tspice call passes GFSTEP, whose step is the last one
-# that GFSSTP set (at any depth), and GFREFN; Almanac takes the step as a number and gfrefn.
+# GFEVNT, GFFOVE and GFOCCE take the step, refinement, progress report and interrupt check
+# as procedures, which are not logged. Every tspice call passes GFSTEP, whose step is the
+# last one that GFSSTP set (at any depth), and GFREFN; Almanac takes the step as a number
+# and gfrefn.
 "The step of SPICELIB's GFSTEP: the last that GFSSTP set in this family."
 const GF_STEP = Ref{Union{Nothing, Float64}}(nothing)
 
@@ -2207,11 +2218,12 @@ function gf_proc_mapping(ctx, c)
 end
 foreach(n -> (MAPPINGS[n] = gf_proc_mapping), ("gfevnt", "gffove", "gfocce"))
 
-# --- windows and sets ----------------------------------------------------------------------
+# --- windows and sets
+# ----------------------------------------------------------------------
 #
-# A window or a set is logged as its size, its cardinality and its elements
-# (CELL_ROUTINES of cspice/tables.py). Almanac's windows and ID lists have no size, so a call that
-# SPICELIB refused for the size of a cell has no counterpart.
+# A window or a set is logged as its size, its cardinality and its elements (CELL_ROUTINES
+# of cspice/tables.py). Almanac's windows and ID lists have no size, so a call that SPICELIB
+# refused for the size of a cell has no counterpart.
 const CELL_SIZE_ERRORS = union(
     GF_SIZE_ERRORS,
     Set(["SPICE(CELLTOOSMALL)", "SPICE(SETEXCESS)", "SPICE(SETTOOSMALL)", "SPICE(INVALIDSIZE)", "SPICE(INVALIDCARDINALITY)"]),

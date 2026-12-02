@@ -1,8 +1,9 @@
 # Kernels that the CK and SCLK groups write for themselves: a type 1 SCLK text kernel, a
 # frame kernel and CK files from the CSPICE writers, loaded with both engines.
 #
-# The writers are called through `ccall` on `SPICE.libcspice`: the SPICE.jl wrappers of types
-# 2 and 3 pass one record fewer than given, and `ckw04*_` and `ckw06_` have no C wrapper.
+# The writers are called through `ccall` on `SPICE.libcspice`: the SPICE.jl wrappers of
+# types 2 and 3 pass one record fewer than given, and `ckw04*_` and `ckw06_` have no C
+# wrapper.
 
 module CKFix
 
@@ -293,8 +294,8 @@ function ckw04(h, t0, t1, inst, ref, avflag, segid, starts, records)
         h, t0, inst, ref, avflag, segid, ncodeunits(ref), ncodeunits(segid)
     )
     SPICE.handleerror()
-    # One call per record: with several records `ckw04a_` packs the array in place and overwrites
-    # the midpoint and radius of a record before it moves them.
+    # One call per record: with several records `ckw04a_` packs the array in place and
+    # overwrites the midpoint and radius of a record before it moves them.
     for (rec, start) in zip(records, starts)
         ccall(
             (:ckw04a_, LIB), Cint, (
@@ -461,8 +462,8 @@ function ck_files()
         ckw06(h, -77006, "J2000", true, tk[1], tk[260], "type 6", minis, bounds, false)
     end
 
-    # File 3, loaded last: a second profile for part of the range of the type 3 instrument, to
-    # test priority; first without angular velocity, then (higher priority) with it.
+    # File 3, loaded last: a second profile for part of the range of the type 3 instrument,
+    # to test priority; first without angular velocity, then (higher priority) with it.
     PATHS[:ck3] = write_ck("test_priority.bc") do h
         r1 = 120:170
         a1 = [attitude(seconds(t), 5) for t in tk[r1]]

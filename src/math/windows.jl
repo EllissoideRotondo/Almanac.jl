@@ -522,7 +522,8 @@ function wnsumd(w::Window)
         end
     end
     avg = sum * 2.0 / card
-    # Rounding can make the variance of equal intervals slightly negative; C gives NaN there.
+    # Rounding can make the variance of equal intervals slightly negative; C gives NaN
+    # there.
     stddev = sqrt(max(sumsqr * 2.0 / card - avg * avg, 0.0))
     return (sum, avg, stddev, idxsml, idxlon)
 end

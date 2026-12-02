@@ -80,8 +80,8 @@ const GFOC_VENUS = ("2000 JUN 10", "2008 JUN 08", "2016 JUN 05")
         k = 0
         j = 0
         for (label, f, ff, b, bf, obs, steps) in cases, typ in GFOC_TYPES, corr in GFOC_CORRS
-            # (the stride 3 has no common factor with 4 and 5, so each type of each triple of
-            # bodies is searched at least once and each correction four times)
+            # (the stride 3 has no common factor with 4 and 5, so each type of each triple
+            # of bodies is searched at least once and each correction four times)
             gf_pick(k += 1, 3) || continue
             j += 1
             t0 = -3.0e8 + 8.0e8 * rand(rng)

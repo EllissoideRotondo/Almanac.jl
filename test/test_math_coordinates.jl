@@ -1,7 +1,8 @@
-# Group: coordinate conversions, Jacobians, state conversion and unit conversion against CSPICE.
+# Group: coordinate conversions, Jacobians, state conversion and unit conversion against
+# CSPICE.
 
-# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
-# until the end of the file).
+# Compile time: in the default run the test code is compiled without optimization
+# (`@optlevel 0` until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -244,9 +245,10 @@ group("14. math: coordinates", Kernels.PCK11) do
             "FEET", "INCHES", "STATUTE_MILES", "NAUTICAL_MILES", "YARDS", "LIGHTYEARS", "PARSECS", "SECONDS",
             "MINUTES", "HOURS", "DAYS", "JULIAN_YEARS", "TROPICAL_YEARS", "YEARS", "FURLONGS", "km", "Degrees ",
         )
-        # `convrt` multiplies by the input factor and divides by the output factor, after checking
-        # that the units have one class: the default run takes each unit as input and as output
-        # against one unit of each class and itself; the exhaustive run takes every pair.
+        # `convrt` multiplies by the input factor and divides by the output factor, after
+        # checking that the units have one class: the default run takes each unit as input
+        # and as output against one unit of each class and itself; the exhaustive run takes
+        # every pair.
         pairs = FULL ? [(a, b) for a in units for b in units] :
             [p for a in units for b in ("RADIANS", "KM", "SECONDS", a) for p in ((a, b), (b, a))]
         for (from, to) in pairs
@@ -261,9 +263,9 @@ group("14. math: coordinates", Kernels.PCK11) do
     end
 
     @apart @testset "differences against CSPICE" begin
-        # Sine and cosine of Julia and of the C library differ by one rounding for some arguments;
-        # a geodetic result has the conditioning of the near point (a point 1e5 radii away has the
-        # rounding error of the distance).
+        # Sine and cosine of Julia and of the C library differ by one rounding for some
+        # arguments; a geodetic result has the conditioning of the near point (a point 1e5
+        # radii away has the rounding error of the distance).
         e = 4eps()
         report!(
             t, "coordinates"; tol = e, tols = Dict(
@@ -275,8 +277,8 @@ group("14. math: coordinates", Kernels.PCK11) do
         )
     end
 
-    # Regression: an infinite angle threw a `DomainError` from `sincos`; CSPICE gives NaN there.
-    # One call per caller of sine and cosine of an input angle.
+    # Regression: an infinite angle threw a `DomainError` from `sincos`; CSPICE gives NaN
+    # there. One call per caller of sine and cosine of an input angle.
     @apart @testset "infinite angles give the NaN results of CSPICE" begin
         cases = [
             (cylrec, (1.0, Inf, 0.2)), (latrec, (1.0, 0.3, Inf)), (sphrec, (1.0, Inf, 0.2)),

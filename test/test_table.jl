@@ -1,11 +1,11 @@
-# Group: ephemeris and rotation tables (`ephemeris_table`, `table_*`, `rotation_table`) against
-# CSPICE at random epochs.
-# Native grid (geometric, inertial, SPK type 2): the table is the kernel polynomial, so the
-# position agrees to a few units of rounding (6e-16 relative) and the velocity to rounding times
-# degree^2 (8e-13). Interpolation: within `maxerr` plus the Almanac-CSPICE difference.
+# Group: ephemeris and rotation tables (`ephemeris_table`, `table_*`, `rotation_table`)
+# against CSPICE at random epochs. Native grid (geometric, inertial, SPK type 2): the table
+# is the kernel polynomial, so the position agrees to a few units of rounding (6e-16
+# relative) and the velocity to rounding times degree^2 (8e-13). Interpolation: within
+# `maxerr` plus the Almanac-CSPICE difference.
 
-# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
-# until the end of the file).
+# Compile time: in the default run the test code is compiled without optimization
+# (`@optlevel 0` until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -71,8 +71,8 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
         end
         pos(c, et) = spkpos(c, -1000, et, "J2000", "NONE", 399)[1]
         # Regression: the chain was checked only at the middle of each interval, so a
-        # higher-priority segment over part of an interval was missed (the second file differs by
-        # 2000 km at 32).
+        # higher-priority segment over part of an interval was missed (the second file
+        # differs by 2000 km at 32).
         c2 = SpiceContext()
         furnsh(c2, one_body_spk("long.bsp", 0.0, 128.0, 128.0, [7000.0, 10.0, 0.0]))
         furnsh(c2, one_body_spk("short.bsp", 16.0, 48.0, 32.0, [7995.0, 2.5, -1000.0]))
@@ -209,7 +209,8 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
         # The frame of `fit`, MOON_PA, is defined by a frame kernel of `ctx` only.
         @test throws_kind(() -> table_to_spk(SpiceContext(), h, fit, "x"), :invalidrefframe)
         spkcls(h)
-        # A second file: the Earth from the Moon in the same file would close a loop of bodies.
+        # A second file: the Earth from the Moon in the same file would close a loop of
+        # bodies.
         p2 = joinpath(dir, "table2.bsp")
         h2 = spkopn(p2, "TABLE", 0)
         table_to_spk(ctx, h2, Almanac.EphemerisTable{Float32}(fit), "earth, single precision")

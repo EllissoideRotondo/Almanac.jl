@@ -51,7 +51,8 @@ the 17th are not used.
 "True if `seg.layout` holds the layout that `_segment_layout` found valid at load."
 @inline _has_layout(seg::Segment) = @inbounds(seg.layout[1]) != Int32(0)
 
-# --- SPK type 14 and binary PCK type 3 ------------------------------------------------------
+# --- SPK type 14 and binary PCK type 3
+# ------------------------------------------------------
 
 """
     _spk14_check(data, seg) -> NamedTuple
@@ -118,7 +119,8 @@ meaning of `_spk14_check`. They come from `seg.layout`, or from the checks of
     return (; refbas, nref = n, pktbas, npkt = n, pktoff, stride, ncoef)
 end
 
-# --- SPK type 10 ------------------------------------------------------------------------------
+# --- SPK type 10
+# ------------------------------------------------------------------------------
 
 """
     _t10_check(data, seg) -> NamedTuple
@@ -196,7 +198,8 @@ checks of `_t10_check` (and their errors) when the segment has no layout.
     return (; con = a + con, pkt = a + pkt, ref = a + ref, n, pksz, stride)
 end
 
-# --- SPK type 19 ------------------------------------------------------------------------------
+# --- SPK type 19
+# ------------------------------------------------------------------------------
 
 "Packet size of a subtype of types 18 and 19: 12 for Hermite with two derivative sets, else 6."
 @inline _packet_size(subtyp::Int) = subtyp == 0 ? 12 : 6
@@ -274,7 +277,8 @@ function _spk19_check(data::Vector{Float64}, seg::Segment)
     return (Int32(n), Int32(pbas - a), Int32(ivbas - a), Int32(later), Int32(0), Int32(0))
 end
 
-# --- at load ----------------------------------------------------------------------------------
+# --- at load
+# ----------------------------------------------------------------------------------
 
 """
     _segment_layout(data, kind, seg) -> Segment

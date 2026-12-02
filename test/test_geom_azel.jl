@@ -52,8 +52,8 @@ az_alloc_rd(a, b, c) = @allocated drdazl(a, b, c, true, false)
                 check!(fails, isapprox(jf, drdazl(range, az, el, ccw, plsz); rtol = 1.0e-12), "drdazl = ForwardDiff", k, range, az, el, ccw, plsz)
             end
         end
-        # Special points. Regression: `reclat_` tests the unscaled components, so a point on the z
-        # axis keeps its azimuth.
+        # Special points. Regression: `reclat_` tests the unscaled components, so a point on
+        # the z axis keeps its azimuth.
         for v in (
                     [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, -2.0], [-1.0, 0.0, 0.0],
                     [0.0, -1.0, 0.0], [0.0, 0.0, 0.0], [1.0, -0.0, 0.0], [1.0, 1.0e-300, 0.0],
@@ -65,7 +65,8 @@ az_alloc_rd(a, b, c) = @allocated drdazl(a, b, c, true, false)
             b = g_recazl(v, ccw, plsz)
             # Exact: `atan2` and `sqrt` are correctly rounded in every C library.
             check!(fails, a[1] == b[1] && a[2] == b[2] && a[3] == b[3], "recazl special point", v, ccw, plsz)
-            # `sin` and `cos` of the angles: within units in the last place (`oracle_equal`).
+            # `sin` and `cos` of the angles: within units in the last place
+            # (`oracle_equal`).
             check!(fails, oracle_equal(azlrec(a..., ccw, plsz), g_azlrec(b..., ccw, plsz), a[1]), "azlrec special point", v, ccw, plsz)
         end
         @test isempty(fails)
@@ -180,8 +181,8 @@ az_alloc_rd(a, b, c) = @allocated drdazl(a, b, c, true, false)
         @test gget(st, "d(range, az, el)/dt against the returned rates") < 1.0e-3
     end
 
-    # Regression: `recazl_` calls the Fortran `recrad_` and `reclat_`, which differ in the last
-    # bit of the azimuth from `reclat_c` and `recrad_c` (they scale first).
+    # Regression: `recazl_` calls the Fortran `recrad_` and `reclat_`, which differ in the
+    # last bit of the azimuth from `reclat_c` and `recrad_c` (they scale first).
     @testset "recazl: the azimuth of recazl_" begin
         r2 = MersenneTwister(SEED + 1041)
         fails = Failures()

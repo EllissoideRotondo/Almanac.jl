@@ -3,10 +3,11 @@
 # `PROVIDER_DTYPE`, so every call that finds SPK segments (states, corrections, the
 # event searches, tables) uses it, with the priority of a file loaded at that moment.
 
-# A provider function is stored as `Any`. `add_ephemeris!` and `add_frame!` know its type `F` and
-# make C function pointers for `Float64` epochs (`_PROVIDER_JETS`, `_PROVIDER_ROTATIONS`), so a
-# `juliac --trim=safe` program works with providers. The pointers are valid in one process: they
-# are in per-process tables by `F` that `__init__` empties, and `_dynamic_call` remakes them.
+# A provider function is stored as `Any`. `add_ephemeris!` and `add_frame!` know its type
+# `F` and make C function pointers for `Float64` epochs (`_PROVIDER_JETS`,
+# `_PROVIDER_ROTATIONS`), so a `juliac --trim=safe` program works with providers. The
+# pointers are valid in one process: they are in per-process tables by `F` that `__init__`
+# empties, and `_dynamic_call` remakes them.
 const _PROVIDER_JETS = (
     (Float64, 0), (Float64, 1), (Float64, 2), (Float64, 3),
     (Taylor{1, Float64}, 0), (Taylor{1, Float64}, 1),

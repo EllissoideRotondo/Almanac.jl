@@ -1,7 +1,8 @@
-# The AirspeedVelocity.jl suite, run by the benchmark workflow on both revisions, so a benchmark
-# must call only what `main` has too. Locally, `Pkg.add("AirspeedVelocity")` and then
-# `benchpkg Almanac --rev=main,dirty --path=.` from the root. Each benchmark loops over 100 epochs;
-# the group "cspice" is the same on both revisions and shows the noise of the runner.
+# The AirspeedVelocity.jl suite, run by the benchmark workflow on both revisions, so a
+# benchmark must call only what `main` has too. Locally, `Pkg.add("AirspeedVelocity")` and
+# then `benchpkg Almanac --rev=main,dirty --path=.` from the root. Each benchmark loops over
+# 100 epochs; the group "cspice" is the same on both revisions and shows the noise of the
+# runner.
 
 haskey(ENV, "ALMANAC_KERNEL_DIR") ||
     (ENV["ALMANAC_KERNEL_DIR"] = joinpath(first(DEPOT_PATH), "scratchspaces", "almanac-benchmark-kernels"))
@@ -31,7 +32,8 @@ bench(f, xs) = @benchmarkable sumloop($f, $xs) seconds = SECONDS
 const SET = Kernels.full_set()
 const CTX = SpiceContext()
 foreach(p -> furnsh(CTX, p), SET)
-# The script also runs on the base revision, which may lack the constructor `KernelSet(ctx)`.
+# The script also runs on the base revision, which may lack the constructor
+# `KernelSet(ctx)`.
 const KS = isdefined(Almanac, :kernelset) ? Almanac.kernelset(CTX) : Almanac.KernelSet(CTX)
 SPICE.kclear(); foreach(SPICE.furnsh, SET)
 

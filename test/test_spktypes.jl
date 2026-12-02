@@ -3,8 +3,8 @@
 # wrong dimension). Tolerances: `TYPE_RTOL` for states, `AD_VEL_RTOL` between the Taylor and
 # dual paths, `FD_VEL_RTOL` against a finite difference.
 
-# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
-# until the end of the file).
+# Compile time: in the default run the test code is compiled without optimization
+# (`@optlevel 0` until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -151,9 +151,9 @@ group("9. SPK data types against CSPICE") do
         @test isempty(fails)
     end
 
-    # `spke15` splits the mean anomaly with the rounded `d_mod` of f2c; the exact `rem` is off by
-    # ulps of the mean anomaly, 3.4e-12 relative after 3e5 revolutions. With `d_mod` the
-    # difference is the last bit of `cos` and `sin`.
+    # `spke15` splits the mean anomaly with the rounded `d_mod` of f2c; the exact `rem` is
+    # off by ulps of the mean anomaly, 3.4e-12 relative after 3e5 revolutions. With `d_mod`
+    # the difference is the last bit of `cos` and `sin`.
     @apart @testset "type 15 far from the periapsis epoch: the mean anomaly as d_mod" begin
         path15 = joinpath(mktempdir(), "type15_far.bsp")
         tp = [sind(30.0) * sind(50.0), -cosd(30.0) * sind(50.0), cosd(50.0)]
@@ -432,10 +432,10 @@ group("9. SPK data types against CSPICE") do
         @test throws_kind(() -> spkgeo(cbad, c19.body, c19.t1, 1, EARTH), :notsupported)
     end
 
-    # Regression: the evaluators threw `:baddaf` for values that CSPICE refuses with kinds of its
-    # own, and type 19 compared its selection flag with 1.0 where `spkr19` rounds it. Each case
-    # writes a copy of the file with `change(words, seg)` applied (word `a` is DAF address `a`)
-    # and queries both engines mid-segment.
+    # Regression: the evaluators threw `:baddaf` for values that CSPICE refuses with kinds
+    # of its own, and type 19 compared its selection flag with 1.0 where `spkr19` rounds it.
+    # Each case writes a copy of the file with `change(words, seg)` applied (word `a` is DAF
+    # address `a`) and queries both engines mid-segment.
     @apart @testset "segment values refused with the kinds of CSPICE" begin
         dir = mktempdir()
         function bad_file(label, tag, change)
@@ -493,7 +493,8 @@ group("9. SPK data types against CSPICE") do
             @test (tag, kn) == (tag, kind)
             @test (tag, kc) == (tag, kind)
         end
-        # Type 19: a flag of 1.2 rounds to 1 (the later interval at a bound), as in `spkr19`.
+        # Type 19: a flag of 1.2 rounds to 1 (the later interval at a bound), as in
+        # `spkr19`.
         c = cases[findfirst(x -> x.label == "type 19, 130 intervals", cases)]
         seg = ks.spk[Int32(c.body)][1]
         d0 = ks.daf[seg.file]

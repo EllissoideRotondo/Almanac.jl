@@ -178,7 +178,8 @@ function ckgpav(ks::KernelSet, inst::Integer, sclkdp::Real, tol::Real, ref::Name
     return cmat, av, clkout
 end
 
-# --- one link of a CK frame -----------------------------------------------------------------
+# --- one link of a CK frame
+# -----------------------------------------------------------------
 
 "Clock of the CK ID `inst`, or `nothing` if no CK is loaded (`ckhave_`) or no SCLK kernel of the clock is loaded (`zzsclk_`)."
 @inline function _ck_link_clock(ks::KernelSet, inst::Int32)

@@ -1,6 +1,7 @@
-# Kernel paths for the tests and the benchmarks. `fetch_kernels` downloads missing NAIF generic
-# kernels into `test/data/` and checks their SHA-256. A group that lacks a kernel is skipped
-# (a failure with `ALMANAC_REQUIRE_KERNELS=1`); see AGENTS.md for the environment variables.
+# Kernel paths for the tests and the benchmarks. `fetch_kernels` downloads missing NAIF
+# generic kernels into `test/data/` and checks their SHA-256. A group that lacks a kernel is
+# skipped (a failure with `ALMANAC_REQUIRE_KERNELS=1`); see AGENTS.md for the environment
+# variables.
 
 module Kernels
 

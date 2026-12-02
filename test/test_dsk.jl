@@ -1,10 +1,10 @@
-# Group 12: DSK type 2 (triangular plates), against CSPICE. The group generates plate models,
-# writes them with the CSPICE and Almanac writers, and compares the files, every access call,
-# the intercept routines on single and several segments, and every input check. CSPICE is
-# called from the main task only.
+# Group 12: DSK type 2 (triangular plates), against CSPICE. The group generates plate
+# models, writes them with the CSPICE and Almanac writers, and compares the files, every
+# access call, the intercept routines on single and several segments, and every input check.
+# CSPICE is called from the main task only.
 
-# The default run compiles the test code at `@optlevel 0` (until the end of the file), because
-# compilation is most of its run time.
+# The default run compiles the test code at `@optlevel 0` (until the end of the file),
+# because compilation is most of its run time.
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -371,9 +371,9 @@ function dsk_part_3(env)
     @test nbad == 0
     @test maxerr == 0.0
     @test nhit > nsample(250, 8_000)
-    # Regression: `xdda` signals ARRAYTOOSMALL from 50000 voxels even for a ray that meets a plate;
-    # Almanac threw only for a ray that met none, from 50001. A plate 60000 km long makes a grid of
-    # about 60006 x 6 x 6 voxels.
+    # Regression: `xdda` signals ARRAYTOOSMALL from 50000 voxels even for a ray that meets a
+    # plate; Almanac threw only for a ray that met none, from 50001. A plate 60000 km long
+    # makes a grid of about 60006 x 6 x 6 voxels.
     lv = [
         V3(0.0, 0.5, 0.5), V3(60000.0, 0.5, 0.5), V3(0.0, 0.501, 0.5),
         V3(1.0, 0.5, 0.5), V3(1.0, 0.5, 0.501), V3(1.0, 0.501, 0.5),
@@ -759,8 +759,8 @@ function dsk_part_7(env)
         )
         @test bad_map(text) == (kind, kind, kind)
     end
-    # Regression: the codes and bodies of the map are read by `gipool_`, which rounds a tie away
-    # from zero (body 498, both codes 2).
+    # Regression: the codes and bodies of the map are read by `gipool_`, which rounds a tie
+    # away from zero (body 498, both codes 2).
     let p = joinpath(dir, "halfmap.tk")
         write(
             p, "KPL/FK\n\\begindata\nNAIF_SURFACE_NAME = ( 'HALF A', 'HALF B' )\n" *
@@ -868,8 +868,8 @@ function dsk_part_8(env)
         @test (method, nk) == (method, c_srfnrm_kind(method, "MARS", "IAU_MARS", p))
     end
     @test neo_kind(() -> latsrf(ctx, "ELLIPSOID", "EARTH", 0.0, "IAU_EARTH", [[0.1, 0.2]])) !== :none
-    # Regression: four radii gave `badaxislength`; `bodvcd` signals ARRAYTOOSMALL (`zzbodvcd` has
-    # room for 3 values).
+    # Regression: four radii gave `badaxislength`; `bodvcd` signals ARRAYTOOSMALL
+    # (`zzbodvcd` has room for 3 values).
     four = SpiceContext()
     pdpool(four, "BODY402_RADII", [1.0, 1.0, 1.0, 1.0])
     p402 = V3(1.0, 0.0, 0.0)
@@ -882,8 +882,8 @@ function dsk_part_8(env)
     finally
         SPICE.dvpool("BODY402_RADII")
     end
-    # Regression: `latsrf` gave `noframeinfo` for an unknown segment frame; it calls `zzdsksph`
-    # first, which signals NOFRAMEDATA (`dskxsi` and `srfnrm` give NOFRAMEINFO).
+    # Regression: `latsrf` gave `noframeinfo` for an unknown segment frame; it calls
+    # `zzdsksph` first, which signals NOFRAMEDATA (`dskxsi` and `srfnrm` give NOFRAMEINFO).
     tv = [V3(0.0, 0.0, 1.0), V3(1.0, 0.0, -0.5), V3(-0.5, 0.8, -0.5), V3(-0.5, -0.8, -0.5)]
     tp = [P3(1, 2, 3), P3(1, 3, 4), P3(1, 4, 2), P3(2, 4, 3)]
     fpath = joinpath(dir, "noframe.bds")
@@ -927,7 +927,8 @@ function dsk_part_9(env)
     @test neo_kind(() -> dskstl(ctx, 0, 1.0)) === :indexoutofrange
     @test neo_kind(() -> dskstl(ctx, 5, 1.0)) === :immutablevalue === c_kind(() -> ccall((:dskstl_c, DSKLIB), Cvoid, (Cint, Float64), 5, 1.0))
     @test neo_kind(() -> dskstl(ctx, 6, 1.0)) === :immutablevalue
-    # A large plate expansion and segment margin change the intercepts alike in both engines.
+    # A large plate expansion and segment margin change the intercepts alike in both
+    # engines.
     other = neo_context(loadlist)
     vtx = V3[]; dirs = V3[]
     for k in 1:nsample(1000, 3000)
@@ -1040,9 +1041,9 @@ function dsk_part_11(env)
         nk = neo_kind(() -> dskxsi(ctx, pri, target, srf, 0.0, fixref, vtx, d))
         @test (target, fixref, nk) == (target, fixref, c_xsi_kind(target, srf, fixref, vtx, d; pri))
     end
-    # dskxsi_ and dskxv_ keep the frame ID of a call that fails the frame centre check, and the next
-    # call with the same target uses it (here IAU_EARTH, whose constants this kernel lacks). Almanac
-    # keeps no state (docs/porting/cspice_defects.md).
+    # dskxsi_ and dskxv_ keep the frame ID of a call that fails the frame centre check, and
+    # the next call with the same target uses it (here IAU_EARTH, whose constants this
+    # kernel lacks). Almanac keeps no state (docs/porting/cspice_defects.md).
     try
         _, cx0 = c_dskxsi("MARS", (), 0.0, "IAU_MARS", v, -v)
         vx0 = c_dskxv("MARS", (), 0.0, "IAU_MARS", [v], [-v])[1][1]
@@ -1271,8 +1272,8 @@ function dsk_part_12(env)
         c_dascls(ch)
         dascls(h)
     end
-    # Regression: a vertex number or index value beyond 32 bits threw `InexactError`, the second
-    # after `dlabns`, which left a partial segment.
+    # Regression: a vertex number or index value beyond 32 bits threw `InexactError`, the
+    # second after `dlabns`, which left a partial segment.
     wide = joinpath(dir, "wide.bds")
     rm(wide; force = true)
     wh = dskopn(wide, "x", 0)
@@ -1623,8 +1624,9 @@ function dsk_part_17()
         @test Almanac._dsk_inpdt0(p, lon, bpd, 3.0, 0.1, 0) == want == c_inpdt0(p, lon, bpd, 3.0, 0.1)
     end
 
-    # From below the element (latitude 0.17 < 0.3), the ray crosses the cone of the upper latitude
-    # 0.5 twice inside the element, and enters the sphere of the upper radius below it.
+    # From below the element (latitude 0.17 < 0.3), the ray crosses the cone of the upper
+    # latitude 0.5 twice inside the element, and enters the sphere of the upper radius below
+    # it.
     function c_rytlat(v, d, b, margin)
         n = Ref{Cint}(0)
         x = zeros(3)

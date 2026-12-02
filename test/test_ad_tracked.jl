@@ -1,6 +1,6 @@
 # Group: automatic differentiation with the tracked numbers of ReverseDiff and Tracker (see
-# `adfixtures.jl`). ReverseDiff runs without a compiled tape, which keeps the branches of its
-# first epoch (segment, record).
+# `adfixtures.jl`). ReverseDiff runs without a compiled tape, which keeps the branches of
+# its first epoch (segment, record).
 isdefined(@__MODULE__, :ad_check) || include("adfixtures.jl")
 
 import ReverseDiff, Tracker

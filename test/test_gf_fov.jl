@@ -85,8 +85,8 @@ isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
             )
             ok || @info "gftfov case" inst corr tshape t0 cn
         end
-        # The Sun crosses the camera once a day: at least 3 times in 7 days (2 for a point), once
-        # in 3 days.
+        # The Sun crosses the camera once a day: at least 3 times in 7 days (2 for a point),
+        # once in 3 days.
         @test n == gf_npick(126, 5) && min(n2["ELLIPSOID"], n2["POINT"]) >= n ÷ 2
         @test found["gftfov Sun, Earth-fixed camera, ellipsoid"] >= (FULL ? 3 : 1) * n2["ELLIPSOID"]
         @test found["gftfov Sun, Earth-fixed camera, point"] >= (FULL ? 2 : 1) * n2["POINT"]

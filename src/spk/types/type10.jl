@@ -38,7 +38,8 @@ function _t10_record(data::Vector{Float64}, seg::Segment, x::Float64)
     return geophs, _t10_elems(data, lay, from), _t10_elems(data, lay, to)
 end
 
-# --- TEME to J2000 --------------------------------------------------------------------------
+# --- TEME to J2000
+# --------------------------------------------------------------------------
 
 """
     _t10_eul2xf(ang::NTuple{6,T}, a::Int, b::Int, c::Int) -> (r::Mat3{T}, dr::Mat3{T})
@@ -124,7 +125,8 @@ equinox, and the frame is made from the two vectors as `zztwovxf` makes it.
     return x, y, z, dx, dy, dz
 end
 
-# --- evaluation -----------------------------------------------------------------------------
+# --- evaluation
+# -----------------------------------------------------------------------------
 
 """
     _t10_epoch(l::LeapSeconds, et::Float64) -> Float64

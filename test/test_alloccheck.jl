@@ -1,8 +1,8 @@
 # Group: static proof that the numeric kernels do not allocate (AllocCheck).
 #
-# AllocCheck examines the compiled code, so zero covers every path that does not throw. The calls
-# that take names (`spkezr`, `pxform`, ...) allocate by design on some paths and are measured by
-# the groups `states`, `rotations` and `dynframes`.
+# AllocCheck examines the compiled code, so zero covers every path that does not throw. The
+# calls that take names (`spkezr`, `pxform`, ...) allocate by design on some paths and are
+# measured by the groups `states`, `rotations` and `dynframes`.
 
 import AllocCheck
 

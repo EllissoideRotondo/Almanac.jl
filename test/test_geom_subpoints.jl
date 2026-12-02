@@ -17,8 +17,8 @@ const INT_DSK_METHODS = [
     "DSK/UNPRIORITIZED/SURFACES = 2", "dsk / unprioritized / surfaces = 2, 1",
 ]
 
-# Rays move with one unit in the last place of the observer (3e-8 km at 1 au), 1e-11 of the radius
-# of the Moon, and by 1/cos(incidence) at grazing incidence: hence 1e-10, not 1e-16.
+# Rays move with one unit in the last place of the observer (3e-8 km at 1 au), 1e-11 of the
+# radius of the Moon, and by 1/cos(incidence) at grazing incidence: hence 1e-10, not 1e-16.
 const SUB_TOL = (point = 5.0e-14, vec = 5.0e-13, epoch = 1.0e-7, graze = 5.0e-9, dsk = 1.0e-9)
 
 sub_alloc_pnt(ks, m, et, c) = @allocated subpnt(ks, m, 301, et, 10020, c, 399)
@@ -207,7 +207,8 @@ sub_alloc_rec(ks) = @allocated srfrec(ks, 301, 0.1, 0.2)
             subslr(ctx, "NEAR POINT/ELLIPSOID", "MOON", et, "IAU_MOON", "LT", "MOON")[1],
             g_subslr("NEAR POINT/ELLIPSOID", "MOON", et, "IAU_MOON", "LT", "MOON")[1]
         ) < SUB_TOL.point
-        # No ephemeris data for Mars: CSPICE gives SPKINSUFFDATA, Almanac the kind of its SPK layer.
+        # No ephemeris data for Mars: CSPICE gives SPKINSUFFDATA, Almanac the kind of its
+        # SPK layer.
         @test c_kind(() -> g_subpnt("NEAR POINT/ELLIPSOID", "MARS", et, "IAU_MARS", "LT", "EARTH")) == :spkinsuffdata
         @test neo_kind(() -> subpnt(ctx, "NEAR POINT/ELLIPSOID", "MARS", et, "IAU_MARS", "LT", "EARTH")) == :spkinsuffdata
         @test neo_kind(() -> sincpt(ctx, "ELLIPSOID", "MARS", et, "IAU_MARS", "LT", "EARTH", "J2000", e3)) == :spkinsuffdata
@@ -268,8 +269,8 @@ sub_alloc_rec(ks) = @allocated srfrec(ks, 301, 0.1, 0.2)
     end
 
     @testset "DSK method without any DSK file loaded" begin
-        # Regression: with no DSK file loaded, the error is that of NOLOADEDDSKFILES, signaled
-        # when the DSK segment search begins (`zzdskbss`).
+        # Regression: with no DSK file loaded, the error is that of NOLOADEDDSKFILES,
+        # signaled when the DSK segment search begins (`zzdskbss`).
         files = collect(Kernels.FULL_SET_FILES)
         oracle_load(files)
         nodsk = neo_context(files)

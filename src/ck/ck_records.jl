@@ -165,7 +165,8 @@ function _ck_tagged_record(who::AbstractString, h::DAFHandle, ic, nrec::Int, rec
     return record
 end
 
-# --- types 1, 4, 5 and 6 -------------------------------------------------------------------
+# --- types 1, 4, 5 and 6
+# -------------------------------------------------------------------
 
 """
     cknr01(handle, descr) -> Int

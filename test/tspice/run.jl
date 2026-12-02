@@ -1,5 +1,5 @@
-# tspice: record NAIF's SPICELIB test calls if needed, replay them against Almanac.jl and compare
-# the mismatches with the baseline (details in test/tspice/README.md).
+# tspice: record NAIF's SPICELIB test calls if needed, replay them against Almanac.jl and
+# compare the mismatches with the baseline (details in test/tspice/README.md).
 #     julia --project=test test/tspice/run.jl [options] [FAMILY ...]
 #     --dir DIR            recording, oracle and results (default ~/.cache/almanac-tspice)
 #     --record             record again

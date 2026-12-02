@@ -1,7 +1,7 @@
 # Group: ellipsoid, plane and ellipse geometry against CSPICE.
 
-# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
-# until the end of the file).
+# Compile time: in the default run the test code is compiled without optimization
+# (`@optlevel 0` until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -273,10 +273,10 @@ group("15. math: ellipsoids, planes and ellipses", Kernels.FULL_SET_FILES...) do
             pl = rplane()
             versus!(t, :el2cgv, () -> el2cgv(el), () -> CS.el2cgv(flat(el)))
             versus!(t, :pjelpl, () -> pjelpl(el, pl), () -> CS.pjelpl(flat(el), flat(pl)))
-            # The size of the ellipse is part of both results, so the difference is relative to
-            # the larger of the points and the semi-axes; the engines differ by a few `eps()` in
-            # sine, cosine and arc functions. Measured on 600000 pairs: 4.2 `eps()` at most with
-            # the size, 24 without it.
+            # The size of the ellipse is part of both results, so the difference is relative
+            # to the larger of the points and the semi-axes; the engines differ by a few
+            # `eps()` in sine, cosine and arc functions. Measured on 600000 pairs: 4.2
+            # `eps()` at most with the size, 24 without it.
             sz = vnorm(el.semimajor) + vnorm(el.semiminor)
             versus!(t, :inelpl, () -> (pts(inelpl(el, pl), 1), sz), () -> (pts(CS.inelpl(flat(el), flat(pl)), 1), sz))
             p = rand(rng) < 0.1 ? el.center : 2.0 * r3()
@@ -387,7 +387,8 @@ group("15. math: ellipsoids, planes and ellipses", Kernels.FULL_SET_FILES...) do
         @test throws_kind(() -> edterm(ctx, "SHADOW", "SUN", "MOON", 0.0, "IAU_MOON", "NONE", "EARTH", 3), :notsupported)
         @test throws_kind(() -> edterm(ctx, "UMBRAL", "SUN", "MOON", 0.0, "IAU_EARTH", "NONE", "EARTH", 3), :invalidfixref)
         @test throws_kind(() -> edterm(ctx, "UMBRAL", "SUN", "MOON", 0.0, "IAU_MOON", "NONE", "EARTH", 0), :invalidsize)
-        # Regression: an empty string is SPICE(EMPTYSTRING) of edterm_c, before any other check.
+        # Regression: an empty string is SPICE(EMPTYSTRING) of edterm_c, before any other
+        # check.
         let args = ("UMBRAL", "SUN", "MOON", 0.0, "IAU_MOON", "NONE", "EARTH", 0)
             for i in (1, 2, 3, 5, 6, 7)
                 @test throws_kind(() -> edterm(ctx, Base.setindex(args, "", i)...), :emptystring)

@@ -286,8 +286,8 @@ end
     return Expr(:block, Expr(:meta, :inline), ex..., _pack(:r, N))
 end
 
-# Real power p = x^y from p x' y = x p': p_k = Σ_{j=0}^{k-1} (y (k-j) - j) x_{k-j} p_j / (k x_0),
-# started from p0. x_0 == 0 gives non-finite higher coefficients.
+# Real power p = x^y from p x' y = x p': p_k = Σ_{j=0}^{k-1} (y (k-j) - j) x_{k-j} p_j / (k
+# x_0), started from p0. x_0 == 0 gives non-finite higher coefficients.
 @generated function _pow_series(x::Taylor{N, T}, p0::T, y::Real) where {N, T <: Real}
     ex = _unpack(:a, :x, N)
     push!(ex, :(r0 = p0))

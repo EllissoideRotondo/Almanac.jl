@@ -1,6 +1,6 @@
-# Group: the EK query parser and `ekpsel` against CSPICE (`zzekencd_`, `ekfind_c`, `ekpsel_c`).
-# Deliberate differences are listed apart (see `_ek_encode_query`).
-# Test code compiles without optimization while this file runs; the last line restores it.
+# Group: the EK query parser and `ekpsel` against CSPICE (`zzekencd_`, `ekfind_c`,
+# `ekpsel_c`). Deliberate differences are listed apart (see `_ek_encode_query`). Test code
+# compiles without optimization while this file runs; the last line restores it.
 
 Base.Experimental.@optlevel 0
 
@@ -375,8 +375,8 @@ function ekq_compare(fx, query::String; guard_not::Bool = false, skip_casts::Boo
         n.kind === c.kind && return :signal, string(n.kind)
         return :diff_signal, "Almanac $(n.kind), CSPICE $(c.kind) [$(c.errmsg)]"
     end
-    # Regression: CSPICE stops the semantic check at the first IS NULL or IS NOT NULL and leaves
-    # entry 7 of the cell unset; Almanac checks every constraint.
+    # Regression: CSPICE stops the semantic check at the first IS NULL or IS NOT NULL and
+    # leaves entry 7 of the cell unset; Almanac checks every constraint.
     stopped = !c.error && c.kind === :none && c.i[7] != 1
     (n.error && stopped) && return :fixed, "CSPICE stops its check at IS NULL: " * n.errmsg
     n.error == c.error || return :diff_flag, "Almanac $(n.error) [$(n.errmsg)], CSPICE " *

@@ -1288,10 +1288,10 @@ function _dyn_eval(mode, ks::KernelSet, def::DynFrame, et::T) where {T <: Real}
     return _dyn_inert(mode, ks, def, et, x)::Mat3{S}
 end
 
-# --- The recursion barrier ---
-# Dynamic frames can call each other, and the compiler sees a cycle in which the number types nest
-# without limit, so inference gives up even for kernels without dynamic frames. The call from
-# `_dyn_frame_step` to `_dyn_eval` goes through a typed C function pointer per mode and number type.
+# --- The recursion barrier --- Dynamic frames can call each other, and the compiler sees a
+# cycle in which the number types nest without limit, so inference gives up even for kernels
+# without dynamic frames. The call from `_dyn_frame_step` to `_dyn_eval` goes through a
+# typed C function pointer per mode and number type.
 
 """
     _PointerTable{V}
@@ -1388,9 +1388,9 @@ _dyn_cfunction(::Type{Tuple{_CKState, Float64}}) = @cfunction(
 )
 
 # The pointer of every number type that can reach the barrier is compiled ahead of time for
-# `juliac --trim`. Type inference gives up at the third nesting of `Taylor`, so the pointer for a
-# type nested twice or more is made by `_dynamic_call`; with `--trim` it cannot be made, and
-# `_dyn_call` throws `SpiceError(:recursiontoodeep)`.
+# `juliac --trim`. Type inference gives up at the third nesting of `Taylor`, so the pointer
+# for a type nested twice or more is made by `_dynamic_call`; with `--trim` it cannot be
+# made, and `_dyn_call` throws `SpiceError(:recursiontoodeep)`.
 _taylor_depth(::Type{Taylor{N, S}}) where {N, S} = 1 + _taylor_depth(S)
 _taylor_depth(::Type) = 0
 _dyn_deep(::Type{Tuple{M, T}}) where {M, T} = _taylor_depth(T) > 1

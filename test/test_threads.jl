@@ -1,10 +1,10 @@
-# Group: thread safety by immutable snapshots; CSPICE is not called.
-# The writer task cycles one context through four load lists (base; + de430; + de430 + pck00010; +
-# de430). Each state and rotation query has exactly two valid answers, so a query that mixes two
+# Group: thread safety by immutable snapshots; CSPICE is not called. The writer task cycles
+# one context through four load lists (base; + de430; + de430 + pck00010; + de430). Each
+# state and rotation query has exactly two valid answers, so a query that mixes two
 # snapshots gives neither.
 
-# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
-# until the end of the file).
+# Compile time: in the default run the test code is compiled without optimization
+# (`@optlevel 0` until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 

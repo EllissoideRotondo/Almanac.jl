@@ -1,5 +1,6 @@
-# Fixtures of the EK groups: direct calls into CSPICE (from the main task only) and generated
-# EK files. A model (`EKSegSpec`) is written by CSPICE or by Almanac with the same calls.
+# Fixtures of the EK groups: direct calls into CSPICE (from the main task only) and
+# generated EK files. A model (`EKSegSpec`) is written by CSPICE or by Almanac with the same
+# calls.
 #
 # The C interface numbers segments, rows and elements from 0; the wrappers here use 1.
 
@@ -151,7 +152,8 @@ function c_ekifld(h, table, nrows, cnames, decls)
     return segno[] + 1, rcptrs
 end
 function c_ekaclc(h, segno, column, vals, entszs, nlflgs, rcptrs; minlen = 101)
-    # CSPICE signals INVALIDSIZE if the strings are shorter than the string length of the column.
+    # CSPICE signals INVALIDSIZE if the strings are shorter than the string length of the
+    # column.
     len = max(c_vallen(vals), minlen)
     wk = zeros(Cint, length(rcptrs))
     ccall(

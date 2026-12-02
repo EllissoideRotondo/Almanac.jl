@@ -1,7 +1,7 @@
-# Group: Chebyshev, Lagrange and Hermite calls, polynomial derivatives, numerical derivative,
-# quadratic roots and 2 by 2 diagonalization against CSPICE.
-# Tolerance 0 where the arithmetic is that of CSPICE and the only library function is the square
-# root, correctly rounded in both.
+# Group: Chebyshev, Lagrange and Hermite calls, polynomial derivatives, numerical
+# derivative, quadratic roots and 2 by 2 diagonalization against CSPICE. Tolerance 0 where
+# the arithmetic is that of CSPICE and the only library function is the square root,
+# correctly rounded in both.
 
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")

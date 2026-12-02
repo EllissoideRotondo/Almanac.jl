@@ -1,9 +1,8 @@
-# Group: algebraic identities at random epochs; no oracle.
-# Tolerances are relative to the largest vector: the two sides sum the same values in a different
-# order.
+# Group: algebraic identities at random epochs; no oracle. Tolerances are relative to the
+# largest vector: the two sides sum the same values in a different order.
 
-# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
-# until the end of the file).
+# Compile time: in the default run the test code is compiled without optimization
+# (`@optlevel 0` until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -82,8 +81,8 @@ group("4. algebraic identities", Kernels.FULL_SET_FILES...) do
         wchain = 0.0; wtrans = 0.0; wself = 0.0
         for et in epochs, _ in 1:12
             a, b, c = rand(rng, frames), rand(rng, frames), rand(rng, frames)
-            # A vector goes a -> b -> c: R(b->c) * R(a->b) = R(a->c), with pxform(x, y) the map
-            # from x to y.
+            # A vector goes a -> b -> c: R(b->c) * R(a->b) = R(a->c), with pxform(x, y) the
+            # map from x to y.
             wchain = max(
                 wchain, maximum(
                     abs.(

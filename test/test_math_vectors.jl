@@ -1,9 +1,9 @@
-# Group: vector and matrix calls, and base 16 strings of doubles, against CSPICE.
-# The limit is 0 where Almanac has the operation order of the `_c` function, and a few units of
+# Group: vector and matrix calls, and base 16 strings of doubles, against CSPICE. The limit
+# is 0 where Almanac has the operation order of the `_c` function, and a few units of
 # rounding where CSPICE runs the f2c routine in another order.
 
-# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
-# until the end of the file).
+# Compile time: in the default run the test code is compiled without optimization
+# (`@optlevel 0` until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -272,19 +272,20 @@ group("12. math: vectors and matrices") do
             nskip += last == 3
             versus!(t, :ducrss, () -> collect(ducrss(s1, s2))[1:last], () -> collect(CS.ducrss(s1, s2))[1:last])
             versus!(t, :dvnorm, () -> dvnorm(s1), () -> CS.dvnorm(s1))
-            # A velocity of 1e300 with a small position gives an infinite numerator in `dvsep_`;
-            # CSPICE stops the process (see `dvsep_overflows`), so the oracle is not called and
-            # the expected result is the error of `zzdiv_`.
+            # A velocity of 1e300 with a small position gives an infinite numerator in
+            # `dvsep_`; CSPICE stops the process (see `dvsep_overflows`), so the oracle is
+            # not called and the expected result is the error of `zzdiv_`.
             guard = dvsep_overflows(s1, s2)
             nguard += guard
             versus!(t, :dvsep, () -> dvsep(s1, s2), () -> guard ? throw(CS.CError(:numericoverflow)) : CS.dvsep(s1, s2))
         end
         measured("  dvsep: $nguard of $n inputs not given to dvsep_c (infinite numerator, CSPICE stops the process)")
         measured("  ducrss: derivative of $nskip of $n inputs not compared (intermediate result of CSPICE not finite)")
-        # Fixed cases of the operation order: `ducrss_` and `dvsep_` call the f2c `dvhat_`, which
-        # divides, not `dvhat_c`, which multiplies by a reciprocal. The reciprocal of a velocity
-        # below 5.6e-309 is infinite (first case); the orders differ by rounding (second, third),
-        # and a position of 1e-300 makes that as large as the result (fourth).
+        # Fixed cases of the operation order: `ducrss_` and `dvsep_` call the f2c `dvhat_`,
+        # which divides, not `dvhat_c`, which multiplies by a reciprocal. The reciprocal of
+        # a velocity below 5.6e-309 is infinite (first case); the orders differ by rounding
+        # (second, third), and a position of 1e-300 makes that as large as the result
+        # (fourth).
         sden1 = [-6.354774078047717e-7, 8.943378680402032e-6, 1.6011695882103261e-6, 0.0, 0.0, 0.0]
         sden2 = [1.0e300, 1.0e300, 1.0e300, -2.572684309046176e-10, -4.428686661044401e-10, -2.7522373404770423e-10]
         sa = [-2.9, 8.2, -11.9, 2.1, -12.4, -6.1]

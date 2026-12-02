@@ -1,7 +1,7 @@
-# A test SPK file of every SPK data type other than 2, one segment per case, written with the
-# CSPICE segment writers; each case has its own target relative to the Earth (399).
-# Used by the group `spktypes` and by `benchmark/ephemerides.jl`; the includer needs the
-# names of `SPICE`, `LinearAlgebra` and `Random`.
+# A test SPK file of every SPK data type other than 2, one segment per case, written with
+# the CSPICE segment writers; each case has its own target relative to the Earth (399). Used
+# by the group `spktypes` and by `benchmark/ephemerides.jl`; the includer needs the names of
+# `SPICE`, `LinearAlgebra` and `Random`.
 
 const LIBCSPICE = SPICE.libcspice
 const CInt = Cint                  # `SpiceInt`, and `integer`, `logical`, `ftnlen` of f2c

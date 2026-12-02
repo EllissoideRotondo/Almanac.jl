@@ -1,5 +1,5 @@
-# Group: automatic differentiation with Mooncake, forward and reverse mode (see `adfixtures.jl`).
-# Mooncake takes no `Dual` argument, so ForwardDiff does not run over it.
+# Group: automatic differentiation with Mooncake, forward and reverse mode (see
+# `adfixtures.jl`). Mooncake takes no `Dual` argument, so ForwardDiff does not run over it.
 isdefined(@__MODULE__, :ad_check) || include("adfixtures.jl")
 
 import Mooncake

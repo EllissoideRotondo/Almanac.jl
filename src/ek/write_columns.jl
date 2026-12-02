@@ -1004,7 +1004,8 @@ function _ekw_ac03(
     nwrite = 0
     n = 0
     for from in 1:nrows
-        # invariant: `nwrite` strings are stored; `n` characters of the page buffer are in use
+        # invariant: `nwrite` strings are stored; `n` characters of the page buffer are in
+        # use
         if nullok && nlflgs[from]
             push!(stack, _EK_NULL)
         else

@@ -118,9 +118,9 @@ end
         end
 
         @testset "threads keyword: the error of the serial search" begin
-            # Regression: with `threads = true` the error of a task reached the caller wrapped in
-            # the `CompositeException` of `Threads.@threads`; the caller gets the error of the
-            # first failing interval, as in the serial search.
+            # Regression: with `threads = true` the error of a task reached the caller
+            # wrapped in the `CompositeException` of `Threads.@threads`; the caller gets the
+            # error of the first failing interval, as in the serial search.
             function caught(f)
                 try
                     f()

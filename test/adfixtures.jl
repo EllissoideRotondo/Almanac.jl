@@ -68,14 +68,16 @@ function ad_cases(ctx, tab, rtab, ray)
         "unitim" => t -> unitim(ctx, t, "ET", "TDT"),
         "table_position" => t -> wsum(W3, table_position(tab, t)),
         "subpnt NEAR POINT" => t -> wsum(W3, subpnt(ctx, "NEAR POINT/ELLIPSOID", "EARTH", t, "IAU_EARTH", "LT+S", "MOON")[1]),
-        # dt = t / 1e7; the factor 1e5 gives the derivative the size of the others in the sum
+        # dt = t / 1e7; the factor 1e5 gives the derivative the size of the others in the
+        # sum
         "prop2b" => t -> 1.0e5 * wsum(W6, prop2b(1.0, SVector(1.0, 0.0, 0.0, 0.0, 1.1, 0.1), 1.0e-7 * t)),
     ]
     full = [
         "spkgeo" => t -> wsum(W6, spkgeo(ctx, 301, t, "J2000", 399)[1]),
         "spkezr XCN+S" => t -> wsum(W6, spkezr(ctx, "MOON", t, "IAU_EARTH", "XCN+S", "EARTH")[1]),
         "pxder order 2" => t -> sum(W33 .* pxder(ctx, "J2000", "IAU_EARTH", t, Val(2))[3]),
-        # These weights keep the terms from cancelling (with `W3` they cancel to 1/12 and 1/500).
+        # These weights keep the terms from cancelling (with `W3` they cancel to 1/12 and
+        # 1/500).
         "sincpt" => t -> wsum(SVector(-0.3, 0.5, 0.8), sincpt(ctx, "ELLIPSOID", "EARTH", t, "IAU_EARTH", "CN+S", "MOON", "J2000", ray(t))[1]),
         "spkcpo" => t -> wsum(
             W6, spkcpo(
@@ -96,7 +98,8 @@ function ad_cases(ctx, tab, rtab, ray)
         "table_rotation" => t -> sum(W33 .* table_rotation(rtab, t)),
         "subslr NEAR POINT" => t -> wsum(W3, subslr(ctx, "NEAR POINT/ELLIPSOID", "MOON", t, "IAU_MOON", "LT+S", "EARTH")[1]),
         "conics" => t -> 1.0e5 * wsum(W6, conics(SVector(1.0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.0, 1.0), 1.0e-7 * t)),
-        # 6 by 6 builders (Zygote failed on a tuple of 36 elements) and the factorization of m2eul
+        # 6 by 6 builders (Zygote failed on a tuple of 36 elements) and the factorization of
+        # m2eul
         "6 by 6 builders" => t -> (
             x = eul2xf(SVector(3.0e-8 * t, 0.2, 0.3, 3.0e-8, 1.0e-3, 2.0e-3), 3, 1, 3);
             sum(W66 .* xpose6(invstm(Matrix(x)))) + sum(xf2eul(x, 3, 1, 3)[1])

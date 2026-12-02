@@ -1,11 +1,10 @@
 # Group: the time subsystem against CSPICE (strings, pictures, uniform scales, time vectors,
-# calendars, `timdef`).
-# Both engines must give the same outcome (a value or a rejection) for every input, and equal
-# values. CSPICE keeps the `timdef` defaults in process-wide state, so the parts that change them
-# restore `GREGORIAN` and `UTC`.
+# calendars, `timdef`). Both engines must give the same outcome (a value or a rejection) for
+# every input, and equal values. CSPICE keeps the `timdef` defaults in process-wide state,
+# so the parts that change them restore `GREGORIAN` and `UTC`.
 
-# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
-# until the end of the file).
+# Compile time: in the default run the test code is compiled without optimization
+# (`@optlevel 0` until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -661,7 +660,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         @test all(s -> throws_kind(() -> str2et(ctx, s), :unparsedtime), stale)
         @test all(s -> throws_kind(() -> utc2et(ctx, s), :invalidtimestring), stale)
         @test all(s -> throws_kind(() -> tparse(s), :unparsedtime), filter(s -> !occursin("TDB", s), stale))
-        # The error kinds are the short messages of CSPICE, for every string that both reject.
+        # The error kinds are the short messages of CSPICE, for every string that both
+        # reject.
         cases = filter(!in(Set(stale)), unique(reduce(vcat, [corpus[name] for name in order])))
         for (f, cf) in ((str2et, :str2et_c), (utc2et, :utc2et_c))
             got(s) = neo_kind(() -> f(ctx, s))
@@ -688,9 +688,9 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         filter!(x -> x[2] !== :none && x[2] !== x[3], bad)
         isempty(bad) || @info "malformed strings: kinds that differ from CSPICE" bad
         @test isempty(bad)
-        # Regression: the day arithmetic of CSPICE `ttrans` wraps in 32-bit integers, so a Julian
-        # date with a day number outside them gives a wrong ET; Almanac throws and agrees below
-        # the limit.
+        # Regression: the day arithmetic of CSPICE `ttrans` wraps in 32-bit integers, so a
+        # Julian date with a day number outside them gives a wrong ET; Almanac throws and
+        # agrees below the limit.
         ORACLE_CAST_X86 &&
             @test abs(SPICE.str2et("238409829538 JD") - (238409829538 - 2451545) * 86400.0) > 1.0e16
         for s in ("238409829538 Jd", "238409829538.5 JD")
@@ -725,8 +725,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
 
     @apart @testset "utc2et, tparse, tpictr, tparch" begin
         all_strings = reduce(vcat, [corpus[name] for name in order])
-        # Regression: without the range check a year or a day of 1e11 gives a day number outside
-        # 32 bits, which CSPICE wraps; Almanac throws.
+        # Regression: without the range check a year or a day of 1e11 gives a day number
+        # outside 32 bits, which CSPICE wraps; Almanac throws.
         wraps = ("99999999999 Jan 1", "2000 Jan 99999999999")
         for s in wraps
             @test throws_kind(() -> utc2et(ctx, s), :valueoutofrange)
@@ -880,7 +880,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
             )
             return String(out)
         end
-        # The pictures of `timout` for a number: sign, zero fill, integer and decimal digits.
+        # The pictures of `timout` for a number: sign, zero fill, integer and decimal
+        # digits.
         pics = [
             s * z * "#"^ni * (nd < 0 ? "" : "." * "#"^nd)
                 for s in ("", "+", "-") for z in ("", "0") for ni in 0:4 for nd in -1:3 if ni + max(nd, 0) + length(z) > 0
@@ -910,8 +911,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         )
         foreach(f -> f(), zs)
         @test [@allocations(f()) for f in zs] == zeros(Int, length(zs))
-        # Upper bounds on the count, a little above the count measured on Julia 1.13: the returned
-        # String and the work buffers.
+        # Upper bounds on the count, a little above the count measured on Julia 1.13: the
+        # returned String and the work buffers.
         fs = (
             () -> timout(ks, 8.0e8, "YYYY-MM-DDTHR:MN:SC.### ::TDB"),
             () -> str2et(ks, "2025 MAR 01 12:00:00.000"),
@@ -1028,9 +1029,9 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
 
     @apart @testset "deltet agrees with unitim and ttrans" begin
         worst = 0.0; wref = 0.0; whole = true
-        # ET - UTC from the time vectors against `deltet`, away from the leap seconds. `deltet`
-        # evaluates the periodic term at a UTC epoch with the UTC value, so the two differ by the
-        # change of that term in about one minute (below 1e-7 s).
+        # ET - UTC from the time vectors against `deltet`, away from the leap seconds.
+        # `deltet` evaluates the periodic term at a UTC epoch with the UTC value, so the two
+        # differ by the change of that term in about one minute (below 1e-7 s).
         for et in modern[1:400]
             utc = Almanac.ttrans(ctx, "TDB", "FORMAL", (et,))[1]
             worst = max(worst, abs((et - utc) - deltet(ctx, et, "ET")), abs((et - utc) - deltet(ctx, utc, "UTC")))
@@ -1210,12 +1211,13 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
             @test throws_kind(() -> timdef(ctx, "PUT", "ZONE", "PST"), cspice_timdef("PUT", "ZONE", "PST"))
             @test throws_kind(() -> timdef(ctx, "GET", "YEAR"), cspice_timdef("GET", "YEAR", ""))
             # Regression: the action and the item were put in upper case with the Unicode
-            # rules, so that a long s (U+017F) was an S; `ucase_` changes ASCII letters only.
+            # rules, so that a long s (U+017F) was an S; `ucase_` changes ASCII letters
+            # only.
             @test throws_kind(() -> timdef(ctx, "GET", "ſYSTEM"), cspice_timdef("GET", "ſYSTEM", ""))
             @test throws_kind(() -> timdef(ctx, "ſET", "SYSTEM", "TDB"), cspice_timdef("ſET", "SYSTEM", "TDB"))
-            # Regression: TIMDEF reads the item and the value into variables of 16 characters
-            # after `ljust_`, and the zone into 14 after the prefix `::`, so a character after
-            # that is ignored and a GET returns the value without blanks.
+            # Regression: TIMDEF reads the item and the value into variables of 16
+            # characters after `ljust_`, and the zone into 14 after the prefix `::`, so a
+            # character after that is ignored and a GET returns the value without blanks.
             pad(s, n, tail) = rpad(s, n) * tail
             for (item, value) in (
                     (pad(" SYSTEM", 17, "X"), pad("tdb", 16, "XY")), ("ZONE", pad(" UTC+5", 15, "X")),

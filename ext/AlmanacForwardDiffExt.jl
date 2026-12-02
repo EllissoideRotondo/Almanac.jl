@@ -39,10 +39,11 @@ end
 
 @inline Almanac._ad_lift(k::Int, jet::Tuple, x::Dual) = lift(k, jet, x)
 
-# The methods of the derivative points (`@_ad_epoch_methods`) take the jet at the plain epoch and
-# assemble the dual result with `lift`: the value is that of the plain call and the partials are the
-# next orders of the jet. For the `LT` forms the velocity of `spkezr` is not the derivative of the
-# position, as between `spkder` and `spkezr`; order 1 of `frame_jet` has the `sxform` rate as value.
+# The methods of the derivative points (`@_ad_epoch_methods`) take the jet at the plain
+# epoch and assemble the dual result with `lift`: the value is that of the plain call and
+# the partials are the next orders of the jet. For the `LT` forms the velocity of `spkezr`
+# is not the derivative of the position, as between `spkder` and `spkezr`; order 1 of
+# `frame_jet` has the `sxform` rate as value.
 Almanac.@_ad_epoch_methods Dual
 
 end # module

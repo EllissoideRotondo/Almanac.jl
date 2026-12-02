@@ -28,10 +28,11 @@ function _unmap!(a::Array)
     return nothing
 end
 
-# The table of open files and of mapped files, the only global state of the package. `_OPEN_FILES`
-# holds weak references by device and inode; `_MAPPED_FILES` counts the live maps of each file.
-# The Windows and mapped-file rules are in AGENTS.md. A writer that moves bytes in place first
-# claims the file (`_rewrite_claim!`) under the lock, and `_mmap` waits while it is in `_REWRITING`.
+# The table of open files and of mapped files, the only global state of the package.
+# `_OPEN_FILES` holds weak references by device and inode; `_MAPPED_FILES` counts the live
+# maps of each file. The Windows and mapped-file rules are in AGENTS.md. A writer that moves
+# bytes in place first claims the file (`_rewrite_claim!`) under the lock, and `_mmap` waits
+# while it is in `_REWRITING`.
 const _OPEN_FILES = Tuple{WeakRef, UInt64, UInt64, Bool}[]
 const _MAPPED_FILES = Dict{Tuple{UInt64, UInt64}, Threads.Atomic{Int}}()
 const _OPEN_FILES_LOCK = ReentrantLock()

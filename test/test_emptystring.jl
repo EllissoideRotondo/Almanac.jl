@@ -1,7 +1,7 @@
-# Group: empty string arguments. Each C function of CSPICE N0067 checks its strings first (macro
-# CHKFSTR) and signals SPICE(EMPTYSTRING). Each entry of `EMPTYSTRING_CALLS` empties each checked
-# string in turn and gives "X" to the others; the other arguments are invalid where they can be, so
-# that a check made before the strings would give another kind.
+# Group: empty string arguments. Each C function of CSPICE N0067 checks its strings first
+# (macro CHKFSTR) and signals SPICE(EMPTYSTRING). Each entry of `EMPTYSTRING_CALLS` empties
+# each checked string in turn and gives "X" to the others; the other arguments are invalid
+# where they can be, so that a check made before the strings would give another kind.
 
 FULL || @eval Base.Experimental.@optlevel 0
 

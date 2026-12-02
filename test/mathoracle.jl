@@ -1,6 +1,6 @@
 # CSPICE oracle of the `test_math_*` groups, calling the C library directly: `CS.name` is
-# `name_c`, `CS.name_` the f2c `name_`; a CSPICE error becomes a `CS.CError`.
-# Argument codes: d i b s by value; rd ri by reference; vN vector; mN matrix; fN Fortran-order
+# `name_c`, `CS.name_` the f2c `name_`; a CSPICE error becomes a `CS.CError`. Argument
+# codes: d i b s by value; rd ri by reference; vN vector; mN matrix; fN Fortran-order
 # matrix; o-prefix outputs (od oi ob oN omN ofN); pl el plane and ellipse (opl oel outputs).
 
 module CS
@@ -305,7 +305,8 @@ module CS
     c(:pl2nvc, V, :pl, :o3, :od); c(:pl2nvp, V, :pl, :o3, :o3); c(:pl2psv, V, :pl, :o3, :o3, :o3)
     c(:pjelpl, V, :el, :pl, :oel); c(:ednmpt, V, :d, :d, :d, :v3, :o3); c(:edpnt, V, :v3, :d, :d, :d, :o3)
     c(:vprjp, V, :v3, :pl, :o3); c(:vprjpi, V, :v3, :pl, :pl, :o3, :ob)
-    # the Fortran routines that the SPICELIB routines call (`tangpt_`, `zzraynp_`, `zzsfxcor_`)
+    # the Fortran routines that the SPICELIB routines call (`tangpt_`, `zzraynp_`,
+    # `zzsfxcor_`)
     f(:npedln, I, :rd, :rd, :rd, :v3, :v3, :o3, :od); f(:nplnpt, I, :v3, :v3, :v3, :o3, :od)
     # SPICELIB routines without a C wrapper
     f(:npsgpt, I, :v3, :v3, :v3, :o3, :od); f(:incnsg, I, :v3, :v3, :rd, :v3, :v3, :oi, :o3, :o3)

@@ -48,7 +48,8 @@ function _ek_stream_i!(out::AbstractVector, ints::AbstractVector{Int32}, addr::I
     off = addr - base + first            # position of the element in the page, if it is there
     done = 0
     while done < n
-        # invariant: `done` elements are copied; the next one is at stream offset `off` of the page
+        # invariant: `done` elements are copied; the next one is at stream offset `off` of
+        # the page
         while off > _EK_IPSIZE
             base = _ek_ibase(ints[base + 255])
             off -= _EK_IPSIZE

@@ -3,8 +3,8 @@
 # difference of two barycentric vectors, and one ulp of a barycentric coordinate is 8e-14 of
 # the Earth-Moon distance.
 
-# The default run compiles the test code of this group at `@optlevel 0` (until the end of the
-# file), because compilation is most of its run time.
+# The default run compiles the test code of this group at `@optlevel 0` (until the end of
+# the file), because compilation is most of its run time.
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -13,8 +13,9 @@ import ForwardDiff
 const AB_CORRECTIONS = ("LT", "LT+S", "CN", "CN+S", "XLT", "XLT+S", "XCN", "XCN+S")
 
 "Thresholds on the largest relative difference of position, velocity and light time."
-# Velocity with `+S`: `spkacs` takes the observer acceleration from two velocities 2 s apart;
-# one ulp of 30 km/s moves it by 3e-15 km/s^2, and the derivative multiplies that by |r| / c.
+# Velocity with `+S`: `spkacs` takes the observer acceleration from two velocities 2 s
+# apart; one ulp of 30 km/s moves it by 3e-15 km/s^2, and the derivative multiplies that by
+# |r| / c.
 const AB_TOL_INERTIAL = (pos = 2.0e-12, vel = 5.0e-11, lt = 2.0e-12)
 # Body-fixed frames add the rounding of the prime-meridian angle (`TOL_BODYFIXED`).
 const AB_TOL_BODYFIXED = (pos = 1.0e-9, vel = 1.0e-9, lt = 2.0e-12)
@@ -86,8 +87,8 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
     set = Kernels.full_set()
     oracle_load(set)
     ctx = neo_context(set)
-    # The light time moves the target epoch by up to 5 hours and the stellar aberration needs
-    # the observer at ± 1 s: stay one day inside the coverage.
+    # The light time moves the target epoch by up to 5 hours and the stellar aberration
+    # needs the observer at ± 1 s: stay one day inside the coverage.
     span = (DE440S_COVERAGE[1] + 86400.0, DE440S_COVERAGE[2] - 86400.0)
 
     @apart @testset "correction strings" begin
@@ -200,9 +201,9 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
         end
     end
 
-    # Regression: the light time is `vnorm_` of the position (scaled by the largest component) over
-    # `clight_`; the plain norm differed in the last bit. `zzstelab_` scales the same way. Both
-    # are equal to the last bit.
+    # Regression: the light time is `vnorm_` of the position (scaled by the largest
+    # component) over `clight_`; the plain norm differed in the last bit. `zzstelab_` scales
+    # the same way. Both are equal to the last bit.
     @apart @testset "light time and zzstelab_ to the last bit" begin
         r2 = MersenneTwister(SEED + 901)
         fails = Failures()
@@ -341,7 +342,8 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
                 note("ltime elapsed", abs(el - cel) / cel, tol, et, ref, targ, obs, dir)
                 check!(fails, abs(tt - cet) <= 4 * eps(abs(et)) + tol * cel, "ltime target epoch", et, ref, targ, obs, dir)
             end
-            # Stellar aberration with the true observer velocity and with one near the limit.
+            # Stellar aberration with the true observer velocity and with one near the
+            # limit.
             p0 = spkpos(ctx, targ, et, ref, "LT", obs)[1]
             for v in (ssb[SVector(4, 5, 6)], SVector(1.0e5, -2.0e5, 3.0e4), SVector(0.0, 0.0, 0.0))
                 capp = SPICE.stelab(collect(p0), collect(v))
@@ -399,8 +401,8 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
             301, 0.0, "J2000", "LT+S", fast, zeros(3), zeros(6), Ref(0.0), Ref(0.0)
         )
         @test cspice_kind() === :dividebyzero
-        # `spkltc` signals DIVIDEBYZERO for a range rate near c: a target coming at (1 - 1e-11) c,
-        # which CSPICE cannot load.
+        # `spkltc` signals DIVIDEBYZERO for a range rate near c: a target coming at (1 -
+        # 1e-11) c, which CSPICE cannot load.
         fctx = SpiceContext()
         vfast = (1 - 1.0e-11) * clight()
         load_function!(

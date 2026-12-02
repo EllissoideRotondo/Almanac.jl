@@ -1,6 +1,6 @@
-# Group EK 1: read access to an EK file through an owned handle, against CSPICE. Files from the
-# CSPICE writers with a seeded random model (every column class and data type, nulls, entries
-# over several pages) are read with both engines and compared.
+# Group EK 1: read access to an EK file through an owned handle, against CSPICE. Files from
+# the CSPICE writers with a seeded random model (every column class and data type, nulls,
+# entries over several pages) are read with both engines and compared.
 
 # The code of the EK groups mostly runs once, so the test module is compiled without
 # optimization while this file runs; the last line restores the level.

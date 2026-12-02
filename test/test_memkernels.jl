@@ -1,6 +1,6 @@
-# Group: kernels built in memory (`dafops`, `spkops`, `ckops`, `pckops`, `furnsh` of a handle,
-# `load_samples!`, `load_function!`).
-# A kernel loaded from a handle must give the queries of the same file to the last bit.
+# Group: kernels built in memory (`dafops`, `spkops`, `ckops`, `pckops`, `furnsh` of a
+# handle, `load_samples!`, `load_function!`). A kernel loaded from a handle must give the
+# queries of the same file to the last bit.
 
 FULL || @eval Base.Experimental.@optlevel 0
 

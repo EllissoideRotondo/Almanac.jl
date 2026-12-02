@@ -1,5 +1,5 @@
-# Group: instrument fields of view against CSPICE; the flags of `fovtrg` and `fovray` are compared
-# exactly.
+# Group: instrument fields of view against CSPICE; the flags of `fovtrg` and `fovray` are
+# compared exactly.
 
 isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
 
@@ -233,8 +233,8 @@ end
         @test c_kind(() -> g_fovray(S, z, "J2000", "NONE", "EARTH", et)) !== :none
         @test neo_kind(() -> fovray(ctx, S, z, "J2000", "NONE", "EARTH", et)) == :unknownframe
         F = "FOV_FRAME" => "GEO_CAM"
-        # A star with three convex and three concave corners: no side is a side of its convex
-        # hull, so the hull search takes non-neighbor pairs.
+        # A star with three convex and three concave corners: no side is a side of its
+        # convex hull, so the hull search takes non-neighbor pairs.
         dir(x, y) = [sind(x) * cosd(y), sind(y), cosd(x) * cosd(y)]
         star = vcat(dir(-85, 0), dir(-2.5, 3), dir(80, 12), dir(75, 0), dir(80, -12), dir(-2.5, -3))
         for bnd in (

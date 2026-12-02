@@ -2,8 +2,8 @@
 # that the other writes (in a temporary directory); the group also covers updates, comments,
 # the other byte order and every input check.
 
-# The default run compiles the test code at `@optlevel 0` (until the end of the file), because
-# compilation is most of its run time.
+# The default run compiles the test code at `@optlevel 0` (until the end of the file),
+# because compilation is most of its run time.
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -252,8 +252,8 @@ group("11. DAS files and DLA segment lists") do
         c_dascls(ch)
         h = dasopr(path)
         @test dasec(h) == many
-        # Regression: `dasopw` of a file that a handle had open gave a second handle; CSPICE signals
-        # FILEOPENCONFLICT.
+        # Regression: `dasopw` of a file that a handle had open gave a second handle; CSPICE
+        # signals FILEOPENCONFLICT.
         @test neo_kind(() -> dasopw(path)) === :fileopenconflict
         dascls(h)
         h = dasopw(path)
@@ -476,8 +476,8 @@ group("11. DAS files and DLA segment lists") do
         @test neo_kind(() -> dasonw(joinpath(dir, "n3.das"), "TEST", "x", -1)) === :invalidcount
         @test neo_kind(() -> dlaopn(joinpath(dir, "n4.das"), "DSK", "x", -1)) === :badrecordcount
         @test !any(isfile, joinpath.(dir, ["n1.das", "n2.das", "n3.das", "n4.das"]))
-        # I/O failures: a missing directory, and the directory of a file open for writing removed
-        # before the close (the handle stays open).
+        # I/O failures: a missing directory, and the directory of a file open for writing
+        # removed before the close (the handle stays open).
         @test neo_kind(() -> dasonw(joinpath(dir, "nodir", "n5.das"), "TEST", "x", 0)) === :fileopenfail
         gone = mktempdir()
         g = dasonw(joinpath(gone, "g.das"), "TEST", "x", 0)
@@ -583,8 +583,9 @@ group("11. DAS files and DLA segment lists") do
         @test !ispath(path)
     end
 
-    # Regression: `dascls` moved a new file over the path, which replaced a symbolic link and reset
-    # the mode; now it writes in place, or replaces beside the target while a read handle maps it.
+    # Regression: `dascls` moved a new file over the path, which replaced a symbolic link
+    # and reset the mode; now it writes in place, or replaces beside the target while a read
+    # handle maps it.
     @apart @testset "(i) dascls through a symbolic link keeps the link and the mode" begin
         target = joinpath(dir, "link_target.das")
         h = dasonw(target, "TEST", "link", 0)

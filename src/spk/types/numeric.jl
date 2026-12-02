@@ -1,10 +1,10 @@
 # Numeric helpers of the SPK evaluators: the functions that carry derivatives through an
 # iterative solution.
 
-# --- derivatives through an iterative solution ---
-# CSPICE solves the two Kepler equations (`prop2b`, `kpsolv`) by bisection, which carries no
-# derivative. The evaluators solve with plain `Float64` numbers, then make Newton steps in the epoch
-# number type (`_ad_order` suffice), which leave the plain value unchanged.
+# --- derivatives through an iterative solution --- CSPICE solves the two Kepler equations
+# (`prop2b`, `kpsolv`) by bisection, which carries no derivative. The evaluators solve with
+# plain `Float64` numbers, then make Newton steps in the epoch number type (`_ad_order`
+# suffice), which leave the plain value unchanged.
 
 """
     _ad_order(::Type{T}) -> Int

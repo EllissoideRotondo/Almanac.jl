@@ -1,6 +1,7 @@
-# Group 17: dynamic (class 5) and switch (class 6) frames against CSPICE. CSPICE differentiates
-# by a central difference over about 1 s, so thresholds are per frame, about 10x the measured noise.
-# Test code compiles at `@optlevel 0` (until the end of the file); compilation dominates.
+# Group 17: dynamic (class 5) and switch (class 6) frames against CSPICE. CSPICE
+# differentiates by a central difference over about 1 s, so thresholds are per frame, about
+# 10x the measured noise. Test code compiles at `@optlevel 0` (until the end of the file);
+# compilation dominates.
 
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
@@ -212,9 +213,9 @@ group(
         foreach(measured, rows)
     end
 
-    # Regression: with the arithmetic of `zzdynfrm_` (`vhat_`, `dvhat_`, `ducrss_`), `frmchg_`
-    # (`zzmsxf_`) and `spkgeo_` (`mxvg_`) the results equal CSPICE to the last bit for these frames,
-    # whose vectors need no sine or cosine. Own random stream.
+    # Regression: with the arithmetic of `zzdynfrm_` (`vhat_`, `dvhat_`, `ducrss_`),
+    # `frmchg_` (`zzmsxf_`) and `spkgeo_` (`mxvg_`) the results equal CSPICE to the last bit
+    # for these frames, whose vectors need no sine or cosine. Own random stream.
     @apart @testset "two-vector frames and spkezr to the last bit" begin
         r2 = MersenneTwister(SEED + 1701)
         fails = Failures()
@@ -229,10 +230,11 @@ group(
         @test isempty(fails)
     end
 
-    # An of-date frame and an inertial-rotation-state frame with a PCK base: `zzdynfrm_` goes to the
-    # base and back with the state transformation of the base, so the Earth rotation rate (7.3e-5
-    # rad/s) cancels in both engines down to the precession rate (8e-12 rad/s) or zero, and the
-    # difference is measured relative to that rate. Own random stream.
+    # An of-date frame and an inertial-rotation-state frame with a PCK base: `zzdynfrm_`
+    # goes to the base and back with the state transformation of the base, so the Earth
+    # rotation rate (7.3e-5 rad/s) cancels in both engines down to the precession rate
+    # (8e-12 rad/s) or zero, and the difference is measured relative to that rate. Own
+    # random stream.
     @apart @testset "of-date and inertial-state frames on a PCK base frame" begin
         r4 = MersenneTwister(SEED + 1703)
         rate = 7.292115e-5

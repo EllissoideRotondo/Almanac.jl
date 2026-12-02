@@ -3,8 +3,8 @@
 isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
 import ForwardDiff
 
-# A corrected state is a difference of barycentric vectors, so 1e-13 relative is one unit in the
-# last place.
+# A corrected state is a difference of barycentric vectors, so 1e-13 relative is one unit in
+# the last place.
 const CO_TOL = (pos = 5.0e-12, vel = 5.0e-10, lt = 5.0e-12)
 const CO_LOCI = ["OBSERVER", "TARGET", "CENTER"]
 
@@ -158,8 +158,8 @@ co_alloc_cvt(ks, et, c, s) = @allocated spkcvt(ks, s, 1.0e8, 399, 1, et, 10013, 
                 dp = ForwardDiff.partials.(d, 1)[SOneTo(3)]
                 fd = geo_fd(t -> f(t)[SOneTo(3)], et, h)
                 gput!(st, "$name, d(position)/dt against central difference", norm(dp .- fd) / norm(fd))
-                # The CSPICE velocity neglects terms of the light-time derivative; the difference
-                # is reported.
+                # The CSPICE velocity neglects terms of the light-time derivative; the
+                # difference is reported.
                 gput!(st, "$name, d(position)/dt against the returned velocity", norm(dp .- v[SVector(4, 5, 6)]) / norm(v[SVector(4, 5, 6)]))
             end
         end

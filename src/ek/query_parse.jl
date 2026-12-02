@@ -1257,7 +1257,8 @@ function _ek_qnrml!(q::_EKQEnc, qb::AbstractVector{UInt8}, tk::_EKQTokens)
                     exprhd = _ek_qlnkhl(tl, djpool)
                     djnode = _ek_qlnknxt(djnode, djpool)
                     while djnode > 0
-                        # invariant: exprhd is the product for the conjunctions before djnode
+                        # invariant: exprhd is the product for the conjunctions before
+                        # djnode
                         dj1 = exprhd
                         djtail = 0
                         while dj1 > 0
@@ -1354,9 +1355,9 @@ function _ek_qnrml!(q::_EKQEnc, qb::AbstractVector{UInt8}, tk::_EKQTokens)
         end
     end
 
-    # Write the constraints, conjunction after conjunction, then the sizes. CSPICE counts the
-    # conjunctions in an array of 1000 elements and goes on after a full cell, so it stops the
-    # program at conjunction 1001.
+    # Write the constraints, conjunction after conjunction, then the sizes. CSPICE counts
+    # the conjunctions in an array of 1000 elements and goes on after a full cell, so it
+    # stops the program at conjunction 1001.
     nconj = 0
     djnode = mtexpr[first]
     while djnode > 0

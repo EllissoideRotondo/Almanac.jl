@@ -1,10 +1,10 @@
 # Group: kernel pool and names against CSPICE (the time conversions are in group `time`).
 # For an absent item `gdpool`, `gcpool`, `gipool` and `bodvrd` throw
-# `SpiceError(:kernelvarnotfound)`; `bodn2c`, `bods2c` and `bodc2n` return `nothing`; `namfrm`
-# returns 0 and `frmnam` returns "".
+# `SpiceError(:kernelvarnotfound)`; `bodn2c`, `bods2c` and `bodc2n` return `nothing`;
+# `namfrm` returns 0 and `frmnam` returns "".
 
-# Compile time: in the default run the test code is compiled without optimization (`@optlevel 0`
-# until the end of the file).
+# Compile time: in the default run the test code is compiled without optimization
+# (`@optlevel 0` until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -77,8 +77,8 @@ group(
             check!(fails, gipool(ctx, name) == SPICE.gipool(name), "gipool", name)
         end
         @test isempty(fails)
-        # `NINT` rounds a tie away from zero inside the 32-bit range (ends included); outside it,
-        # NaN included, CSPICE signals SPICE(INTOUTOFRANGE).
+        # `NINT` rounds a tie away from zero inside the 32-bit range (ends included);
+        # outside it, NaN included, CSPICE signals SPICE(INTOUTOFRANGE).
         ties = [2.5, -2.5, 0.5, -0.5, 2147483646.5, -2147483647.5, 2147483647.0, -2147483648.0]
         try
             pdpool(ctx, "GI_TIES", ties); SPICE.pdpool("GI_TIES", ties)
@@ -218,9 +218,9 @@ group(
         @test isempty(fails)
     end
 
-    # Regression: an integer ID outside the 32-bit range threw `InexactError`. The `SpiceInt` of
-    # CSPICE is 32-bit, so no such call reaches CSPICE; each public call with an integer ID or
-    # count throws `SpiceError(:badarg)`, before it reports a missing file.
+    # Regression: an integer ID outside the 32-bit range threw `InexactError`. The
+    # `SpiceInt` of CSPICE is 32-bit, so no such call reaches CSPICE; each public call with
+    # an integer ID or count throws `SpiceError(:badarg)`, before it reports a missing file.
     @apart @testset "integer IDs outside 32 bits" begin
         ks = KernelSet(ctx)
         nofile = "no_such_file.bsp"
@@ -330,8 +330,8 @@ group(
     end
 
     # Regression: a count of 2^40 threw `OutOfMemoryError`. A count that sets the size of a
-    # result, and that CSPICE holds in a 32-bit `SpiceInt`, throws the kind of the CSPICE check
-    # where one rejects it, and `SpiceError(:badarg)` otherwise.
+    # result, and that CSPICE holds in a 32-bit `SpiceInt`, throws the kind of the CSPICE
+    # check where one rejects it, and `SpiceError(:badarg)` otherwise.
     @apart @testset "counts outside 32 bits" begin
         ks = KernelSet(ctx)
         dir = mktempdir()
@@ -367,9 +367,9 @@ group(
 end
 
 group("5b. body names that later pool entries take over, against CSPICE") do
-    # From the tspice replay (F_BODCOD): a name given in the pool to a second code takes the name
-    # away from the first code (`zzbodker`), and from the code of `boddef` or of the built-in
-    # table (`zzbodc2n`).
+    # From the tspice replay (F_BODCOD): a name given in the pool to a second code takes the
+    # name away from the first code (`zzbodker`), and from the code of `boddef` or of the
+    # built-in table (`zzbodc2n`).
     cases = [
         ["NAIF_BODY_CODE = ( 1011 1012 )", "NAIF_BODY_NAME = ( 'F_X' 'F_X' )"],
         ["NAIF_BODY_CODE = ( 1011 1012 1011 )", "NAIF_BODY_NAME = ( 'F_X' 'f_x' 'F_Y' )"],
@@ -377,11 +377,11 @@ group("5b. body names that later pool entries take over, against CSPICE") do
         ["NAIF_BODY_CODE = ( 1012 )", "NAIF_BODY_NAME = ( 'EARTH' )"],
         # leading blanks of a name are kept (F_ZZBDTRN)
         ["NAIF_BODY_CODE = ( 1013 )", "NAIF_BODY_NAME = ( '   A' )"],
-        # Regression: names were put in upper case with Unicode rules ('über' took 'ÜBER' from
-        # 1011); `ucase_` changes ASCII letters only.
+        # Regression: names were put in upper case with Unicode rules ('über' took 'ÜBER'
+        # from 1011); `ucase_` changes ASCII letters only.
         ["NAIF_BODY_CODE = ( 1011 1012 )", "NAIF_BODY_NAME = ( 'ÜBER' 'über' )"],
-        # Regression: a name counts by its first 36 characters (`gcpool_` reads 36), then blanks
-        # are compressed; the name of a code is those 36 characters.
+        # Regression: a name counts by its first 36 characters (`gcpool_` reads 36), then
+        # blanks are compressed; the name of a code is those 36 characters.
         [
             "NAIF_BODY_CODE = ( 1011 1012 1013 )",
             "NAIF_BODY_NAME = ( 'F  LONG  NAME  OF  MORE  THAN  36  CHARACTERS  1'",
