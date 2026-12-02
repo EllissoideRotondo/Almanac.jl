@@ -583,8 +583,11 @@ function parse_text_lines(
             kind == 0 || (kinds[name] = kind)
         end
     end
+    # `zzrvar_` stores the values of a vector that is open at the end of the file, and
+    # returns before its caller notifies the watchers of the variable.
+    n = length(out)
     invec && _tk_finish!(out, kind, name, append, strs, nums)
-    return TextKernel(String(path), out)
+    return TextKernel(String(path), out, length(out) > n)
 end
 
 """
@@ -702,8 +705,11 @@ const METAKERNEL_VARIABLES = ("KERNELS_TO_LOAD", "PATH_SYMBOLS", "PATH_VALUES")
 # Past this length a name is no file on any system; it ends the path symbol substitution.
 const _MAX_KERNEL_NAME = 1 << 15
 
+"Return the assignments of `tk` that notify the watchers of their variables: all but a vector left open at the end."
+notified_assignments(tk::TextKernel) = view(tk.assignments, 1:(length(tk.assignments) - tk.open))
+
 "Return whether `tk` assigns a variable of `METAKERNEL_VARIABLES`, which makes it a meta-kernel in `furnsh`."
-is_metakernel(tk::TextKernel) = any(a -> a.name in METAKERNEL_VARIABLES, tk.assignments)
+is_metakernel(tk::TextKernel) = any(a -> a.name in METAKERNEL_VARIABLES, notified_assignments(tk))
 
 """
     _metakernel_plan(tk, base) -> (files, syms, values)
@@ -751,6 +757,17 @@ function metakernel_files(
     return [_substitute_symbols(f, syms, values) for f in files]
 end
 
+# True when `sym` follows the byte `buf[dollar]`, with `buf` padded by blanks as a
+# Fortran string (RTRIM keeps one blank of a blank symbol).
+function _symbol_at(buf::Vector{UInt8}, dollar::Int, sym::Base.CodeUnits{UInt8, String})
+    for j in 1:length(sym)
+        i = dollar + j
+        c = i <= length(buf) ? buf[i] : UInt8(' ')
+        c == sym[j] || return false
+    end
+    return true
+end
+
 """
     _substitute_symbols(file, syms, values) -> String
 
@@ -765,13 +782,11 @@ function _substitute_symbols(file::String, syms::Vector{String}, values::Vector{
     dollar = findfirst(==(UInt8('$')), buf)
     while dollar !== nothing
         use, size = 0, 0
-        # The name is blank-padded as in Fortran; RTRIM keeps one blank of a blank symbol.
-        padded(i) = i <= length(buf) ? buf[i] : UInt8(' ')
-        for (k, s) in enumerate(syms)
-            t = rstrip(s, ' ')
-            sym = codeunits(isempty(t) ? " " : t)
+        for k in eachindex(syms)
+            t = rstrip(syms[k], ' ')
+            sym = codeunits(isempty(t) ? " " : String(t))
             r = length(sym)
-            if r > size && all(j -> padded(dollar + j) == sym[j], 1:r)
+            if r > size && _symbol_at(buf, dollar::Int, sym)
                 use, size = k, r
             end
         end

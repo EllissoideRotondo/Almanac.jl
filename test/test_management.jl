@@ -220,6 +220,11 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
                 raw("transfer.xsp", "DAFETF NAIF DAF ENCODED TRANSFER FILE\n"),
                 raw("empty.tls", ""),
                 raw("unknown.bin", "DAF/XYZ " * " "^1016),
+                # A vector still open at the end of the file keeps its values but makes no
+                # meta-kernel, so the file loads as a text kernel and lists no file. The
+                # second case is open because the line is cut at 132 characters.
+                mk("open.tm", "KERNELS_TO_LOAD = ('$tmp/naif0012.tls'"),
+                mk("cut.tm", "KERNELS_TO_LOAD = ('$tmp/naif0012.tls'" * " "^132 * ")"),
             ]
             for p in cases
                 ctx = SpiceContext()
@@ -228,9 +233,16 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
                 @test kind === cfurnsh(p)
                 kind === :none && @test files(ctx) == cfiles()
             end
+            # The open vector of a text kernel stays in the pool.
+            ctx = SpiceContext()
+            SPICE.kclear()
+            p = joinpath(tmp, "cut.tm")
+            furnsh(ctx, p)
+            SPICE.furnsh(p)
+            @test gcpool(ctx, "KERNELS_TO_LOAD") == SPICE.gcpool("KERNELS_TO_LOAD") == [joinpath(tmp, "naif0012.tls")]
             # A failed file of a meta-kernel leaves the context unchanged; CSPICE keeps
             # the meta-kernel, the files before it and the meta-kernel variables.
-            p = mk("partial.tm", "KERNELS_TO_LOAD = ('$tmp/naif0012.tls', '$tmp/absent.tls')")
+            p = mk("partial.tm", "KERNELS_TO_LOAD = ('$tmp/naif0012.tls',\n'$tmp/absent.tls')")
             ctx = SpiceContext()
             SPICE.kclear()
             @test nfurnsh(ctx, p) === :nosuchfile === cfurnsh(p)

@@ -191,11 +191,21 @@ struct Assignment
     value::PoolValue
 end
 
-"One parsed text kernel: its assignments in file order."
+"""
+    TextKernel(path, assignments, open=false)
+
+One parsed text kernel: its assignments in file order. With `open`, the last assignment
+is a vector that the file leaves open (no closing parenthesis before the end): CSPICE
+stores its values but notifies no watcher of the variable, so it does not make a
+meta-kernel either.
+"""
 struct TextKernel
     path::String
     assignments::Vector{Assignment}
+    open::Bool
 end
+
+TextKernel(path::String, assignments::Vector{Assignment}) = TextKernel(path, assignments, false)
 
 """
     EphemerisProvider

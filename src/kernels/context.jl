@@ -37,10 +37,14 @@ function build_kernelset(
             nothing                          # added to the tables below
         elseif edited === nothing
             apply_assignments!(pool, content)
+            # `furnsh` deletes the meta-kernel variables after a meta-kernel and its
+            # files; a text kernel that is no meta-kernel keeps a vector left open.
+            if is_metakernel(content) || !isempty(entry.source)
+                for name in METAKERNEL_VARIABLES
+                    delete!(pool, name)
+                end
+            end
         end
-    end
-    for name in METAKERNEL_VARIABLES
-        delete!(pool, name)
     end
     edited === nothing || (pool = edited)
     for i in length(loaded):-1:1
@@ -223,6 +227,9 @@ CSPICE.
 - Direct edits of the kernel pool ([`pdpool`](@ref), [`lmpool`](@ref), ...) stay; the
   assignments of a text kernel are applied on top of them.
 - An SPK, PCK or CK file in the non-native byte order is read; it is converted in memory.
+- A line of a text kernel is cut at 132 characters, as in CSPICE. A vector left open at
+  the end of the file, for example by a closing parenthesis past the cut, keeps its
+  values but makes no meta-kernel: write one file name per line in `KERNELS_TO_LOAD`.
 
 !!! warning "Difference from CSPICE"
     A file that is open for write can be loaded. CSPICE refuses it with

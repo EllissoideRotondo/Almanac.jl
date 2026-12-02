@@ -420,9 +420,12 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
         @test wrong != pair
         @test getelm(ctx0, 1957, wrong) == getelm(ctx0, 1957, pair)
         @test SPICE.getelm(1957, wrong) == SPICE.getelm(1957, pair)
-        # A day or a year outside the 32-bit integers wraps, as in CSPICE.
+        # A day or a year outside the 32-bit integers wraps, as in CSPICE. The day goes
+        # through a C cast of a double, whose result CSPICE takes from the processor: the
+        # value of x86 on every machine.
         huge = [pair[1][1:18] * "20029154791435" * pair[1][33:end], pair[2]]
-        @test getelm(ctx0, 1957, huge)[1] == SPICE.getelm(1957, huge)[1]
+        @test getelm(ctx0, 1957, huge)[1] == -1.855420505999868e14
+        Sys.ARCH === :x86_64 && @test getelm(ctx0, 1957, huge)[1] == SPICE.getelm(1957, huge)[1]
         @test getelm(ctx0, typemax(Int32), pair)[1] == SPICE.getelm(typemax(Int32), pair)[1]
     end
 

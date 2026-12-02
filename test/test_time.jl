@@ -860,13 +860,17 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
             @test throws_kind(() -> timout(ctx, x, p), :valueoutofrange)
         end
         # Beyond the 32-bit day numbers `timout` writes the date of the wrapped day number,
-        # as CSPICE, in every time system.
+        # as CSPICE on x86, in every time system. CSPICE takes the day number from a C cast
+        # of a double, whose result depends on the processor.
+        @test timout(ctx, 1.9e14, "Wkd Mon DD YYYY HR:MN:SC.# ::TDB") == "Thu Jun 22 **** 13:46:41.0"
         cases = [
             (et, p) for et in (1.0e17, -1.0e17, 1.9e14, -1.9e14)
                 for p in ("Wkd Mon DD YYYY HR:MN:SC.# ::TDB", "Wkd YYYY-DOY ::UTC-7", "Weekday ::TT")
         ]
-        r = compare_outcomes("timout, huge epochs", cases, c -> SPICE.timout(c[1], c[2], 256), c -> timout(ctx, c...))
-        @test r.mixed == 0 && r.unequal == 0 && r.both == length(cases)
+        if Sys.ARCH === :x86_64
+            r = compare_outcomes("timout, huge epochs", cases, c -> SPICE.timout(c[1], c[2], 256), c -> timout(ctx, c...))
+            @test r.mixed == 0 && r.unequal == 0 && r.both == length(cases)
+        end
         # Trailing blanks of the format are ignored.
         for f in ("C ", "isoc ", "J   ")
             @test et2utc(ctx, 8.0e8, f, 3) == SPICE.et2utc(8.0e8, f, 3)

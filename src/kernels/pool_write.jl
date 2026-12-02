@@ -69,15 +69,19 @@ function _pool_x_bodydefs!(
 end
 
 """
-    _pool_x_notify!(ctx, names) -> Nothing
+    _pool_x_notify!(ctx, names, changed=false) -> Nothing
 
 Mark an update pending for every agent that watches one of the variables `names` (or
-`:all`), and increase the pool version of `ctx` by one; nothing for an empty list. Call
-it under the lock of `ctx`.
+`:all`), and increase the pool version of `ctx` by one. For an empty list, increase the
+version only if `changed`: the pool changed without a notice to a watcher. Call it under
+the lock of `ctx`.
 """
-function _pool_x_notify!(ctx::SpiceContext, names)
-    names === :all || !isempty(names) || return nothing
+function _pool_x_notify!(ctx::SpiceContext, names, changed::Bool = false)
     w = ctx.watch
+    if names !== :all && isempty(names)
+        changed && @atomic w.version += 1
+        return nothing
+    end
     for (agent, watched) in w.agents
         if names === :all ? !isempty(watched) : any(in(names), watched)
             push!(w.notify, agent)
@@ -87,13 +91,20 @@ function _pool_x_notify!(ctx::SpiceContext, names)
     return nothing
 end
 
+"Return whether `e` is a text kernel whose vector left open stays in the pool, a change that notifies no watcher."
+function _pool_x_open_kept(e::Loaded)
+    c = e.content
+    c isa TextKernel && c.open || return false
+    return !(is_metakernel(c) && c.assignments[end].name in METAKERNEL_VARIABLES)
+end
+
 "Return the names that the text kernels among `entries` assign, without the meta-kernel variables."
 function _pool_x_assigned(entries::Vector{Loaded})
     names = String[]
     for e in entries
         c = e.content
         c isa TextKernel || continue
-        for a in c.assignments
+        for a in notified_assignments(c)
             a.name in METAKERNEL_VARIABLES || push!(names, a.name)
         end
     end
@@ -135,7 +146,7 @@ function _pool_x_swap_loaded!(ctx::SpiceContext, list::Vector{Loaded}, entries::
     end
     ks = build_kernelset(list, pool, old.bodydefs)
     @atomic ctx.ks = ks
-    _pool_x_notify!(ctx, _pool_x_assigned(entries))
+    _pool_x_notify!(ctx, _pool_x_assigned(entries), any(_pool_x_open_kept, entries))
     return nothing
 end
 
@@ -175,7 +186,7 @@ end
 
 Apply the edit `f!` to the kernel pool of `ctx`. Under the lock of `ctx`, `f!(pool)`
 changes a copy of the pool (it replaces values and never mutates a stored vector) and
-returns the names that it touched, `:all`, or an empty list for no change. The new
+returns the names whose watchers it notifies, `:all`, or `nothing` for no change. The new
 snapshot is then swapped in and the watchers are notified. If `f!` throws, `ctx` is
 unchanged.
 """
@@ -184,10 +195,10 @@ function _pool_x_edit!(f!, ctx::SpiceContext)
         old = KernelSet(ctx)
         pool = copy(old.pool)
         names = f!(pool)
-        (names === :all || !isempty(names)) || return
+        names === nothing && return
         ks = build_kernelset(old.loaded, pool, old.bodydefs)
         @atomic ctx.ks = ks
-        _pool_x_notify!(ctx, names)
+        _pool_x_notify!(ctx, names, true)
     end
     return nothing
 end
@@ -310,7 +321,7 @@ function dvpool(ctx::SpiceContext, name::AbstractString)
     _chkfstr("dvpool", "variable name", name)     # CHKFSTR of dvpool_c
     n = String(strip(name))
     return _pool_x_edit!(ctx) do pool
-        haskey(pool, n) || return ()
+        haskey(pool, n) || return nothing
         delete!(pool, n)
         return (n,)
     end
@@ -336,8 +347,9 @@ See also [`kclear`](@ref).
 clpool(ctx::SpiceContext) = _pool_x_edit!(pool -> (empty!(pool); :all), ctx)
 
 function _pool_x_apply!(pool::Dict{String, PoolValue}, tk::TextKernel)
+    isempty(tk.assignments) && return nothing
     apply_assignments!(pool, tk)
-    return String[a.name for a in tk.assignments]
+    return String[a.name for a in notified_assignments(tk)]
 end
 
 """

@@ -26,7 +26,8 @@ run-time library of f2c. In the tables:
 | Where | Defect | In Almanac.jl | Test |
 |---|---|---|---|
 | `nparsd` (text kernels, SCLK kernels, TLE fields) | Converts a decimal string to a double that is not always the nearest one: the GM of the Sun in `gm_de431.tpc` comes out 5 units in the last place low | The same doubles. The EK query scanner fixes it (below) | `pool` |
-| C casts of f2c (`(integer) x`, `i_dnnt`; `str2et`, `ekfind`) | A double outside the 32-bit range, or NaN, is undefined behavior in C: x86 gives the smallest 32-bit integer, ARM saturates | The x86 result on every machine, so it differs from CSPICE built for ARM | `time`, `ek_query` |
+| C casts of f2c (`(integer) x`, `i_dnnt`; `str2et`, `ekfind`, and `timout`, `et2utc`, `getelm` past ±2³¹ days, about ±1.855e14 s from J2000) | A double outside the 32-bit range, or NaN, is undefined behavior in C: x86 gives the smallest 32-bit integer, ARM saturates | The x86 result on every machine, so it differs from CSPICE built for ARM | `time`, `ek_query`, `sgp4` |
+| `rdkdat`, `zzrvar` (`furnsh`, `ldpool`, `lmpool`) | A line of a text kernel file is cut at 132 characters with no error. A vector that is still open at the end of the file or of the lines (its `)` missing or cut off) is accepted: its values go into the pool, but no watcher is notified, so `cvpool` stays false and `furnsh` loads a file whose `KERNELS_TO_LOAD` is open as a text kernel, not as a meta-kernel | The same | `management`, `poolwrite` |
 | `hx2dp` | The exponent -2³¹ overflows when negated, and the routine divides by 16 once instead of returning zero | The same | `math_vectors` |
 | `gfsntc_c` | Checks the string `abcorr` twice and `obsrvr` never, so an empty observer name is not `SPICE(EMPTYSTRING)`: it goes on to the lookup of the body | The same checks | `emptystring` |
 

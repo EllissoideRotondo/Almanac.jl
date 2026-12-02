@@ -502,6 +502,10 @@ group(
         pw_both(() -> SPICE.lmpool(["PW_OTHER = 'y'", "PW_Q = 1"]), () -> lmpool(ctx, ["PW_OTHER = 'y'", "PW_Q = 1"]))
         same("PW_AGENT_1")
         @test same("PW_AGENT_2") === true
+        # A vector still open at the end of the lines is stored but notifies no watcher.
+        pw_both(() -> SPICE.lmpool(["PW_OTHER = ( 'z'"]), () -> lmpool(ctx, ["PW_OTHER = ( 'z'"]))
+        @test same("PW_AGENT_2") === false
+        @test gcpool(ctx, "PW_OTHER") == SPICE.gcpool("PW_OTHER") == ["z"]
         pw_both(() -> SPICE.furnsh(kb), () -> furnsh(ctx, kb))      # assigns PW_WATCHED and PW_SHARED
         @test same("PW_AGENT_1") === true
         same("PW_AGENT_2")
@@ -559,7 +563,8 @@ group(
         furnsh(c1, Kernels.DE440S); v5 = poolversion(c1)
         unload(c1, Kernels.DE440S); v6 = poolversion(c1)
         kclear(c1); v7 = poolversion(c1)
-        @test v0 < v1 == v2 < v3 < v4 == v5 == v6 < v7
+        lmpool(c1, ["W = ( 1"]); v8 = poolversion(c1)      # a change that notifies no watcher
+        @test v0 < v1 == v2 < v3 < v4 == v5 == v6 < v7 < v8
         @test (@inferred poolversion(c1)) isa Int
         @test poolversion(c2) < v7
     end
