@@ -15,8 +15,7 @@ These calls take a `SpiceContext` and refuse a `KernelSet`:
   [Changing the kernel pool](@ref) and [`boddef`](@ref);
 - the calls that set or read a setting of a context: [`timdef`](@ref),
   [`tsetyr`](@ref), [`tparch`](@ref), [`gfstol`](@ref), [`dskstl`](@ref) and
-  [`dskgtl`](@ref);
-- [`dskw02`](@ref), which looks up the name of its frame in the context.
+  [`dskgtl`](@ref).
 
 A call that has a `found` flag in CSPICE returns `nothing` where CSPICE sets the flag to
 false, except these calls:

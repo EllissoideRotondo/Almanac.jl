@@ -628,13 +628,13 @@ See also [`dskopn`](@ref), [`dskmi2`](@ref), [`dskrb2`](@ref), [`dskcls`](@ref).
 - [NAIF documentation of `dskw02_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dskw02_c.html)
 """
 function dskw02(
-        ctx::SpiceContext, h::DASHandle, center::Integer, surfid::Integer,
+        ks::KernelSet, h::DASHandle, center::Integer, surfid::Integer,
         dclass::Integer, frame::NameOrID, corsys::Integer, corpar, mncor1::Real, mxcor1::Real,
         mncor2::Real, mxcor2::Real, mncor3::Real, mxcor3::Real, first::Real, last::Real,
         vrtces, plates, spaixd, spaixi
     )
     _chkfstr("dskw02", "string `frame`", frame)       # CHKFSTR of dskw02_c
-    frmcde = frame isa Integer ? Int(frame) : _namfrm(KernelSet(ctx), frame)
+    frmcde = frame isa Integer ? Int(frame) : _namfrm(ks, frame)
     frmcde == 0 && _throw_spice(:frameidnotfound, "the frame name $frame could not be mapped to an ID code")
     last <= first && _throw_spice(
         :timesoutoforder,
@@ -810,6 +810,16 @@ function dskw02(
     dlaens(h)
     return nothing
 end
+dskw02(
+    ctx::SpiceContext, h::DASHandle, center::Integer, surfid::Integer, dclass::Integer,
+    frame::NameOrID, corsys::Integer, corpar, mncor1::Real, mxcor1::Real, mncor2::Real,
+    mxcor2::Real, mncor3::Real, mxcor3::Real, first::Real, last::Real, vrtces, plates, spaixd,
+    spaixi
+) =
+    dskw02(
+    KernelSet(ctx), h, center, surfid, dclass, frame, corsys, corpar, mncor1, mxcor1,
+    mncor2, mxcor2, mncor3, mxcor3, first, last, vrtces, plates, spaixd, spaixi
+)
 dskw02(
     h::DASHandle, center::Integer, surfid::Integer, dclass::Integer, frame::NameOrID,
     corsys::Integer, corpar, mncor1::Real, mxcor1::Real, mncor2::Real, mxcor2::Real,
