@@ -338,6 +338,23 @@ end
     )
 )
 
+"""
+    _geo_push_cut!(npts, points, vecs, epochs, pntbuf, i, n, room, epoch, vec) -> room
+
+Store the `n` points of cut `i` from `pntbuf`, with the vector `vec(point)` and `epoch`
+of each, and return the room left. Throws `SpiceError(:outofroom)` if `n > room`.
+"""
+@inline function _geo_push_cut!(npts, points, vecs, epochs, pntbuf, i, n, room, epoch, vec::F) where {F}
+    npts[i] = n
+    n > room && _geo_out_of_room(i, n, room)
+    for j in 1:n
+        push!(points, pntbuf[j])
+        push!(vecs, vec(pntbuf[j]))
+        push!(epochs, epoch)
+    end
+    return room - n
+end
+
 "The limb point of the ellipsoid in the half plane with the normal `cutnml`."
 @inline function _geo_limb_point(
         radii::NTuple{3, Float64}, center::Vec3{Float64},
@@ -465,14 +482,7 @@ function _geo_limbpt(
                 push!(pntbuf, pt)
                 n = 1
             end
-            npts[i] = n
-            n > room && _geo_out_of_room(i, n, room)
-            room -= n
-            for j in 1:n
-                push!(points, pntbuf[j])
-                push!(tangts, pntbuf[j] - axis)
-                push!(epochs, trgepc)
-            end
+            room = _geo_push_cut!(npts, points, tangts, epochs, pntbuf, i, n, room, trgepc, Base.Fix2(-, axis))
         end
         return npts, points, epochs, tangts
     end
@@ -528,14 +538,7 @@ function _geo_limbpt(
             push!(pntbuf, epoint)
             n = 1
         end
-        npts[i] = n
-        n > room && _geo_out_of_room(i, n, room)
-        room -= n
-        for j in 1:n
-            push!(points, pntbuf[j])
-            push!(tangts, pntbuf[j] - axis)
-            push!(epochs, epoch)
-        end
+        room = _geo_push_cut!(npts, points, tangts, epochs, pntbuf, i, n, room, epoch, Base.Fix2(-, axis))
     end
     return npts, points, epochs, tangts
 end
@@ -658,15 +661,8 @@ function _geo_termpt(
                 push!(pntbuf, _geo_edtmpt(umbral, trad[1], trad[2], trad[3], ilurad, axis, plnvec))
                 n = 1
             end
-            npts[i] = n
-            n > room && _geo_out_of_room(i, n, room)
-            for j in 1:n
-                push!(points, pntbuf[j])
-                push!(trmvcs, pntbuf[j] + trgpos)
-                push!(epochs, trgepc)
-            end
             # CSPICE takes n * n of the room here; a cut of n points needs n places.
-            room -= n
+            room = _geo_push_cut!(npts, points, trmvcs, epochs, pntbuf, i, n, room, trgepc, Base.Fix2(+, trgpos))
         end
         return npts, points, epochs, trmvcs
     end
@@ -722,14 +718,10 @@ function _geo_termpt(
             push!(pntbuf, epoint)
             n = 1
         end
-        npts[i] = n
-        n > room && _geo_out_of_room(i, n, room)
-        for j in 1:n
-            push!(points, pntbuf[j])
-            push!(trmvcs, corr.stellar ? (pntbuf[j] + trgpos) + stloff : pntbuf[j] + trgpos)
-            push!(epochs, epoch)
+        trmvc = let trgpos = trgpos, stloff = stloff, stellar = corr.stellar
+            p -> stellar ? (p + trgpos) + stloff : p + trgpos
         end
-        room -= n
+        room = _geo_push_cut!(npts, points, trmvcs, epochs, pntbuf, i, n, room, epoch, trmvc)
     end
     return npts, points, epochs, trmvcs
 end

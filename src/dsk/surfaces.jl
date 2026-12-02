@@ -457,11 +457,6 @@ end
     length(e) == 2 || throw(SpiceError(:badarg, "element $i does not have 2 components"))
     return Float64(e[begin]), Float64(e[begin + 1])
 end
-function _dsk_count2(a::AbstractMatrix)
-    size(a, 1) == 2 || throw(SpiceError(:badarg, "a 2 x n matrix is required, got $(size(a))"))
-    return size(a, 2)
-end
-_dsk_count2(a::AbstractVector) = length(a)
 
 """
     latsrf([ctx,] method, target, et, fixref, lonlat) -> Vector{SVector{3,Float64}}
@@ -523,7 +518,7 @@ function _dsk_latsrf(
         fixref, lonlat
     )
     trgcde, fixfid, shape, srflst = _dsk_surface_setup(ks, method, target, fixref)
-    npts = _dsk_count2(lonlat)
+    npts = _dsk_count(lonlat, 2)
     out = Vector{Vec3{Float64}}(undef, npts)
     if shape === :ellipsoid
         a, b, c = _dsk_radii(ks, trgcde)
@@ -606,7 +601,7 @@ function _dsk_srfnrm(
         fixref, srfpts
     )
     trgcde, fixfid, shape, srflst = _dsk_surface_setup(ks, method, target, fixref)
-    npts = _dsk_count3(srfpts)
+    npts = _dsk_count(srfpts, 3)
     out = Vector{Vec3{Float64}}(undef, npts)
     if shape === :ellipsoid
         a, b, c = _dsk_radii(ks, trgcde)

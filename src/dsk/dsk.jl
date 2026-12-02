@@ -2153,26 +2153,7 @@ is the order in which `zzdskbux` searches segments with equal entry distances.
     for i in 1:n
         @inbounds iorder[i] = i
     end
-    gap = n ÷ 2
-    while gap > 0
-        for i in (gap + 1):n
-            j = i - gap
-            while j > 0
-                jg = j + gap
-                oj = @inbounds iorder[j]
-                ojg = @inbounds iorder[jg]
-                if @inbounds(a[oj]) <= @inbounds(a[ojg])
-                    j = 0
-                else
-                    @inbounds iorder[j] = ojg
-                    @inbounds iorder[jg] = oj
-                end
-                j -= gap
-            end
-        end
-        gap ÷= 2
-    end
-    return iorder
+    return _shellsort!(iorder, n, (oj, ojg) -> @inbounds(a[oj]) <= @inbounds(a[ojg]))
 end
 
 """

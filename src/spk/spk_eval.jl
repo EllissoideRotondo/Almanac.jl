@@ -83,6 +83,25 @@ from the last two Clenshaw terms `b1 = b_1` and `b2 = b_2` and the coefficient `
 )
 
 """
+    _m_cheb(cp, s::T, ::Val{N}) -> NTuple{N+1,T}
+
+Value and derivatives with respect to `s`, orders 0 to N, of the Chebyshev series with
+the coefficients `cp` at `s`, by the Clenshaw steps of `_cheb3`. Orders 0 and 1 take
+the operations of `chbval` and `chbint`. Requires `length(cp) >= 1`.
+"""
+@inline function _m_cheb(cp::AbstractVector, s::T, ::Val{N}) where {T, N}
+    M = Val(N + 1)
+    z = ntuple(_ -> zero(T), M)
+    s2 = s * 2
+    b1, b2 = z, z
+    # invariant: b1 and b2 are the Clenshaw terms b_{k+1} and b_{k+2}, with derivatives
+    @inbounds for k in (length(cp) - 1):-1:1
+        b1, b2 = _clenshaw_step(_m_f(cp[begin + k]), s2, b1, b2), b1
+    end
+    return _clenshaw_end(_m_f(@inbounds cp[begin]), s, b1, b2)
+end
+
+"""
     _cheb3(data, a, ncoef, s::T, radius, ::Val{N}) -> NTuple{N+1,Vec3{T}}
 
 Sum of the three Chebyshev series whose coefficients are `data[a:a+ncoef-1]`,

@@ -860,7 +860,7 @@ function _ekw_order(n::Int, nullok::Bool, nlflgs::AbstractVector{Bool}, inorder:
         nb = nlflgs[b]
         (na && !nb) || (na && nb && a < b) || (!(na || nb) && inorder(a, b))
     end
-    return _ek_shellsort!(collect(Int32(1):Int32(n)), ok)
+    return _shellsort!(collect(Int32(1):Int32(n)), n, ok)
 end
 
 "Order vector of numbers (`zzekordd`, `zzekordi`): by value, then by entry number."

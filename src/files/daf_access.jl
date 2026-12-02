@@ -61,9 +61,6 @@ function _open_unregister!(h)
     return nothing
 end
 
-"True if the handle `h` is in the table of open files."
-_open_registered(h) = lock(() -> any(r -> r[1].value === h, _OPEN_FILES), _OPEN_FILES_LOCK)
-
 """
     _rewrite_claim!(id, h; handles, force=false) -> Bool
 

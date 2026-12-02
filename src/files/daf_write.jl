@@ -66,14 +66,13 @@ function _daf_write_data!(h::DAFHandle, addr::Integer, data::Vector{Float64})
 end
 
 """
-    _daf_write_filerecord!(h; ifname=nothing, fward, bward, free) -> Nothing
+    _daf_write_filerecord!(h; fward, bward, free) -> Nothing
 
-Update the internal file name (if given) and the three pointers of the file record
-and leave all other bytes of the record as they are, as `dafwfr`.
+Update the three pointers of the file record and leave all other bytes of the record as
+they are, as `dafwfr`.
 """
 function _daf_write_filerecord!(
-        h::DAFHandle; ifname::Union{Nothing, AbstractString} = nothing,
-        fward::Integer, bward::Integer, free::Integer
+        h::DAFHandle; fward::Integer, bward::Integer, free::Integer
     )
     (1 <= free <= typemax(Int32)) || throw(
         SpiceError(
@@ -82,9 +81,6 @@ function _daf_write_filerecord!(
         )
     )
     raw, _, _, _ = _daf_filerecord(h, "dafwfr")
-    if ifname !== nothing
-        raw[17:76] = _daf_padded(ifname, 60)
-    end
     raw[77:88] = reinterpret(UInt8, Int32[fward, bward, free])
     _daf_write_at!(h, raw, 0)
     return nothing

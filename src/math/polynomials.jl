@@ -35,25 +35,6 @@ end
 
 # --- Chebyshev expansions ---------------------------------------------------------------
 
-"""
-    _m_cheb(cp, s::T, ::Val{N}) -> NTuple{N+1,T}
-
-Value and derivatives with respect to `s`, orders 0 to N, of the Chebyshev series with
-the coefficients `cp` at `s`, by the Clenshaw steps of `_cheb3`. Orders 0 and 1 take
-the operations of `chbval` and `chbint`. Requires `length(cp) >= 1`.
-"""
-@inline function _m_cheb(cp::AbstractVector, s::T, ::Val{N}) where {T, N}
-    M = Val(N + 1)
-    z = ntuple(_ -> zero(T), M)
-    s2 = s * 2
-    b1, b2 = z, z
-    # invariant: b1 and b2 are the Clenshaw terms b_{k+1} and b_{k+2}, with derivatives
-    @inbounds for k in (length(cp) - 1):-1:1
-        b1, b2 = _clenshaw_step(_m_f(cp[begin + k]), s2, b1, b2), b1
-    end
-    return _clenshaw_end(_m_f(@inbounds cp[begin]), s, b1, b2)
-end
-
 "Scaled abscissa `s` and radius of `x` for the expansion `cp` on `x2s`, in the result type."
 @inline function _m_cheb_s(cp::AbstractVector, x2s::AbstractVector, x::Real)
     mid, rad = _m_x2s(x2s)

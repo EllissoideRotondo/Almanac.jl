@@ -224,20 +224,6 @@ end
 
 # --- type 4: Chebyshev polynomials over intervals of variable length ---------------------
 
-"Value at `x` of the Chebyshev expansion with the `ncf >= 1` coefficients `data[cb+1:cb+ncf]` on the interval `mid ± rad`, as `chbval_`."
-@inline function _ck_chbval(
-        data::Vector{Float64}, cb::Int, ncf::Int, mid::Float64,
-        rad::Float64, x::T
-    ) where {T <: Real}
-    s = (x - mid) / rad
-    s2 = 2.0 * s
-    b1 = b2 = (zero(T),)
-    for j in ncf:-1:2       # invariant: b1, b2 are the Clenshaw terms of the coefficients j+1:ncf
-        b1, b2 = _clenshaw_step(@inbounds(data[cb + j]), s2, b1, b2), b1
-    end
-    return _clenshaw_end(@inbounds(data[cb + 1]), s, b1, b2)[1]
-end
-
 """
     _ck_meta04(data, seg) -> (refbas, nref, pdrbas, pdrtyp, pktbas, npkt, pktsz, pktoff)
 
@@ -345,18 +331,20 @@ function _ck_eval04(
     @inbounds mid, rad, packed = data[a], data[a + 1], data[a + 2]
     ncf = _ck04_counts(packed, x -> trunc(Int, x))
     cb = a + 2                                  # coefficient j of a set is data[cb+j]
-    q0 = _ck_chbval(data, cb, ncf[1], mid, rad, clkout); cb += ncf[1]
-    q1 = _ck_chbval(data, cb, ncf[2], mid, rad, clkout); cb += ncf[2]
-    q2 = _ck_chbval(data, cb, ncf[3], mid, rad, clkout); cb += ncf[3]
-    q3 = _ck_chbval(data, cb, ncf[4], mid, rad, clkout); cb += ncf[4]
+    s = (clkout - mid) / rad
+    chb(cb, n) = _m_cheb(view(data, (cb + 1):(cb + n)), s, Val(0))[1]   # `chbval_`
+    q0 = chb(cb, ncf[1]); cb += ncf[1]
+    q1 = chb(cb, ncf[2]); cb += ncf[2]
+    q2 = chb(cb, ncf[3]); cb += ncf[3]
+    q3 = chb(cb, ncf[4]); cb += ncf[4]
     mag = sqrt(q0 * q0 + q1 * q1 + q2 * q2 + q3 * q3)
     cmat = primal(mag) > 0.0 ? _m_q2m(q0 / mag, q1 / mag, q2 / mag, q3 / mag, true) :
         one(Mat3{T})
     av = zero(Vec3{T})
     if seg.avflag && needav
-        a1 = _ck_chbval(data, cb, ncf[5], mid, rad, clkout); cb += ncf[5]
-        a2 = _ck_chbval(data, cb, ncf[6], mid, rad, clkout); cb += ncf[6]
-        a3 = _ck_chbval(data, cb, ncf[7], mid, rad, clkout)
+        a1 = chb(cb, ncf[5]); cb += ncf[5]
+        a2 = chb(cb, ncf[6]); cb += ncf[6]
+        a3 = chb(cb, ncf[7])
         av = Vec3{T}(a1, a2, a3)
     end
     return true, cmat, av, primal(clkout)

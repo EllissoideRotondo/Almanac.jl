@@ -284,9 +284,6 @@ end
 
 # --- numeric interface ------------------------------------------------------------------
 
-@inline _sclk_num(x::Integer) = Float64(x)
-@inline _sclk_num(x::Real) = x
-
 """
     sct2e([ctx,] sc, sclkdp) -> Real
 
@@ -325,7 +322,7 @@ See also [`sce2c`](@ref), [`scs2e`](@ref).
 - [NAIF documentation of `sct2e_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/sct2e_c.html)
 """
 sct2e(ks::KernelSet, sc::Integer, sclkdp::Real) =
-    _sct2e(ks, _sclk(ks, sc), _sclk_num(sclkdp))
+    _sct2e(ks, _sclk(ks, sc), _m_f(sclkdp))
 
 """
     sce2c([ctx,] sc, et) -> Real
@@ -345,7 +342,7 @@ Throws the errors of [`sct2e`](@ref), with `et` in the place of `sclkdp`.
 
 - [NAIF documentation of `sce2c_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/sce2c_c.html)
 """
-sce2c(ks::KernelSet, sc::Integer, et::Real) = _sce2c(ks, _sclk(ks, sc), _sclk_num(et))
+sce2c(ks::KernelSet, sc::Integer, et::Real) = _sce2c(ks, _sclk(ks, sc), _m_f(et))
 
 """
     sce2t([ctx,] sc, et) -> Float64

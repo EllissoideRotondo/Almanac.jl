@@ -299,7 +299,7 @@ end
 
 "Throws `:badvertexindex` at the first vertex number of `plates` that is not in `1:nv`."
 function _dsk_check_plates(plates, nv::Int)
-    for i in 1:_dsk_count3(plates), k in _dsk_plate3(plates, i)
+    for i in 1:_dsk_count(plates, 3), k in _dsk_plate3(plates, i)
         # invariant: the vertex numbers before k are valid
         (1 <= k <= nv) || _throw_spice(
             :badvertexindex,
@@ -360,8 +360,8 @@ function dskmi2(
         vrtces, plates, finscl::Real, corscl::Integer, worksz::Integer,
         voxpsz::Integer, voxlsz::Integer, makvtl::Bool, spxisz::Integer
     )
-    nv = _dsk_count3(vrtces)
-    np = _dsk_count3(plates)
+    nv = _dsk_count(vrtces, 3)
+    np = _dsk_count(plates, 3)
     finscl <= 0.0 && _throw_spice(:badfinevoxelscale, "the fine voxel scale = $finscl; the scale must be positive")
     corscl < 1 && _throw_spice(:badcoarsevoxscale, "the coarse voxel scale = $corscl; the scale must be >= 1")
     (nv < 3 || nv > _DSK_MAXVRT) && _throw_spice(
@@ -466,8 +466,8 @@ unless the radius is positive and the flattening is less than 1.
 - [NAIF documentation of `dskrb2_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dskrb2_c.html)
 """
 function dskrb2(vrtces, plates, corsys::Integer, corpar)
-    nv = _dsk_count3(vrtces)
-    np = _dsk_count3(plates)
+    nv = _dsk_count(vrtces, 3)
+    np = _dsk_count(plates, 3)
     _dsk_check_plates(plates, nv)
     if corsys == 1
         mx = 0.0
@@ -700,8 +700,8 @@ function dskw02(
         _throw_spice(:notsupported, "the coordinate system code $corsys is not recognized")
     end
     (dclass < 1 || dclass > 2) && _throw_spice(:notsupported, "the data class code $dclass is not recognized")
-    nv = _dsk_count3(vrtces)
-    np = _dsk_count3(plates)
+    nv = _dsk_count(vrtces, 3)
+    np = _dsk_count(plates, 3)
     (nv < 1 || nv > _DSK_MAXVRT) && _throw_spice(
         :valueoutofrange,
         "the vertex count NV = $nv; the count must be in the range 1:$_DSK_MAXVRT"

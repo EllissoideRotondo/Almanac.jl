@@ -430,34 +430,6 @@ function _ek_squeeze!(rs::_EKRowSet)
 end
 
 """
-    _ek_shellsort!(ord, jle) -> ord
-
-The Shell sort of `zzekjsrt` on the order vector `ord`: `jle(a, b)` tells that item `a`
-can stay before item `b`. The sequence of comparisons and swaps is that of CSPICE, so
-items with equal keys end in the same order.
-"""
-function _ek_shellsort!(ord::AbstractVector{<:Integer}, jle)
-    n = length(ord)
-    gap = n ÷ 2
-    while gap > 0
-        for i in (gap + 1):n
-            j = i - gap
-            while j > 0
-                jg = j + gap
-                if jle(ord[j], ord[jg])
-                    j = 0
-                else
-                    ord[j], ord[jg] = ord[jg], ord[j]
-                end
-                j -= gap
-            end
-        end
-        gap ÷= 2
-    end
-    return ord
-end
-
-"""
     _EKKeys
 
 The first elements of one column for a list of rows, read once so that a sort does not
@@ -660,8 +632,8 @@ function _ek_join(
                 _ek_join_keys(segs, segvec, c.rhs.tabidx, c.rhs.colidx, rows2, nt2, nt1)
             nl = length(lkeys.null)
             nr = length(rkeys.null)
-            lov = _ek_shellsort!(collect(1:nl), (a, b) -> _ek_keycmp(lkeys, a, lkeys, b) != _EKQ_GT)
-            rov = _ek_shellsort!(collect(1:nr), (a, b) -> _ek_keycmp(rkeys, a, rkeys, b) != _EKQ_GT)
+            lov = _shellsort!(collect(1:nl), nl, (a, b) -> _ek_keycmp(lkeys, a, lkeys, b) != _EKQ_GT)
+            rov = _shellsort!(collect(1:nr), nr, (a, b) -> _ek_keycmp(rkeys, a, rkeys, b) != _EKQ_GT)
             emit(li, ri) = lfirst ? candidate(li, ri, cnstr) : candidate(ri, li, cnstr)
             lptr = 1
             lcur = 1
@@ -890,7 +862,6 @@ end
 """
 struct EKResult
     nmrows::Int
-    ntab::Int
     segs::Vector{_EKQSeg}
     rowseg::Matrix{Int32}
     rowptr::Matrix{Int32}
@@ -907,7 +878,7 @@ Base.show(io::IO, r::EKResult) = print(
 )
 
 _ek_empty_result() = EKResult(
-    0, 0, _EKQSeg[], Matrix{Int32}(undef, 0, 0),
+    0, _EKQSeg[], Matrix{Int32}(undef, 0, 0),
     Matrix{Int32}(undef, 0, 0), Int[], Int[], Symbol[], String[]
 )
 
@@ -1001,7 +972,7 @@ function _ek_search(ks::KernelSet, q; compat::Bool = false)
     selcol = Int[c.colidx for c in q.select]
     seltype = Symbol[ks.ektables[q.tabcat[c.tabidx]].attrs[c.colidx].dtype for c in q.select]
     selname = String[string(q.tables[c.tabidx], ".", c.name) for c in q.select]
-    return EKResult(n, ntab, segs, rowseg, rowptr, seltab, selcol, seltype, selname)
+    return EKResult(n, segs, rowseg, rowptr, seltab, selcol, seltype, selname)
 end
 
 """
@@ -1038,5 +1009,5 @@ function _ek_order(
         end
         return true
     end
-    return _ek_shellsort!(collect(1:n), jle)
+    return _shellsort!(collect(1:n), n, jle)
 end

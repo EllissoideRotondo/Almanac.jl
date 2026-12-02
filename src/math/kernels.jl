@@ -846,3 +846,36 @@ function _m_unit(name::AbstractString)
     s = _ucase(rstrip(name, ' '))
     return something(findfirst(u -> u[1] == s, _M_UNITS), 0)
 end
+
+# --- Shell sort of SPICELIB -------------------------------------------------------------
+
+"""
+    _shellsort!(ord, n, le) -> ord
+
+Sort `ord[1:n]` in place by the Shell sort of SPICELIB (`orderd`, `zzekjsrt`): `le(a, b)`
+tells that item `a` can stay before item `b`. The comparisons and swaps are those of
+CSPICE, so the result is the same also where the sort is not stable.
+"""
+@inline function _shellsort!(ord::AbstractVector, n::Int, le::F) where {F}
+    checkbounds(ord, 1:n)
+    gap = n ÷ 2
+    while gap > 0
+        for i in (gap + 1):n
+            j = i - gap
+            while j > 0   # invariant: ord[j + gap:gap:i] is sorted
+                jg = j + gap
+                oj = @inbounds ord[j]
+                ojg = @inbounds ord[jg]
+                if le(oj, ojg)
+                    j = 0
+                else
+                    @inbounds ord[j] = ojg
+                    @inbounds ord[jg] = oj
+                end
+                j -= gap
+            end
+        end
+        gap ÷= 2
+    end
+    return ord
+end

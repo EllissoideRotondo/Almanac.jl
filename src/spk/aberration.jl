@@ -209,7 +209,7 @@ end
 @inline _is_inertial(ks::KernelSet, ref::Int32) =
     ref == Int32(1) || frame_def(ks, ref).class == Int32(1)
 
-@noinline _throw_not_inertial(ks, ref) = throw(
+@noinline _throw_not_inertial(ref) = throw(
     SpiceError(
         :badframe,
         "the frame with ID $ref is not an inertial frame; this call needs one"
@@ -217,7 +217,7 @@ end
 )
 
 @inline function _need_inertial(ks::KernelSet, ref::Int32)
-    _is_inertial(ks, ref) || _throw_not_inertial(ks, ref)
+    _is_inertial(ks, ref) || _throw_not_inertial(ref)
     return ref
 end
 

@@ -97,12 +97,12 @@ function _dsk_vec3(v)
     return Vec3{Float64}(v[begin], v[begin + 1], v[begin + 2])
 end
 
-"Number of 3-vectors in `a`: the columns of a 3 x n matrix or the elements of a vector of 3-vectors."
-function _dsk_count3(a::AbstractMatrix)
-    size(a, 1) == 3 || throw(SpiceError(:badarg, "a 3 x n matrix is required, got $(size(a))"))
+"Number of `k`-vectors in `a`: the columns of a `k` x n matrix or the elements of a vector."
+function _dsk_count(a::AbstractMatrix, k::Int)
+    size(a, 1) == k || throw(SpiceError(:badarg, "a $k x n matrix is required, got $(size(a))"))
     return size(a, 2)
 end
-_dsk_count3(a::AbstractVector) = length(a)
+_dsk_count(a::AbstractVector, ::Int) = length(a)
 
 @inline _dsk_get3(a::AbstractMatrix, i::Int) = Vec3{Float64}(a[1, i], a[2, i], a[3, i])
 @inline _dsk_get3(a::AbstractVector, i::Int) = _dsk_vec3(a[begin + i - 1])
@@ -110,7 +110,7 @@ _dsk_count3(a::AbstractVector) = length(a)
 
 "The list of 3-vectors `a` as one flat `Vector{T}` of length 3n, in the order of the file."
 function _dsk_flat(::Type{T}, a) where {T}
-    n = _dsk_count3(a)
+    n = _dsk_count(a, 3)
     out = Vector{T}(undef, 3n)
     for i in 1:n                         # invariant: out[1:3(i-1)] holds the elements 1 .. i-1
         if a isa AbstractMatrix
@@ -874,9 +874,9 @@ function _dsk_xv!(
     _int32_args(srflst, "surface ID")
     _dskxv_chkfstr(target, fixref)
     pri && _dsk_bad_pri()
-    nrays = _dsk_count3(vtxarr)
+    nrays = _dsk_count(vtxarr, 3)
     nrays < 1 && throw(SpiceError(:invalidcount, "dskxv: the number of rays must be positive"))
-    (_dsk_count3(dirarr) == nrays && length(xptarr) == nrays && length(fndarr) == nrays) ||
+    (_dsk_count(dirarr, 3) == nrays && length(xptarr) == nrays && length(fndarr) == nrays) ||
         throw(SpiceError(:badarg, "dskxv: the ray arrays and the result arrays must have one element for each ray"))
     trgcde = _body_id(ks, target, "target")
     fixfid = _dsk_fixfid(ks, fixref, trgcde, target)
@@ -920,7 +920,7 @@ function dskxv(
         fixref::NameOrID, vtxarr, dirarr
     )
     _dskxv_chkfstr(target, fixref)
-    n = _dsk_count3(vtxarr)
+    n = _dsk_count(vtxarr, 3)
     return dskxv!(
         Vector{Vec3{Float64}}(undef, n), Vector{Bool}(undef, n), ks, pri, target,
         srflst, et, fixref, vtxarr, dirarr
@@ -950,7 +950,7 @@ Throws `SpiceError(:badarg)` unless `iverts` holds three vertices.
 - [NAIF documentation of `pltexp_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pltexp_c.html)
 """
 function pltexp(iverts, delta::Real)
-    _dsk_count3(iverts) == 3 || throw(SpiceError(:badarg, "pltexp: three vertices are required"))
+    _dsk_count(iverts, 3) == 3 || throw(SpiceError(:badarg, "pltexp: three vertices are required"))
     a, b, c = _dsk_pltexp(
         _dsk_get3(iverts, 1), _dsk_get3(iverts, 2), _dsk_get3(iverts, 3),
         Float64(delta)
@@ -1032,8 +1032,8 @@ See also [`pltvol`](@ref).
 - [NAIF documentation of `pltar_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pltar_c.html)
 """
 function pltar(vrtces, plates)
-    nv = _dsk_count3(vrtces)
-    np = _dsk_count3(plates)
+    nv = _dsk_count(vrtces, 3)
+    np = _dsk_count(plates, 3)
     np == 0 && return 0.0
     nv < 3 && throw(
         SpiceError(
@@ -1072,8 +1072,8 @@ if there are fewer than 4 plates, and `:indexoutofrange` if a vertex number is n
 - [NAIF documentation of `pltvol_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pltvol_c.html)
 """
 function pltvol(vrtces, plates)
-    nv = _dsk_count3(vrtces)
-    np = _dsk_count3(plates)
+    nv = _dsk_count(vrtces, 3)
+    np = _dsk_count(plates, 3)
     nv < 4 && throw(
         SpiceError(
             :toofewvertices,
