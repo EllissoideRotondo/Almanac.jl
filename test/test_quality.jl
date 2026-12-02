@@ -126,7 +126,8 @@ group("8. quality gates", Kernels.FULL_SET_FILES...) do
         @test !haskey(KernelSet(pctx).name2code, :MY_PROBE)
         @test bodn2c(pctx, "my probe") == bodn2c(pctx, "  MY PROBE") == -77
         @test bodn2c(pctx, "MY  PROBEX") === nothing && bodn2c(pctx, "MY") === nothing
-        @test bodn2c(pctx, "étoile") == bodn2c(pctx, " ÉTOILE") == -78   # not ASCII: `uppercase`
+        # `ucase_` changes the ASCII letters only, so 'é' does not become 'É'.
+        @test bodn2c(pctx, "ÉtoILE") == bodn2c(pctx, " ÉTOILE") == -78 && bodn2c(pctx, "étoile") === nothing
         @test namfrm(pctx, " my frame ") == -77001 && namfrm(pctx, "MYFRAME") == 0
         @test Almanac.name_lookup(Almanac.NameTable(), "EARTH") === nothing
     end

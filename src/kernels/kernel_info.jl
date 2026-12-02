@@ -32,7 +32,7 @@ true
 function tkvrsn(item::Union{AbstractString, Symbol} = "TOOLKIT")
     s = String(item)
     _chkfstr("tkvrsn", "string `item`", s)       # CHKFSTR_VAL of tkvrsn_c
-    uppercase(strip(s)) == "TOOLKIT" || return "No version found."
+    _ucase(strip(s)) == "TOOLKIT" || return "No version found."
     return string("Almanac_v", pkgversion(@__MODULE__), "/", CSPICE_VERSION)
 end
 
@@ -59,7 +59,7 @@ Return the kernel types that the string `kind` selects: `nothing` (every type) i
 its blank-separated words is `"ALL"`, else the words in upper case.
 """
 function _kind_filter(kind::AbstractString)
-    words = String[uppercase(w) for w in split(kind, ' '; keepempty = false)]
+    words = String[_ucase(w) for w in split(kind, ' '; keepempty = false)]
     "ALL" in words && return nothing
     return words
 end

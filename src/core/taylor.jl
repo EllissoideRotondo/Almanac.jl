@@ -346,6 +346,10 @@ function _pow_squaring(x::Taylor, p::Integer)
 end
 @inline Base.:^(x::Taylor, p::Integer) =
     _value(p >= 0 ? _pow_squaring(x, p) : _pow_squaring(inv(x), -p), x.v^p)
+# A literal power `x^p` takes its value from `literal_pow` of the value type, which
+# differs from `x.v^p` by one ulp for some negative `p`.
+@inline Base.literal_pow(::typeof(^), x::Taylor, ::Val{p}) where {p} =
+    _value(x^p, Base.literal_pow(^, x.v, Val(p)))
 @inline Base.:^(x::Taylor{N, T}, y::AbstractFloat) where {N, T <: Real} = _pow_series(x, x.v^y, y)
 @inline Base.:^(x::Taylor, y::Rational) = x^float(y)
 @inline Base.:^(x::Taylor{N, T}, y::Taylor{N, T}) where {N, T <: Real} =

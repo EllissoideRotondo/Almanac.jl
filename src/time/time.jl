@@ -85,7 +85,8 @@ leap-second kernel must be loaded.
 
 The call rounds the epoch to a whole second before it evaluates the periodic term, as in
 CSPICE, so its derivative is 0. An epoch with derivatives, such as a `ForwardDiff.Dual`,
-gives a result of its own type with the derivative 0.
+gives a result of its own type with the derivative 0. An infinite or NaN epoch gives NaN, as
+in CSPICE.
 
 Throws `SpiceError(:emptystring)` if `eptype` is the empty string,
 `SpiceError(:kernelvarnotfound)` if no leap-second kernel is loaded and
@@ -140,8 +141,8 @@ function _deltet_eval(ks::KernelSet, epoch::Real, isutc::Bool)::Float64
     aet = isutc ? round(t + dta + leaps, RoundNearestTiesAway) :
         round(t, RoundNearestTiesAway)
     ma = m0 + m1 * aet
-    ea = ma + eb * sin(ma)
-    return dta + leaps + k * sin(ea)
+    ea = ma + eb * _m_sin(ma)
+    return dta + leaps + k * _m_sin(ea)
 end
 
 # ---------------------------------------------------------------------------------
@@ -572,13 +573,13 @@ end
     intdt = i <= _US_TT
     outtdt = o <= _US_TT
     if intdt && !outtdt
-        t = t + k * sin(m0 + m1 * t + eb * sin(m0 + m1 * t))
+        t = t + k * _m_sin(m0 + m1 * t + eb * _m_sin(m0 + m1 * t))
     elseif !intdt && outtdt
         tdb = t
         # Loop invariant: `t` is the TDT estimate after the given number of fixed-point
         # steps; CSPICE takes exactly three.
         for _ in 1:3
-            t = tdb - k * sin(m0 + m1 * t + eb * sin(m0 + m1 * t))
+            t = tdb - k * _m_sin(m0 + m1 * t + eb * _m_sin(m0 + m1 * t))
         end
     end
     if o == _US_TAI
@@ -610,8 +611,8 @@ seconds, expressed in the scale `outsys`, as
 Letter case is ignored. UTC is not a uniform scale: use [`str2et`](@ref) and
 [`et2utc`](@ref) for it. A leap-second kernel must be loaded; the call reads its
 constants for TDB - TDT and for TDT - TAI. The result has the number type of
-`epoch * 1.0`, so a dual-number epoch keeps its derivatives. The call does not
-allocate.
+`epoch * 1.0`, so a dual-number epoch keeps its derivatives. An infinite or NaN epoch
+gives a result that is not finite, as in CSPICE. The call does not allocate.
 
 Throws `SpiceError(:emptystring)` if `insys` or `outsys` is the empty string,
 `SpiceError(:missingtimeinfo)` if no leap-second kernel is loaded and
@@ -699,7 +700,7 @@ end
 
 "Return the code of the representation `name` of `ttrans` (first word, any case), or 0."
 function _tt_code(name::AbstractString)::Int
-    w = uppercase(first(split(name * " ")))
+    w = _ucase(first(split(name * " ")))
     i = findfirst(==(w), _TT_NAMES)
     return i === nothing ? 0 : i
 end

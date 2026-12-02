@@ -299,8 +299,12 @@ end
 
 @inline function check_epoch(et::Real)
     isfinite(primal(et)) || throw(SpiceError(:badarg, "the epoch is not finite"))
-    return float(et)
+    return _epoch_float(float(et))
 end
+# An epoch narrower than `Float64` is widened: the rotations of the frames are `Float64`
+# or wider.
+@inline _epoch_float(et::Real) = et
+@inline _epoch_float(et::Union{Float16, Float32}) = Float64(et)
 
 """
     _plain_epoch(et, who) -> et

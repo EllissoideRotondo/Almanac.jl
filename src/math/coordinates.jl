@@ -142,8 +142,8 @@ See also [`sphrec`](@ref), [`reclat`](@ref), [`dsphdr`](@ref).
 recsph(rectan::AbstractVector) = _m_recsph(_m_v3(rectan))
 
 @inline function _m_sphrec(r, colat, slon)
-    sl, cl = sincos(slon)
-    sc, cc = sincos(colat)
+    sl, cl = _m_sincos(slon)
+    sc, cc = _m_sincos(colat)
     return SVector(r * cl * sc, r * sl * sc, r * cc)
 end
 
@@ -262,7 +262,7 @@ See also [`cyllat`](@ref).
 """
 function latcyl(radius::Real, lon::Real, lat::Real)
     radius, lon, lat = promote(_m_f(radius), _m_f(lon), _m_f(lat))
-    s, c = sincos(lat)
+    s, c = _m_sincos(lat)
     return radius * c, lon - zero(c), radius * s
 end
 
@@ -303,7 +303,7 @@ See also [`cylsph`](@ref).
 """
 function sphcyl(radius::Real, colat::Real, slon::Real)
     radius, colat, slon = promote(_m_f(radius), _m_f(colat), _m_f(slon))
-    s, c = sincos(colat)
+    s, c = _m_sincos(colat)
     return radius * s, slon - zero(c), radius * c
 end
 
@@ -559,8 +559,8 @@ end
 )
 
 @inline function _m_drdlat(r, lon, lat)
-    slon, clon = sincos(lon)
-    slat, clat = sincos(lat)
+    slon, clon = _m_sincos(lon)
+    slat, clat = _m_sincos(lat)
     return SMatrix{3, 3}(
         clon * clat, slon * clat, slat - zero(r),
         -r * slon * clat, r * clon * clat, zero(r * clat),
@@ -613,8 +613,8 @@ function dlatdr(x::Real, y::Real, z::Real)
 end
 
 @inline function _m_drdsph(r, colat, slon)
-    scolat, ccolat = sincos(colat)
-    slong, clong = sincos(slon)
+    scolat, ccolat = _m_sincos(colat)
+    slong, clong = _m_sincos(slon)
     return SMatrix{3, 3}(
         clong * scolat, slong * scolat, ccolat - zero(r),
         r * clong * ccolat, r * slong * ccolat, -r * scolat,
@@ -660,7 +660,7 @@ function dsphdr(x::Real, y::Real, z::Real)
 end
 
 @inline function _m_drdcyl(r, clon, z)
-    s, c = sincos(clon)
+    s, c = _m_sincos(clon)
     z0 = zero(r * c)
     return SMatrix{3, 3}(c + z0, s + z0, z0, -s * r, c * r, z0, z0, z0, one(z0))
 end
@@ -705,8 +705,8 @@ end
 @inline function _m_drdgeo(lon, lat, alt, re, f)
     primal(f) < 1.0 || _m_badflat(f)
     primal(re) > 0.0 || _m_badre(re, :badradius)
-    slat, clat = sincos(lat)
-    slon, clon = sincos(lon)
+    slat, clat = _m_sincos(lat)
+    slon, clon = _m_sincos(lon)
     flat = 1.0 - f
     flat2 = flat * flat
     g = sqrt(clat * clat + flat2 * slat * slat)
@@ -846,7 +846,7 @@ const _M_COSYS = (
 )
 
 function _m_cosys(name::AbstractString)
-    s = uppercase(filter(!isspace, name))
+    s = _ucase(filter(!isspace, name))
     return something(findfirst(==(s), _M_COSYS), 0)
 end
 
@@ -1049,7 +1049,7 @@ const _M_UNITS = (
 )
 
 function _m_unit(name::AbstractString)
-    s = uppercase(rstrip(name, ' '))
+    s = _ucase(rstrip(name, ' '))
     return something(findfirst(u -> u[1] == s, _M_UNITS), 0)
 end
 

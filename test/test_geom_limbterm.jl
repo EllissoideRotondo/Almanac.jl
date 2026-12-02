@@ -407,6 +407,8 @@ end
         # `ncuts <= maxn` the two agree.
         a = limbpt(ctx, "TANGENT/ELLIPSOID", "MOON", et, "IAU_MOON", "LT", "CENTER", "EARTH", z, 0.1, 10, 1.0e-4, 1.0e-7, 10)
         @test sum(a[1]) == 10
+        # Regression: an unsigned `ncuts` threw a `MethodError`.
+        @test limbpt(ctx, "TANGENT/ELLIPSOID", "MOON", et, "IAU_MOON", "LT", "CENTER", "EARTH", z, 0.1, UInt(10), 1.0e-4, 1.0e-7, UInt(10)) == a
         # `termpt_c` takes the number of points of the half plane from the room one time
         # per point, so the room goes down by the square: 3 half planes of 1 point need 3.
         @test c_kind(() -> g_termpt("UMBRAL/TANGENT/ELLIPSOID", "SUN", "MOON", et, "IAU_MOON", "LT", "CENTER", "EARTH", z, 0.1, 3, 1.0e-4, 1.0e-7, 3)) === nothing

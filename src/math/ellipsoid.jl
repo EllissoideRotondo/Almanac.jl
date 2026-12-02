@@ -1161,8 +1161,8 @@ function inelpl(ellips::SpiceEllipse, plane::SpicePlane)
     angle1 = beta - alpha
     angle2 = beta + alpha
     nxpts = (_m_iszero(sminor) || primal(angle1) == primal(angle2)) ? 1 : 2
-    s1, c1 = sincos(angle1)
-    s2, c2 = sincos(angle2)
+    s1, c1 = _m_sincos(angle1)
+    s2, c2 = _m_sincos(angle2)
     return nxpts, 1.0 * center + c1 * smajor + s1 * sminor + none,
         1.0 * center + c2 * smajor + s2 * sminor + none
 end
@@ -1533,7 +1533,7 @@ function _m_edterm(
     out = Vector{SVector{3, Float64}}(undef, npts)
     for i in 1:npts
         theta = (i - 1) * delta
-        st, ct = sincos(theta)
+        st, ct = _m_sincos(theta)
         angle = umbral ? outang : inang
         prvdif = 2.0 * Float64(pi)
         prvang = angle + halfpi
@@ -1544,7 +1544,7 @@ function _m_edterm(
             nitr += 1
             prvdif = abs(angle - prvang)
             prvang = angle
-            sa, ca = sincos(angle)
+            sa, ca = _m_sincos(angle)
             local0 = SVector(srcrad * ct * ca, srcrad * st * ca, srcrad * sa)
             vtx = srcpos + _m_mxv(trans, local0)
             dir0 = _m_mxv(trans, local0)
@@ -1659,7 +1659,7 @@ function edterm(
     trgpos, lttarg = spkpos(ks, Int(trgid), t0, frcode, abcorr, Int(obsid))
     trgepc = corr.uselt ? (corr.transmit ? t0 + lttarg : t0 - lttarg) : t0
     srcpos, _ = spkpos(ks, Int(srcid), trgepc, frcode, abcorr, Int(trgid))
-    kind = uppercase(strip(trmtyp))
+    kind = _ucase(strip(trmtyp))
     kind in ("UMBRAL", "PENUMBRAL") || throw(
         SpiceError(
             :notsupported,

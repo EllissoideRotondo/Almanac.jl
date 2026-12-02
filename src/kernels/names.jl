@@ -708,8 +708,9 @@ const _BODY_MAXL = 36      # MAXL of `zzbodtrn`: the characters of a body name t
 """
     normalize_name(s) -> String
 
-Return `s` in upper case, without leading and trailing blanks and with each inner run of
-blanks compressed to one blank, as `ljucrs` of CSPICE.
+Return `s` with its ASCII letters in upper case, without leading and trailing blanks and
+with each inner run of blanks compressed to one blank, as `ljucrs` of CSPICE. Other
+characters are unchanged.
 """
 function normalize_name(s::AbstractString)::String
     s isa Union{String, SubString{String}} && isascii(s) && return _normalize_ascii(s)
@@ -720,12 +721,12 @@ function normalize_name(s::AbstractString)::String
             prevblank && (clean = false; break)
             prevblank = true
         else
-            (islowercase(c)) && (clean = false; break)
+            ('a' <= c <= 'z') && (clean = false; break)
             prevblank = false
         end
     end
     clean && !(prevblank && !isempty(s)) && return String(s)
-    return uppercase(join(split(s, ' '; keepempty = false), ' '))
+    return _ucase(join(split(s, ' '; keepempty = false), ' '))
 end
 
 "`normalize_name` of the ASCII string `s`: `s` itself (as a `String`) if it is normalized, else one new `String`."

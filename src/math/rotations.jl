@@ -198,8 +198,8 @@ function eul2xf(eulang::AbstractVector, axisa::Integer, axisb::Integer, axisc::I
     b = locaxb
     l = 6 - a - b
     d = _m_delta(a, b)
-    sa, ca = sincos(a1)
-    s2, c2 = sincos(a2)
+    sa, ca = _m_sincos(a1)
+    s2, c2 = _m_sincos(a2)
     u, v = axisa == axisc ? (c2, d * s2) : (-d * s2, c2)
     # domega = solutn * rates, with the matrix `solutn` of `eul2xf_`
     w1 = -d * d1 + (-d * u) * d3
@@ -248,8 +248,8 @@ function xf2eul(xform::AbstractMatrix, axisa::Integer, axisb::Integer, axisc::In
     o1 = d * drdtrt[l, b]
     o2 = d * drdtrt[a, l]
     o3 = d * drdtrt[b, a]
-    sa, ca = sincos(e1)
-    s2, c2 = sincos(e2)
+    sa, ca = _m_sincos(e1)
+    s2, c2 = _m_sincos(e2)
     u, v = axisa == axisc ? (c2, d * s2) : (-d * s2, c2)
     abs(primal(u)) == 1.0 && (v = zero(v))
     if primal(v) == 0.0

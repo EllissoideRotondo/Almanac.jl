@@ -155,6 +155,8 @@ group("20. math: polynomials and interpolation") do
         @test throws_kind(() -> rquad(0.0, 0.0, 1.0), :degeneratecase)
         @test diags2([3.0 0.0; 7.0 -1.0]) == ([3.0 0.0; 0.0 -1.0], [1.0 0.0; 0.0 1.0])
         @test throws_kind(() -> diags2(ones(3, 3)), :badarg)
+        # Regression: a Float32 matrix threw a `MethodError`.
+        @test diags2(Float32[1 2; 2 3]) == diags2([1.0 2.0; 2.0 3.0])
     end
 
     @apart @testset "differences against CSPICE" begin

@@ -401,6 +401,9 @@ group("5b. body names that later pool entries take over, against CSPICE") do
         ["NAIF_BODY_CODE = ( 1012 )", "NAIF_BODY_NAME = ( 'EARTH' )"],
         # leading blanks of a name are kept (F_ZZBDTRN)
         ["NAIF_BODY_CODE = ( 1013 )", "NAIF_BODY_NAME = ( '   A' )"],
+        # Regression: names were put in upper case with the Unicode rules, so that
+        # 'über' took the name 'ÜBER' away from 1011; `ucase_` changes ASCII letters only.
+        ["NAIF_BODY_CODE = ( 1011 1012 )", "NAIF_BODY_NAME = ( 'ÜBER' 'über' )"],
         # Regression: a name counts by its first 36 characters (`gcpool_` reads it into
         # 36), then blanks are compressed; the name of a code is those 36 characters.
         [
@@ -415,18 +418,29 @@ group("5b. body names that later pool entries take over, against CSPICE") do
         "F LONG NAME OF MORE THAN 36 CHARACTERS 2", "f long name of more than 36 characte x",
         "F LONG NAME OF MORE THAN 36 CHARACTERS 3", "F LONG NAME OF MORE THAN 36 CH",
     )
+    # `lmpool_c` on the bytes of the lines: `SPICE.lmpool` sizes its buffer by characters,
+    # not bytes, and fails on a line that is not ASCII.
+    function c_lmpool(lines)
+        len = maximum(ncodeunits, lines) + 1
+        buf = zeros(UInt8, len * length(lines))
+        for (i, l) in enumerate(lines)
+            copyto!(buf, (i - 1) * len + 1, codeunits(l), 1, ncodeunits(l))
+        end
+        ccall((:lmpool_c, SPICE.libcspice), Cvoid, (Ptr{UInt8}, Cint, Cint), buf, len, length(lines))
+        return nothing
+    end
     fails = Failures()
     try
         for (k, cv) in enumerate(cases)
             SPICE.clpool()
-            SPICE.lmpool(cv)
+            c_lmpool(cv)
             ctx = SpiceContext()
             Almanac.lmpool(ctx, cv)
             for code in (399, 1011, 1012, 1013)
                 expected = c_bodc2n(code)
                 check!(fails, Almanac.bodc2n(ctx, code) == expected, "bodc2n", k, code)
             end
-            for name in ("F_X", "F_Y", "A", "B", "EARTH", longnames...)
+            for name in ("F_X", "F_Y", "A", "B", "EARTH", "ÜBER", "über", "üBER", longnames...)
                 check!(fails, Almanac.bodn2c(ctx, name) == SPICE.bodn2c(name), "bodn2c", k, name)
             end
         end
