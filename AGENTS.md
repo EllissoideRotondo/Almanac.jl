@@ -166,7 +166,8 @@ an atomic reference to one of them is a single word.
   derivative points are `spk_jet`, `frame_rotation`, `frame_jet`, `_exact_frame_jet`
   (`pxder`), `abcorr_jet`, `abcorr_position` and `abcorr_state`, and the evaluators of
   the chain plans (`_spk_plan_jet`, `_plan_rotation`, `_plan_frame_jet`); the derivative
-  of each is the next order of its jet. The bisections of `nearpt` and `prop2b` (`_m_nearpt_plain`,
+  of each is the next order of its jet. `_deltet_eval` (`deltet`) is a derivative point
+  whose derivative is the number 0, because Zygote returns a zero tangent as `nothing`. The bisections of `nearpt` and `prop2b` (`_m_nearpt_plain`,
   `_prop2b_root`) are in `_AD_CONSTANT`; their callers take the derivative of the root
   by Newton steps in the number type, one for `Float64` through `_ad_pin(a, p)` (value
   `p`, derivative of `a`, with a rule in the ChainRulesCore, Enzyme and Mooncake
@@ -181,10 +182,10 @@ an atomic reference to one of them is a single word.
   call that is not inlined (`_ad_pin` is `@noinline`); the groups `ad_enzyme`,
   `ad_mooncake`, `ad_zygote` and `ad_tracked` (fixture `test/adfixtures.jl`) cover every
   backend. Code after a derivative point builds a static array from its elements
-  (`SMatrix{3, 3}(ntuple(...)...)`), never from a tuple: Zygote fails on the rule of
-  the tuple constructor of StaticArrays. A splat of more than 32 elements allocates, so
-  the 6 by 6 builders (`_m_xform`, `invstm`, `xpose6`) keep the tuple constructor and
-  are not differentiable with Zygote.
+  (`SMatrix{3, 3}(ntuple(...)...)`), never from a tuple, and reads a matrix with two
+  indices (`m[i, j]`), never with one: Zygote fails on the rules of the tuple
+  constructor and of the linear index of StaticArrays. A splat of more than 32 elements
+  allocates, so a 6 by 6 matrix is joined from 3 by 3 blocks (`_m_6x6`).
 
 ## Deviations from CSPICE
 

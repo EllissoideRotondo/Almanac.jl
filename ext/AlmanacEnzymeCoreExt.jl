@@ -1,8 +1,8 @@
 module AlmanacEnzymeCoreExt
 
 using Almanac
-using Almanac: KernelSet, SpiceContext, Aberration, StateQuery, RotationQuery, _SPKPlan,
-    _FramePlan, _ad_pin, _ad_rule, _ad_scale, _AD_POINTS, _AD_CONSTANT, _ad_typeof
+using Almanac: KernelSet, SpiceContext, DSKTolerances, DSKSegment, _GeoShape, Aberration,
+    StateQuery, RotationQuery, _SPKPlan, _FramePlan, _ad_pin, _ad_rule, _ad_scale, _AD_POINTS, _AD_CONSTANT, _ad_typeof
 using EnzymeCore: EnzymeCore, EnzymeRules, Annotation, Const, Active, Duplicated,
     BatchDuplicated
 using EnzymeCore.EnzymeRules: FwdConfig, RevConfig, AugmentedReturn, needs_primal,
@@ -120,9 +120,13 @@ EnzymeRules.reverse(
     a::Annotation{Float64}, p::Annotation{Float64}
 ) = (_epoch_cotangent(a, dret, 1.0), _epoch_cotangent(p, dret, 0.0))
 
-# The snapshot, the context, the correction, the queries and their plans are data
-# without derivatives, and the lookups and the parsing of strings have no derivative.
-for T in (KernelSet, SpiceContext, Aberration, StateQuery, RotationQuery, _SPKPlan, _FramePlan)
+# The snapshot, the context, the DSK tolerances and segments, the shape of a target, the
+# correction, the queries and their plans are data without derivatives, and the lookups
+# and the parsing of strings have no derivative.
+for T in (
+        KernelSet, SpiceContext, DSKTolerances, DSKSegment, _GeoShape, Aberration, StateQuery,
+        RotationQuery, _SPKPlan, _FramePlan,
+    )
     @eval EnzymeRules.inactive_type(::Type{<:$T}) = true
 end
 for f in _AD_CONSTANT

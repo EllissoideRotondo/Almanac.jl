@@ -600,7 +600,7 @@ See also [`xpose`](@ref), [`xposeg`](@ref).
 """
 function xpose6(m1::AbstractMatrix)
     m = _m_m6(m1)
-    return SMatrix{6, 6}(ntuple(k -> m[(k - 1) ÷ 6 + 1, (k - 1) % 6 + 1], Val(36)))
+    return _m_6x6(_m_blockt(m, 1, 1), _m_blockt(m, 4, 1), _m_blockt(m, 1, 4), _m_blockt(m, 4, 4))
 end
 
 """
@@ -632,14 +632,7 @@ See also [`xpose6`](@ref), [`invert`](@ref).
 """
 function invstm(mat::AbstractMatrix)
     m = _m_m6(mat)
-    # element k in column order is (i, j); its source is the transposed place in its block
-    return SMatrix{6, 6}(
-        ntuple(Val(36)) do k
-            i, j = (k - 1) % 6, (k - 1) ÷ 6
-            bi, bj = 3 * (i ÷ 3), 3 * (j ÷ 3)
-            m[bi + j - bj + 1, bj + i - bi + 1]
-        end
-    )
+    return _m_6x6(_m_blockt(m, 1, 1), _m_blockt(m, 1, 4), _m_blockt(m, 4, 1), _m_blockt(m, 4, 4))
 end
 
 """
@@ -971,13 +964,9 @@ end
 
 @inline function _m_xform(r::SMatrix{3, 3}, d::SMatrix{3, 3})
     z = zero(r[1, 1] + d[1, 1])
-    return SMatrix{6, 6}(
-        ntuple(Val(36)) do k
-            i = (k - 1) % 6 + 1
-            j = (k - 1) ÷ 6 + 1
-            j <= 3 ? (i <= 3 ? r[i, j] + z : d[i - 3, j] + z) : (i <= 3 ? z : r[i - 3, j - 3] + z)
-        end
-    )
+    rz = SMatrix{3, 3}(ntuple(k -> r[(k - 1) % 3 + 1, (k - 1) ÷ 3 + 1] + z, Val(9))...)
+    dz = SMatrix{3, 3}(ntuple(k -> d[(k - 1) % 3 + 1, (k - 1) ÷ 3 + 1] + z, Val(9))...)
+    return _m_6x6(rz, SMatrix{3, 3}(ntuple(_ -> z, Val(9))...), dz, rz)
 end
 
 """

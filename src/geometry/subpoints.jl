@@ -191,8 +191,8 @@ function _geo_subslr(
     # iterations, and `obspos` is the observer at the epoch `trgepc`
     while i < nitr && ltdiff > abs(primal(lt)) * 1.0e-17 && etdiff > 0.0
         # The Sun as seen from the current sub-solar point at the current target epoch.
-        f = _GeoFixed(_geo_frozen(spoint), zero(Vec3{Float64}), 0.0, trgcde, fixfid)
-        sunst, _ = _geo_cvo_point(ks, Int32(10), trgepc, fixfid, corr, f, spoint)
+        f = _GeoFixed(spoint, zero(Vec3{Float64}), 0.0, trgcde, fixfid)
+        sunst, _ = _geo_cv(ks, Int32(10), trgepc, fixfid, _GEO_AT_OBSERVER, corr, f)
         spos = SVector(sunst[1], sunst[2], sunst[3]) + spoint
         spoint, _ = _geo_subpoint(ks, sh, radii, near, spos, trgepc, "sub-solar")
         xform = frame_rotation(ks, Int32(1), fixfid, trgepc)
@@ -208,48 +208,11 @@ function _geo_subslr(
         obspos = _m_mxv(xform, robs - _ssbpos(ks, trgcde, trgepc, Int32(1)))
     end
     if corr.stellar
-        f = _GeoFixed(_geo_frozen(spoint), zero(Vec3{Float64}), 0.0, trgcde, fixfid)
-        st, _ = _geo_cvt_point(ks, f, et, fixfid, corr, obscde, spoint)
+        f = _GeoFixed(spoint, zero(Vec3{Float64}), 0.0, trgcde, fixfid)
+        st, _ = _geo_cv(ks, f, et, fixfid, _GEO_AT_TARGET, corr, obscde)
         return spoint, trgepc, SVector(st[1], st[2], st[3])
     end
     return spoint, trgepc, spoint - obspos
-end
-
-@inline _geo_frozen(v::SVector{3}) = Vec3{Float64}(primal(v[1]), primal(v[2]), primal(v[3]))
-
-"""
-    _geo_cvo_point(ks, targ, et, fixfid, corr, f, point) -> (state, lt)
-
-`spkcpo` for the observer at the surface point `point` of the body `f.ctr`, in the
-body-fixed frame `fixfid` with the locus `OBSERVER`. For a plain `point` this is
-`_geo_cv`; for another number type the derivative parts of the point enter the
-position at first order (the observer moves with the point).
-"""
-@inline _geo_cvo_point(
-    ks::KernelSet, targ::Int32, et, fixfid::Int32, corr::Aberration,
-    f::_GeoFixed, ::Vec3{Float64}
-) = _geo_cv(ks, targ, et, fixfid, _GEO_AT_OBSERVER, corr, f)
-@inline function _geo_cvo_point(
-        ks::KernelSet, targ::Int32, et, fixfid::Int32,
-        corr::Aberration, f::_GeoFixed, point::SVector{3}
-    )
-    st, lt = _geo_cv(ks, targ, et, fixfid, _GEO_AT_OBSERVER, corr, f)
-    d = point - f.pos
-    return vcat(SVector(st[1], st[2], st[3]) - d, SVector(st[4], st[5], st[6]) - zero(d)), lt
-end
-
-"`spkcpt` for the target at the surface point `point` of the body `f.ctr`, with the locus `TARGET`; see `_geo_cvo_point`."
-@inline _geo_cvt_point(
-    ks::KernelSet, f::_GeoFixed, et, fixfid::Int32, corr::Aberration,
-    obs::Int32, ::Vec3{Float64}
-) = _geo_cv(ks, f, et, fixfid, _GEO_AT_TARGET, corr, obs)
-@inline function _geo_cvt_point(
-        ks::KernelSet, f::_GeoFixed, et, fixfid::Int32,
-        corr::Aberration, obs::Int32, point::SVector{3}
-    )
-    st, lt = _geo_cv(ks, f, et, fixfid, _GEO_AT_TARGET, corr, obs)
-    d = point - f.pos
-    return vcat(SVector(st[1], st[2], st[3]) + d, SVector(st[4], st[5], st[6]) - zero(d)), lt
 end
 
 # --- public interface -------------------------------------------------------------------

@@ -11,7 +11,7 @@ import AllocCheck
 
 group("allocation proof: numeric kernels (AllocCheck)") do
     V = SVector{3, Float64}; V4 = SVector{4, Float64}; V6 = SVector{6, Float64}
-    M = SMatrix{3, 3, Float64, 9}; F = Float64
+    M = SMatrix{3, 3, Float64, 9}; M6 = SMatrix{6, 6, Float64, 36}; F = Float64
     ctx = neo_context([Kernels.LSK, Kernels.DE440S])
     tab = ephemeris_table(ctx, "EARTH", 0.0, 86400.0 * 30, "J2000", "NONE", "SUN")
     cases = Any[
@@ -22,6 +22,9 @@ group("allocation proof: numeric kernels (AllocCheck)") do
         (twovec, (V, Int, V, Int)), (mxvg, (M, V)), (mxmg, (M, M)), (mxmtg, (M, M)),
         (eul2m, (F, F, F, Int, Int, Int)), (m2eul, (M, Int, Int, Int)), (m2q, (M,)), (q2m, (V4,)),
         (qxq, (V4, V4)), (axisar, (V, F)), (raxisa, (M,)),
+        # the 6 by 6 builders join 3 by 3 blocks; a splat of 36 elements allocates on 1.10
+        (eul2xf, (V6, Int, Int, Int)), (xf2eul, (M6, Int, Int, Int)), (rav2xf, (M, V)),
+        (xf2rav, (M6,)), (invstm, (M6,)), (xpose6, (M6,)), (twovxf, (V6, Int, V6, Int)),
         (reclat, (V,)), (latrec, (F, F, F)), (recsph, (V,)), (sphrec, (F, F, F)), (reccyl, (V,)),
         (cylrec, (F, F, F)), (recrad, (V,)), (radrec, (F, F, F)), (recgeo, (V, F, F)),
         (georec, (F, F, F, F, F)),

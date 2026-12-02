@@ -57,7 +57,8 @@ end
 
 @inline function _m_m6(m::AbstractMatrix)
     size(m) == (6, 6) || _m_baddim("a state transformation", "6 by 6")
-    return SMatrix{6, 6}(ntuple(k -> @inbounds(_m_f(m[k])), Val(36)))
+    f(i, j) = SMatrix{3, 3}(ntuple(k -> @inbounds(_m_f(m[i + (k - 1) % 3, j + (k - 1) ÷ 3])), Val(9))...)
+    return _m_6x6(f(1, 1), f(1, 4), f(4, 1), f(4, 4))
 end
 @inline _m_m6(m::SMatrix{6, 6, <:AbstractFloat, 36}) = m
 
@@ -200,6 +201,20 @@ a tuple, because Zygote fails on the rule of the tuple constructor of StaticArra
 
 @inline _m_col(m::SMatrix{3, 3}, j::Int) = SVector(m[1, j], m[2, j], m[3, j])
 @inline _m_row(m::SMatrix{3, 3}, i::Int) = SVector(m[i, 1], m[i, 2], m[i, 3])
+
+"""
+    _m_6x6(a, b, c, d)
+
+The 6 by 6 matrix `[a b; c d]` of the 3 by 3 blocks `a`, `b`, `c` and `d`. The 6 by 6
+builders join blocks: a constructor of 36 elements from a tuple fails under Zygote, and
+a splat of more than 32 elements allocates.
+"""
+@inline _m_6x6(a::SMatrix{3, 3}, b::SMatrix{3, 3}, c::SMatrix{3, 3}, d::SMatrix{3, 3}) =
+    vcat(hcat(a, b), hcat(c, d))
+
+"The transpose of the 3 by 3 block of the 6 by 6 matrix `m` whose first element is `m[i, j]`."
+@inline _m_blockt(m::SMatrix{6, 6}, i::Int, j::Int) =
+    SMatrix{3, 3}(ntuple(k -> m[i + (k - 1) ÷ 3, j + (k - 1) % 3], Val(9))...)
 
 @inline _m_cols(a::SVector{3}, b::SVector{3}, c::SVector{3}) =
     SMatrix{3, 3}(a[1], a[2], a[3], b[1], b[2], b[3], c[1], c[2], c[3])
