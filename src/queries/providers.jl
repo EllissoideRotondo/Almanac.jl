@@ -3,6 +3,24 @@
 # `PROVIDER_DTYPE`, so every call that finds SPK segments (states, corrections, the
 # event searches, tables) uses it, with the priority of a file loaded at that moment.
 
+# The functions of the providers are not known to the compiler, so their calls are
+# dynamic. `_provider_dynamic(g, args...)` makes the call `g(args...)` through a C
+# function pointer to `_apply_dynamic`, which `add_ephemeris!` and `add_frame!` set:
+# a program compiled with `juliac --trim=safe` that adds no provider then contains no
+# dynamic call, and one that adds a provider fails the verification at the
+# `@cfunction` of `_set_provider_call`.
+const _PROVIDER_CALL = Ref(C_NULL)
+
+_apply_dynamic(g, args) = g(args...)
+
+_set_provider_call() = (_PROVIDER_CALL[] = @cfunction(_apply_dynamic, Any, (Any, Any)); nothing)
+
+@noinline function _provider_dynamic(g, args...)
+    fp = _PROVIDER_CALL[]
+    fp == C_NULL && _throw_spice(:bug, "a provider is loaded, but no provider call is set")
+    return ccall(fp, Any, (Any, Any), g, args)
+end
+
 """
     provider_jet(p::EphemerisProvider, et, ::Val{N}) -> NTuple{N+1,Vec3}
 
@@ -11,10 +29,15 @@ and 1 come from the state `p.f(et)`; order `k >= 2` is derivative `k-1` of its v
 from `p.f` called on a Taylor number. Throws `SpiceError(:badarraysize)` if `p.f` does
 not return six numbers.
 """
-@noinline function provider_jet(p::EphemerisProvider, et::T, ::Val{N}) where {T <: Real, N}
-    # `p.f` is not inferred: every value is converted to `T` with an assertion, so that
-    # the jet has a concrete type and the callers of `segment_jet_native` stay
-    # type-stable. `@noinline` keeps this branch out of the inlined `segment_jet_native`.
+@noinline function provider_jet(p::EphemerisProvider, et::T, v::Val{N}) where {T <: Real, N}
+    # `@noinline` keeps this branch out of the inlined `segment_jet_native`.
+    return _provider_dynamic(_provider_jet, p, et, v)::NTuple{N + 1, Vec3{T}}
+end
+
+# The body of `provider_jet`, called through `_provider_dynamic`. `p.f` is not
+# inferred: every value is converted to `T` with an assertion, so that the jet has a
+# concrete type.
+function _provider_jet(p::EphemerisProvider, et::T, ::Val{N}) where {T <: Real, N}
     if N <= 1
         s = p.f(et)
         _provider_check(p, s, et)
@@ -179,6 +202,7 @@ function add_ephemeris!(
         )
         n = isempty(name) ? "ephemeris of body $b" : String(name)
         p = EphemerisProvider(n, b, c, fr, Float64(t0), Float64(t1), f, :SPK, kb)
+        _set_provider_call()
         list = copy(ks.loaded)
         push!(list, Loaded(n, "", p))
         _pool_x_swap_loaded!(ctx, list, Loaded[])
@@ -213,7 +237,10 @@ end
 Return the matrix from frame `p.id` to frame `p.relative` that `p.f(et)` gives. Throws
 `SpiceError(:badarraysize)` if it does not have 3 x 3 elements.
 """
-@inline function provider_rotation(p::FrameProvider, et::T) where {T <: Real}
+@inline provider_rotation(p::FrameProvider, et::T) where {T <: Real} =
+    _provider_dynamic(_provider_rotation, p, et)::Mat3{T}
+
+function _provider_rotation(p::FrameProvider, et::T) where {T <: Real}
     m = p.f(et)
     (applicable(size, m) && size(m) == (3, 3)) || throw(
         SpiceError(
@@ -307,6 +334,7 @@ function add_frame!(
         p = isempty(path) ? "frame $name" : String(path)
         list = copy(ks.loaded)
         push!(list, Loaded(p, "", FrameProvider(String(name), p, Int32(id), c, r, f, :TEXT)))
+        _set_provider_call()
         _pool_x_swap_loaded!(ctx, list, Loaded[])
     end
     return nothing
