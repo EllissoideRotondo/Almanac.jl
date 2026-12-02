@@ -199,7 +199,7 @@ function _dyn_abcorr(s::AbstractString, kind::Integer)
         return Aberration(_cut_bytes(s, 5))
     catch e
         (e isa SpiceError && e.kind === :invalidoption && kind != 2) || rethrow()
-        throw(_DynCorrError(e.msg))
+        throw(_DynCorrError((e::SpiceError).msg::String))
     end
 end
 
@@ -300,7 +300,7 @@ function _dyn_parse_vector(ks::KernelSet, fd::FrameDef, prefix::AbstractString)
         all(>(0.0), radii) || throw(
             SpiceError(
                 :badaxislength,
-                "an axis of body $targ is negative or zero: BODY$(targ)_RADII = $radii"
+                "an axis of body $targ is negative or zero: BODY$(targ)_RADII = [$(join(radii, ", "))]"
             )
         )
         corr = _dyn_abcorr(cs, 3)
@@ -376,14 +376,16 @@ function _dyn_parse(ks::KernelSet, fd::FrameDef)
     catch err
         if err isa _DynCorrError
             kind, state = :spkinvalidoption, :invalidoption
+            msg = err.msg
         else
             err isa SpiceError || rethrow()
-            kind = state = err.kind
+            kind = state = err.kind::Symbol
+            msg = err.msg::String
         end
         return DynFrame(
             fd.id, fd.name, fd.center, 0, 0, false, 0.0, false, false,
             _DYN_NOVECTOR, _DYN_NOVECTOR, 0.0, (Int32(0), Int32(0), Int32(0)), 0.0, 1.0,
-            Float64[], Float64[], Float64[], Int32[], Int32[], kind, state, err.msg
+            Float64[], Float64[], Float64[], Int32[], Int32[], kind, state, msg
         )
     end
 end
@@ -1365,6 +1367,7 @@ _dyn_entry_state(lev::DynLevel{KernelSet}, def::DynFrame, et::Float64) =
         )
     )
 end
+_dyn_cfunction(::Val{F}) where {F} = _dyn_cfunction(F)
 _dyn_cfunction(::Type{Tuple{_CKState, Float64}}) = @cfunction(
     _dyn_entry_state,
     Mat3{Taylor{1, Float64}}, (Ref{DynLevel{KernelSet}}, Ref{DynFrame}, Float64)
@@ -1376,12 +1379,14 @@ _dyn_cfunction(::Type{Tuple{_CKState, Float64}}) = @cfunction(
 Make the pointer for `F`, publish a new table that has it, and return it. The
 table is replaced under a lock, so a reader without the lock sees the old table or the
 new one, both complete. The compiler does not follow the call that makes the pointer.
+In a program compiled with `juliac --trim`, `invokelatest` is a direct call, which the
+type `F` of the method makes static.
 """
-@noinline function _dyn_pointer_slow(@nospecialize(F))
+@noinline function _dyn_pointer_slow(::Type{F}) where {F}
     return @lock _DYN_POINTER_LOCK begin
         p = get(@atomic(:acquire, _DYN_POINTERS.table), F, C_NULL)::Ptr{Cvoid}
         if p == C_NULL
-            p = Base.invokelatest(_dyn_cfunction, F)::Ptr{Cvoid}
+            p = Base.invokelatest(_dyn_cfunction, Val(F))::Ptr{Cvoid}
             table = copy(@atomic(:acquire, _DYN_POINTERS.table))
             table[F] = p
             @atomic :release _DYN_POINTERS.table = table
@@ -1402,6 +1407,16 @@ function __init__()
     return nothing
 end
 
+# A program compiled with `juliac --trim` has no compiler at run time, so the pointer of
+# every number type that can reach the barrier is compiled ahead of time. Each level of
+# recursion may nest the number type in one more `Taylor`, and type inference gives up
+# on the cycle at the third nesting. In such a program, `_dyn_call` with a number type
+# nested in `Taylor` twice or more throws `SpiceError(:recursiontoodeep)`. Without
+# `--trim`, the depth of the number type is not limited.
+_taylor_depth(::Type{Taylor{N, S}}) where {N, S} = 1 + _taylor_depth(S)
+_taylor_depth(::Type) = 0
+_dyn_trimmed() = hasfield(Base.JLOptions, :trim) && Base.JLOptions().trim != 0
+
 """
     _dyn_call(mode, lev, def, et) -> Mat3
 
@@ -1412,6 +1427,7 @@ that is not plain bits is evaluated with a direct call. No allocation.
         ::_CKExact, lev::DynLevel{KernelSet}, def::DynFrame,
         et::T
     ) where {T <: Real}
+    _dyn_trimmed() && _taylor_depth(T) > 1 && return :(_dyn_throw_depth(def))
     isbitstype(T) || return :(_dyn_eval(_CKExact(), lev.ks, def, et))
     return :(
         ccall(

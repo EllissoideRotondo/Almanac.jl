@@ -233,7 +233,7 @@ const _RADII_KEYS = String[string("BODY", i, "_RADII") for i in 1:999]
             "the variable BODY$(body)_RADII has $(length(v)) values; 3 are required"
         )
     )
-    throw(SpiceError(:badaxislength, "a radius of the body $body is not positive: $(collect(v))"))
+    throw(SpiceError(:badaxislength, "a radius of the body $body is not positive: [$(join(v, ", "))]"))
 end
 
 """

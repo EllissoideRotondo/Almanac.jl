@@ -146,7 +146,7 @@ for a string that is not valid, where `spkezr` signals SPICE(INVALIDOPTION).
         return Aberration(s)
     catch e
         (e isa SpiceError && e.kind === :invalidoption) || rethrow()
-        throw(SpiceError(:spkinvalidoption, e.msg))
+        throw(SpiceError(:spkinvalidoption, (e::SpiceError).msg::String))
     end
 end
 

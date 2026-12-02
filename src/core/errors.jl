@@ -95,7 +95,7 @@ const ERROR_KINDS = (
 
 # The check is not inlined, so that a throw site in a numeric kernel stays one call.
 @noinline function _check_kind(kind::Symbol)
-    kind in ERROR_KINDS || throw(ArgumentError("$(repr(kind)) is not in Almanac.ERROR_KINDS"))
+    kind in ERROR_KINDS || throw(ArgumentError(":$(String(kind)) is not in Almanac.ERROR_KINDS"))
     return kind
 end
 
@@ -252,6 +252,20 @@ end
 # `SpiceError`; any other error (an interrupt, a fault of the code) passes through.
 _io_failure(e) = e isa SystemError || e isa Base.IOError
 
+# The text of a caught error `e` in the message of a `SpiceError`: the text of
+# `showerror` for an I/O error (without the extra information of a `SystemError`) and an
+# `ArgumentError`, else the name of its type. The type of `e` is not known where it is
+# caught, so `showerror(io, e)` would be a dynamic call.
+function _error_text(@nospecialize(e))
+    e isa SystemError && return string("SystemError: ", e.prefix, ": ", Libc.strerror(e.errnum))
+    e isa Base.IOError && return sprint(showerror, e)
+    if e isa ArgumentError
+        msg = e.msg
+        msg isa String && return string("ArgumentError: ", msg)
+    end
+    return string(nameof(typeof(e)))
+end
+
 # `open(path, "r")` of a DAF or DAS file, with a failure of the system open (a file that
 # the process may not read) as SPICE(FILEOPENFAILED), the message of `dafopr_c` and
 # `dasopr_c`.
@@ -260,7 +274,7 @@ function _open_read(path::AbstractString, who::AbstractString)
         return open(path, "r")
     catch e
         _io_failure(e) || rethrow()
-        throw(SpiceError(:fileopenfailed, "$who: cannot open $path: $(sprint(showerror, e))"))
+        throw(SpiceError(:fileopenfailed, "$who: cannot open $path: $(_error_text(e))"))
     end
 end
 function _open_read(f, path::AbstractString, who::AbstractString)

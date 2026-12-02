@@ -31,8 +31,8 @@ function _sw_parse(ks::KernelSet, fd::FrameDef)
     catch err
         err isa SpiceError || rethrow()
         return SwitchFrame(
-            fd.id, Int32[], Int32[], false, Float64[], Float64[], err.kind,
-            err.msg
+            fd.id, Int32[], Int32[], false, Float64[], Float64[], err.kind::Symbol,
+            err.msg::String
         )
     end
 end

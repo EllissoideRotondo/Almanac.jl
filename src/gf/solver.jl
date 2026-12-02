@@ -296,9 +296,14 @@ search), else the exception of the first failed task, which the serial search wo
 have thrown.
 """
 function _gf_task_error(e::CompositeException)
-    errs = map(x -> x isa TaskFailedException ? x.task.exception : x, e.exceptions)
-    k = findfirst(x -> x isa InterruptException, errs)
-    return errs[something(k, 1)]
+    @assert !isempty(e.exceptions)
+    first = nothing
+    for x in e.exceptions                # invariant: no exception before `x` is an interrupt
+        err = x isa TaskFailedException ? x.task.exception : x
+        err isa InterruptException && return err
+        first === nothing && (first = err)
+    end
+    return first
 end
 
 """

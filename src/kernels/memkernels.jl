@@ -195,7 +195,7 @@ function save_kernel(h::DAFHandle, path::AbstractString)
         throw(
             SpiceError(
                 :fileopenfail,
-                "save_kernel: attempt to create the new file $path failed: $(sprint(showerror, e))"
+                "save_kernel: attempt to create the new file $path failed: $(_error_text(e))"
             )
         )
     end
@@ -208,7 +208,7 @@ function save_kernel(h::DAFHandle, path::AbstractString)
         throw(
             SpiceError(
                 :dafwritefail,
-                "save_kernel: the write to $path failed: $(sprint(showerror, e))"
+                "save_kernel: the write to $path failed: $(_error_text(e))"
             )
         )
     end
@@ -293,7 +293,7 @@ function load_samples!(
     method in (:hermite, :lagrange) || throw(
         SpiceError(
             :invalidargument,
-            "$who: the method is $(repr(method)); it must be :hermite or :lagrange"
+            "$who: the method is :$method; it must be :hermite or :lagrange"
         )
     )
     isempty(ets) && throw(SpiceError(:toofewstates, "$who: there are no epochs"))
@@ -411,8 +411,9 @@ function load_function!(
     end
     cdata = reshape(coef, n * Int(ncoef), nint)
     writer = n == 6 ? spkw03 : spkw02
+    intlen = dt                          # assigned once: `dt` in the closure would be boxed
     _load_segment!(ctx, name, segid, kb) do h, id
-        writer(ctx, h, bc, cc, frame, a, b, id, dt, cdata, a)
+        writer(ctx, h, bc, cc, frame, a, b, id, intlen, cdata, a)
     end
     return poserr, velerr
 end

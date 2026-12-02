@@ -37,7 +37,7 @@ function _daf_write_at!(
         throw(
             SpiceError(
                 :dafwritefail,
-                "write to the DAF $(h.path) failed: $(sprint(showerror, e))"
+                "write to the DAF $(h.path) failed: $(_error_text(e))"
             )
         )
     end
@@ -170,7 +170,7 @@ function dafonw(
         throw(
             SpiceError(
                 :fileopenfail,
-                "dafonw: attempt to create the new file $path failed: $(sprint(showerror, e))"
+                "dafonw: attempt to create the new file $path failed: $(_error_text(e))"
             )
         )
     end
@@ -319,7 +319,7 @@ function dafopw(path::AbstractString)
     io = try
         open(path, "r+")
     catch e
-        throw(SpiceError(:fileopenfail, "dafopw: cannot open $path for write: $(sprint(showerror, e))"))
+        throw(SpiceError(:fileopenfail, "dafopw: cannot open $path for write: $(_error_text(e))"))
     end
     h = _daf_handle(path, io, true, false, nd, ni)
     try
@@ -690,7 +690,7 @@ function _daf_detach!(h::DAFHandle, who::AbstractString)
         SpiceError(
             :dafwritefail,
             "$who: cannot replace the DAF $(h.path), which a context has loaded, before " *
-                "its records move: " * sprint(showerror, failure)
+                "its records move: " * _error_text(failure)
         )
     )
     _open_register!(h, h.file, true, who; check = false)    # the file has a new inode

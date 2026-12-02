@@ -316,7 +316,7 @@ function _tparse(s::AbstractString, yearbound::Int = 1969, check::Bool = false):
         return tparse(s, TimeDefaults(d.calendar, d.system, d.zone, yearbound, check))
     catch e
         e isa SpiceError && e.kind in (:unparsedtime, :badtimestring) || rethrow()
-        throw(SpiceError(:badtimespec, e.msg))
+        throw(SpiceError(:badtimespec, (e::SpiceError).msg::String))
     end
 end
 
@@ -473,7 +473,7 @@ function _tk_number(path, lineno, bytes)
         return _nparsd(bytes)
     catch e
         (e isa SpiceError && e.kind === :badnumber) || rethrow()
-        _tk_fail(path, lineno, e.msg, :numberexpected)
+        _tk_fail(path, lineno, (e::SpiceError).msg::String, :numberexpected)
     end
 end
 

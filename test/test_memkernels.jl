@@ -80,7 +80,7 @@ end
 
     @testset "close and the table of open files" begin
         a, b = spkops(), spkops()
-        @test !haskey(Almanac._OPEN_FILES, a)
+        @test !Almanac._open_registered(a)
         @test isopen(a) && isopen(b)
         @test throws_kind(() -> spkcls(a), :nosegmentsfound)
         mem_spk!(b)

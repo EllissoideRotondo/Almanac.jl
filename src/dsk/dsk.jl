@@ -1426,10 +1426,10 @@ function _dsk_voxtop(ints::Vector{Int32}, seg::DSKSegment)
             _dsk_sift_down!(heap, 1)
         end
     end
-    top = cumsum(sort!(heap; rev = true))
+    top = cumsum(reverse!(sort!(heap)))
     @assert length(top) <= k && issorted(top)
-    isempty(top) && return ntuple(_ -> 0, 17)
-    return ntuple(i -> top[min(1 << (i - 1), length(top))], 17)
+    isempty(top) && return ntuple(_ -> 0, Val(17))
+    return ntuple(i -> top[min(1 << (i - 1), length(top))], Val(17))
 end
 
 """
