@@ -3,22 +3,61 @@
 # `PROVIDER_DTYPE`, so every call that finds SPK segments (states, corrections, the
 # event searches, tables) uses it, with the priority of a file loaded at that moment.
 
-# The functions of the providers are not known to the compiler, so their calls are
-# dynamic. `_provider_dynamic(g, args...)` makes the call `g(args...)` through a C
-# function pointer to `_apply_dynamic`, which `add_ephemeris!` and `add_frame!` set:
-# a program compiled with `juliac --trim=safe` that adds no provider then contains no
-# dynamic call, and one that adds a provider fails the verification at the
-# `@cfunction` of `_set_provider_call`.
-const _PROVIDER_CALL = Ref(C_NULL)
+# The function of a provider is stored with the type `Any`, so a call of it from a
+# query is dynamic. `add_ephemeris!` and `add_frame!` know its type `F`, and make C
+# function pointers of the evaluation, compiled for `F`, for the epochs of the queries
+# with `Float64` epochs: the jets of `_PROVIDER_JETS` (epoch type, order) and the
+# rotations at the epoch types of `_PROVIDER_ROTATIONS`. A query with such an epoch calls
+# the pointer with the types of the C call known (`ccall`), and any other epoch (a
+# `Dual`, a jet of higher order) calls the function dynamically. Both paths run the same
+# code, so the results are equal. A program compiled with `juliac --trim=safe` thus
+# verifies with providers as long as the epochs of its queries are `Float64`.
+const _PROVIDER_JETS = (
+    (Float64, 0), (Float64, 1), (Float64, 2), (Float64, 3),
+    (Taylor{1, Float64}, 0), (Taylor{1, Float64}, 1),
+)
+const _PROVIDER_ROTATIONS = (
+    Float64, Taylor{1, Float64}, Taylor{2, Float64}, Taylor{3, Float64},
+    Taylor{1, Taylor{1, Float64}},
+)
 
-_apply_dynamic(g, args) = g(args...)
+"The pointers of `_provider_jet(p, f::F, et::T, Val(N))` for the pairs of `_PROVIDER_JETS`."
+@generated function _provider_jet_pointers(::Type{F}) where {F}
+    ptrs = map(_PROVIDER_JETS) do (T, N)
+        :(
+            @cfunction(
+                _provider_jet, $(NTuple{N + 1, Vec3{T}}),
+                (Ref{EphemerisProvider}, Ref{$F}, $T, Ref{Val{$N}})
+            )
+        )
+    end
+    return Expr(:tuple, ptrs...)
+end
 
-_set_provider_call() = (_PROVIDER_CALL[] = @cfunction(_apply_dynamic, Any, (Any, Any)); nothing)
+"The pointers of `_provider_rotation(p, f::F, et::T)` for the types of `_PROVIDER_ROTATIONS`."
+@generated function _provider_rotation_pointers(::Type{F}) where {F}
+    ptrs = map(_PROVIDER_ROTATIONS) do T
+        :(@cfunction(_provider_rotation, $(Mat3{T}), (Ref{FrameProvider}, Ref{$F}, $T)))
+    end
+    return Expr(:tuple, ptrs...)
+end
 
-@noinline function _provider_dynamic(g, args...)
-    fp = _PROVIDER_CALL[]
-    fp == C_NULL && _throw_spice(:bug, "a provider is loaded, but no provider call is set")
-    return ccall(fp, Any, (Any, Any), g, args)
+"`provider_jet` through the pointer of `(T, N)`, or `nothing` without one."
+@generated function _provider_jet_ccall(p::EphemerisProvider, et::T, ::Val{N}) where {T, N}
+    i = findfirst(==((T, N)), _PROVIDER_JETS)
+    i === nothing && return :(nothing)
+    return :(
+        ccall(
+            p.jets[$i], $(NTuple{N + 1, Vec3{T}}), (Any, Any, $T, Any), p, p.f, et, Val($N)
+        )
+    )
+end
+
+"`provider_rotation` through the pointer of `T`, or `nothing` without one."
+@generated function _provider_rotation_ccall(p::FrameProvider, et::T) where {T}
+    i = findfirst(==(T), _PROVIDER_ROTATIONS)
+    i === nothing && return :(nothing)
+    return :(ccall(p.rots[$i], $(Mat3{T}), (Any, Any, $T), p, p.f, et))
 end
 
 """
@@ -31,21 +70,23 @@ not return six numbers.
 """
 @noinline function provider_jet(p::EphemerisProvider, et::T, v::Val{N}) where {T <: Real, N}
     # `@noinline` keeps this branch out of the inlined `segment_jet_native`.
-    return _provider_dynamic(_provider_jet, p, et, v)::NTuple{N + 1, Vec3{T}}
+    jet = _provider_jet_ccall(p, et, v)
+    jet === nothing || return jet
+    return _provider_jet(p, p.f, et, v)::NTuple{N + 1, Vec3{T}}
 end
 
-# The body of `provider_jet`, called through `_provider_dynamic`. `p.f` is not
-# inferred: every value is converted to `T` with an assertion, so that the jet has a
+# The jet of `provider_jet` with the function `f` of `p`. Where the type of `f` is not
+# inferred, every value is converted to `T` with an assertion, so that the jet has a
 # concrete type.
-function _provider_jet(p::EphemerisProvider, et::T, ::Val{N}) where {T <: Real, N}
+function _provider_jet(p::EphemerisProvider, f::F, et::T, ::Val{N}) where {F, T <: Real, N}
     if N <= 1
-        s = p.f(et)
+        s = f(et)
         _provider_check(p, s, et)
         r = Vec3{T}(_tc(T, s[1]), _tc(T, s[2]), _tc(T, s[3]))
         v = Vec3{T}(_tc(T, s[4]), _tc(T, s[5]), _tc(T, s[6]))
         return ntuple(k -> k == 1 ? r : v, Val(N + 1))::NTuple{N + 1, Vec3{T}}
     end
-    s = p.f(taylor_var(et, Val(N - 1)))
+    s = f(taylor_var(et, Val(N - 1)))
     _provider_check(p, s, et)
     # a name of its own: a variable that both branches assign is boxed in the closures
     r0 = Vec3{T}(_tc(T, _tvalue(s[1])), _tc(T, _tvalue(s[2])), _tc(T, _tvalue(s[3])))
@@ -61,11 +102,13 @@ _tvalue(x) = x
 _tderivs(::Type{T}, x::Taylor, ::Val{M}) where {T, M} = map(y -> _tc(T, y), derivatives(x))::NTuple{M + 1, T}
 _tderivs(::Type{T}, x, ::Val{M}) where {T, M} = ntuple(k -> k == 1 ? _tc(T, x) : zero(T), Val(M + 1))
 
+_provider_shape(s) = applicable(length, s) ? "$(length(s)) numbers" : "a value without a length"
+
 @noinline function _provider_check(p::EphemerisProvider, s, et)
     (applicable(length, s) && length(s) == 6) || throw(
         SpiceError(
             :badarraysize,
-            "the provider '$(p.name)' of body $(p.body) returned $(repr(s)) at ET " *
+            "the provider '$(p.name)' of body $(p.body) returned $(_provider_shape(s)) at ET " *
                 "$(primal(et)) s; it must return the six numbers of a state"
         )
     )
@@ -177,9 +220,9 @@ true
 See also [`unload`](@ref), [`ephemeris_table`](@ref).
 """
 function add_ephemeris!(
-        f, ctx::SpiceContext, body::NameOrID, center::NameOrID,
+        f::F, ctx::SpiceContext, body::NameOrID, center::NameOrID,
         frame::NameOrID, t0::Real, t1::Real; name::AbstractString = "", bodies = ()
-    )
+    ) where {F}
     t0 <= t1 || throw(
         SpiceError(
             :baddescrtimes,
@@ -201,8 +244,9 @@ function add_ephemeris!(
             )
         )
         n = isempty(name) ? "ephemeris of body $b" : String(name)
-        p = EphemerisProvider(n, b, c, fr, Float64(t0), Float64(t1), f, :SPK, kb)
-        _set_provider_call()
+        p = EphemerisProvider(
+            n, b, c, fr, Float64(t0), Float64(t1), f, :SPK, kb, _provider_jet_pointers(F)
+        )
         list = copy(ks.loaded)
         push!(list, Loaded(n, "", p))
         _pool_x_swap_loaded!(ctx, list, Loaded[])
@@ -237,15 +281,20 @@ end
 Return the matrix from frame `p.id` to frame `p.relative` that `p.f(et)` gives. Throws
 `SpiceError(:badarraysize)` if it does not have 3 x 3 elements.
 """
-@inline provider_rotation(p::FrameProvider, et::T) where {T <: Real} =
-    _provider_dynamic(_provider_rotation, p, et)::Mat3{T}
+_frame_shape(m) = applicable(size, m) ? "an array of size $(join(size(m), " x "))" : "a value without a size"
 
-function _provider_rotation(p::FrameProvider, et::T) where {T <: Real}
-    m = p.f(et)
+@inline function provider_rotation(p::FrameProvider, et::T) where {T <: Real}
+    m = _provider_rotation_ccall(p, et)
+    m === nothing || return m
+    return _provider_rotation(p, p.f, et)::Mat3{T}
+end
+
+function _provider_rotation(p::FrameProvider, f::F, et::T) where {F, T <: Real}
+    m = f(et)
     (applicable(size, m) && size(m) == (3, 3)) || throw(
         SpiceError(
             :badarraysize,
-            "the provider of frame '$(p.name)' returned $(repr(m)) at ET $(primal(et)) s; " *
+            "the provider of frame '$(p.name)' returned $(_frame_shape(m)) at ET $(primal(et)) s; " *
                 "it must return a 3 x 3 rotation matrix"
         )
     )
@@ -311,9 +360,9 @@ julia> sxform(ctx, "SPIN", "J2000", 0.0)[5, 1]    # derivative of the (2, 1) ele
 See also [`add_ephemeris!`](@ref), [`unload`](@ref).
 """
 function add_frame!(
-        f, ctx::SpiceContext, name::AbstractString, id::Integer,
+        f::F, ctx::SpiceContext, name::AbstractString, id::Integer,
         center::NameOrID, relative::NameOrID; path::AbstractString = ""
-    )
+    ) where {F}
     nn = normalize_name(name)
     _chkfstr("add_frame!", "frame name", nn)
     _check_int32("add_frame!", "frame ID", id)
@@ -333,8 +382,10 @@ function add_frame!(
         frame_def(ks, r)                    # the relative frame must be defined
         p = isempty(path) ? "frame $name" : String(path)
         list = copy(ks.loaded)
-        push!(list, Loaded(p, "", FrameProvider(String(name), p, Int32(id), c, r, f, :TEXT)))
-        _set_provider_call()
+        fp = FrameProvider(
+            String(name), p, Int32(id), c, r, f, :TEXT, _provider_rotation_pointers(F)
+        )
+        push!(list, Loaded(p, "", fp))
         _pool_x_swap_loaded!(ctx, list, Loaded[])
     end
     return nothing

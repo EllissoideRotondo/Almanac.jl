@@ -215,6 +215,7 @@ struct EphemerisProvider
     f::Any
     kind::Symbol
     bodies::Vector{Tuple{String, Int32}}   # body names that come and go with the provider
+    jets::NTuple{6, Ptr{Cvoid}}            # C pointers of the jets of `f` (`_provider_jet_pointers`)
 end
 
 """
@@ -234,6 +235,7 @@ struct FrameProvider
     relative::Int32
     f::Any
     kind::Symbol
+    rots::NTuple{5, Ptr{Cvoid}}            # C pointers of the rotation of `f` (`_provider_rotation_pointers`)
 end
 
 "Frame class of a `FrameProvider` (CSPICE uses 1 to 6)."
