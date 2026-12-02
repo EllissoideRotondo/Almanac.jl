@@ -62,8 +62,12 @@ The context `ctx` (default: the default context) or the kernel set `ks` must hol
 leap-second kernel. As in CSPICE N0067, the checksum in column 69 and the line numbers in
 column 1 are not read.
 
+A year or a day of the epoch outside the 32-bit integers wraps as in CSPICE, so the
+epoch of such a set has no meaning.
+
 Throws `SpiceError`:
-- `:badarg` unless `lines` holds two lines;
+- `:badarg` if `frstyr` is outside the 32-bit integers or `lines` does not hold two
+  lines;
 - `:badtle`, as CSPICE, in each of these cases:
   - the satellite numbers of the two lines differ;
   - a line does not have 68 or 69 characters (blanks at the end are not counted);
@@ -91,6 +95,7 @@ See also [`evsgp4`](@ref), [`spkw10`](@ref).
 - [NAIF documentation of `getelm_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/getelm_c.html)
 """
 function getelm(ks::KernelSet, frstyr::Integer, lines)
+    first = Int(_int32_arg(frstyr, "first year"))
     length(lines) == 2 || throw(
         SpiceError(
             :badarg,
@@ -151,12 +156,12 @@ function getelm(ks::KernelSet, frstyr::Integer, lines)
     ndt20 = ndt20 * pi2 / 1440.0 / 1440.0
     ndd60 = ndd60 * pi2 / 1440.0 / 1440.0 / 1440.0
     # The year of the 100-year interval that starts at FRSTYR.
-    first = Int(frstyr)
-    year = div(first, 100) * 100 + Int(yr)
-    year < first && (year += 100)
+    year = _wrap32(div(first, 100) * 100 + Int(yr))
+    year < first && (year = _wrap32(year + 100))
     # The leap seconds are needed only now, as in zzgetelm_, after all the checks.
     l = _lsk(ks)
-    epoch = _ttrans(l, _TT_YDD, _TT_TDB, _tvec(year, day))[1]
+    # A year or day outside the 32-bit integers wraps, as in CSPICE.
+    epoch = _ttrans(l, _TT_YDD, _TT_TDB, _tvec(year, day), Val(true))[1]
     return epoch, SVector{10, Float64}(ndt20, ndd60, bstar, incl, node0, ecc, omega, mo, no, epoch)
 end
 @_context_forms getelm(frstyr::Integer, lines)

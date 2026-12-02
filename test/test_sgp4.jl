@@ -420,6 +420,10 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
         @test wrong != pair
         @test getelm(ctx0, 1957, wrong) == getelm(ctx0, 1957, pair)
         @test SPICE.getelm(1957, wrong) == SPICE.getelm(1957, pair)
+        # A day or a year outside the 32-bit integers wraps, as in CSPICE.
+        huge = [pair[1][1:18] * "20029154791435" * pair[1][33:end], pair[2]]
+        @test getelm(ctx0, 1957, huge)[1] == SPICE.getelm(1957, huge)[1]
+        @test getelm(ctx0, typemax(Int32), pair)[1] == SPICE.getelm(typemax(Int32), pair)[1]
     end
 
     @apart @testset "getelm errors" begin
@@ -444,6 +448,8 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
             @test throws_kind(() -> getelm(ctx0, 1957, lines), :badtle)
         end
         @test sgp4_neo(() -> getelm(ctx0, 1957, [l1])) isa Almanac.SpiceError
+        # A first year outside the 32-bit integers is a bad argument.
+        @test throws_kind(() -> getelm(ctx0, 2^31, [l1, l2]), :badarg)
         # Blanks after column 69 are not an error in either engine.
         long = [l1 * "  ", l2 * "   "]
         @test getelm(ctx0, 1957, long)[1] == SPICE.getelm(1957, long)[1]

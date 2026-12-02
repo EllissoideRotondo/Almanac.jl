@@ -413,6 +413,10 @@ blanks are written up to `hw` only; the result is the new bound.
     return max(last, appnd - 1)
 end
 
+@noinline _timout_nonfinite(x) = throw(
+    SpiceError(:valueoutofrange, "timout: the epoch $x or a component of it is not finite")
+)
+
 """
     timout([ctx,] et, pictur) -> String
 
@@ -454,8 +458,19 @@ A picture without a system or zone mark is UTC, and one without a calendar mark 
 Gregorian, unless [`timdef`](@ref) changed the default of the context. The result has
 no trailing blanks. [`tpictr`](@ref) makes a picture from a sample string.
 
-Throws `SpiceError(:emptystring)` if `pictur` is the empty string and
-`SpiceError(:missingtimeinfo)` if no leap-second kernel is loaded.
+CSPICE counts days in 32-bit integers, so an epoch beyond about ±5.8 million years
+(`abs(et)` above about 1.855e14 s) gives the date of a wrapped day number, as in CSPICE.
+
+Throws `SpiceError`:
+- `:emptystring` if `pictur` is the empty string;
+- `:missingtimeinfo` if no leap-second kernel is loaded;
+- `:valueoutofrange` if `et` is infinite or NaN, or if a component that the picture
+  writes overflows (`et = ±floatmax()`).
+
+!!! warning "Difference from CSPICE"
+    CSPICE returns a string of an arbitrary epoch for an infinite or NaN `et`, such as
+    `1971` for the picture `YYYY`, and for a component that overflows; Almanac throws
+    `SpiceError(:valueoutofrange)`.
 
 # Examples
 ```julia
@@ -483,6 +498,7 @@ function timout(
         )
     )
     l = _lsk(ks, :missingtimeinfo)
+    isfinite(primal(et)) || _timout_nonfinite(primal(et))
     # The picture, left justified, with one blank after it: the blank closes the last
     # numeric component.
     # The buffers are on the stack: every function that takes one is inlined.
@@ -644,6 +660,8 @@ function timout(
             # The component is complete: truncate it to its decimals and write it. The
             # value is moved one eighth of the last place below the cut so that the
             # rounding of `dpfmt` gives the truncated digits.
+            # At et = ±floatmax() the arithmetic of CSPICE overflows to NaN.
+            isfinite(value) || _timout_nonfinite(primal(et))
             trncat = clamp(width - _to_format(numtyp)[2] - 1, 0, 14)
             frac = value - trunc(value)
             if frac < 0.0
@@ -683,8 +701,8 @@ function timout(
                 if timfmt != 2
                     # Fraction of the unit: where the epoch lies between the start of
                     # this unit and the start of the next one.
-                    pt = _ttrans(l, intyp, bastyp, Tuple(ptvec))
-                    nt = _ttrans(l, intyp, bastyp, Tuple(ntvec))
+                    pt = _ttrans(l, intyp, bastyp, Tuple(ptvec), Val(true))
+                    nt = _ttrans(l, intyp, bastyp, Tuple(ntvec), Val(true))
                     delta = max(1.0, nt[1] - pt[1])
                     value += clamp((myet - pt[1]) / delta, 0.0, 1.0)
                 end
@@ -697,29 +715,31 @@ function timout(
             numtyp = type
             if !have[type]
                 if type == _TC_WKDAY
-                    tv = _ttrans(l, bastyp, ywfmt, _tvec(myet))
+                    tv = _ttrans(l, bastyp, ywfmt, _tvec(myet), Val(true))
                     if timtyp == _ID_UTCP
                         tv = _ttrans(
                             l, _TT_YMWDF, _TT_YMWDF,
-                            (tv[1], tv[2], tv[3], tv[4], tv[5] + hoff, tv[6] + moff, 0.0)
+                            (tv[1], tv[2], tv[3], tv[4], tv[5] + hoff, tv[6] + moff, 0.0),
+                            Val(true),
                         )
                     end
                     values[_TC_WKDAY] = tv[4]
                     have[_TC_WKDAY] = true
                 elseif type == _TC_SP2000 || type == _TC_SP1950
-                    values[_TC_SP2000] = _ttrans(l, bastyp, _TT_FORMAL, _tvec(myet))[1]
+                    values[_TC_SP2000] = _ttrans(l, bastyp, _TT_FORMAL, _tvec(myet), Val(true))[1]
                     values[_TC_SP1950] = values[_TC_SP2000] + sp1950
                     have[_TC_SP2000] = have[_TC_SP1950] = true
                 elseif type == _TC_JD
-                    values[_TC_JD] = _ttrans(l, bastyp, _TT_JDUTC, _tvec(myet))[1]
+                    values[_TC_JD] = _ttrans(l, bastyp, _TT_JDUTC, _tvec(myet), Val(true))[1]
                     have[_TC_JD] = true
                 else
-                    tv = _ttrans(l, bastyp, ymdfmt, _tvec(myet))
+                    tv = _ttrans(l, bastyp, ymdfmt, _tvec(myet), Val(true))
                     values[_TC_SC] = tv[6]
                     if timtyp == _ID_UTCP
                         tv = _ttrans(
                             l, _TT_YMDF, _TT_YMDF,
-                            (tv[1], tv[2], tv[3], tv[4] + hoff, tv[5] + moff, 0.0, tv[7])
+                            (tv[1], tv[2], tv[3], tv[4] + hoff, tv[5] + moff, 0.0, tv[7]),
+                            Val(true),
                         )
                     end
                     values[_TC_HR] = tv[4]
@@ -892,7 +912,7 @@ end
 
 "The time vector `v` of a zone `hoff:moff` moved to UTC without its seconds and normalized, with the seconds `sc` if `keep`."
 function _to_unzone(l, v::SVector{7, Float64}, hoff::Float64, moff::Float64, keep::Bool, sc::Float64)
-    w = _ttrans(l, _TT_YMDF, _TT_YMDF, (v[1], v[2], v[3], v[4] - hoff, v[5] - moff, 0.0, v[7]))
+    w = _ttrans(l, _TT_YMDF, _TT_YMDF, (v[1], v[2], v[3], v[4] - hoff, v[5] - moff, 0.0, v[7]), Val(true))
     return SVector(w[1], w[2], w[3], w[4], w[5], keep ? sc : w[6], w[7])
 end
 

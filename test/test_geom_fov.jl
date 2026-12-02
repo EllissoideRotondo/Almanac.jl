@@ -15,7 +15,7 @@ function fov_define!(ctx, vars::Pair...)
         both_dvpool(ctx, "INS$(FOV_SCRATCH)_$v")
     end
     for (k, v) in vars
-        v isa AbstractString ? both_pcpool(ctx, "INS$(FOV_SCRATCH)_$k", v) : both_pdpool(ctx, "INS$(FOV_SCRATCH)_$k", v)
+        (v isa AbstractString || eltype(v) <: AbstractString) ? both_pcpool(ctx, "INS$(FOV_SCRATCH)_$k", v) : both_pdpool(ctx, "INS$(FOV_SCRATCH)_$k", v)
     end
     return nothing
 end
@@ -84,6 +84,10 @@ end
             (:badboundary, 100, [F, "FOV_SHAPE" => "RECTANGLE", B, "FOV_BOUNDARY" => sq[1:9]]),
             (:badboundary, 100, [F, "FOV_SHAPE" => "POLYGON", B, "FOV_BOUNDARY" => sq[1:6]]),
             (:boundarytoobig, 3, [F, "FOV_SHAPE" => "RECTANGLE", B, "FOV_BOUNDARY" => sq]),
+            # A boundary of strings passes the checks of its count, and then has no vectors.
+            (:badboundary, 10, [F, "FOV_SHAPE" => "CIRCLE", B, "FOV_BOUNDARY" => "X"]),
+            (:badboundary, 1, [F, "FOV_SHAPE" => "POLYGON", B, "FOV_BOUNDARY" => ["X", "Y", "Z"]]),
+            (:boundarytoobig, 0, [F, "FOV_SHAPE" => "CIRCLE", B, "FOV_BOUNDARY_CORNERS" => "X"]),
             (:unsupportedspec, 100, [F, "FOV_SHAPE" => "CIRCLE", B, "FOV_CLASS_SPEC" => "FOO", "FOV_BOUNDARY" => sq[1:3]]),
             (:shapenotsupported, 100, [F, "FOV_SHAPE" => "POLYGON", B, A, R, U, "FOV_REF_ANGLE" => [1.0]]),
             (:refvectormissing, 100, [F, "FOV_SHAPE" => "CIRCLE", B, A, U, "FOV_REF_ANGLE" => [1.0]]),

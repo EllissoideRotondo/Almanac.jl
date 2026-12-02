@@ -629,6 +629,11 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         @test (@inferred lspcn(ks, 399, 1.0e8, "LT+S")) isa Float64
         # A plain epoch only, as et2lst: no derivatives, and no MethodError.
         @test throws_kind(() -> lspcn(ctx, 399, ForwardDiff.Dual(1.0e8, 1.0), "NONE"), :badarg)
+        # An unknown or blank body name is SPICE(NOTRANSLATION).
+        for name in ("NOSUCHBODY", " ")
+            ccall((:lspcn_c, SPICE.libcspice), Cdouble, (Cstring, Cdouble, Cstring), name, 0.0, "NONE")
+            @test throws_kind(() -> lspcn(ctx, name, 0.0, "NONE"), cspice_kind())
+        end
     end
 
     @apart @testset "bltfrm and kplfrm" begin

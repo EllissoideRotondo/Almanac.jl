@@ -74,10 +74,12 @@ function _geo_getfov(ks::KernelSet, instid::Integer, room::Integer)
     if _eqstr(spec, "CORNERS")
         v = _geo_fov_var(ks, instid, "_FOV_BOUNDARY")
         v === nothing && (v = _geo_fov_var(ks, instid, "_FOV_BOUNDARY_CORNERS"))
-        v isa Vector{Float64} || _throw_spice(
+        v === nothing && _throw_spice(
             :boundarymissing,
             "the variable INS$(instid)_FOV_BOUNDARY is not in the kernel pool"
         )
+        # A variable of strings passes the checks of its count (`dtpool`), and `gdpool`
+        # then returns no vectors.
         n = length(v)
         n > 3 * room && _throw_spice(
             :boundarytoobig,
@@ -87,7 +89,7 @@ function _geo_getfov(ks::KernelSet, instid::Integer, room::Integer)
             :badboundary,
             "the boundary of the instrument $instid has $n components, which is not a multiple of 3"
         )
-        n = n ÷ 3
+        n = v isa Vector{Float64} ? n ÷ 3 : 0
         (
             (shape == "CIRCLE" && n != 1) || (shape == "ELLIPSE" && n != 2) ||
                 (shape == "RECTANGLE" && n != 4) || (shape == "POLYGON" && n < 3)
@@ -96,8 +98,9 @@ function _geo_getfov(ks::KernelSet, instid::Integer, room::Integer)
             :badboundary,
             "the boundary of the instrument $instid has $n vectors, which is not valid for the shape $shape"
         )
+        x = v::Vector{Float64}
         for i in 1:n                     # invariant: bounds holds the vectors 1 .. i-1
-            @inbounds push!(bounds, Vec3{Float64}(v[3i - 2], v[3i - 1], v[3i]))
+            @inbounds push!(bounds, Vec3{Float64}(x[3i - 2], x[3i - 1], x[3i]))
         end
     elseif _eqstr(spec, "ANGLES")
         shape == "POLYGON" && _throw_spice(
@@ -178,9 +181,9 @@ Throws `SpiceError` with the kind
   angles; `:unsupportedspec` if the specification is not `CORNERS` or `ANGLES`;
 - `:badboresightspec` if the boresight does not hold 3 numbers, `:zeroboresight` if it
   is zero;
-- `:badboundary` if the boundary does not hold a multiple of 3 numbers, if the number
-  of vectors does not fit the shape, or if a half angle of a rectangle is 90 degrees
-  or more;
+- `:badboundary` if the boundary does not hold a multiple of 3 values, if the number
+  of vectors does not fit the shape (a boundary of strings has none), or if a half angle
+  of a rectangle is 90 degrees or more;
 - `:boundarytoobig` if there are more than `room` boundary vectors;
 - `:refvectormissing`, `:refanglemissing`, `:crossanglemissing` or `:unitsmissing` if a
   variable of the `ANGLES` form is absent, `:badrefvectorspec` if the reference vector

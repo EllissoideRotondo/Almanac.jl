@@ -359,6 +359,18 @@ function both_pcpool(ctx, name, value::AbstractString)
     return nothing
 end
 
+"`pcpool_c` and `pcpool` of Almanac with several strings."
+function both_pcpool(ctx, name, values::AbstractVector{<:AbstractString})
+    buf = zeros(UInt8, 81 * length(values))
+    for (k, v) in enumerate(values)
+        copyto!(buf, 81 * (k - 1) + 1, codeunits(v), 1, ncodeunits(v))
+    end
+    ccall((:pcpool_c, GEOLIB), Cvoid, (Cstring, Cint, Cint, Ptr{UInt8}), name, length(values), 81, buf)
+    c_check()
+    pcpool(ctx, name, String.(values))
+    return nothing
+end
+
 "Remove the pool variable `name` from CSPICE and from the Almanac context."
 function both_dvpool(ctx, name)
     ccall((:dvpool_c, GEOLIB), Cvoid, (Cstring,), name)
