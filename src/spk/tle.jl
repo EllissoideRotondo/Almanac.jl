@@ -1,17 +1,16 @@
-# Two-line element sets: `getelm` (parse a pair of lines, as `getelm.f` and
-# `zzgetelm.f`), `evsgp4` (state in the TEME frame from one element set, as
-# `evsgp4.f`) and `spkw10` (write an SPK segment of type 10, as `spkw10.f` with the
-# generic-segment writer of `sgseqw.f`).
+# Two-line element sets: `getelm` (parse a pair of lines, as `getelm.f` and `zzgetelm.f`),
+# `evsgp4` (state in the TEME frame from one element set, as `evsgp4.f`) and `spkw10`
+# (write an SPK segment of type 10, as `spkw10.f` with the generic-segment writer of
+# `sgseqw.f`).
 #
-# The geophysical constants have the convention of CSPICE: a vector of eight numbers
-# in the order J2, J3, J4, KE, QO, SO, ER, AE. The kernel `geophysical.ker` of the
-# toolkit gives them as `BODY399_J2` ... `BODY399_AE`, so that
+# The geophysical constants are a vector of eight numbers in the order J2, J3, J4, KE, QO,
+# SO, ER, AE, as in CSPICE. The kernel `geophysical.ker` of the toolkit gives them as
+# `BODY399_J2` ... `BODY399_AE`, so
 #
 #     geophs = [bodvrd(399, name)[1] for name in ("J2", "J3", "J4", "KE", "QO", "SO", "ER", "AE")]
 #
-# reads them, as the example of `evsgp4_c` does with `bodvcd_c`.
-#
-# `getelm` and `evsgp4` need the leap seconds of a kernel set, as in CSPICE.
+# reads them, as the example of `evsgp4_c` does with `bodvcd_c`. `getelm` and `evsgp4` need
+# the leap seconds of a kernel set, as in CSPICE.
 
 "The terms of a two-line element set in the order in which `zzgetelm` parses them: name, line, first and last character."
 const _TLE_TERMS = (
@@ -314,8 +313,7 @@ function _t10_data(
     for i in 1:((n - 1) ÷ 100)
         push!(data, refs[100i])
     end
-    # Meta data: CONBAS, NCON, RDRBAS, NRDR, RDRTYP, REFBAS, NREF, PDRBAS, NPDR, PDRTYP,
-    # PKTBAS, NPKT, RSVBAS, NRSV, PKTSZ, PKTOFF, NMETA.
+    # Meta data of `sgwes`.
     refbas = 8 + 15 * n
     append!(
         data, Float64[

@@ -1,10 +1,8 @@
-# The DLA layer (DAS linked array): a doubly linked list of segments in a DAS file.
-#
-# The first three integers of the file are the DLA format version (1000000) and the
-# addresses of the first and of the last segment descriptor (-1 if the file has no
-# segment). A segment descriptor is eight integers: the backward and forward pointers,
-# and the base address and size of the segment in the integer, double and character
-# address spaces.
+# The DLA layer (DAS linked array): a doubly linked list of segments in a DAS file. The
+# first three integers are the format version (1000000) and the addresses of the first and
+# of the last segment descriptor (-1 for none). A descriptor is eight integers: the
+# backward and forward pointers, and the base address and size of the segment in the
+# integer, double and character address spaces.
 
 const _DLA_VERSION = 1000000
 const _DLA_NULPTR = -1

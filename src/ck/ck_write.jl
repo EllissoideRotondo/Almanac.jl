@@ -1,16 +1,10 @@
-# CK writers: `ckopn`, `ckcls` and the segment writers `ckw01`, `ckw02`, `ckw03`,
-# `ckw04b`/`ckw04a`/`ckw04e`, `ckw05`, `ckw06`. Each writer makes the input checks of the
-# SPICELIB routine in the same order and writes the descriptor, the pointing data, the
-# directories and the trailer in the layout of CSPICE, so the data area is equal bit for
-# bit to the one that CSPICE writes from the same input.
+# CK writers: `ckopn`, `ckcls` and `ckw01` to `ckw06`. Each makes the input checks of its
+# SPICELIB routine in the same order and writes data equal bit for bit to those of CSPICE.
 #
-# Argument lists follow CSPICE without the counts and flags that follow from the input:
-# the record count is the length of the input, and `avflag` of `ckw01` and `ckw03` is
-# `avvs !== nothing`. Quaternions are SPICE quaternions (scalar first). A table of
-# quaternions, angular velocities or packets is a vector of vectors, a matrix with one
-# row of the table in each column, or a flat vector. Times are encoded spacecraft clock
-# ticks. See `spk_write.jl` for the frame argument, the optional first argument `ctx`
-# and the error kinds.
+# Counts and flags that follow from the input are not arguments (`avflag` is
+# `avvs !== nothing`). Quaternions are scalar first. A table is a vector of vectors, a
+# matrix with one row of the table in each column, or a flat vector. See `spk_write.jl` for
+# the frame argument, `ctx` and the error kinds.
 
 """
     ckopn(path, ifname, ncomch=0) -> DAFHandle
@@ -717,9 +711,7 @@ function ckw04e(w::CKW04Writer, endtim::Real)
     total = sum(w.sizes; init = 0)
     pdrbas = total + 2npkt
     refbas = pdrbas + npkt + 1
-    # Meta data of `sgwes` for packets of variable size with explicit reference values:
-    # CONBAS, NCON, RDRBAS, NRDR, RDRTYP, REFBAS, NREF, PDRBAS, NPDR, PDRTYP, PKTBAS,
-    # NPKT, RSVBAS, NRSV, PKTSZ, PKTOFF, NMETA.
+    # Meta data of `sgwes` for variable-size packets with explicit reference values.
     append!(
         data, Float64[
             0, 0, refbas + npkt, (npkt - 1) ÷ 100, 3, refbas, npkt, pdrbas, npkt + 1, 1,
@@ -870,9 +862,9 @@ end
     rate::Real, nints::Integer, starts
 )
 
-# The mini-segments of CK type 6 for `_seg_minis` (see `_SPK19_MINI`). As in SPICELIB,
-# the last epoch of a mini-segment is compared with the start of its interval: a CK
-# type 6 mini-segment may end before its interval, which leaves a coverage gap.
+# The mini-segments of CK type 6 for `_seg_minis` (see `_SPK19_MINI`). As in SPICELIB, the
+# last epoch of a mini-segment is compared with the start of its interval, so a mini-segment
+# may end before its interval and leave a coverage gap.
 const _CK06_MINI = (
     pktszs = _CK5_PACKSZ, maxsub = 3, maxdeg = 23, endbound = false,
     kname = "CK type 6", count = "mini-segment", bounds = "mini-segment interval",

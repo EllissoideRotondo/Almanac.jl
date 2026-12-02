@@ -6,9 +6,7 @@ const _TK_LINLEN = 132      # LINLEN of pool.c: longer lines are cut
 const _TK_MAXNAME = 32      # MAXLEN: longest variable name
 const _TK_MAXSTR = 80       # MAXCHR: longest string value
 
-# ---------------------------------------------------------------------------------
-# Architecture
-# ---------------------------------------------------------------------------------
+# --- Architecture ---
 
 """
     kernel_arch(path) -> Symbol
@@ -55,9 +53,7 @@ function kernel_arch(path::AbstractString)::Symbol
     return :TEXT
 end
 
-# ---------------------------------------------------------------------------------
-# Numbers: port of NPARSD
-# ---------------------------------------------------------------------------------
+# --- Numbers: port of NPARSD ---
 
 const _NPARSD_LOOKUP = (1.0, 10.0, 100.0, 1.0e3, 1.0e4, 1.0e5, 1.0e6, 1.0e7, 1.0e8, 1.0e9, 1.0e10)
 
@@ -209,9 +205,7 @@ function _nparsd(s::Union{AbstractString, AbstractVector{UInt8}})::Float64
     return sgn1 * value
 end
 
-# ---------------------------------------------------------------------------------
-# Integers: NPARSI, and the rounding of GIPOOL
-# ---------------------------------------------------------------------------------
+# --- Integers: NPARSI, and the rounding of GIPOOL ---
 
 const _NPARSI_RANGE = "NPARSI: Value entered is beyond the bounds of representable integers."
 
@@ -292,9 +286,7 @@ function _pool_numbers(pool::AbstractDict, name::AbstractString)
     return v isa Vector{Float64} ? v : nothing
 end
 
-# ---------------------------------------------------------------------------------
-# Dates: the `@` forms, as TPARSE converts them
-# ---------------------------------------------------------------------------------
+# --- Dates: the `@` forms, as TPARSE converts them ---
 
 const _MONTH_ABBR = (
     "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT",
@@ -320,9 +312,7 @@ function _tparse(s::AbstractString, yearbound::Int = 1969, check::Bool = false):
     end
 end
 
-# ---------------------------------------------------------------------------------
-# Grammar: port of the scanner of ZZRVAR
-# ---------------------------------------------------------------------------------
+# --- Grammar: port of the scanner of ZZRVAR ---
 
 # Token types of ZZRVAR.
 const _TOK_QUOTED = 1
@@ -649,9 +639,7 @@ function _physical_lines(text::String)
     return out
 end
 
-# ---------------------------------------------------------------------------------
-# Pool updates and meta-kernels
-# ---------------------------------------------------------------------------------
+# --- Pool updates and meta-kernels ---
 
 """
     apply_assignments!(pool, tk) -> pool

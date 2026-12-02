@@ -1,10 +1,7 @@
-# Instrument fields of view: `getfov`, `getfvn`, `fovray` and `fovtrg` of CSPICE N0067,
-# with `zzgffvu` (the visibility test), `zzfovaxi` and `zzhullax` (the axis of a polygonal
-# field of view), `zzelvupy` (ellipse against pyramid), `zzwind` and `zzwind2d` (winding
-# numbers).
-#
-# The calls build the list of the boundary vectors, so they allocate. The epoch is a
-# plain number.
+# Instrument fields of view: `getfov`, `getfvn`, `fovray` and `fovtrg`, with `zzgffvu`
+# (visibility), `zzfovaxi` and `zzhullax` (axis of a polygonal field of view), `zzelvupy`
+# (ellipse against pyramid), `zzwind` and `zzwind2d` (winding numbers). The calls build the
+# list of boundary vectors, so they allocate. The epoch is a plain number.
 
 "Largest number of boundary vectors that `fovray` and `fovtrg` accept (`MAXVRT` of CSPICE)."
 const _GEO_MAXVRT = 10000

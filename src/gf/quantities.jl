@@ -1,19 +1,12 @@
-# Geometry finder, quantities: for each scalar quantity of `gfevnt` the value and the
-# test "is the quantity decreasing", as the utility packages of CSPICE N0067 compute
-# them (`zzgfdiu`/`zzgfdiq` distance, `zzgfspu`/`zzsepq` angular separation,
-# `zzgfrru`/`zzgfrrq` range rate, `zzgfpau`/`zzgfpaq` phase angle, `zzgfcou`/`zzgfcoq`/
-# `zzgfcost`/`zzgfcprx` coordinates of a vector).
-#
+# Geometry finder, quantities: for each scalar quantity of `gfevnt` the value and the test
+# "is decreasing", as the utility packages of CSPICE compute them (`zzgfdiu`/`zzgfdiq`
+# distance, `zzgfspu`/`zzsepq` angular separation, `zzgfrru`/`zzgfrrq` range rate,
+# `zzgfpau`/`zzgfpaq` phase angle, `zzgfcou`/`zzgfcoq`/`zzgfcost`/`zzgfcprx` coordinates).
 # A quantity is a small immutable object that holds the `KernelSet` snapshot and the
-# checked inputs; the initializer of CSPICE (`zzgf**in`) is its constructor. Two methods
-# make it usable by the solver:
-#
-#     _gf_value(q, et::Float64) -> Float64
-#     _gf_decreasing(q, et::Float64) -> Bool
-#
-# and `_gf_label(q)` gives the progress message. A new quantity is a new type with these
-# methods; `solver.jl` does not change. The value uses the position of `spkezp` and the
-# test uses the state of `spkez`, as in CSPICE, so that the brackets are the same.
+# checked inputs (its constructor is the `zzgf**in` initializer), with the methods
+# `_gf_value(q, et::Float64) -> Float64`, `_gf_decreasing(q, et::Float64) -> Bool` and
+# `_gf_label(q)` (the progress message). The value uses the position of `spkezp` and the
+# test the state of `spkez`, as in CSPICE, so the brackets are the same.
 
 "A scalar quantity of the geometry finder; see the head of `gf/quantities.jl`."
 abstract type GFQuantity end

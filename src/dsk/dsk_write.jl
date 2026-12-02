@@ -1,12 +1,8 @@
-# The DSK type 2 writer: `dskopn`, the spatial index (`dskmi2`), the bounds of the third
-# coordinate (`dskrb2`), the segment writer (`dskw02`) and `dskcls`.
-#
-# The spatial index has the layout of CSPICE. `spaixd` holds the vertex bounds (1:6),
-# the voxel grid origin (7:9) and the voxel size (10). `spaixi` holds the voxel grid
-# extents (1:3), the coarse voxel scale (4), the sizes of the voxel-plate pointer array
-# (5), of the voxel-plate list (6) and of the vertex-plate list (7), the coarse voxel grid
-# (8:100007), and then the voxel-plate pointers, the voxel-plate list, the vertex-plate
-# pointers and the vertex-plate list, one directly after the other.
+# The DSK type 2 writer: `dskopn`, `dskmi2`, `dskrb2`, `dskw02` and `dskcls`. The spatial
+# index has the layout of CSPICE: `spaixd` holds the vertex bounds (1:6), the voxel grid
+# origin (7:9) and the voxel size (10); `spaixi` holds the grid extents (1:3), the coarse
+# voxel scale (4), the sizes of the voxel-plate pointer array (5), voxel-plate list (6) and
+# vertex-plate list (7), the coarse grid (8:100007), then the pointers and lists in order.
 
 const _DSK_IXIFIX = _DSK_MAXCGR + 7       # size of the fixed part of the integer index
 
@@ -56,9 +52,7 @@ open.
 """
 dskcls(h::DASHandle, optmiz::Bool = true) = dascls(h)
 
-# ---------------------------------------------------------------------------------------
-# Linked cells (zzinilnk, zzaddlnk, zztrvlnk, zzuntngl)
-# ---------------------------------------------------------------------------------------
+# --- Linked cells (zzinilnk, zzaddlnk, zztrvlnk, zzuntngl) ---
 
 "`zzinilnk`: all `maxp` pointers of `a[poff+1:...]` become -1 and the cell count 0."
 function _dsk_inilnk!(a::Vector{Int}, poff::Int, maxp::Int, maxc::Int)
@@ -150,9 +144,7 @@ function _dsk_untngl!(
     return ptrdex
 end
 
-# ---------------------------------------------------------------------------------------
-# The spatial index
-# ---------------------------------------------------------------------------------------
+# --- The spatial index ---
 
 "`zzgetvox`: the voxel (1-based) of the point `(x, y, z)`, or `nothing` if it is outside of the grid."
 @inline function _dsk_getvox(
@@ -442,9 +434,7 @@ function dskmi2(
     return spaixd, spaixi
 end
 
-# ---------------------------------------------------------------------------------------
-# Altitude above a spheroid, for the altitude bounds of `dskrb2`
-# ---------------------------------------------------------------------------------------
+# --- Altitude above a spheroid, for the altitude bounds of `dskrb2` ---
 
 "`recgeo`: the altitude of `rectan` above the spheroid with the equatorial radius `re` and the flattening `f`."
 function _dsk_altitude(rectan::Vec3{Float64}, re::Float64, f::Float64)
@@ -526,9 +516,7 @@ function dskrb2(vrtces, plates, corsys::Integer, corpar)
     _throw_spice(:notsupported, "the coordinate system code $corsys is not recognized")
 end
 
-# ---------------------------------------------------------------------------------------
-# The segment writer
-# ---------------------------------------------------------------------------------------
+# --- The segment writer ---
 
 """
     dskw02([ctx,] handle, center, surfid, dclass, frame, corsys, corpar, mncor1, mxcor1,
@@ -775,9 +763,9 @@ function dskw02(
     pvoxpl = pvoxpt + voxnpt
     pvtxpt = pvoxpl + voxnpl
     pvtxpl = pvtxpt + nv
-    # every integer fits in 32 bits before the first word is written, so that an error
-    # leaves no partial segment; `dlabns` makes the check of the handle (`dassih`), after
-    # the checks of the inputs as in SPICELIB
+    # every integer fits in 32 bits before the first word is written, so an error leaves no
+    # partial segment; `dlabns` checks the handle (`dassih`) after the input checks, as in
+    # SPICELIB
     _das_check_int32("dskw02", (voxnpt, voxnpl, vtxnpl))
     for (p, n) in ((pvoxpt, voxnpt), (pvoxpl, voxnpl), (pvtxpt, nv), (pvtxpl, vtxnpl), (ix0 + 7, ncgr))
         _das_check_int32("dskw02", view(spaixi, (p + 1):(p + n)))

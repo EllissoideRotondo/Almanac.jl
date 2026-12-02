@@ -1,11 +1,7 @@
-# Geometry finder, occultations and transits: `gfoclt` and `gfocce` of CSPICE N0067,
-# with the initializer `zzgfocin` and the state `zzgfocst` of `zzgfocu`.
-#
-# An occultation search has no scalar quantity: it is the search for the intervals on
-# which a binary state is true, so it is one call of the step-and-bracket search
-# (`zzgfsolv`) for each interval of the confinement window, as `gfudb` is. The state at
-# an epoch is the classification of `occult` for the roles "front" and "back"
-# (`_geo_occ_state` of `geometry/occultation.jl`).
+# Geometry finder, occultations and transits: `gfoclt` and `gfocce`, with `zzgfocin` and
+# `zzgfocst` of `zzgfocu`. As for `gfudb`, there is one call of the step-and-bracket search
+# (`zzgfsolv`) for each interval of the confinement window, with the classification of
+# `occult` for "front" and "back" (`_geo_occ_state`) as the binary state.
 
 "Names of the occultation types, and the code of `_geo_occ_state` that each one accepts (0: any code but 0)."
 const _GF_OCCTYPES = ("ANNULAR" => 2, "ANY" => 0, "PARTIAL" => 1, "FULL" => 3)

@@ -1,29 +1,23 @@
-# Kernel-pool write interface (`pdpool`, `pcpool`, `pipool`, `dvpool`, `lmpool`,
-# `ldpool`, `clpool`), the read calls that `pool_api.jl` does not have (`expool`,
-# `dtpool`, `gnpool`, `szpool`, `stpool`, `badkpv`), body name definitions (`boddef`),
-# and the watchers (`swpool`, `cvpool`, `poolversion`).
+# Kernel-pool write interface (`pdpool`, `pcpool`, `pipool`, `dvpool`, `lmpool`, `ldpool`,
+# `clpool`), the read calls that `pool_api.jl` lacks (`expool`, `dtpool`, `gnpool`,
+# `szpool`, `stpool`, `badkpv`), `boddef`, and the watchers (`swpool`, `cvpool`,
+# `poolversion`).
 #
-# An edit never changes a snapshot. It goes through the context as `furnsh` does: under
-# the lock of the context a new pool is made from the current one, a new `KernelSet` is
-# built with it (so the names, frames, clocks and every other table that is derived from
-# the pool follow the edit), and the reference is swapped atomically. A query that runs
-# at the same time works on the old or on the new snapshot, never on a mixture.
+# An edit never changes a snapshot. As `furnsh` does, it builds a new pool and a new
+# `KernelSet` from it under the lock of the context (so the names, frames, clocks and every
+# other derived table follow the edit) and swaps the reference atomically; a query that
+# runs at the same time sees the old or the new snapshot, never a mixture. As in CSPICE:
 #
-# Rule for the load list, which is the rule of CSPICE:
+# - an edit stays through a later `furnsh` and through the `unload` of a binary kernel;
+# - the `unload` of a text kernel or a meta-kernel rebuilds the pool from the text kernels
+#   that stay loaded, so every edit is lost; `kclear` removes every edit;
+# - `clpool` empties the pool and leaves the load list as it is (a later `unload` of a text
+#   kernel brings back the variables of the other text kernels).
 #
-# - an edit stays through a later `furnsh` (the assignments of a text kernel are applied
-#   on top of the edited pool) and through the `unload` of a binary kernel;
-# - the `unload` of a text kernel or of a meta-kernel builds the pool again from the
-#   text kernels that stay loaded, so every edit is lost;
-# - `kclear` removes every edit;
-# - `clpool` empties the pool and leaves the load list as it is (a later `unload` of a
-#   text kernel brings back the variables of the other text kernels).
-#
-# Watchers. CSPICE keeps one global agent table. Here each `SpiceContext` has its own
-# (`PoolWatch`), guarded by the lock of the context, so `swpool` and `cvpool` are thread
-# safe and two contexts do not see the watches of each other. In addition every change
-# of the pool of a context increments an atomic counter, `poolversion(ctx)`, which a
-# caller can read without a lock and compare with a value that it kept.
+# CSPICE keeps one global agent table; each `SpiceContext` here has its own (`PoolWatch`),
+# guarded by the lock of the context, so `swpool` and `cvpool` are thread safe and contexts
+# do not see each other's watches. Every change of the pool increments an atomic counter,
+# `poolversion(ctx)`, that a caller can read without a lock.
 
 # The sizes of `szpool`: the parameters of `pool.c`.
 const _POOL_X_SIZES = (
@@ -31,9 +25,7 @@ const _POOL_X_SIZES = (
     "MAXCHR" => 80, "MXNOTE" => 130015, "MAXLEN" => 32, "MAXAGT" => 1000,
 )
 
-# ---------------------------------------------------------------------------------------
-# Snapshot swaps (called under the lock of the context)
-# ---------------------------------------------------------------------------------------
+# --- Snapshot swaps (called under the lock of the context) ---
 
 const _NAMES_POOL_KINDS = (:missingkpv, :baddimensions, :blanknameassigned)   # of `build_names`
 
@@ -230,9 +222,7 @@ function _pool_x_name(name::AbstractString)
     return n
 end
 
-# ---------------------------------------------------------------------------------------
-# Edits
-# ---------------------------------------------------------------------------------------
+# --- Edits ---
 
 """
     pdpool([ctx,] name, values) -> Nothing
@@ -486,9 +476,7 @@ function boddef(ctx::SpiceContext, name::AbstractString, code::Integer)
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Reads
-# ---------------------------------------------------------------------------------------
+# --- Reads ---
 
 """
     expool([ctx,] name) -> Bool
@@ -783,9 +771,7 @@ function stpool(ks::KernelSet, item::AbstractString, nth::Integer, contin::Abstr
     return pool_string_joined(v, nth, mark)
 end
 
-# ---------------------------------------------------------------------------------------
-# Watchers
-# ---------------------------------------------------------------------------------------
+# --- Watchers ---
 
 """
     swpool([ctx,] agent, names) -> Nothing
@@ -941,9 +927,7 @@ See also [`swpool`](@ref), [`cvpool`](@ref).
 """
 poolversion(ctx::SpiceContext) = @atomic ctx.watch.version
 
-# ---------------------------------------------------------------------------------------
-# Context and default-context forms
-# ---------------------------------------------------------------------------------------
+# --- Context and default-context forms ---
 
 @_default_context_form pdpool(name::AbstractString, values::AbstractVector{<:Real})
 @_default_context_form pipool(name::AbstractString, ivals::AbstractVector{<:Integer})

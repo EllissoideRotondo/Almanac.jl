@@ -1,22 +1,15 @@
-# The DAS container (direct access, segregated): the file architecture under DSK files.
+# The DAS container (direct access, segregated): the file architecture under DSK files. A
+# DAS file is a sequence of 1024-byte records (file record, reserved records, comment
+# records, directory records, data records) with three address spaces numbered from 1:
+# characters (1024 per record), doubles (128) and 32-bit integers (256). A directory record
+# lists runs of data records of one type; a file closed with `dascls` is segregated: one
+# directory record, then all character, double and integer records.
 #
-# A DAS file is a sequence of 1024-byte records: the file record, reserved records,
-# comment records, and then directory records and data records. It holds three address
-# spaces, each numbered from 1: characters (1024 in a record), doubles (128 in a record)
-# and 32-bit integers (256 in a record). A directory record lists runs ("clusters") of
-# data records of one type; a file that was closed with `dascls` is segregated, which
-# means that it has one directory record and then all character records, all double
-# records and all integer records.
-#
-# CSPICE keeps a process-wide table of open DAS files and buffers their records. Here
-# an opened file is an object, `DASHandle`, that the caller owns and that holds the
-# three address spaces as plain arrays: memory-mapped for a read handle on a
-# segregated file of native byte order, an owned copy in every other case. A write
-# handle works on the arrays in memory, and `dascls` writes the complete, segregated
-# file: in place, or, while a reader has the file mapped, to a new file that replaces it
-# in one step, so the reader keeps a consistent image. The only global state is the table of open files of
-# `daf_access.jl`. One handle is not safe for concurrent use: a caller that shares a
-# handle between tasks must hold a lock.
+# A `DASHandle` holds the three address spaces as plain arrays: memory-mapped for a read
+# handle on a segregated file of native byte order, an owned copy otherwise. A write handle
+# works in memory, and `dascls` writes the segregated file in place or, while a reader has
+# it mapped, to a new file that replaces it in one step. One handle is not safe for
+# concurrent use.
 
 const _DAS_RECLEN = 1024
 const _DAS_NW = (1024, 128, 256)          # words in a record of type 1 (char), 2 (dp), 3 (int)
@@ -92,9 +85,7 @@ end
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Reading a file image
-# ---------------------------------------------------------------------------------------
+# --- Reading a file image ---
 
 """
     _das_probe(path, who) -> (raw_file_record, swap)
@@ -320,9 +311,7 @@ function _das_layout!(h::DASHandle)
     return h
 end
 
-# ---------------------------------------------------------------------------------------
-# Writing a file image
-# ---------------------------------------------------------------------------------------
+# --- Writing a file image ---
 
 "The 1024 bytes of the file record of `h`, as `zzdasnfr` of CSPICE writes them."
 function _das_file_record(h::DASHandle)
@@ -436,9 +425,7 @@ function _das_write_image(h::DASHandle)
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Open and close
-# ---------------------------------------------------------------------------------------
+# --- Open and close ---
 
 """
     dasopr(path) -> DASHandle
@@ -685,9 +672,7 @@ The call is [`dascls`](@ref).
 """
 dasllc(h::DASHandle) = dascls(h)
 
-# ---------------------------------------------------------------------------------------
-# File information
-# ---------------------------------------------------------------------------------------
+# --- File information ---
 
 """
     dashfn(handle) -> String
@@ -768,9 +753,7 @@ function dashfs(h::DASHandle)
     return h.nresvr, h.nresvc, h.ncomr, h.ncomc, h.free, daslla(h), h.lastrc, h.lastwd
 end
 
-# ---------------------------------------------------------------------------------------
-# Data: read, add, update
-# ---------------------------------------------------------------------------------------
+# --- Data: read, add, update ---
 
 # Throw `SpiceError(:dasnosuchaddress)` unless `first:last` (not empty) lies in `1:n`.
 @inline function _das_check_range(
@@ -1013,9 +996,7 @@ function dasudc(h::DASHandle, first::Integer, last::Integer, data::AbstractStrin
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Comment area
-# ---------------------------------------------------------------------------------------
+# --- Comment area ---
 
 """
     dasac(handle, lines) -> Nothing

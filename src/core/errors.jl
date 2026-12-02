@@ -229,9 +229,8 @@ Base.showerror(io::IO, e::SpiceError) = print(io, "SpiceError(", e.kind, "): ", 
 Base.showerror(io::IO, e::SpkInsufficientDataError) =
     print(io, "SpkInsufficientDataError(", e.kind, "): ", e.msg)
 
-# The check of a string argument in the C interface of CSPICE (the macro CHKFSTR): an
-# empty string is SPICE(EMPTYSTRING). `what` names the argument in the message. An
-# integer code in place of a name has no string to check (`Aberration` in aberration.jl).
+# The CHKFSTR check of the C interface of CSPICE: an empty string is SPICE(EMPTYSTRING).
+# `what` names the argument. An integer code in place of a name needs no check.
 @inline function _chkfstr(who::AbstractString, what::AbstractString, s::AbstractString)
     isempty(s) && throw(SpiceError(:emptystring, "$who: the $what is empty"))
     return nothing
@@ -252,9 +251,8 @@ end
     return nothing
 end
 
-# `isfile`, with a path that the system cannot look up (a name longer than the system
-# allows) taken as absent: `isfile` throws an `IOError` for it, a type that Base does
-# not make public.
+# `isfile`, with a path that the system cannot look up (a name that is too long) taken as
+# absent; `isfile` throws an `IOError` for it, a type that Base does not make public.
 function _isfile(path::AbstractString)
     try
         return isfile(path)
@@ -268,9 +266,8 @@ end
 # `SpiceError`; any other error (an interrupt, a fault of the code) passes through.
 _io_failure(e) = e isa SystemError || e isa Base.IOError
 
-# The text of a caught error `e` in the message of a `SpiceError`: the text of
-# `showerror` for an I/O error (without the extra information of a `SystemError`) and an
-# `ArgumentError`, else the name of its type. The type of `e` is not known where it is
+# The text of a caught error `e` for a `SpiceError`: `showerror` for an I/O error and an
+# `ArgumentError`, else the name of its type. The type of `e` is unknown where it is
 # caught, so `showerror(io, e)` would be a dynamic call.
 function _error_text(@nospecialize(e))
     e isa SystemError && return string("SystemError: ", e.prefix, ": ", Libc.strerror(e.errnum))

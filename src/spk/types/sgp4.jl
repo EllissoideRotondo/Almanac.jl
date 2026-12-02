@@ -1,14 +1,11 @@
-# SGP4 and SDP4 propagation of two-line elements, as the routines `zzsgp4.f`
-# (`xxsgp4i`, `xxsgp4e`), `zzinil.f`, `zzdscm.f`, `zzdsin.f`, `zzdspc.f` and `zzdspr.f` of
-# CSPICE N0067, which follow the code of Vallado, Crawford, Hujsak and Kelso,
-# "Revisiting Spacetrack Report #3".
-#
-# CSPICE keeps the initialized propagator in the saved variables of `zzsgp4`. Here
-# there is no saved state: `_sgp4_init` returns the constants of one element set as a
-# plain-bits record (all `Float64`), and `_sgp4_eval` propagates that record to a time
-# that can have any number type, so a `Taylor` time gives the time derivatives of the
-# state. The operations have the order of the CSPICE source, so a plain time gives the
-# CSPICE state to rounding level. Every discrete decision uses `primal`.
+# SGP4 and SDP4 propagation of two-line elements, as `zzsgp4.f` (`xxsgp4i`, `xxsgp4e`),
+# `zzinil.f`, `zzdscm.f`, `zzdsin.f`, `zzdspc.f` and `zzdspr.f` of CSPICE N0067, which
+# follow Vallado, Crawford, Hujsak and Kelso, "Revisiting Spacetrack Report #3". Where
+# CSPICE keeps the initialized propagator in saved variables, `_sgp4_init` returns the
+# constants of one element set as a plain-bits `Float64` record, and `_sgp4_eval`
+# propagates it to a time of any number type, so a `Taylor` time gives the time
+# derivatives of the state. The operations have the order of the CSPICE source, so a plain
+# time gives the CSPICE state to rounding level. Discrete decisions use `primal`.
 
 "The constant 2/3 as the source writes it."
 const _SGP4_X2O3 = 0.66666666666666663

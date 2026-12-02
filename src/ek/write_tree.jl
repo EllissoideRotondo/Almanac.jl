@@ -1,23 +1,14 @@
-# Writing an EK file, part 1: pages and trees.
-#
-# This file ports the page allocator of CSPICE (`zzekpage.c`) and the insert and delete
-# operations of the EK B*-tree (`zzektr*.c`). The layouts are those that `file.jl`
-# describes. A write handle holds the three DAS address spaces in memory, so a "page
-# read" of CSPICE is a copy of 256 integers and a "page write" copies them back.
+# Writing an EK file, part 1: pages and trees. This file ports the page allocator of CSPICE
+# (`zzekpage.c`) and the insert and delete operations of the EK B*-tree (`zzektr*.c`), with
+# the layouts of `file.jl`. A write handle holds the three DAS address spaces in memory, so
+# a "page read" of CSPICE is a copy of 256 integers and a "page write" copies them back.
 #
 # The port follows the C source statement by statement, because the words that a file
-# holds after a sequence of calls must be the words that CSPICE writes: the order of
-# the page allocations, the splits and the rotations, and also the words that CSPICE
-# leaves in the unused part of a page. For that reason a tree page is handled through
-# `_ekw_Page`, whose indexes are the 0-based offsets of the f2c source (`page[4]` is the
-# fifth integer of the page), and a statement here can be compared with its C statement
-# one to one.
-#
-# A function `_ekw_<name>` ports the routine `zzek<name>` of CSPICE (`_ekw_pgal` is
-# `zzekpgal`, `_ekw_trin` is `zzektrin`); `_ek_base` is `zzekpgbs`. A tree is known
-# by the number of its root page.
-#
-# Nothing here keeps state outside the handle.
+# holds after a sequence of calls must be those that CSPICE writes: the order of page
+# allocations, splits and rotations, and the words in the unused part of a page. A tree
+# page is therefore handled through `_ekw_Page`, with the 0-based offsets of the f2c source
+# (`page[4]` is the fifth integer). A function `_ekw_<name>` ports `zzek<name>` (`_ekw_pgal`
+# is `zzekpgal`); `_ek_base` is `zzekpgbs`.
 
 "Data words of a page of type 1 (character), 2 (double), 3 (integer)."
 const _ekw_DSIZE = (_EK_CPSIZE, _EK_DPSIZE, _EK_IPSIZE)
@@ -67,9 +58,7 @@ function _ekw_sei(h::DASHandle, addr::Integer, val::Integer)
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Page allocation
-# ---------------------------------------------------------------------------------------
+# --- Page allocation ---
 
 """
     _ekw_pgin(h) -> Nothing
@@ -205,9 +194,7 @@ const _ekw_FWDW = (1015, 127, 255)
 @inline _ekw_sfwd(h::DASHandle, t::Int, p::Integer, fwd::Integer) =
     _ekw_setw(h, t, _ek_base(t, p), _ekw_FWDW, fwd)
 
-# ---------------------------------------------------------------------------------------
-# Integer page buffers with the 0-based offsets of the C source
-# ---------------------------------------------------------------------------------------
+# --- Integer page buffers with the 0-based offsets of the C source ---
 
 """
     _ekw_Page
@@ -255,9 +242,7 @@ end
 
 @inline _ekw_w(ints::Vector{Int32}, b::Int, k::Int) = Int(ints[b + k + 1])
 
-# ---------------------------------------------------------------------------------------
-# Tree: lookups that the writers need
-# ---------------------------------------------------------------------------------------
+# --- Tree: lookups that the writers need ---
 
 "Number of keys of the node `node` of the tree `tree` (`zzektrnk`)."
 @inline _ekw_trnk(h::DASHandle, tree::Integer, node::Integer) =
@@ -404,9 +389,7 @@ end
 
 @noinline _ekw_bug(msg::AbstractString) = throw(SpiceError(:bug, msg))
 
-# ---------------------------------------------------------------------------------------
-# Tree: creation and insertion
-# ---------------------------------------------------------------------------------------
+# --- Tree: creation and insertion ---
 
 function _ekw_trit(h::DASHandle)
     p, base = _ekw_pgal(h, 3)
@@ -905,9 +888,7 @@ function _ekw_trap(h::DASHandle, tree::Integer, value::Integer)
     return key
 end
 
-# ---------------------------------------------------------------------------------------
-# Tree: deletion
-# ---------------------------------------------------------------------------------------
+# --- Tree: deletion ---
 
 """
     _ekw_trud(h, tree, key) -> (trgkey, underflow)
@@ -1295,9 +1276,7 @@ function _ekw_trdl(h::DASHandle, tree::Integer, key::Integer)
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Tree: one-shot load and release
-# ---------------------------------------------------------------------------------------
+# --- Tree: one-shot load and release ---
 
 """
     _ekw_tr1s(h, tree, values) -> Nothing

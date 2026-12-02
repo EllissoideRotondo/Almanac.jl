@@ -4,18 +4,11 @@ using Almanac
 using ForwardDiff: ForwardDiff
 using ForwardDiff: Dual, value, partials
 
-# A query with a dual-number epoch does not run the evaluators on dual numbers. It takes
-# the analytical time derivatives at the plain epoch (the code that the package image
-# already holds) and assembles the dual result from them by the chain rule. The first
-# call with a new `Dual` type then compiles only the small assembly functions below, and
-# a query costs about as much as `spkder` of the same order.
-#
-# The partial of a result is therefore the next order of `spkder`/`pxder`. For an SPK
-# type with a separate velocity series (type 3) the partial of the position is the
-# stored velocity, as in `spkder`, and not the derivative of the position series.
-#
-# The generic evaluators stay reachable with `invoke` on the `et::Real` signature; the
-# tests use this as an independent check of the analytical derivatives.
+# A query with a `Dual` epoch takes the analytical time derivatives at the plain epoch and
+# assembles the dual result by the chain rule, instead of running the evaluators on dual
+# numbers. The partial of a result is the next order of `spkder`/`pxder`; for SPK type 3
+# the partial of the position is the stored velocity, as in `spkder`. `invoke` on the
+# `et::Real` signature reaches the generic evaluators, which the tests use as a check.
 
 Almanac.primal(x::Dual) = Almanac.primal(value(x))
 
@@ -46,19 +39,13 @@ end
 
 @inline Almanac._ad_lift(k::Int, jet::Tuple, x::Dual) = lift(k, jet, x)
 
-# The methods of the derivative points (`@_ad_epoch_methods` of `src/ad.jl`) take the jet
-# at the plain epoch and assemble the dual result from it with `lift`. A corrected
-# position is assembled in the same way, from the jet of `spkder` with the correction at
-# the plain epoch. The value is the position of the plain call, and the partials are the
-# exact derivatives of the position function (see the docstring of `spkder`). For
-# `spkezr` the value of the velocity is the velocity that CSPICE defines and its partials
-# are the next orders of the same jet; for the `LT` forms that velocity is not the
-# derivative of the position, so the partial of the position and the value of the
-# velocity differ there, as they do between `spkder` and `spkezr`. The light time has the
-# value of the plain call and the derivative of `|r| / c`, because the stellar aberration
-# and the frame change are rotations. In the same way the value of order 1 of
-# `frame_jet` (the rate block of `sxform`) is the rate of the plain call, and `pxder`
-# keeps the exact derivative.
+# The methods of the derivative points (`@_ad_epoch_methods`) take the jet at the plain
+# epoch and assemble the dual result with `lift`. The value is that of the plain call and
+# the partials are the next orders of the jet. For the `LT` forms the velocity of `spkezr`
+# is not the derivative of the position, so the partial of the position and the value of
+# the velocity differ, as between `spkder` and `spkezr`. The light time has the derivative
+# of `|r| / c`, because stellar aberration and the frame change are rotations. Order 1 of
+# `frame_jet` has the `sxform` rate as value; `pxder` keeps the exact derivative.
 Almanac.@_ad_epoch_methods Dual
 
 end # module

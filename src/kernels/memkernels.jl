@@ -1,10 +1,7 @@
 # Kernels built in memory: `furnsh` of a DAF handle of `dafops`, `spkops`, `ckops` or
-# `pckops`, and the shortcuts `load_samples!` and `load_function!`.
-#
-# A handle in memory holds the bytes that the writers would put in a file. A load copies
-# them into a new vector of words and parses it as `open_daf` parses a file, so the
-# loaded kernel is an ordinary `DAF` in the load list, and writing to the handle later
-# never changes it (the snapshot rule of `KernelSet`).
+# `pckops`, and `load_samples!` and `load_function!`. A load copies the bytes of the handle
+# into a new vector of words and parses it as `open_daf` parses a file, so the loaded
+# kernel is an ordinary `DAF` and later writes to the handle never change it.
 
 """
     _daf_of_handle(h, name, who) -> DAF
@@ -116,9 +113,7 @@ function furnsh(ctx::SpiceContext, h::DAFHandle; name::AbstractString, bodies = 
 end
 @_default_context_form furnsh(h::DAFHandle; kw...)
 
-# ---------------------------------------------------------------------------------------
-# Coverage of a handle, and saving
-# ---------------------------------------------------------------------------------------
+# --- Coverage of a handle, and saving ---
 
 "Return the DAF of the handle `h` for the coverage call `who`, which needs the kind `kind`."
 function _cov_daf(h::DAFHandle, who::AbstractString, kind::Symbol)
@@ -203,9 +198,7 @@ function save_kernel(h::DAFHandle, path::AbstractString)
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Shortcuts
-# ---------------------------------------------------------------------------------------
+# --- Shortcuts ---
 
 """
     _load_segment!(write!, ctx, name, segid, bodies) -> Nothing

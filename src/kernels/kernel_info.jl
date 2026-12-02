@@ -36,9 +36,7 @@ function tkvrsn(item::Union{AbstractString, Symbol} = "TOOLKIT")
     return string("Almanac_v", pkgversion(@__MODULE__), "/", CSPICE_VERSION)
 end
 
-# ---------------------------------------------------------------------------------------
-# Load list
-# ---------------------------------------------------------------------------------------
+# --- Load list ---
 
 """
     kernel_filetype(entry::Loaded) -> String
@@ -170,9 +168,7 @@ function kinfo(ks::KernelSet, file::AbstractString)
 end
 @_context_forms kinfo(file::AbstractString)
 
-# ---------------------------------------------------------------------------------------
-# Bodies and coverage of an SPK file
-# ---------------------------------------------------------------------------------------
+# --- Bodies and coverage of an SPK file ---
 
 """
     _require_binary_kernel(who, path, kind) -> Nothing

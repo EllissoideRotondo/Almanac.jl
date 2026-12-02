@@ -1,10 +1,8 @@
-# Binary PCK writer: `pckopn`, `pckw02`, `pck03b`/`pck03a`/`pck03e`, `pckw20` and
-# `pckcls`. A binary PCK is a DAF of the type
-# PCK whose summaries hold 2 doubles (the coverage) and 5 integers (frame class ID of the
-# body-fixed frame, base frame, data type, first and last address). `pckw02` makes the
-# input checks of SPICELIB `pckw02` in the same order and stores the records of
-# `spkw02` (`_seg_cheb_records`), so the file is equal byte for byte to the one that
-# CSPICE writes from the same input.
+# Binary PCK writer: `pckopn`, `pckw02`, `pck03b`/`pck03a`/`pck03e`, `pckw20` and `pckcls`.
+# A binary PCK is a DAF whose summaries hold 2 doubles (the coverage) and 5 integers (frame
+# class ID of the body-fixed frame, base frame, data type, first and last address).
+# `pckw02` makes the checks of SPICELIB `pckw02` in the same order and stores the records
+# of `spkw02` (`_seg_cheb_records`), so the file equals that of CSPICE byte for byte.
 
 """
     _pck_irfnum(frame) -> Int

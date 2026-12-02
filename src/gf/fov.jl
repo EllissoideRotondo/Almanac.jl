@@ -1,11 +1,8 @@
-# Geometry finder, visibility in a field of view: `gftfov`, `gfrfov` and `gffove` of
-# CSPICE N0067, with the initializer `zzgffvin` and the state `zzgffvst` of `zzgffvu`.
-#
-# A visibility search has no scalar quantity: it is the search for the intervals on
-# which a binary state is true, as `gfoclt` is. The two parts of `zzgffvu` are in
-# `geometry/fov.jl`, shared with `fovtrg` and `fovray`: `_geo_fov_setup` reads the field
-# of view and makes every check, once for a search, and `_geo_fov_visible` is the test
-# at an epoch.
+# Geometry finder, visibility in a field of view: `gftfov`, `gfrfov` and `gffove`, with
+# `zzgffvin` and `zzgffvst`. As for `gfoclt`, the search is for the intervals on which a
+# binary state is true. `geometry/fov.jl` holds the two parts of `zzgffvu`:
+# `_geo_fov_setup` (reads the field of view and makes every check, once per search) and
+# `_geo_fov_visible` (the test at an epoch).
 
 """
     _gf_fove(ks, inst, tshape, raydir, target, tframe, abcorr, obsrvr, cnfine, run) -> Window

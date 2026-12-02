@@ -1,14 +1,9 @@
-# The public DSK calls: tolerances, access to the items of a type 2 segment, the
-# ray-surface intercept, and the plate utilities.
-#
-# A segment is named in one of two ways. The file form takes a `DASHandle` and a
-# `DLADescr`, as `(handle, dladsc)` of CSPICE. The loaded form takes a `DSKSegment`, which
-# `dskxsi` returns in place of the triple (handle, DLA descriptor, DSK descriptor), with
-# a `KernelSet`, a `SpiceContext`, or nothing (the default context).
+# The public DSK calls: tolerances, items of a type 2 segment, the ray-surface intercept
+# and the plate utilities. A segment is a `DASHandle` with a `DLADescr` (the file form, as
+# in CSPICE) or a `DSKSegment` (the loaded form, which `dskxsi` returns) with a
+# `KernelSet`, a `SpiceContext` or the default context.
 
-# ---------------------------------------------------------------------------------------
-# Tolerances
-# ---------------------------------------------------------------------------------------
+# --- Tolerances ---
 
 "The DSK tolerances of `ctx`, read once."
 dsktolerances(ctx::SpiceContext) = @atomic ctx.dsktols
@@ -94,9 +89,7 @@ function dskstl(ctx::SpiceContext, keywrd::Integer, dpval::Real)
 end
 @_default_context_form dskstl(keywrd::Integer, dpval::Real)
 
-# ---------------------------------------------------------------------------------------
-# Input conversion
-# ---------------------------------------------------------------------------------------
+# --- Input conversion ---
 
 @inline _dsk_vec3(v::Vec3{Float64}) = v
 function _dsk_vec3(v)
@@ -135,9 +128,7 @@ function _dsk_flat(::Type{T}, a) where {T}
     return out
 end
 
-# ---------------------------------------------------------------------------------------
-# Segments: the file form and the loaded form
-# ---------------------------------------------------------------------------------------
+# --- Segments: the file form and the loaded form ---
 
 function _dsk_open_segment(h::DASHandle, d::DLADescr, who::AbstractString)
     _das_check_open(h, who)
@@ -580,9 +571,7 @@ dskx02(ctx::SpiceContext, seg::DSKSegment, vertex, raydir) =
     _dsk_x02_loaded(KernelSet(ctx), dsktolerances(ctx), seg, vertex, raydir)
 @_default_context_form dskx02(seg::DSKSegment, vertex, raydir)
 
-# ---------------------------------------------------------------------------------------
-# Bodies and surfaces of a file
-# ---------------------------------------------------------------------------------------
+# --- Bodies and surfaces of a file ---
 
 "The descriptors of all segments of the DSK file `path`, after the checks of `dskobj`."
 function _dsk_file_descrs(path::AbstractString, who::AbstractString)
@@ -692,9 +681,7 @@ file `path` into the vector `ids`, as
 dsksrf!(ids::AbstractVector{<:Integer}, path::AbstractString, bodyid::Integer) =
     _add_ids!(ids, dsksrf(path, bodyid))
 
-# ---------------------------------------------------------------------------------------
-# Ray-surface intercept on the loaded segments
-# ---------------------------------------------------------------------------------------
+# --- Ray-surface intercept on the loaded segments ---
 
 @noinline _dsk_bad_frame(kind::Symbol, fixref, target, center) = throw(
     SpiceError(
@@ -943,9 +930,7 @@ end
     pri::Bool, target::NameOrID, srflst, et::Real, fixref::NameOrID, vtxarr, dirarr
 )
 
-# ---------------------------------------------------------------------------------------
-# Plate utilities
-# ---------------------------------------------------------------------------------------
+# --- Plate utilities ---
 
 """
     pltexp(iverts, delta) -> SVector{3,SVector{3,Float64}}

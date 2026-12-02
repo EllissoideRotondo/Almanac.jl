@@ -1,21 +1,17 @@
-# Geometry finder, coordinates of a surface point: the vector sources `SUB-OBSERVER
-# POINT` and `SURFACE INTERCEPT POINT` of the coordinate quantity, and the calls `gfsubc`
-# and `gfsntc` (CSPICE N0067: `gfsubc`, `gfsntc`, `zzgfcoin`, `zzgfcoq`, `zzgfcost`,
-# `zzgfssob`, `zzgfssin`, and the existence window of `zzgfcslv`).
+# Geometry finder, coordinates of a surface point: the vector sources `SUB-OBSERVER POINT`
+# and `SURFACE INTERCEPT POINT` of the coordinate quantity, and `gfsubc` and `gfsntc` (with
+# `zzgfcoin`, `zzgfcoq`, `zzgfcost`, `zzgfssob`, `zzgfssin` and the existence window of
+# `zzgfcslv`).
 #
-# The value of a coordinate comes from the position that `subpnt` or `sincpt` gives. The
-# test "is decreasing" comes from the state of the surface point, and that state is the
-# one of CSPICE (`zzgfssob`, `zzgfssin`), not the exact derivative of the position:
-# CSPICE holds the target epoch fixed, scales the velocity of the target and the
-# derivative block of the frame transformation by the rate of the light time, and
-# repeats this two or three times. The same formula is used here, so that the brackets
-# of the extrema are the brackets of CSPICE.
+# The value comes from `subpnt` or `sincpt`. The test "is decreasing" uses the state of
+# CSPICE (`zzgfssob`, `zzgfssin`), not the exact derivative: the target epoch is held
+# fixed, the target velocity and the derivative block of the frame transformation are
+# scaled by the rate of the light time, and this repeats two or three times, so the
+# brackets of the extrema are those of CSPICE.
 #
-# CSPICE accepts one shape model only in these searches, the reference ellipsoid, and
-# only the old spellings of the method: `Near point: ellipsoid` and
-# `Intercept: ellipsoid` for the sub-observer point, `Ellipsoid` for the intercept. Any
-# other method throws `SpiceError(:notsupported)` at the first evaluation of the state,
-# as in CSPICE.
+# As in CSPICE, only the reference ellipsoid is accepted, with the old spellings
+# `Near point: ellipsoid` and `Intercept: ellipsoid` (sub-observer point) or `Ellipsoid`
+# (intercept); any other method throws `SpiceError(:notsupported)` at the first evaluation.
 
 """
 Apply the inverse of the state transformation with the blocks `R` and `dR` to the state

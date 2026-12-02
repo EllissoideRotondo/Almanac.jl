@@ -1,10 +1,8 @@
-# Chain plans of the prepared queries. `state_query` and `rotation_query` find once the
-# SPK segment lists and the frame links that a chain passes through, when the chain does
-# not depend on the epoch; the evaluation then skips the search of the chain and the
-# lookups by body and frame ID. A plan makes the operations of `spk_jet` and
-# `frame_rotation` in the same order, so the results are the same to the last bit, and
-# it hands an epoch at which a link has no data to the general path, which throws or
-# finds what those calls find.
+# Chain plans of the prepared queries. `state_query` and `rotation_query` find once the SPK
+# segment lists and the frame links of a chain that does not depend on the epoch, so the
+# evaluation skips the chain search and the lookups by body and frame ID. A plan makes the
+# operations of `spk_jet` and `frame_rotation` in the same order, so the results are equal
+# to the last bit; an epoch at which a link has no data goes to the general path.
 
 # --- SPK chains ---------------------------------------------------------------------------
 

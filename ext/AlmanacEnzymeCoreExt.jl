@@ -9,14 +9,11 @@ using EnzymeCore.EnzymeRules: FwdConfig, RevConfig, AugmentedReturn, needs_prima
     needs_shadow, width
 using LinearAlgebra: dot
 
-# Forward and reverse rules of Enzyme for the derivative points of `src/ad.jl`. Enzyme
-# does not differentiate the evaluators: a rule takes the value and the derivative from
-# `_ad_rule`. Only the epoch can be active; the other arguments are lookups and codes.
-# In forward mode the epoch is any real number, so that ForwardDiff over Enzyme (a `Dual`
-# epoch) takes its derivative from the ForwardDiff extension.
+# Forward and reverse rules of Enzyme for the derivative points of `src/ad.jl`. Only the
+# epoch is active. A `Dual` epoch in forward mode takes its derivative from the ForwardDiff
+# extension.
 
-# The dot product of a cotangent of the result with the derivative `dy`, over the whole
-# structure (tuples of vectors, matrices, numbers).
+# Dot product of a result cotangent with the derivative `dy`, over the whole structure.
 _edot(a::Tuple, d::Tuple) = sum(map(_edot, a, d))
 _edot(a::AbstractArray, d::AbstractArray) = dot(a, d)
 _edot(a::Number, d::Number) = a * d
@@ -65,8 +62,7 @@ _epoch_cotangent(et::Active, ::NTuple{W, Type{<:Const}}, dy) where {W} =
     )
 )
 
-# The rules of the derivative points (`_AD_POINTS`: the types of the arguments and the
-# position of the epoch among them).
+# The rules of the derivative points (`_AD_POINTS`).
 for (f, types, iet) in _AD_POINTS
     n = length(types)
     args = [Symbol(:a, i) for i in 1:n]
@@ -76,8 +72,7 @@ for (f, types, iet) in _AD_POINTS
         EnzymeRules.forward(config::FwdConfig, ::Const{typeof($f)}, ::Type, $(typed...)) =
             _forward(config, $f, $iet, ($(args...),))
 
-        # The cotangent of a `Dual` is not a `Dual`, so ForwardDiff over reverse mode
-        # would need a rule of its own; it throws instead of giving a wrong number.
+        # The cotangent of a `Dual` is not a `Dual`: throw instead of a wrong number.
         EnzymeRules.augmented_primal(::RevConfig, ::Const{typeof($f)}, ::Type, $(typed...)) =
             _no_nested_reverse($(args[iet]))
 
@@ -99,8 +94,7 @@ for (f, types, iet) in _AD_POINTS
     end
 end
 
-# The value of one formula with the derivatives of another (see `src/ad.jl`): the
-# derivative is 1 with respect to `a` and 0 with respect to `p`.
+# The value of one formula with the derivatives of another (see `src/ad.jl`).
 function EnzymeRules.forward(
         config::FwdConfig, ::Const{typeof(_ad_pin)}, ::Type,
         a::Annotation{<:Real}, p::Annotation{Float64}
@@ -120,9 +114,8 @@ EnzymeRules.reverse(
     a::Annotation{Float64}, p::Annotation{Float64}
 ) = (_epoch_cotangent(a, dret, 1.0), _epoch_cotangent(p, dret, 0.0))
 
-# The snapshot, the context, the DSK tolerances and segments, the shape of a target, the
-# correction, the queries and their plans are data without derivatives, and the lookups
-# and the parsing of strings have no derivative.
+# Data without derivatives: snapshots, contexts, DSK tolerances and segments, target
+# shapes, corrections, queries and plans, lookups and string parsing.
 for T in (
         KernelSet, SpiceContext, DSKTolerances, DSKSegment, _GeoShape, Aberration, StateQuery,
         RotationQuery, _SPKPlan, _FramePlan,

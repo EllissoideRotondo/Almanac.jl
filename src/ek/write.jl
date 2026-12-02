@@ -1,21 +1,13 @@
-# Writing an EK file, part 3: the public calls.
+# Writing an EK file, part 3: the public calls. `ekopn` and `ekopw` give a write handle (a
+# `DASHandle`); `ekbseg`, `ekappr`, `ekinsr`, `ekdelr`, `ekac*` and `ekuc*` write segments,
+# records and entries; `ekifld`, `ekaclc`, `ekacld`, `ekacli` and `ekffld` are the fast
+# writers, which store a segment column by column. `ekcls` (in `api.jl`) closes the file.
 #
-# `ekopn` and `ekopw` give a write handle (a `DASHandle`); `ekbseg` starts a segment,
-# `ekappr`, `ekinsr` and `ekdelr` add and delete records, `ekacec`, `ekaced`, `ekacei`
-# add column entries and `ekucec`, `ekuced`, `ekucei` replace them. `ekifld`, `ekaclc`,
-# `ekacld`, `ekacli` and `ekffld` are the fast writers, which store a segment column by
-# column. `ekcls` (in `api.jl`) closes the file.
-#
-# Segment, record and element numbers start at 1 (the C interface of CSPICE counts from
-# 0; the Fortran interface, which this file ports, counts from 1).
-#
-# CSPICE keeps one "shadow" mechanism for the backup of changed records (`ekshdw`,
-# `zzekrbck`); in CSPICE it is not active (`ekshdw` always returns false), so its
-# branches are not ported.
+# Segment, record and element numbers start at 1, as in the Fortran interface that this
+# file ports (the C interface counts from 0). The backup of changed records (`ekshdw`,
+# `zzekrbck`) is not ported: `ekshdw` always returns false in CSPICE.
 
-# ---------------------------------------------------------------------------------------
-# Opening a file for write
-# ---------------------------------------------------------------------------------------
+# --- Opening a file for write ---
 
 """
     ekopn(path, ifname, ncomch=0) -> DASHandle
@@ -169,9 +161,7 @@ function ekopw(path::AbstractString)
     return h
 end
 
-# ---------------------------------------------------------------------------------------
-# Column declarations
-# ---------------------------------------------------------------------------------------
+# --- Column declarations ---
 
 @inline _ekw_bytes(s::AbstractString) = Vector{UInt8}(codeunits(rstrip(String(s), ' ')))
 @inline _ekw_bytes(s::AbstractVector{UInt8}) = Vector{UInt8}(s)
@@ -355,9 +345,7 @@ function _ekw_styp(cdscrs::Vector{Vector{Int32}})
     )
 end
 
-# ---------------------------------------------------------------------------------------
-# Segments
-# ---------------------------------------------------------------------------------------
+# --- Segments ---
 
 """
     _ekw_bs(h, stype, tabnam, cnames, cdscrs) -> segno
@@ -666,9 +654,7 @@ function ekdelr(h::DASHandle, segno::Integer, recno::Integer)
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Column entries
-# ---------------------------------------------------------------------------------------
+# --- Column entries ---
 
 "The 11 integers of the descriptor of the column `column` of a segment (`zzekcdsc`); `:bug` if unknown."
 function _ekw_cdsc(h::DASHandle, segdsc::AbstractVector{Int32}, column::AbstractString)
@@ -979,9 +965,7 @@ ekucei(
     (_EK_INT,), segno, recno, column, ivals, isnull
 )
 
-# ---------------------------------------------------------------------------------------
-# Fast writers
-# ---------------------------------------------------------------------------------------
+# --- Fast writers ---
 
 """
     EKFastLoad <: AbstractVector{Int32}

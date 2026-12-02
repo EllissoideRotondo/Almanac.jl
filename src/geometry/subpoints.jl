@@ -1,8 +1,6 @@
-# Sub-observer point and sub-solar point: `subpnt` and `subslr` of CSPICE N0067.
-#
-# The light time is the one between the observer and the sub-point, not the center of
-# the target; the iterations, their counts and their convergence tests are those of the
-# C code. The functions are generic over the epoch number type for an ellipsoid; all
+# Sub-observer and sub-solar points: `subpnt` and `subslr`. The light time is that between
+# the observer and the sub-point, not the target center; iterations, counts and convergence
+# tests are those of the C code. Generic over the epoch number type for an ellipsoid;
 # discrete decisions use `primal`.
 
 @noinline _geo_same_bodies(what, a) = throw(

@@ -2,9 +2,7 @@
 # built-in non-inertial frames of `zzfdat.c`, and the frames that a frame kernel
 # defines in the kernel pool (`framex.c`).
 
-# ---------------------------------------------------------------------------------
-# Built-in inertial frames (CHGIRF)
-# ---------------------------------------------------------------------------------
+# --- Built-in inertial frames (CHGIRF) ---
 
 """
     INERTIAL_FRAME_DEFS
@@ -79,9 +77,7 @@ function inertial_rotation(id::Integer)::Mat3{Float64}
     return @inbounds INERTIAL_ROTATIONS[id]
 end
 
-# ---------------------------------------------------------------------------------
-# Built-in non-inertial frames (ZZFDAT)
-# ---------------------------------------------------------------------------------
+# --- Built-in non-inertial frames (ZZFDAT) ---
 
 """
     BUILTIN_NONINERTIAL_FRAMES
@@ -235,9 +231,7 @@ const (BUILTIN_FRAMES, BUILTIN_FRAMENAME2ID) = let (frames, name2id) = _builtin_
     frames, NameTable(name2id)
 end
 
-# ---------------------------------------------------------------------------------
-# Frames defined in the kernel pool
-# ---------------------------------------------------------------------------------
+# --- Frames defined in the kernel pool ---
 
 "Return the single integer value of pool variable `key`, rounded as `gipool_` rounds it, or `nothing` if the variable is missing, is not numeric, has more than one element, or is outside the range of `gipool_`."
 _pool_int(pool::AbstractDict{String, PoolValue}, key::AbstractString) =
@@ -325,9 +319,7 @@ function build_frames(pool::AbstractDict{String, PoolValue}, name2code::Abstract
     return frames, framename2id
 end
 
-# ---------------------------------------------------------------------------------
-# Queries
-# ---------------------------------------------------------------------------------
+# --- Queries ---
 
 """
     frame_def(ks, id) -> FrameDef

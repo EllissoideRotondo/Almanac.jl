@@ -1,8 +1,8 @@
-# Ephemeris tables: the position of one body relative to another on a fixed interval of
-# time, as one flat array of Chebyshev coefficients on intervals of equal length. A
-# query needs no kernel set, no segment search and no chain of bodies, so it is suited
-# to the inner loop of an optimizer and to a GPU kernel (the table is an `isbits` value
-# when its array is one, see `ext/AlmanacAdaptExt.jl`).
+# Ephemeris tables: the position of one body relative to another on a fixed time interval,
+# as one flat array of Chebyshev coefficients on intervals of equal length. A query needs no
+# kernel set, segment search or chain of bodies, so it suits the inner loop of an optimizer
+# and a GPU kernel (the table is an `isbits` value when its array is one; see
+# `ext/AlmanacAdaptExt.jl`).
 
 """
     EphemerisTable{T,A<:AbstractVector{T}}
@@ -192,9 +192,7 @@ Base.@propagate_inbounds function table_state(tab::EphemerisTable, et::Real)
     return vcat(r, v)
 end
 
-# ---------------------------------------------------------------------------------
-# Construction
-# ---------------------------------------------------------------------------------
+# --- Construction ---
 
 "Return the segments from `body` to the root of its chain at `t`, or `nothing` if the chain is too long."
 function _tab_up(ks::KernelSet, body::Int32, t::Float64)
@@ -510,9 +508,7 @@ end
     abcorr::Union{AbstractString, Aberration}, obs::NameOrID; kw...
 )
 
-# ---------------------------------------------------------------------------------
-# Export of a table as an SPK segment
-# ---------------------------------------------------------------------------------
+# --- Export of a table as an SPK segment ---
 
 """
     table_to_spk([ctx,] handle, tab, segid; first=table_span(tab)[1],
@@ -570,9 +566,7 @@ end
     first::Real = table_span(tab)[1], last::Real = table_span(tab)[2]
 )
 
-# ---------------------------------------------------------------------------------
-# Rotation tables
-# ---------------------------------------------------------------------------------
+# --- Rotation tables ---
 
 """
     RotationTable{T,A<:AbstractVector{T}}

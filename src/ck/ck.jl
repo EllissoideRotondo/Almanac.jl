@@ -1,20 +1,11 @@
-# Orientation kernels (CK): evaluation of segments of data types 1 to 6, the segment
-# search, and the CK-based reference frames (frame class 3).
+# Orientation kernels (CK): segments of data types 1 to 6, the segment search, and the
+# CK-based frames (class 3). The functions follow `ckrNN` and `ckeNN` of CSPICE on the
+# memory-mapped data and keep no state.
 #
-# A CK segment gives the C-matrix of an instrument or structure: the matrix that rotates
-# vectors from the reference frame of the segment to the instrument frame, as a function
-# of the encoded spacecraft clock (ticks). The functions here follow the readers
-# `ckrNN` and the evaluators `ckeNN` of CSPICE, but read the memory-mapped data array
-# directly and keep no state, so every result is a pure function of the `KernelSet`.
-#
-# Everything that depends on the clock value is generic over its number type: the
-# record, the interval and every other discrete choice is made with `primal`, and the
-# interpolation is carried out in the given type, so a `Taylor` clock value gives the
-# derivatives of the interpolated rotation.
+# Discrete choices use `primal`; the interpolation runs in the given type, so a `Taylor`
+# clock value gives the derivatives of the rotation.
 
 # --- searches in a sorted part of the data array ----------------------------------------
-
-# `_lstled` and `_lstltd` are in `spk_more.jl`.
 
 """
     _lstcld(data, base, n, x) -> Int
@@ -1010,12 +1001,11 @@ function _chain_rotation(mode, ks::KernelSet, from::Int32, to::Int32, et::T) whe
     rot = one(Mat3{S})
     tail = rot
     found = true
-    # invariant: nodes[1:len] is the chain of `from` to cur, with the frames after
-    # nodes[MAX_FRAME_CHAIN - 1] but the last folded away; rots[k] is the matrix from
-    # `from` to nodes[k], rot = rots[len], and once len == MAX_FRAME_CHAIN, tail is the
-    # matrix from nodes[len - 1] to cur, which `zzrefch0_` folds into its last link and
-    # multiplies last. The chain ends at a CK frame without a segment for `et` (found
-    # false), as in `zzrefch0_`.
+    # invariant: nodes[1:len] is the chain from `from` to cur (frames after
+    # nodes[MAX_FRAME_CHAIN - 1] but the last are folded away); rots[k] is the matrix from
+    # `from` to nodes[k]; once len == MAX_FRAME_CHAIN, tail is the matrix that `zzrefch0_`
+    # folds into its last link and multiplies last. The chain ends at a CK frame without a
+    # segment for `et`, as in `zzrefch0_`.
     while cur != _J2000_FRAME && cur != to
         links += 1
         links > _FRAME_CHAIN_LIMIT && _chain_too_long(from)

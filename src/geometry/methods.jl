@@ -1,10 +1,8 @@
-# Geometry layer, shared part: the computation method strings (`zzprsmet`), the
-# aberration correction without stellar aberration, the lookup of bodies, frames
-# and radii with the error kinds of the geometry calls of CSPICE, and the target shape
-# (`zzsinutl`: `zzsuelin`, `zzsudski`, `zzraysfx`, `zzraynp`, `zzmaxrad`).
-#
-# Every function is a pure function of the `KernelSet` snapshot and of its arguments.
-# The private names of the geometry layer start with `_geo_`, `_Geo` or `_GEO_`.
+# Geometry layer, shared part: method strings (`zzprsmet`), the aberration correction
+# without stellar aberration, lookups of bodies, frames and radii with the error kinds of
+# the CSPICE geometry calls, and the target shape (`zzsinutl`: `zzsuelin`, `zzsudski`,
+# `zzraysfx`, `zzraynp`, `zzmaxrad`). All are pure functions of the `KernelSet` and the
+# arguments. Private names start with `_geo_`, `_Geo` or `_GEO_`.
 
 # --- method strings ---------------------------------------------------------------------
 

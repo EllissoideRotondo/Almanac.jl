@@ -1,11 +1,9 @@
-# Spacecraft clocks (SCLK), type 1, as `sc01.f` and its callers in CSPICE.
-#
-# An encoded SCLK value ("ticks") counts the ticks of the least significant clock field
-# from the start of the first partition. A type 1 clock relates ticks to a parallel time
-# system (TDB or TDT) by a piecewise linear function, given as coefficient records
-# (ticks, parallel time, rate). The data of every clock are read from the kernel pool
-# once, when the `KernelSet` snapshot is built; the conversions are pure functions of
-# that snapshot.
+# Spacecraft clocks (SCLK), type 1, as `sc01.f` and its callers. An encoded SCLK value
+# ("ticks") counts the ticks of the least significant clock field from the start of the
+# first partition. A type 1 clock relates ticks to a parallel time system (TDB or TDT) by
+# a piecewise linear function given as coefficient records (ticks, parallel time, rate).
+# The data of every clock are read from the kernel pool once, when the `KernelSet`
+# snapshot is built.
 
 "Delimiters that separate the fields of a clock string on input (`sctk01`)."
 const _SCLK_DELIMS = ".:-, "
@@ -13,8 +11,6 @@ const _SCLK_DELIMS = ".:-, "
 const _SCLK_OUTPUT_DELIM = ('.', ':', '-', ',', ' ')
 "Largest number of clock fields (`MXNFLD`)."
 const _SCLK_MXNFLD = 10
-
-# `_dnint` (the `d_nint` of f2c) is in `time.jl`.
 
 """
     _sclk_build(pool, sc) -> Union{SclkType1,Nothing}

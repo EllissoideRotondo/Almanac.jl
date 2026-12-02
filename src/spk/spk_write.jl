@@ -1,17 +1,14 @@
-# SPK writers: `spkopn`, `spkopa`, `spkcls` and the segment writers `spkwNN`. Each
-# writer makes the input checks of the SPICELIB routine in the same order, packs the
-# descriptor as `spkpds` does and writes the data, the directory and the trailer of the
-# segment in the layout of CSPICE, so the data area is equal bit for bit to the one
-# that CSPICE writes from the same input.
+# SPK writers: `spkopn`, `spkopa`, `spkcls` and the segment writers `spkwNN`. Each makes the
+# input checks of the SPICELIB routine in the same order, packs the descriptor as `spkpds`
+# does and writes the data, directory and trailer in the layout of CSPICE, so the data area
+# equals that of CSPICE bit for bit.
 #
-# Argument lists follow SPICE.jl. A table of states or packets is a vector of vectors
-# (the form of SPICE.jl), a matrix with one state in each column, or a flat vector.
-# The reference frame is a frame name, which is resolved against the kernel set of
-# the optional first argument `ctx` (a `SpiceContext` or a `KernelSet`; default: the
-# default context; built-in frames need no kernel), or a frame ID. Each writer has one
-# method that takes `ctx` and one without it that passes `default_context()`. Errors
-# have the short message of CSPICE in lower case as kind, for example
-# `SpiceError(:invaliddegree, …)` for SPICE(INVALIDDEGREE).
+# Argument lists follow SPICE.jl. A table of states or packets is a vector of vectors, a
+# matrix with one state in each column, or a flat vector. The reference frame is a frame
+# name, resolved against the kernel set of the optional first argument `ctx` (a
+# `SpiceContext` or a `KernelSet`; default: the default context; built-in frames need no
+# kernel), or a frame ID. Errors have the short message of CSPICE in lower case as kind, for
+# example `SpiceError(:invaliddegree, …)` for SPICE(INVALIDDEGREE).
 
 "Where a segment writer resolves a frame name."
 const SegContext = Union{SpiceContext, KernelSet}
@@ -414,9 +411,7 @@ function _seg_epoch_bounds(
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Open and close
-# ---------------------------------------------------------------------------------------
+# --- Open and close ---
 
 """
     spkopn(path, ifname, ncomch=0) -> DAFHandle
@@ -586,9 +581,7 @@ segment. The handle then stays open; close it with [`dafcls`](@ref).
 """
 spkcls(h::DAFHandle) = _seg_close(h, "SPK")
 
-# ---------------------------------------------------------------------------------------
-# Types 2, 3 and 20: Chebyshev polynomials on equal intervals
-# ---------------------------------------------------------------------------------------
+# --- Types 2, 3 and 20: Chebyshev polynomials on equal intervals ---
 
 "Checks and data that `spkw02` and `spkw03` share; `per` is 3 (positions) or 6 (states)."
 function _spk_cheby(
@@ -889,9 +882,7 @@ end
     initfr::Real
 )
 
-# ---------------------------------------------------------------------------------------
-# Types 5, 8, 9, 12, 13, 18: discrete states
-# ---------------------------------------------------------------------------------------
+# --- Types 5, 8, 9, 12, 13, 18: discrete states ---
 
 """
     spkw05([ctx,] handle, body, center, frame, first, last, segid, gm, states, epochs)
@@ -1241,9 +1232,7 @@ end
     packts, epochs
 )
 
-# ---------------------------------------------------------------------------------------
-# Types 15 and 17: precessing conic elements
-# ---------------------------------------------------------------------------------------
+# --- Types 15 and 17: precessing conic elements ---
 
 """
     spkw15([ctx,] handle, body, center, frame, first, last, segid, epoch, tp, pa, p, ecc,
@@ -1382,9 +1371,7 @@ end
     segid::AbstractString, epoch::Real, eqel, rapol::Real, decpol::Real
 )
 
-# ---------------------------------------------------------------------------------------
-# Types 1 and 21: modified difference arrays
-# ---------------------------------------------------------------------------------------
+# --- Types 1 and 21: modified difference arrays ---
 
 """
     spkw01([ctx,] handle, body, center, frame, first, last, segid, dlines, epochs)
@@ -1523,9 +1510,7 @@ end
     segid::AbstractString, dlines, epochs
 )
 
-# ---------------------------------------------------------------------------------------
-# Type 19: mini-segments (ESOC/DDID, piecewise)
-# ---------------------------------------------------------------------------------------
+# --- Type 19: mini-segments (ESOC/DDID, piecewise) ---
 
 const _SPK19_PKTSZS = (12, 6, 6)
 
@@ -1950,9 +1935,7 @@ function _seg_cheb_packets(ncoef::Int, packets::Vector{Float64}, refs::Vector{Fl
     _seg_directory!(data, refs, ndir)
     pktbas = 1
     refbas = pktbas + n * (pktsiz + 1)
-    # Meta data of `sgwes` for packets of fixed size with explicit reference values:
-    # CONBAS, NCON, RDRBAS, NRDR, RDRTYP, REFBAS, NREF, PDRBAS, NPDR, PDRTYP, PKTBAS,
-    # NPKT, RSVBAS, NRSV, PKTSZ, PKTOFF, NMETA.
+    # Meta data of `sgwes` for fixed-size packets with explicit reference values.
     append!(
         data, Float64[
             0, 1, refbas + n, ndir, 3, refbas, n, 0, 0, 0, pktbas, n, 0, 0,

@@ -1,13 +1,9 @@
-# Vector and matrix calls of CSPICE: three-dimensional forms, general-dimension (`g`)
-# forms, derivatives of vector functions of a state, and frame construction.
-#
-# Each public function has the CSPICE name, returns its results instead of filling
-# output arguments, and follows the arithmetic of the CSPICE source (the `_c` file where
-# CSPICE has native C code, the f2c file otherwise), so that a `Float64` input gives the
-# CSPICE result. Fixed-size results are `StaticArrays` values. The functions are generic
-# over the number type; every discrete decision is made on `primal`.
-#
-# Every private helper of the files in `src/math/` has the prefix `_m_`.
+# Vector and matrix calls: three-dimensional forms, general-dimension (`g`) forms,
+# derivatives of vector functions of a state, and frame construction. Each follows the
+# arithmetic of the CSPICE source (the `_c` file where CSPICE has native C code, else the
+# f2c file), so a `Float64` input gives the CSPICE result, and returns its results instead
+# of filling output arguments. Generic over the number type; discrete decisions use
+# `primal`. Private helpers of `src/math/` have the prefix `_m_`.
 
 # --- three-dimensional vectors -----------------------------------------------------
 
@@ -1007,10 +1003,8 @@ frame(x::AbstractVector) = _m_frame(_m_v3(x))
     o = one(a)
     primal(a + b + c) == 0.0 &&
         return SVector(o, z0, z0), SVector(z0, o, z0), SVector(z0, z0, o)
-    # The smallest component (s0) is zero in y; the other two (s1, s2) are swapped, with
-    # the sign of the first changed: y[s1] = -x[s2]/f, y[s2] = x[s1]/f, z[s0] = f,
-    # z[s1] = -x[s0] y[s2], z[s2] = x[s0] y[s1]. The cyclic order of (s0, s1, s2) makes
-    # the frame right-handed.
+    # The smallest component (s0) is zero in y; the other two are swapped, with the sign of
+    # the first changed. The cyclic order of (s0, s1, s2) makes the frame right-handed.
     a0, b0, c0 = primal(a), primal(b), primal(c)
     if a0 <= b0 && a0 <= c0                     # (s0, s1, s2) = (1, 2, 3)
         f = sqrt(b + c)

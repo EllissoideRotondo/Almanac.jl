@@ -1,9 +1,7 @@
-# Limb points, terminator points and the tangent point of a ray: `limbpt`, `termpt` and
-# `tangpt` of CSPICE N0067, with `zztangnt`, `zztanslv`, `zztanutl` (tangent rays on DSK
-# surfaces) and `zzedtmpt` (terminator point of an ellipsoid).
-#
-# The outputs are lists, so the calls allocate the result vectors; the numeric work on
-# each point does not allocate. The epoch is a plain number.
+# Limb points, terminator points and tangent points: `limbpt`, `termpt` and `tangpt`, with
+# `zztangnt`, `zztanslv`, `zztanutl` (tangent rays on DSK surfaces) and `zzedtmpt`
+# (terminator point of an ellipsoid). The calls allocate their result vectors; the work on
+# each point does not. The epoch is a plain number.
 
 const _GEO_LOC_CENTER = 1
 const _GEO_LOC_ELLIPSOID = 2

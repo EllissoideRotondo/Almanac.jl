@@ -1,21 +1,18 @@
 # SPK segments named by a file and a descriptor: the search of the loaded segments
-# (`spksfs`), the evaluation of one segment (`spkpvn`), the unpacking of a descriptor
-# (`spkuds`), and the subset of a segment written to another file (`spksub`, with the
-# type-specific routines `spksNN` of CSPICE as `_spksNN`).
+# (`spksfs`), the evaluation of one segment (`spkpvn`), unpacking a descriptor (`spkuds`),
+# and the subset of a segment written to another file (`spksub`, with `_spksNN` for the
+# `spksNN` routines).
 #
-# A loaded file has no handle in this package (`kdata` gives 0), so `spksfs` returns the
-# path of the loaded file in the place of the handle, and `spkpvn` takes that path with
-# the context that holds the file. `spkpvn` and `spksub` also take a `DAFHandle`.
+# A loaded file has no handle (`kdata` gives 0), so `spksfs` returns the path of the loaded
+# file in place of the handle, and `spkpvn` takes that path with the context that holds the
+# file; `spkpvn` and `spksub` also take a `DAFHandle`.
 #
-# The `_spksNN` functions follow the C code line by line: the same reads, the same
-# integer conversions (`_cint` for a C cast, `_nint` for `i_dnnt`) and the same index
-# arithmetic, so that the new segment is equal double for double to the one of CSPICE.
-# The early returns of the C routines for `begin > end` are left out: `spksub` has
-# checked `begin <= end` before.
+# The `_spksNN` functions follow the C code line by line (same reads, same integer
+# conversions, `_cint` for a C cast and `_nint` for `i_dnnt`, same index arithmetic), so the
+# new segment equals that of CSPICE double for double. The early returns of the C routines
+# for `begin > end` are left out, because `spksub` has checked `begin <= end`.
 
-# ---------------------------------------------------------------------------------------
-# Descriptors
-# ---------------------------------------------------------------------------------------
+# --- Descriptors ---
 
 """
     spkuds(descr) -> (body, center, frame, type, first, last, baddr, eaddr)
@@ -142,9 +139,7 @@ function spksfs(ks::KernelSet, body::Integer, et::Real)
 end
 @_context_forms spksfs(body::Integer, et::Real)
 
-# ---------------------------------------------------------------------------------------
-# Evaluation of one segment
-# ---------------------------------------------------------------------------------------
+# --- Evaluation of one segment ---
 
 """
     _spk_descr_segment(data, descr, path, shift) -> Segment
@@ -342,9 +337,7 @@ end
     src::Union{DAFHandle, AbstractString}, descr::AbstractVector{<:Real}, et::Real
 )
 
-# ---------------------------------------------------------------------------------------
-# Subset of a segment
-# ---------------------------------------------------------------------------------------
+# --- Subset of a segment ---
 
 """
     _SegReader(handle, baddr, eaddr)

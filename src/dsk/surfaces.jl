@@ -1,9 +1,6 @@
-# Surface names and codes (`srfc2s`, `srfs2c`, `srfcss`, `srfscc`), the computation
-# method strings, and the surface point calls `latsrf` and `srfnrm`.
-#
-# The surface name map is defined by the kernel variables NAIF_SURFACE_NAME,
-# NAIF_SURFACE_CODE and NAIF_SURFACE_BODY. It is read from the `KernelSet` snapshot at
-# each query, so there is no hidden state and no cache.
+# Surface names and codes (`srfc2s`, `srfs2c`, `srfcss`, `srfscc`), computation method
+# strings, and `latsrf` and `srfnrm`. The name map comes from NAIF_SURFACE_NAME,
+# NAIF_SURFACE_CODE and NAIF_SURFACE_BODY in the `KernelSet` at each query, with no cache.
 
 const _DSK_SRF_VARS = ("NAIF_SURFACE_NAME", "NAIF_SURFACE_CODE", "NAIF_SURFACE_BODY")
 const _DSK_MXNSRF = 2000                  # largest number of surface name assignments
@@ -216,9 +213,7 @@ end
 @_context_forms srfscc(srfstr::AbstractString, bodyid::Integer)
 @_context_forms srfs2c(srfstr::AbstractString, bodstr::AbstractString)
 
-# ---------------------------------------------------------------------------------------
-# Computation method strings
-# ---------------------------------------------------------------------------------------
+# --- Computation method strings ---
 
 """
     _dsk_lex_method(method) -> Vector{String}
@@ -414,9 +409,7 @@ function _dsk_parse_method(ks::KernelSet, bodyid::Integer, method::AbstractStrin
     return :ellipsoid, subtyp, true, srflst
 end
 
-# ---------------------------------------------------------------------------------------
-# Surface points from longitude and latitude; normals at surface points
-# ---------------------------------------------------------------------------------------
+# --- Surface points from longitude and latitude; normals at surface points ---
 
 "Target code, frame ID, shape and surface list for `latsrf` and `srfnrm`, after their common checks."
 function _dsk_surface_setup(

@@ -1,19 +1,15 @@
-# Low-level access to DAF files: open for read, the array search, summaries, names,
-# data, the comment area, the file record, and the file architecture (`getfat`).
+# Low-level access to DAF files: open for read, array search, summaries, names, data, the
+# comment area, the file record and the file architecture (`getfat`).
 #
-# CSPICE keeps a process-wide table of open DAF files and one hidden "current array"
-# per search. Here the opened file is an object, `DAFHandle`, that the caller owns, and
-# the search state lives inside it. The only global state is the table of open files
-# below, under its own lock, so two tasks can work on two handles at the same time. One
-# handle is not safe for concurrent use: a caller that shares a handle between tasks
-# must hold a lock around every call.
+# Where CSPICE keeps a table of open files and one "current array" per search, the opened
+# file is a `DAFHandle` that the caller owns, with the search state inside. One handle is
+# not safe for concurrent use: share it between tasks only under a lock.
 #
-# Rule for kernels that are written: `furnsh` a file only after `dafcls`, `spkcls` or
-# `ckcls` has returned. `furnsh` memory-maps the file and takes its segment
-# descriptors once; the writers never shorten or truncate a file (a new file must not
-# exist, and an existing file only grows), so a map that is already in a `KernelSet`
-# stays valid, but it does not see segments that are added later. Unload a kernel
-# before appending to it, and load it again after the close.
+# For kernels that are written, `furnsh` a file only after `dafcls`, `spkcls` or `ckcls`
+# has returned. `furnsh` memory-maps the file and takes its segment descriptors once;
+# writers never shorten or truncate a file, so a map already in a `KernelSet` stays valid
+# but does not see segments added later. Unload a kernel before appending to it, and load
+# it again after the close.
 
 const _DAF_CRECLEN = 1000                 # characters of a comment record or name record
 const _DAF_NATIVE_LITTLE = ENDIAN_BOM == 0x04030201
@@ -211,9 +207,7 @@ end
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Record input
-# ---------------------------------------------------------------------------------------
+# --- Record input ---
 
 """
     _daf_read_at!(h, buf, offset) -> Int
@@ -292,9 +286,7 @@ _daf_arw(addr::Integer) = ((Int(addr) - 1) ÷ _DAF_RECWORDS + 1, (Int(addr) - 1)
 
 _daf_rwa(recno::Integer) = (Int(recno) - 1) * _DAF_RECWORDS + 1
 
-# ---------------------------------------------------------------------------------------
-# File record and file architecture
-# ---------------------------------------------------------------------------------------
+# --- File record and file architecture ---
 
 # The 32-bit integer at 0-based byte offset `off` of the bytes `raw` of a DAF or DAS file,
 # whose byte order is the other one if `swap`.
@@ -624,9 +616,7 @@ function _daf_ckspk(h::DAFHandle)
     return String(_daf_ckspk(a -> dafgda(h, a, a)[1], ic))
 end
 
-# ---------------------------------------------------------------------------------------
-# Summaries
-# ---------------------------------------------------------------------------------------
+# --- Summaries ---
 
 """
     dafps(dc, ic) -> Vector{Float64}
@@ -705,9 +695,7 @@ function dafus(sum::AbstractVector{<:Real}, nd::Integer, ni::Integer)
     return dc, ic
 end
 
-# ---------------------------------------------------------------------------------------
-# Array search
-# ---------------------------------------------------------------------------------------
+# --- Array search ---
 
 "Load summary record `recno` into the search buffer of `h`; throws `SpiceError(:recordnotfound)`."
 function _daf_load_sumrec!(h::DAFHandle, recno::Int, who::AbstractString)
@@ -942,9 +930,7 @@ function dafgn(h::DAFHandle)
     return String(rstrip(String(names[(off + 1):(off + namsiz)]), [' ', '\0']))
 end
 
-# ---------------------------------------------------------------------------------------
-# Data
-# ---------------------------------------------------------------------------------------
+# --- Data ---
 
 "Throws `SpiceError(:dafnegaddr)` if `first < 1` and `:dafbeggtend` if `first > last`."
 function _daf_check_range(who::AbstractString, first::Integer, last::Integer)
@@ -1029,9 +1015,7 @@ function dafgsr(h::DAFHandle, recno::Integer, first::Integer, last::Integer)
     return rec[first:last]
 end
 
-# ---------------------------------------------------------------------------------------
-# Comment area
-# ---------------------------------------------------------------------------------------
+# --- Comment area ---
 
 """
     _daf_comment_extent(h, fward, who) -> (ncomc, ncomr, notused)

@@ -1,11 +1,8 @@
-# Aberration corrections: one-way light time and stellar aberration, for reception and
-# transmission, as CSPICE N0067 applies them (`spkez`, `spkezp`, `spkacs`, `spkaps`,
-# `spkltc`, `spkapo`, `zzstelab`, `stelab`), and the time derivatives of any order of
-# the corrected position.
-#
-# Every function is a pure function of the `KernelSet` snapshot and of its arguments,
-# works on `StaticArrays` values and plain bits, and does not allocate. The numeric
-# functions are generic over the epoch type (`Float64`, a dual number); all discrete
+# Aberration corrections: one-way light time and stellar aberration for reception and
+# transmission, as CSPICE applies them (`spkez`, `spkezp`, `spkacs`, `spkaps`, `spkltc`,
+# `spkapo`, `zzstelab`, `stelab`), and the time derivatives of any order of the corrected
+# position. All are pure functions of the `KernelSet` and the arguments, on `StaticArrays`
+# values and plain bits, with no allocation. Generic over the epoch type; discrete
 # decisions use `primal`.
 
 # --- the correction as a plain-bits value -------------------------------------------

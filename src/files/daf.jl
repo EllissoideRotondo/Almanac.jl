@@ -32,25 +32,22 @@ end
 
 # The table of open files and of mapped files, the only global state of the package.
 # `_OPEN_FILES` holds, for each handle that a public open call returned, the device and
-# inode of its file and its access. The handles are weak references, so a handle that is
-# no longer referenced leaves the table at the next registration after the garbage
-# collector frees it. (A `WeakKeyDict` registers a finalizer of a type that
-# `juliac --trim` cannot compile.) `_MAPPED_FILES` counts the live
-# memory maps of each file (device, inode): `_mmap` adds one, and the finalizer of the
-# map, which `_unmap!` or the garbage collector runs, takes it away. The finalizer
-# changes an atomic counter and closes a handle; it takes no lock.
+# inode of its file and its access, through weak references (a `WeakKeyDict` registers a
+# finalizer that `juliac --trim` cannot compile). `_MAPPED_FILES` counts the live memory
+# maps of each file: `_mmap` adds one, and the finalizer of the map (`_unmap!` or the
+# garbage collector) takes it away with an atomic counter and no lock.
 #
-# A device and inode name one file only while the file exists. On Linux and macOS a map
-# keeps the inode of a deleted file allocated. NTFS frees the index of a deleted file
-# when its last handle closes, even while a map of it exists, and gives the index to the
-# next new file; a rename over a mapped file deletes it in this way. On Windows `_mmap`
-# therefore keeps a handle of the file, which allows deletion, until the map goes.
+# A device and inode name one file only while it exists. On Linux and macOS a map keeps the
+# inode of a deleted file allocated. NTFS frees the index of a deleted file when its last
+# handle closes, even while a map exists, and gives it to the next new file (a rename over
+# a mapped file deletes it this way); on Windows `_mmap` therefore keeps a handle of the
+# file, which allows deletion, until the map goes.
 #
 # A writer that moves the bytes of a file in place first claims the file
-# (`_rewrite_claim!`): under the lock, it checks that no map exists and enters the file
-# in `_REWRITING`. `_mmap` makes the map under the same lock and waits while the file is
-# in `_REWRITING`, so no map is made between the check and the end of the writes. The
-# lock is not held during the writes.
+# (`_rewrite_claim!`): under the lock it checks that no map exists and enters the file in
+# `_REWRITING`. `_mmap` waits under the same lock while the file is in `_REWRITING`, so no
+# map is made between the check and the end of the writes. The lock is not held during the
+# writes.
 const _OPEN_FILES = Tuple{WeakRef, UInt64, UInt64, Bool}[]
 const _MAPPED_FILES = Dict{Tuple{UInt64, UInt64}, Threads.Atomic{Int}}()
 const _OPEN_FILES_LOCK = ReentrantLock()

@@ -2,9 +2,7 @@
 # number formats of CSPICE, with their two-step rounding), `scanit.c` (the picture
 # scanner), `timout.c`, `et2utc.c` and `etcal.c`.
 
-# ---------------------------------------------------------------------------------
-# Numbers to strings
-# ---------------------------------------------------------------------------------
+# --- Numbers to strings ---
 
 const _POW10 = (
     1.0, 10.0, 100.0, 1.0e3, 1.0e4, 1.0e5, 1.0e6, 1.0e7, 1.0e8, 1.0e9, 1.0e10, 1.0e11, 1.0e12, 1.0e13,
@@ -241,9 +239,7 @@ end
     return String(ncodeunits(e) >= lastch ? first(e, lastch) : lpad(e, lastch))
 end
 
-# ---------------------------------------------------------------------------------
-# TIMOUT
-# ---------------------------------------------------------------------------------
+# --- TIMOUT ---
 
 # Marks of a `timout` picture. The number of a mark is its slot in the `ID` array of
 # `timout.c`; slot 1 is text that is not a mark.
@@ -898,9 +894,7 @@ function _to_unzone(l, v::SVector{7, Float64}, hoff::Float64, moff::Float64, kee
     return SVector(w[1], w[2], w[3], w[4], w[5], keep ? sc : w[6], w[7])
 end
 
-# ---------------------------------------------------------------------------------
-# ET2UTC, ETCAL
-# ---------------------------------------------------------------------------------
+# --- ET2UTC, ETCAL ---
 
 "The format of `et2utc`: the first 4 characters without trailing blanks, any case; 0 if it is not one of them."
 function _et2utc_format(format::AbstractString)

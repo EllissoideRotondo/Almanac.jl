@@ -5,9 +5,7 @@
 
 const _HALFD = 43200.0        # `_SPD` and `_JD2000` are in math/kernels.jl
 
-# ---------------------------------------------------------------------------------
-# Leap-second kernel
-# ---------------------------------------------------------------------------------
+# --- Leap-second kernel ---
 
 """
     build_lsk(pool) -> Union{Nothing,LeapSeconds}
@@ -145,9 +143,7 @@ function _deltet_eval(ks::KernelSet, epoch::Real, isutc::Bool)::Float64
     return dta + leaps + k * _m_sin(ea)
 end
 
-# ---------------------------------------------------------------------------------
-# Calendar and the day/TAI tables of TTRANS
-# ---------------------------------------------------------------------------------
+# --- Calendar and the day/TAI tables of TTRANS ---
 
 const _DPJAN0 = (0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334)
 const _DPBEGL = (0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335)
@@ -278,9 +274,7 @@ function _day_to_tai(l::LeapSeconds, daynum::Int, secs::Float64)::Float64
     return _taitab(l, p) + (secs + Float64(_wrap32(daynum - _daytab(l, p))) * _SPD)
 end
 
-# ---------------------------------------------------------------------------------
-# Constants
-# ---------------------------------------------------------------------------------
+# --- Constants ---
 
 """
     j1900() -> Float64
@@ -437,11 +431,7 @@ Return the number of degrees in a radian, `180 / pi`, as
 """
 dpr() = 180.0 / Float64(pi)
 
-# ---------------------------------------------------------------------------------
-# The calendar arithmetic of TTRANS and JUL2GR
-# ---------------------------------------------------------------------------------
-
-# `_cint`, `_wrap32`, `_nint` and `_dnint` are in math/kernels.jl, `_tt_daynum` is above.
+# --- The calendar arithmetic of TTRANS and JUL2GR ---
 
 "Day number of 1991 JAN 06, a Sunday (`SUNDAY` of `ttrans`)."
 const _SUNDAY = _tt_daynum(1991, 1, 6)
@@ -528,9 +518,7 @@ function gr2jul(year::Integer, month::Integer, day::Integer)
     return yr, mon, dy, dofyr
 end
 
-# ---------------------------------------------------------------------------------
-# Uniform time scales: UNITIM
-# ---------------------------------------------------------------------------------
+# --- Uniform time scales: UNITIM ---
 
 # Codes of the uniform scales; 1..5 are of the TDT kind and 6..9 of the TDB kind.
 const _US_JDTDT = 1
@@ -650,9 +638,7 @@ end
     )
 )
 
-# ---------------------------------------------------------------------------------
-# Time vectors: TTRANS
-# ---------------------------------------------------------------------------------
+# --- Time vectors: TTRANS ---
 
 # Codes of the representations of `ttrans`, in the order of its sorted name table.
 const _TT_NAMES = (

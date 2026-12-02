@@ -1,19 +1,14 @@
 # Geometry finder, public interface: `gfdist`, `gfsep`, `gfposc`, `gfrr`, `gfpa`, `gfuds`,
-# `gfudb`, `gfevnt` and `gfstol`, as the calls of CSPICE N0067 with these differences
-# (the searches that need surface, occultation or field-of-view geometry are in
-# `surface.jl`, `illumination.jl`, `occultation.jl` and `fov.jl`, with the same rules):
+# `gfudb`, `gfevnt` and `gfstol`, as in CSPICE N0067 except that:
 #
-# - The result is a new `Window`; there is no result cell, no workspace and no interval
-#   count (`nintvls`), because a `Window` has no size limit.
-# - CSPICE keeps the step (`gfsstp`), the tolerance (`gfstol`) and the progress reporter
-#   in saved variables. Here the step is an argument, the tolerance is the keyword
-#   `tol`, and the callbacks are the keywords `bail` and `report`. `gfstol` sets the
-#   default of `tol` for the searches on one `SpiceContext`; it is an atomic field of
-#   the context, as the defaults of `timdef` are, and `kclear` does not change it. A
-#   search on a `KernelSet` has the default of CSPICE, $(_GF_CNVTOL) s.
-# - A search reads the kernel snapshot once, at its start, and is a pure function of
-#   that snapshot and of its arguments, so searches can run on many threads at once and
-#   `furnsh` on another thread does not disturb them.
+# - The result is a new `Window`, with no result cell, workspace or interval count, because
+#   a `Window` has no size limit.
+# - The step is an argument, the tolerance is the keyword `tol`, and the callbacks are the
+#   keywords `bail` and `report` (CSPICE keeps them in saved variables). `gfstol` sets the
+#   default of `tol` for searches on one `SpiceContext`, in an atomic field that `kclear`
+#   does not change. A search on a `KernelSet` has the default of CSPICE, $(_GF_CNVTOL) s.
+# - A search reads the kernel snapshot once, at its start, so searches can run on many
+#   threads and `furnsh` on another thread does not disturb them.
 #
 # Every call has a form on a `KernelSet`, on a `SpiceContext` and on the default context.
 

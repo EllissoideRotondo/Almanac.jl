@@ -7,11 +7,9 @@ using ChainRulesCore: AbstractZero, AbstractThunk, NoTangent, Tangent, unthunk, 
 using LinearAlgebra: dot
 using StaticArrays: StaticArray
 
-# Forward and reverse rules for the derivative points of `src/ad.jl`. They serve Zygote,
-# Diffractor and every other package that reads ChainRulesCore rules, and Mooncake reads
-# them through its extension. The epoch is any `Real`, so a `ForwardDiff.Dual` epoch
-# (forward mode over a reverse-mode rule, as for a Hessian) gets its derivative from the
-# ForwardDiff extension.
+# Forward and reverse rules for the derivative points of `src/ad.jl`, for Zygote,
+# Diffractor, Mooncake and other readers of ChainRulesCore rules. A `ForwardDiff.Dual`
+# epoch takes its derivative from the ForwardDiff extension.
 
 # Cotangent of a value times its derivative, summed over the whole structure.
 _cdot(::AbstractZero, ::Any) = false
@@ -27,8 +25,7 @@ _cdot(a::Number, d::Number) = a * d
 _tangent(y::Tuple, dy::Tuple, Δ) = Tangent{typeof(y)}(map((a, b) -> _tangent(a, b, Δ), y, dy)...)
 _tangent(::Any, dy, Δ) = dy * Δ
 
-# The rules of the derivative points (`_AD_POINTS`: the types of the arguments and the
-# position of the epoch among them).
+# The rules of the derivative points (`_AD_POINTS`).
 for (f, types, iet) in _AD_POINTS
     n = length(types)
     args = [Symbol(:a, i) for i in 1:n]

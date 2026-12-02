@@ -143,9 +143,8 @@ let
     end
 end
 
-# A small workload for the time calls. Their formatting code calls methods of Base with
-# argument types that only a run finds, which directives do not cover. The leap seconds
-# below are text in this file (two entries are enough for the code paths); no kernel
+# A small workload for the time calls: their formatting code calls methods of Base with
+# argument types that only a run finds. The leap seconds are text in this file; no kernel
 # file is read.
 let
     ctx = SpiceContext()

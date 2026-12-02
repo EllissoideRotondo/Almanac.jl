@@ -3,9 +3,8 @@ module AlmanacTrackerExt
 using Almanac
 using Tracker: Tracker, TrackedReal
 
-# A `TrackedReal` epoch does not run the evaluators on tracked numbers. Each derivative
-# point takes the jet at the plain epoch and assembles the tracked result from it (see
-# `src/ad.jl`), so the tape holds a few operations for each query.
+# A `TrackedReal` epoch takes the jet at the plain epoch and assembles the tracked result
+# (see `src/ad.jl`), so the tape holds a few operations per query.
 
 Almanac.primal(x::TrackedReal) = Almanac.primal(Tracker.data(x))
 Almanac._ad_order(::Type{<:TrackedReal{V}}) where {V} = 1 + Almanac._ad_order(V)

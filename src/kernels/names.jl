@@ -764,10 +764,9 @@ function _normalize_ascii(s::Union{String, SubString{String}})::String
 end
 
 # --- NameTable: lookup of a name without building its normalized form ------------------
-#
-# The hash and the comparison read the bytes that `normalize_name` would make (upper
-# case, blanks trimmed and compressed) from the bytes of the name as given. A key is
-# normalized, so it reads as itself; a name that is not ASCII is normalized first.
+# The hash and the comparison read the bytes that `normalize_name` would make from the
+# bytes of the name as given. A key is already normalized; a name that is not ASCII is
+# normalized first.
 
 """
     _name_hash(cu) -> (h::UInt64, ascii::Bool)

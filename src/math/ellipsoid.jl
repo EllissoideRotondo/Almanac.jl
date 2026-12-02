@@ -1,10 +1,7 @@
-# Ellipsoid, plane and ellipse geometry of CSPICE.
-#
-# A triaxial ellipsoid is given by its semi-axis lengths `a`, `b`, `c` along x, y, z and
-# is centered at the origin. Planes and ellipses are the small immutable structs
-# `SpicePlane` and `SpiceEllipse`, which have the invariants of the CSPICE structures of
-# the same names. A call that has a "found" flag in CSPICE returns `nothing` when the
-# flag is false.
+# Ellipsoid, plane and ellipse geometry. A triaxial ellipsoid is given by its semi-axis
+# lengths `a`, `b`, `c` along x, y, z and is centered at the origin. Planes and ellipses
+# are the immutable structs `SpicePlane` and `SpiceEllipse`, with the invariants of the
+# CSPICE structures of the same names.
 
 """
     SpicePlane{T}

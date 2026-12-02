@@ -11,18 +11,14 @@
 #   8       DP, TIME      one value, fixed layout      2
 #   9       CHR           one string, fixed layout     2
 #
-# In a segment of type 1 a row is a record: an array of integers at the record pointer
-# `recptr`, with the status at `recptr + 1`, a companion pointer at `recptr + 2`, and
-# then one data pointer for each column. A data pointer is the DAS address of the entry
-# (of the type of the column), or a negative code: null, uninitialized. An entry that
-# does not fit in the rest of its data page continues at the start of the page that the
-# forward pointer of the page names; the words of an entry form a "stream".
-#
-# In a segment of type 2 the entries of a column are stored in row order in adjacent
-# pages, and the null flags (one character for a row) in adjacent character pages.
-#
-# The functions take a store (fields `chars`, `dps`, `ints`), a decoded column
-# descriptor and a record pointer (for classes 7 to 9 the row number). They read only.
+# In a segment of type 1 a row is a record: integers at the record pointer `recptr` (status
+# at `recptr + 1`, companion pointer at `recptr + 2`, then one data pointer for each
+# column). A data pointer is the DAS address of the entry or a negative code (null,
+# uninitialized). An entry that does not fit in the rest of its data page continues in the
+# page that the forward pointer names; the words of an entry form a "stream". In a segment
+# of type 2 the entries of a column are in row order in adjacent pages, and the null flags
+# in adjacent character pages. The functions only read, from a store (fields `chars`,
+# `dps`, `ints`).
 
 const _EK_DPTBAS = 2              # the data pointers of a record follow two integers
 
@@ -55,9 +51,7 @@ end
     )
 )
 
-# ---------------------------------------------------------------------------------------
-# Streams: words of one entry that continue over linked pages
-# ---------------------------------------------------------------------------------------
+# --- Streams: words of one entry that continue over linked pages ---
 
 """
     _ek_stream_i!(out, ints, addr, first, n) -> out
@@ -132,9 +126,7 @@ function _ek_stream_c(chars::AbstractVector{UInt8}, addr::Int, skip::Int, n::Int
     return String(out)
 end
 
-# ---------------------------------------------------------------------------------------
-# Entry size
-# ---------------------------------------------------------------------------------------
+# --- Entry size ---
 
 """
     _ek_nelt(s, col, recptr) -> Int
@@ -163,9 +155,7 @@ end
     return s.chars[nflbas + r + q * 1024] == UInt8('T')
 end
 
-# ---------------------------------------------------------------------------------------
-# One element
-# ---------------------------------------------------------------------------------------
+# --- One element ---
 
 """
     _ek_elt_i(s, col, recptr, elt) -> (value, isnull, found)
@@ -345,9 +335,7 @@ function _ek_elt_c(s, col::_EKColumn, recptr::Integer, elt::Integer)
     return (r.n == 0 ? "" : _ek_cstring(s.chars, r)), isnull, found
 end
 
-# ---------------------------------------------------------------------------------------
-# Whole entries
-# ---------------------------------------------------------------------------------------
+# --- Whole entries ---
 
 """
     _ek_entry_i(s, col, recptr) -> (values, isnull)

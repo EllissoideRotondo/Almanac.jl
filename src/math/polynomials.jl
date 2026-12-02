@@ -1,14 +1,9 @@
-# Polynomial calls of CSPICE: Chebyshev expansions, Lagrange and Hermite interpolation,
-# the derivatives of a polynomial, a numerical derivative, the roots of a quadratic and
-# the diagonalization of a symmetric 2 by 2 matrix.
-#
-# The recurrences are those of the SPK and CK evaluators: the Clenshaw steps of
-# `spk_eval.jl` (`_clenshaw_step`, `_clenshaw_end`), the integral of `_chbigr` in
-# `spk/types/chebyshev.jl`, and the kernels `_neville!`, `_neville_d!` and
-# `_hermite_table!` of `spk/types/interp.jl`, and the roots and the diagonalization
-# `_m_rquad` and `_m_diags2` of `math/ellipsoid.jl`. Here the data come from the vectors
-# of the caller, and a work vector is `similar` to the input, so that a static input
-# allocates nothing.
+# Polynomial calls: Chebyshev expansions, Lagrange and Hermite interpolation, derivatives
+# of a polynomial, a numerical derivative, roots of a quadratic and diagonalization of a
+# symmetric 2 by 2 matrix. The recurrences are those of the SPK and CK evaluators
+# (`_clenshaw_step`, `_clenshaw_end`, `_chbigr`, `_neville!`, `_neville_d!`,
+# `_hermite_table!`, `_m_rquad`, `_m_diags2`); here the data come from the vectors of the
+# caller, and a work vector is `similar` to the input, so a static input allocates nothing.
 
 # --- shared input handling --------------------------------------------------------------
 

@@ -1,15 +1,9 @@
-# Public EK calls: direct access to an EK file through an owned handle (`ekopr`,
-# `eknseg`, `ekssum`, `ekrcec`, `ekrced`, `ekrcei`), and the calls on loaded EK data
-# (`ekntab`, `ektnam`, `ekccnt`, `ekcii`, `ekpsel`, `ekfind`, `eknelt`, `ekgc`, `ekgd`,
-# `ekgi`).
-#
-# CSPICE keeps the table of loaded EK files and the result of the last `ekfind` in
-# saved variables. Here the loaded EK data belong to the `KernelSet` snapshot, and
-# `ekfind` returns an `EKResult` object that the fetch calls take as first argument.
+# Public EK calls: direct access through an owned handle (`ekopr`, `eknseg`, `ekrcec`, ...)
+# and calls on loaded EK data (`ekntab`, `ekfind`, `ekgc`, ...). The loaded EK data belong
+# to the `KernelSet`, and `ekfind` returns an `EKResult` that the fetch calls take first, in
+# place of the saved variables of CSPICE.
 
-# ---------------------------------------------------------------------------------------
-# Direct access through a handle
-# ---------------------------------------------------------------------------------------
+# --- Direct access through a handle ---
 
 """
     ekopr(path) -> DASHandle
@@ -259,9 +253,7 @@ function ekrcei(h::DASHandle, segno::Integer, recno::Integer, column::AbstractSt
     return _ek_entry_i(h, col, recptr)
 end
 
-# ---------------------------------------------------------------------------------------
-# The catalog of loaded tables
-# ---------------------------------------------------------------------------------------
+# --- The catalog of loaded tables ---
 
 """
     ekntab([ctx]) -> Int
@@ -428,9 +420,7 @@ function ekcii(ks::KernelSet, table::AbstractString, cindex::Integer)
 end
 @_context_forms ekcii(table::AbstractString, cindex::Integer)
 
-# ---------------------------------------------------------------------------------------
-# Queries
-# ---------------------------------------------------------------------------------------
+# --- Queries ---
 
 """
     ekpsel([ctx | ks,] query) -> NamedTuple

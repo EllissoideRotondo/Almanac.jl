@@ -1,7 +1,6 @@
-# Private vector and matrix kernels of the files in `src/math/` (prefix `_m_`): input
-# conversion, 3-vector and 3 by 3 matrix arithmetic in the operation order of SPICELIB,
-# rotations and the derivatives of unit vectors. They are included early, so that every
-# file can use them; the public calls are in `math/vectors.jl` and the files after it.
+# Private vector and matrix kernels of `src/math/` (prefix `_m_`): input conversion,
+# 3-vector and 3 by 3 matrix arithmetic in the operation order of SPICELIB, rotations and
+# derivatives of unit vectors. Included early so that every file can use them.
 
 # --- constants of SPICELIB ---------------------------------------------------------
 
@@ -727,9 +726,7 @@ normal `normal` and the constant `constant >= 0`.
     return 1, mscale * (1.0 * sclvtx + scale * udir)
 end
 
-# ---------------------------------------------------------------------------------
-# Integer conversions of C
-# ---------------------------------------------------------------------------------
+# --- Integer conversions of C ---
 
 "`x` cut toward zero as the C cast `(integer) x` on x86; the smallest 32-bit integer for NaN or out of range."
 @inline _cint(x::Float64)::Int =
@@ -744,9 +741,7 @@ end
 "`x` rounded to a whole number, a tie away from zero, as f2c `d_nint`."
 @inline _dnint(x::Float64)::Float64 = x >= 0.0 ? floor(x + 0.5) : -floor(0.5 - x)
 
-# ---------------------------------------------------------------------------------
-# Euler angles and orthonormal columns
-# ---------------------------------------------------------------------------------
+# --- Euler angles and orthonormal columns ---
 
 @noinline _m_badaxes(a, b, c) =
     throw(SpiceError(:badaxisnumbers, "axis numbers are $a, $b, $c; each must be 1, 2 or 3"))

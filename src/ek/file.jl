@@ -1,23 +1,22 @@
 # The EK file layer: pages, trees, segment and column descriptors.
 #
-# An EK file of the current architecture (code 8, "paged DAS") divides each of the three
-# DAS address spaces into pages: 1024 characters, 128 doubles, 256 integers. The first
-# 256 integers hold the paging metadata, so integer page `p` starts after the address
-# `256 p`. The last words of a data page hold a forward pointer and a link count:
+# An EK file of the current architecture (code 8, "paged DAS") divides each DAS address
+# space into pages: 1024 characters, 128 doubles, 256 integers. The first 256 integers hold
+# the paging metadata, so integer page `p` starts after address `256 p`. The last words of
+# a data page hold a forward pointer and a link count:
 #
 #   character page   characters 1 to 1014 data, 1015 to 1019 forward pointer, 1020 to 1024
 #                    link count, both as five base-128 digits
 #   double page      doubles 1 to 126 data, 127 forward pointer, 128 link count
 #   integer page     integers 1 to 254 data, 255 forward pointer, 256 link count
 #
-# Integer page 1 is the file metadata: its first integer is the root page of the segment
-# tree. A tree is a B*-tree whose nodes are integer pages; it maps the keys 1 to n to
-# integers. The segment tree maps a segment number to the integer page that starts with
-# the segment descriptor (24 integers) and the column descriptors (11 integers each).
+# Integer page 1 is the file metadata; its first integer is the root page of the segment
+# tree. A tree is a B*-tree whose nodes are integer pages and which maps the keys 1 to n to
+# integers; the segment tree maps a segment number to the integer page that starts with the
+# segment descriptor (24 integers) and the column descriptors (11 integers each).
 #
-# The functions here read from a "store": any object with the fields `chars`, `dps` and
-# `ints` (a `DASHandle` or an `EKFile`). They hold no state, so many tasks can read one
-# store at the same time.
+# The functions read from a "store" (an object with the fields `chars`, `dps` and `ints`: a
+# `DASHandle` or an `EKFile`) and hold no state.
 
 const _EK_ARCH = 8                # architecture code at integer address 1
 const _EK_SDSCSZ = 24             # size of a segment descriptor
@@ -421,9 +420,7 @@ function _ek_rplk(s, segdsc::AbstractVector{Int32}, recno::Integer)
     return Int(recno)
 end
 
-# ---------------------------------------------------------------------------------------
-# Loading: the EK part of a `KernelSet`
-# ---------------------------------------------------------------------------------------
+# --- Loading: the EK part of a `KernelSet` ---
 
 """
     open_ek(path) -> EKFile

@@ -1,21 +1,16 @@
-# Writing an EK file, part 2: data pages of a segment, column entries and indexes.
+# Writing an EK file, part 2: data pages of a segment, column entries and indexes. For the
+# classes 1 to 6 (segment type 1) this file ports the routines that add, update and delete
+# one column entry (`zzekad0n`, `zzekue0n`, `zzekde0n`) and keep the index tree of an
+# indexed column in order (`zzekiii1`, `zzekiid1`, `zzekiic1`, `zzekixdl`); for all classes
+# it ports the fast-writer routine that stores a whole column (`zzekac0n`). The order of the
+# page allocations and of the words written is that of CSPICE.
 #
-# The nine column classes are listed in `columns.jl`. This file ports, for the classes
-# 1 to 6 (segment type 1), the routines that add, update and delete one column entry
-# (`zzekad0n`, `zzekue0n`, `zzekde0n`) and that keep the index tree of an indexed
-# column in order (`zzekiii1`, `zzekiid1`, `zzekiic1`, `zzekixdl`), and for all classes
-# the routines of the fast writers that store a whole column (`zzekac0n`).
-#
-# Conventions of this file:
-#
-#   - `segdsc` is a copy of the 24 integers of the segment descriptor and `coldsc` a copy
-#     of the 11 integers of a column descriptor, as in CSPICE. A routine changes
-#     `segdsc` and writes it back to the file where CSPICE does.
-#   - The type code `t` is 1 for character, 2 for double and 3 for integer pages.
-#   - A character value is a byte vector without trailing blanks; it stands for the
-#     Fortran string that continues with blanks.
-#
-# The order of the page allocations and of the words written is that of CSPICE.
+# - `segdsc` and `coldsc` are copies of the 24 integers of the segment descriptor and the
+#   11 of a column descriptor; a routine changes `segdsc` and writes it back where CSPICE
+#   does.
+# - The type code `t` is 1 for character, 2 for double and 3 for integer pages.
+# - A character value is a byte vector without trailing blanks, standing for the Fortran
+#   string that continues with blanks.
 
 # Positions of the last data page and of its last word in use, by page type.
 @inline _ekw_lcp(t::Int) = _EK_LCPIDX + t - 1
@@ -38,9 +33,7 @@ end
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Data pages of a segment
-# ---------------------------------------------------------------------------------------
+# --- Data pages of a segment ---
 
 """
     _ekw_aps(h, segdsc, t) -> (p, base)
@@ -108,9 +101,7 @@ end
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Comparison of a column entry with a key (`zzekscmp`)
-# ---------------------------------------------------------------------------------------
+# --- Comparison of a column entry with a key (`zzekscmp`) ---
 
 "The decoded descriptor of `coldsc`, without the name, for the readers of `columns.jl`."
 @inline _ekw_col(coldsc::AbstractVector{Int32}) = _EKColumn(
@@ -145,9 +136,7 @@ function _ekw_rel(s, coldsc::AbstractVector{Int32}, row::Integer, key, null::Boo
     return rel == _EKQ_LT ? -1 : rel == _EKQ_GT ? 1 : 0
 end
 
-# ---------------------------------------------------------------------------------------
-# Indexes
-# ---------------------------------------------------------------------------------------
+# --- Indexes ---
 
 function _ekw_index1_check(s, coldsc::AbstractVector{Int32})
     itype = coldsc[_EK_IXTIDX]
@@ -312,9 +301,7 @@ function _ekw_ixdl(h::DASHandle, segdsc::Vector{Int32}, coldsc::Vector{Int32}, r
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Add one entry (classes 1 to 6)
-# ---------------------------------------------------------------------------------------
+# --- Add one entry (classes 1 to 6) ---
 
 """
     _ekw_entry_checks(segdsc, coldsc, isnull) -> colidx
@@ -662,9 +649,7 @@ function _ekw_ad06(
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Delete one entry (classes 1 to 6)
-# ---------------------------------------------------------------------------------------
+# --- Delete one entry (classes 1 to 6) ---
 
 @noinline _ekw_badptr(h::DASHandle, segdsc, coldsc) = _ekw_bug(
     "Data pointer is corrupted. " *
@@ -821,9 +806,7 @@ function _ekw_de(h::DASHandle, segdsc::Vector{Int32}, coldsc::Vector{Int32}, rec
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Update one entry (classes 1 to 6)
-# ---------------------------------------------------------------------------------------
+# --- Update one entry (classes 1 to 6) ---
 
 """
     _ekw_ue12(h, segdsc, coldsc, recptr, val, isnull) -> Nothing
@@ -867,9 +850,7 @@ function _ekw_ue12(
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Order vectors of the fast writers
-# ---------------------------------------------------------------------------------------
+# --- Order vectors of the fast writers ---
 
 """
     _ekw_order(n, nullok, nlflgs, inorder) -> Vector{Int32}
@@ -901,9 +882,7 @@ _ekw_order_n(vals::AbstractVector, n::Int, nullok::Bool, nlflgs) = _ekw_order(
 _ekw_order_c(vals::Vector{Vector{UInt8}}, n::Int, nullok::Bool, nlflgs) =
     _ekw_order(n, nullok, nlflgs, (a, b) -> _ek_bcmp(vals[a], vals[b], length(vals[a]), length(vals[b])) <= 0)
 
-# ---------------------------------------------------------------------------------------
-# Fast writers: one whole column (classes 1 to 9)
-# ---------------------------------------------------------------------------------------
+# --- Fast writers: one whole column (classes 1 to 9) ---
 
 @inline _ekw_nnull(nlflgs, nrows::Int) = count(i -> nlflgs[i], 1:nrows)
 

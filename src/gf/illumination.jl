@@ -1,13 +1,10 @@
 # Geometry finder, illumination angles at a surface point: the quantity `ILLUMINATION
-# ANGLE` of `gfevnt` and the call `gfilum` (CSPICE N0067: `gfilum`, `zzgfilu` with
-# `zzgfilin`, `zzgfilgq`, `zzgfildc`, and `zzilusta`).
-#
-# The value is the angle that `illumg` gives. The test "is decreasing" uses the rate of
-# the angle as `zzilusta` computes it: the states of the observer and of the source
-# relative to the surface point, and the state of the surface normal, all in J2000,
-# with the velocity of the source and the rotation rate of the normal multiplied by the
-# rate of the epoch at the point. This is the formula of CSPICE, not the exact
-# derivative of the value, so that the brackets of the extrema are those of CSPICE.
+# ANGLE` of `gfevnt` and `gfilum` (`zzgfilu` with `zzgfilin`, `zzgfilgq`, `zzgfildc`, and
+# `zzilusta`). The value is the angle that `illumg` gives. "Is decreasing" uses the rate of
+# the angle as `zzilusta` computes it (the states of the observer, the source and the
+# surface normal in J2000, with the source velocity and the normal rotation rate multiplied
+# by the rate of the epoch at the point). This is the formula of CSPICE, not the exact
+# derivative, so the brackets of the extrema are those of CSPICE.
 
 "Names of the illumination angles, in the order of `zzgfilu`."
 const _GF_ANGNMS = ("PHASE", "INCIDENCE", "EMISSION")

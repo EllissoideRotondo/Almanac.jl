@@ -1,12 +1,8 @@
-# Two-body (conic) calls of CSPICE: Stumpff functions, propagation of a state, the
-# conversions between a state and osculating elements, and the propagation of
-# equinoctial elements with secular rates.
-#
-# Elements are in the CSPICE order: perifocal distance `rp`, eccentricity `ecc`,
-# inclination `inc`, longitude of the ascending node `lnode`, argument of periapsis
-# `argp`, mean anomaly at epoch `m0`, epoch `t0` and gravitational parameter `mu`.
-# The propagator is `_prop2b` of `spk/types/conic.jl` (SPK types 5 and 15), and the
-# state from equinoctial elements is `_eqn_state` of SPK type 17.
+# Two-body (conic) calls: Stumpff functions, state propagation, conversions between a state
+# and osculating elements, and propagation of equinoctial elements with secular rates.
+# Elements are in CSPICE order: `rp`, `ecc`, `inc`, `lnode`, `argp`, `m0`, `t0`, `mu`. The
+# propagator is `_prop2b` of `spk/types/conic.jl`, and the state from equinoctial elements
+# is `_eqn_state` of SPK type 17.
 
 """
     stmp03(x) -> (c0, c1, c2, c3)

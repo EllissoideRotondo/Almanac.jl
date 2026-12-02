@@ -1,9 +1,7 @@
 # The byte writers of the number and time formats, and `_ByteBuf`, the buffer in which
-# `et2utc` and `etcal` build their result without touching the heap. A writer takes a
-# buffer and returns it: a `Vector{UInt8}` (the buffer of `timout`) is changed in place,
-# a `_ByteBuf` is immutable and comes back as a new value. `_putn`, `_puts` and
-# `_vsbstr` take either one; the others take a `_ByteBuf` only. `_inline` turns a
-# `_ByteBuf` into the `String63` (InlineStrings.jl) that the calls return.
+# `et2utc` and `etcal` build their result without the heap. A writer returns the buffer: a
+# `Vector{UInt8}` changes in place, an immutable `_ByteBuf` comes back as a new value.
+# `_inline` makes the `String63` that the calls return.
 
 # At most 63 bytes, the capacity of a `String63`. Byte `i` is byte `(i - 1) % 8` of word
 # `(i - 1) ÷ 8 + 1`; the bytes past `len` are undefined, and `_inline` never reads them.
@@ -22,9 +20,9 @@ end
 
 _ByteBuf() = _ByteBuf(ntuple(_ -> zero(UInt64), Val(8)), 0)
 
-# The part of the `AbstractString` interface that the constructor of `String63` reads,
-# in InlineStrings 1.x and 2.x: the length and the bytes. It is faster than
-# `InlineStrings.addcodeunit` byte by byte, which shifts all 64 bytes.
+# The part of the `AbstractString` interface that the `String63` constructor reads
+# (InlineStrings 1.x and 2.x). It is faster than `InlineStrings.addcodeunit`, which shifts
+# all 64 bytes for each byte.
 Base.ncodeunits(b::_ByteBuf) = b.len
 Base.codeunit(::_ByteBuf) = UInt8
 Base.codeunit(b::_ByteBuf, i::Int) = _bget(b, i)
@@ -119,12 +117,10 @@ function _putint(b::_ByteBuf, n::Integer, width::Int = 1)
     return b
 end
 
-# `_StackVec`, a vector of fixed length for the state of a parser. It is an `MVector`
-# whose index check throws without a reference to the vector: when every function
-# that takes it is inlined, the compiler keeps it on the stack, which a `BoundsError`
-# that holds the vector would prevent. The elements are read and written through a
-# pointer, as StaticArrays writes an `MVector`, so that `--check-bounds=yes` (which
-# ignores `@inbounds`) adds no check of its own.
+# `_StackVec`, a fixed-length vector for the state of a parser: an `MVector` whose index
+# check throws without a reference to the vector, so the compiler keeps it on the stack when
+# its users are inlined. Elements go through a pointer, as in StaticArrays, so
+# `--check-bounds=yes` adds no check.
 struct _StackVec{N, T}
     data::MVector{N, T}
 end

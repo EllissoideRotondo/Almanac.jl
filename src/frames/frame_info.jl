@@ -1,8 +1,6 @@
-# Frame information (`frinfo`, `cidfrm`, `cnmfrm`, `ccifrm` of `framex.c`), the lists of
-# frames (`bltfrm`, `kplfrm`), fixed-offset frame data (`tkfram`), body orientation
-# (`tipbod`, `tisbod`), the contents of a binary PCK file (`pckfrm`, `pckcov`) and body
-# constants (`bodfnd`, `bodvcd`). Every call that reads kernel data has a form on a
-# `KernelSet`, on a `SpiceContext` and on the default context.
+# Frame information (`frinfo`, `cidfrm`, `cnmfrm`, `ccifrm`), frame lists (`bltfrm`,
+# `kplfrm`), fixed-offset frame data (`tkfram`), body orientation (`tipbod`, `tisbod`),
+# binary PCK contents (`pckfrm`, `pckcov`) and body constants (`bodfnd`, `bodvcd`).
 
 """
     frinfo([ctx,] frcode) -> Union{Nothing,Tuple{Int,Int,Int}}
