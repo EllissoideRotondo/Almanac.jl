@@ -1,24 +1,14 @@
-# Group: the EK query parser (scanner, parser, normalisation of the WHERE clause, name
-# resolution, time resolution, semantic check) and the SELECT clause analysis of `ekpsel`.
+# Group: the EK query parser (scanner, parser, WHERE normalization, name and time resolution,
+# semantic check) and `ekpsel`, against CSPICE through direct calls (`zzekencd_` and its
+# accessors, `ekfind_c`, `ekpsel_c`). The group writes its own EK file with the CSPICE writers, so
+# it needs no EK reader of Almanac.
 #
-# CSPICE is the oracle, through direct calls: `zzekencd_` gives the encoded query (the
-# integer cell, the character buffer and the double buffer), the accessors `zzekqtab_`,
-# `zzekqcnj_`, `zzekqcon_`, `zzekqord_` and `zzekqsel_` decode it, and `ekfind_c` and
-# `ekpsel_c` are the public calls. The group writes its own EK file with the CSPICE
-# writers (three small tables with scalar and array columns of every data type), loads
-# it in CSPICE with `eklef_c`, and builds the table catalogue of Almanac from the
-# catalogue calls of CSPICE, so it needs no EK reader of Almanac.
-#
-# For each query of the corpus the group compares the error flag and the error message
-# and, for a valid query, the three buffers of the encoded query element by element,
-# then the decoded query against `_EKQuery`, and `ekpsel_c` against `_ek_psel`. The
-# counts are printed. Queries for which this port differs from CSPICE on purpose (see
-# the docstring of `_ek_encode_query`) are in a list of their own with the reason.
+# For each query of the corpus it compares the error flag and message and the three buffers of the
+# encoded query, then the decoded query against `_EKQuery`. Deliberate differences (see
+# `_ek_encode_query`) are in a list of their own.
 
-# The code of the EK groups is long and most of it runs once, so Julia compiles the
-# module of the tests without optimization while this file runs (5 s less for the five
-# EK groups); the last line of the file gives the default level back. The level of
-# Almanac does not change.
+# The code of the EK groups mostly runs once, so the test module is compiled without
+# optimization while this file runs; the last line restores the level.
 Base.Experimental.@optlevel 0
 
 isdefined(@__MODULE__, :EKLIB) || include("ekfixtures.jl")      # `ek_part`, and `dskfixtures.jl`
@@ -26,7 +16,7 @@ isdefined(@__MODULE__, :CKFix) || include("ckfixtures.jl")
 isdefined(Almanac, :_ek_encode_query) ||
     Base.include(Almanac, joinpath(@__DIR__, "..", "src", "ek", "query_parse.jl"))
 
-# --- the EK file of the group ----------------------------------------------------------
+# The EK file of the group
 
 "Tables of the group: name => columns as (name, declaration, type, size, string length)."
 const EKQ_TABLES = [
@@ -160,7 +150,7 @@ function ekq_catalogue()
     return tables
 end
 
-# --- the oracle ------------------------------------------------------------------------
+# The oracle
 
 const EKQ_MSGLEN = 4096
 ekq_fstr(buf) = String(rstrip(String(copy(buf)), ' '))
@@ -392,15 +382,13 @@ function ekq_compare(fx, query::String; guard_not::Bool = false, skip_casts::Boo
         n.kind === c.kind && return :signal, string(n.kind)
         return :diff_signal, "Almanac $(n.kind), CSPICE $(c.kind) [$(c.errmsg)]"
     end
-    # Regression: CSPICE stops the semantic check at the first IS NULL or IS NOT NULL,
-    # and then leaves entry 7 of the cell (the query was checked) unset; Almanac checks
-    # every constraint and refuses a query that a later check refuses.
+    # Regression: CSPICE stops the semantic check at the first IS NULL or IS NOT NULL and leaves
+    # entry 7 of the cell unset; Almanac checks every constraint.
     stopped = !c.error && c.kind === nothing && c.i[7] != 1
     (n.error && stopped) && return :fixed, "CSPICE stops its check at IS NULL: " * n.errmsg
     n.error == c.error || return :diff_flag, "Almanac $(n.error) [$(n.errmsg)], CSPICE " *
         "$(c.error) [$(c.errmsg)]"
-    # Almanac checked every constraint, so the constraints that the check of CSPICE
-    # skipped after IS NULL are valid, and the search of ekfind_c meets no SPICE(BUG).
+    # So the constraints after IS NULL that CSPICE skipped are valid, and ekfind_c meets no SPICE(BUG).
     f = (n.error || n.q.i[7] == 1) ? ekq_c_find(query) : (error = false, errmsg = "", kind = nothing)
     (f.error == c.error && f.errmsg == c.errmsg && f.kind === nothing) ||
         return :diff_ekfind, "ekfind_c: $(f.error) $(f.kind) [$(f.errmsg)]; zzekencd_: [$(c.errmsg)]"
@@ -433,10 +421,9 @@ function ekq_compare(fx, query::String; guard_not::Bool = false, skip_casts::Boo
     return :valid, ""
 end
 
-# --- the corpus ------------------------------------------------------------------------
+# The corpus
 
-# The two corpora are constants: Julia interprets the top-level code that builds them,
-# and needed 0.5 s to compile the two functions that held the lists before.
+# The corpora are constants: building them in functions needed 0.5 s of compile time.
 
 "Valid queries, written by hand: one or more for each rule of the language."
 const EKQ_VALID_CORPUS = let
@@ -1126,7 +1113,7 @@ function ekq_fuzz_query(rng, valid::Vector{String})
     return join(toks, " ")
 end
 
-# --- the group -------------------------------------------------------------------------
+# The group
 
 group("ek_parse: EK query parser against CSPICE", Kernels.LSK) do
     dir = mktempdir()
@@ -1270,9 +1257,8 @@ group("ek_parse: EK query parser against CSPICE", Kernels.LSK) do
             nums = "SELECT ICOL FROM ALPHA WHERE TCOL > '2000 JAN 1' AND (" *
                 join(("ICOL = $k" for k in 1:100), " OR ") * ")"
             @test ekq_compare(fx, nums) == (:signal, "buffertoosmall")
-            # A qualified order-by column before FROM, WHERE or SELECT: CSPICE writes no
-            # sense, the SELECT columns are shifted, and name resolution signals a bug.
-            # `ekfind` of Almanac throws the error before the search.
+            # A qualified order-by column before FROM, WHERE or SELECT: CSPICE writes no sense, shifts the
+            # SELECT columns and signals a bug in name resolution; Almanac throws before the search.
             ectx = neo_context([ekpath])
             for query in (
                     "SELECT ICOL FROM ALPHA ORDER BY ALPHA.ICOL WHERE ICOL > 1",
@@ -1303,9 +1289,8 @@ group("ek_parse: EK query parser against CSPICE", Kernels.LSK) do
                 nothing, true,
                 "Every query must contain a FROM clause. The FROM keyword was not found.",
             )
-            # A non-scalar column on the left of the first constraint, or in ORDER BY
-            # without a constraint before it: CSPICE prints the query up to an undefined
-            # position (a segmentation fault was seen); Almanac prints the column name.
+            # A non-scalar column on the left of the first constraint, or in ORDER BY without a constraint
+            # before it: CSPICE prints the query up to an undefined position; Almanac prints the column name.
             # After IS NULL CSPICE has stopped its check, and Almanac checks on.
             for (query, msg) in (
                     "SELECT ICOL FROM ALPHA WHERE IARR = 1" =>
@@ -1321,9 +1306,8 @@ group("ek_parse: EK query parser against CSPICE", Kernels.LSK) do
                 @test msg == "" ? !r[2] : r == (nothing, true, msg)
                 @test ekq_compare(fx, query)[1] === (msg == "" ? :valid : :unsafe)
             end
-            # Regression: CSPICE does not check the constraints and the order-by columns
-            # after IS NULL, and accepts these queries; Almanac refuses them. A non-scalar
-            # column gives the message that CSPICE prints from an undefined position.
+            # Regression: CSPICE does not check the constraints and order-by columns after IS NULL and
+            # accepts these queries; Almanac refuses them.
             for (q, status) in (
                     "SELECT ICOL FROM ALPHA WHERE ICOL IS NULL AND CCOL = 5" => :fixed,
                     "SELECT ICOL FROM ALPHA WHERE ICOL IS NULL ORDER BY IARR" => :unsafe,

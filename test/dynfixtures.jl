@@ -1,7 +1,5 @@
-# Frame kernels that the dynamic-frame and switch-frame groups write for themselves.
-# No kernel with frames of class 5 or class 6 is on this machine, so the tests write one
-# by hand that has every frame family and every kind of defining vector, and then load it
-# with both engines.
+# Frame kernels that the dynamic-frame and switch-frame groups write for themselves:
+# one kernel with every frame family and kind of defining vector, loaded with both engines.
 
 module DynFix
 

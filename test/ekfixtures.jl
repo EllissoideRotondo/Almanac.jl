@@ -1,12 +1,7 @@
-# Fixtures of the EK groups: direct calls into CSPICE and EK files that the tests generate
-# (no EK file is needed on the machine).
+# Fixtures of the EK groups: direct calls into CSPICE (from the main task only) and generated
+# EK files. A model (`EKSegSpec`) is written by CSPICE or by Almanac with the same calls.
 #
-# A logical model (`EKSegSpec`: one segment with its column declarations and its rows)
-# is written by CSPICE (`c_ek_write`) or by Almanac (`neo_ek_write`) with the same
-# sequence of calls. CSPICE is called from the main task only.
-#
-# The C interface of CSPICE numbers segments, rows and elements from 0; the wrappers
-# here take and return numbers from 1, as Almanac and SPICE.jl do.
+# The C interface numbers segments, rows and elements from 0; the wrappers here use 1.
 
 isdefined(@__MODULE__, :DSKLIB) || include("dskfixtures.jl")
 
@@ -212,7 +207,7 @@ function c_ekrcec(h, segno, recno, column; maxn = 1100, maxlen = 2100)
     isnull[] != 0 && return String[], true
     out = Vector{String}(undef, n[])
     for i in 1:n[]
-        # The C interface returns each string padded with blanks to `maxlen - 1` characters.
+        # The C interface pads each string with blanks to `maxlen - 1` characters.
         first = (i - 1) * maxlen + 1
         last = something(findnext(==(0x00), buf, first), first + maxlen) - 1
         out[i] = String(rstrip(String(buf[first:last]), ' '))
@@ -277,9 +272,7 @@ function c_ekssum(h, segno)
     )
 end
 
-# ---------------------------------------------------------------------------------------
 # Writing a model with either engine
-# ---------------------------------------------------------------------------------------
 
 "Flat values, entry sizes and null flags of column `c` of `seg`, as the fast writers take them."
 function ek_flat_column(seg::EKSegSpec, c::Int)
@@ -356,9 +349,7 @@ const C_EK_WRITERS = (
 
 c_ek_write(path, segs) = ek_write_model(C_EK_WRITERS, path, segs)
 
-# ---------------------------------------------------------------------------------------
 # Random models
-# ---------------------------------------------------------------------------------------
 
 const EK_WORDS = [
     "alpha", "Alpha", "ALPHA", "beta", "Beta gamma", "gamma", "delta", "DELTA",
@@ -514,9 +505,7 @@ function ek_entry_equal(col::EKColSpec, e, got)
     return all(a == b for (a, b) in zip(e, vals))
 end
 
-# ---------------------------------------------------------------------------------------
 # Loaded EK data and queries in CSPICE (direct calls; rows, columns, elements from 1)
-# ---------------------------------------------------------------------------------------
 
 "The C string in `buf` (up to the first NUL)."
 c_string(buf::AbstractVector{UInt8}) = String(buf[1:(something(findfirst(iszero, buf), length(buf) + 1) - 1)])

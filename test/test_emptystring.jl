@@ -1,11 +1,7 @@
-# Group: empty string arguments. Each C function of CSPICE N0067 checks its string
-# arguments first, with the macro CHKFSTR, and signals SPICE(EMPTYSTRING) for an empty
-# one, whatever its other arguments are. Each entry of `EMPTYSTRING_CALLS` calls a port
-# with the strings that its C function checks as the arguments of a closure, in the order
-# of the Almanac signature; the test empties each in turn and gives "X" to the others.
-# The other arguments are invalid where they can be (NaN, -1, `true`, empty arrays,
-# closed handles), so that a check made before the strings gives another kind. The lists
-# of checked strings come from the `_c.c` files of CSPICE N0067.
+# Group: empty string arguments. Each C function of CSPICE N0067 checks its strings first (macro
+# CHKFSTR) and signals SPICE(EMPTYSTRING). Each entry of `EMPTYSTRING_CALLS` empties each checked
+# string in turn and gives "X" to the others; the other arguments are invalid where they can be, so
+# that a check made before the strings would give another kind.
 
 FULL || @eval Base.Experimental.@optlevel 0
 

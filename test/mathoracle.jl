@@ -1,10 +1,6 @@
-# CSPICE oracle of the mathematics groups (`test_math_*.jl`).
-#
-# SPICE.jl replaces many of the vector and matrix calls by `LinearAlgebra` code and does
-# not wrap some others, so the oracle calls the C library itself: `CS.name(args...)` is
-# the function `name_c` of CSPICE and `CS.name_(args...)` the f2c routine `name_`. A
-# CSPICE error becomes a `CS.CError` with the short message as a lower-case symbol,
-# which is the `kind` of the `SpiceError` that Almanac throws for the same input.
+# CSPICE oracle of the mathematics groups (`test_math_*.jl`). SPICE.jl replaces or omits many of
+# these calls, so the oracle calls the C library: `CS.name(args...)` is `name_c` and
+# `CS.name_(args...)` the f2c routine `name_`. A CSPICE error becomes a `CS.CError`.
 #
 # A wrapper is described by the return type and one code for each C argument:
 #
@@ -17,8 +13,8 @@
 #   ofN        output N by N matrix in Fortran order (f2c)
 #   pl, el     input plane (4 doubles), ellipse (9 doubles); opl, oel the outputs
 #
-# The Julia function takes the inputs in order and returns the C return value (if any)
-# followed by the outputs in order, as one value or a tuple.
+# The Julia function takes the inputs in order and returns the C return value (if any),
+# then the outputs.
 
 module CS
 
@@ -462,7 +458,7 @@ module CS
 
 end # module CS
 
-# --- comparison helpers ----------------------------------------------------------------
+# Comparison helpers
 
 "All numbers of a result (number, Bool, array, tuple, `nothing`) as one `Float64` vector."
 flat(x::Real) = Float64[x]
@@ -601,7 +597,7 @@ function report!(t::Tally, family::AbstractString; tol::Float64 = 0.0, tols = Di
     return worst
 end
 
-# --- random inputs ---------------------------------------------------------------------
+# Random inputs
 
 "Random magnitude, log-uniform in [1e-10, 1e10]."
 rmag(rng) = 10.0^(20 * rand(rng) - 10)

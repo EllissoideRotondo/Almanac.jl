@@ -1,14 +1,8 @@
-# CSPICE oracle of the geometry-finder groups (`test_gf_*.jl`).
+# CSPICE oracle of the geometry-finder groups (`test_gf_*.jl`), called from the main task only.
 #
-# The functions call the `_c` routines of the C library directly, as `mathoracle.jl`
-# does, for two reasons: the wrappers of SPICE.jl give the long error message only, and
-# the tests need the short one (the `kind` of the `SpiceError` of Almanac); and the
-# wrappers of `gfuds` and `gfudb` pass the scalar function to the callbacks, a form that
-# Almanac does not use. A CSPICE error becomes a `GFO.CError` with the short message as
-# a lower-case symbol.
-#
-# Every search returns the result window as a `Vector{Float64}` of end points. CSPICE is
-# not thread safe, so these functions are called from the main task only.
+# The functions call the `_c` routines directly, as `mathoracle.jl` does: the SPICE.jl wrappers
+# give only the long error message (the tests need the short one) and pass the scalar function
+# to the callbacks of `gfuds` and `gfudb`. A CSPICE error becomes a `GFO.CError`.
 
 module GFO
 
@@ -199,8 +193,8 @@ module GFO
         )
     end
 
-    # The user functions of the two calls below. A C callback cannot be a closure on every
-    # platform, so the Julia functions are kept in global references for the time of a call.
+    # A C callback cannot be a closure on every platform, so the Julia functions are kept in
+    # global references during a call.
     const UDFUNS = Ref{Any}(nothing)
     const UDQDEC = Ref{Any}(nothing)
     const UDFUNB = Ref{Any}(nothing)
@@ -306,9 +300,7 @@ module GFO
 
 end # module GFO
 
-# ---------------------------------------------------------------------------------------
 # Run time of the groups: light evaluation of a test body, and the cases of the default run
-# ---------------------------------------------------------------------------------------
 
 """
 Module in which `@gf_light` evaluates the body of a group. Its compiler options ask for
@@ -521,11 +513,8 @@ function gf_reference(rng::AbstractRNG, q, cn::Window, rel::AbstractString, with
     return refval, adjust
 end
 
-# User functions and callbacks of the tests behind fixed types. Almanac compiles a search
-# anew for each type of the user function, of the step function and of each callback
-# (0.2 s to 1.2 s for each), and an anonymous function has a type of its own. With the
-# types below the tests compile each search once; the values are those of the wrapped
-# function, so the results are not changed.
+# Fixed types for the user functions and callbacks: Almanac compiles a search per type of
+# each function (0.2 s to 1.2 s), and an anonymous function has a type of its own.
 
 "A scalar user function of `gfuds` and `uddf`; `f(et)` gives a `Float64`."
 struct GFScalar <: Function

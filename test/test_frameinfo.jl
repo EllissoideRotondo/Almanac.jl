@@ -1,15 +1,10 @@
-# Group 19: frame information, the lists of frames, body constants, body-fixed rotations,
-# binary PCK coverage, local solar time and L_s against CSPICE.
-#
-# Conventions for an absent item: `frinfo`, `cidfrm`, `cnmfrm` and `ccifrm` return
-# `nothing` where CSPICE returns `found = false`; `tkfram` throws where `tkfram_c` signals
-# an error. `tkfram_` has no wrapper in SPICE.jl and is called through `ccall`.
+# Group 19: frame information, frame lists, body constants, body-fixed rotations, binary PCK
+# coverage, local solar time and L_s against CSPICE. `frinfo`, `cidfrm`, `cnmfrm` and `ccifrm`
+# return `nothing` where CSPICE returns `found = false`; `tkfram` throws where `tkfram_c` signals
+# an error (`tkfram_` is called through `ccall`).
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# The default run compiles the test code at `@optlevel 0` (until the end of the file), because
+# compilation is most of its run time.
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -124,9 +119,8 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
             @test throws_kind(() -> cnmfrm(ctx, ""), :emptystring)     # `CHKFSTR` of `cnmfrm_c`
             @test throws_kind(() -> namfrm(ctx, ""), :emptystring)     # `CHKFSTR` of `namfrm_c`
             @test namfrm(ctx, " ") == SPICE.namfrm(" ") == 0
-            # Regression: the frame name of `OBJECT_<body>_FRAME` is compared exactly with
-            # the built-in names (`zzhscchk_`), so `iau_saturn` and ` IAU_SATURN` are not
-            # the frame IAU_SATURN.
+            # Regression: the frame name of `OBJECT_<body>_FRAME` is compared exactly with the built-in
+            # names (`zzhscchk_`), so `iau_saturn` is not IAU_SATURN.
             if !with_objects
                 try
                     for v in ("iau_saturn", " IAU_SATURN", "IAU_SATURN")
@@ -192,9 +186,8 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
     end
 
     @testset "tkfram and pxform: a TK frame definition that is not valid" begin
-        # Regression: tkfram returned `nothing`, and pxform threw :framedatanotfound, for
-        # an incomplete or inconsistent TK frame definition; tkfram_c and pxform_c signal
-        # the error of tkfram_ for each. One case for each check of tkfram_.
+        # Regression: tkfram returned `nothing`, and pxform threw :framedatanotfound, for an incomplete
+        # TK frame definition; tkfram_c and pxform_c signal the error of tkfram_. One case per check.
         head = [
             "FRAME_TKA = -1000", "FRAME_-1000_NAME = 'TKA'", "FRAME_-1000_CLASS = 4",
             "FRAME_-1000_CLASS_ID = -1000", "FRAME_-1000_CENTER = 399",
@@ -297,10 +290,9 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         end
     end
 
-    # Regression for a defect of CSPICE N0067: `ccifrm_` finds the name variable by
-    # replacing the first `_CLASS` of the key `FRAME_<name>_CLASS`, so for the frame
-    # A_CLASS_B it reads FRAME_A_NAME_B_CLASS and signals INVALIDFRAMEDEF. Almanac
-    # replaces the trailing `_CLASS`.
+    # Regression (CSPICE defect): `ccifrm_` finds the name variable by replacing the first `_CLASS`
+    # of the key, so for frame A_CLASS_B it reads FRAME_A_NAME_B_CLASS and signals INVALIDFRAMEDEF.
+    # Almanac replaces the trailing `_CLASS`.
     @apart @testset "ccifrm: a frame name that contains _CLASS" begin
         lines = [
             "FRAME_A_CLASS_B = -1500001", "FRAME_-1500001_NAME = 'A_CLASS_B'",
@@ -325,9 +317,8 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         end
     end
 
-    # Regression: an integer of the pool is read by `gipool_`, which rounds a tie away
-    # from zero (`i_dnnt`); the frame items and the frame of a body were rounded to
-    # even (class 2, center 398, frame 10014 here).
+    # Regression: an integer of the pool is read by `gipool_`, which rounds a tie away from zero
+    # (`i_dnnt`), not to even (class 2, center 398, frame 10014 here).
     @apart @testset "integer pool values with a fraction of one half" begin
         lines = [
             "FRAME_HALFTEST = -1977130.5", "FRAME_-1977131_NAME = 'HALFTEST'",
@@ -384,13 +375,11 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         @test throws_kind(() -> tisbod(c2, "J2000", 123456, 0.0), :kernelvarnotfound)
     end
 
-    # Regression for a defect of CSPICE N0067: for cubic angles
-    # (`BODY<sys>_MAX_PHASE_DEGREE = 3`), `tisbod_` divides the rate of the cubic term by
-    # the square of the seconds per century, so its derivative block misses that term.
+    # CSPICE defect: for cubic angles (`BODY<sys>_MAX_PHASE_DEGREE = 3`), `tisbod_` divides the rate
+    # of the cubic term by the square of the seconds per century, so its derivative misses that term.
     @apart @testset "tisbod: the derivative block of cubic nutation angles" begin
-        # The Moon of pck00011.tpc as body 1301, which is its own system, with the 13
-        # angles of the system made cubic: no quadratic term, 100 degrees per century
-        # cubed.
+        # The Moon of pck00011.tpc as body 1301 (its own system), with the 13 angles made cubic: no
+        # quadratic term, 100 degrees per century cubed.
         angles = [
             125.045, -1935.5364525, 250.089, -3871.072905, 260.008, 475263.3328725,
             176.625, 487269.629985, 357.529, 35999.0509575, 311.589, 964468.49931,
@@ -417,10 +406,9 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         ]
         c2 = SpiceContext()
         foreach(kv -> pdpool(c2, kv[1], kv[2]), pool)
-        # Five-point central difference of tipbod. At this epoch the prime meridian angle
-        # is about 2700 rad, so each element of the matrix carries a rounding of about
-        # 6e-13, and the difference with h = 1000 s about 1e-15; its truncation error is
-        # below 1e-17. Measured: Almanac 6.8e-17, CSPICE 3.7e-12.
+        # Five-point central difference of tipbod. The prime meridian angle is about 2700 rad here, so
+        # each matrix element carries a rounding of about 6e-13 and the difference with h = 1000 s about
+        # 1e-15; the truncation error is below 1e-17 (measured: Almanac 6.8e-17, CSPICE 3.7e-12).
         et, h = 1.0e9, 1000.0
         r(t) = tipbod(c2, "J2000", 1301, t)
         fd = (8 * (r(et + h) - r(et - h)) - (r(et + 2h) - r(et - 2h))) / (12h)
@@ -433,9 +421,9 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         end
     end
 
-    # Regression: Almanac took the first of two forms of the epoch or frame variable, and
-    # checked the degree of the phase angles only for a body with terms that use them;
-    # `tisbod_` signals COMPETINGEPOCHSPEC, COMPETINGFRAMESPEC and DEGREEOUTOFRANGE.
+    # Regression: Almanac took the first of two forms of the epoch or frame variable and checked
+    # the phase angle degree only for a body with terms that use it; `tisbod_` signals
+    # COMPETINGEPOCHSPEC, COMPETINGFRAMESPEC and DEGREEOUTOFRANGE.
     @apart @testset "tisbod: competing specifications and the phase degree, as CSPICE" begin
         base = [
             "BODY1399_POLE_RA" => [10.0, 0.1, 0.0], "BODY1399_POLE_DEC" => [80.0, 0.0, 0.0],
@@ -577,9 +565,8 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         @test throws_kind(() -> et2lst(ctx, 0.0, 399, Inf, "PLANETOGRAPHIC"), :badarg)
         # Regression: a BigFloat epoch threw a `MethodError`.
         @test et2lst(ctx, big(1.0e8), 399, 0.3, "PLANETOCENTRIC") == et2lst(ctx, 1.0e8, 399, 0.3, "PLANETOCENTRIC")
-        # `BODY<id>_PGR_POSITIVE_LON` sets the sense of a planetographic longitude.
-        # Regression: `pgrrec_` compares the first four characters without blanks, in
-        # upper case (`ljucrs_`), so "EASTERN" is east.
+        # `BODY<id>_PGR_POSITIVE_LON` sets the sense of a planetographic longitude. Regression:
+        # `pgrrec_` compares the first four characters in upper case (`ljucrs_`), so "EASTERN" is east.
         try
             for sense in ("EAST", "WEST", "EASTERN", " w Est x")
                 SPICE.pcpool("BODY299_PGR_POSITIVE_LON", [sense])
@@ -654,11 +641,10 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
             @test throws_kind(() -> kplfrm(ctx, cls), :badframeclass)
             @test_throws SPICE.SpiceError SPICE.kplfrm(cls, 10)
         end
-        # The rules of `kplfrm_` on a pool of its own. CSPICE reads the variables, not the
-        # frame definitions: KP_A has its class under its name; KP_B has no FRAME_KP_B and
-        # KP_C no class, so both are left out; FRAME_KP_D is rounded to the ID of OTHER,
-        # whose name does not match and which is listed; KP_E has a name variable in
-        # lower case, which the template matches and the lookup of the ID does not.
+        # The rules of `kplfrm_` on a pool of its own: CSPICE reads the variables, not the frame
+        # definitions. KP_B (no FRAME_KP_B) and KP_C (no class) are left out; FRAME_KP_D rounds to the ID
+        # of OTHER, whose name does not match and which is listed; KP_E has a lower-case name variable,
+        # which the template matches and the lookup of the ID does not.
         lines = [
             "FRAME_KP_A = 1700001", "FRAME_1700001_NAME = 'KP_A'", "FRAME_KP_A_CLASS = 3",
             "FRAME_1700002_NAME = 'KP_B'", "FRAME_1700002_CLASS = 4",

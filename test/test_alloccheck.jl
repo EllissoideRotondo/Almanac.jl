@@ -1,11 +1,8 @@
 # Group: static proof that the numeric kernels do not allocate (AllocCheck).
 #
-# The other groups measure the allocation of one call (`@allocated`), which covers the
-# path that the call took. AllocCheck examines the compiled code, so a finding of zero
-# covers every path that does not throw. The calls that take names of bodies and frames
-# (`spkezr`, `pxform`, ...) are not in the list: they have paths that allocate by design
-# (the load of a dynamic frame, an error message), and the groups `states`, `rotations`
-# and `dynframes` measure them on the paths that matter.
+# AllocCheck examines the compiled code, so zero covers every path that does not throw. The calls
+# that take names (`spkezr`, `pxform`, ...) allocate by design on some paths and are measured by
+# the groups `states`, `rotations` and `dynframes`.
 
 import AllocCheck
 
@@ -43,8 +40,7 @@ group("allocation proof: numeric kernels (AllocCheck)") do
         found = AllocCheck.check_allocs(f, tt)
         isempty(found) && continue
         push!(bad, string(f))
-        # Each finding (allocation site, dynamic dispatch or runtime call) with its
-        # backtrace, so that a CI log shows the cause; not the expected one below.
+        # Each finding with its backtrace, so that a CI log shows the cause.
         (f === Almanac.spk_eval && STACK_BUFFERS_ESCAPE) && continue
         println("AllocCheck: $(length(found)) finding(s) for $f$tt")
         foreach(x -> (show(stdout, x); println()), found)

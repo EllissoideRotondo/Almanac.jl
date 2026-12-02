@@ -1,21 +1,9 @@
-# Group: automatic differentiation with Enzyme, forward and reverse mode. See
-# `adfixtures.jl` for the behaviours and the tolerances.
-#
-# Two limits of Enzyme 0.13 on Julia 1.13 shape the checks. Its forward Jacobian of a
-# function that allocates its result aborts the process (`x -> [sin(t) for t in x]` as
-# well), so the batched forward rule is checked with a pushforward of two tangents. In
-# reverse mode the cotangent of a `Dual` is not a `Dual`, so the rules refuse a `Dual`
-# epoch, and ForwardDiff runs over forward mode only. Enzyme cannot prove the combined
-# function of the fixture (a tuple of closures) read-only, so the backends declare it
-# constant (`function_annotation=Enzyme.Const`); each closure on its own passes without
-# it (measured), but compiling them one by one takes more than 4 GB. The default run
-# also leaves out the three cases that Enzyme differentiates without a rule (`subpnt`,
-# `unitim`, `table_position`: 9.5 min and 4.4 GB with them; each passes on its own), and
-# `subpnt NEAR POINT` for the same reason; the exhaustive run takes them. `prop2b` (the
-# root of the Kepler equation through `_ad_pin`) stays in the default run. The compile
-# time of the combined function grows faster than the number of its cases: 8 cases took
-# 311 s and 11 cases 675 s (forward and reverse mode). Run time of the group (default
-# tier, `test/parallel.jl` with 8 threads): 1018 s.
+# Group: AD with Enzyme, forward and reverse mode (see `adfixtures.jl`). Enzyme 0.13 on Julia 1.13
+# aborts on a forward Jacobian of an allocating function (so a pushforward of two tangents is
+# used) and cannot differentiate a `Dual` in reverse mode; the combined function is declared
+# constant (`function_annotation=Enzyme.Const`). The default run omits the cases that Enzyme
+# differentiates without a rule (`subpnt`, `unitim`, `table_position`, `subpnt NEAR POINT`; 9.5
+# min and 4.4 GB).
 isdefined(@__MODULE__, :ad_check) || include("adfixtures.jl")
 
 import Enzyme

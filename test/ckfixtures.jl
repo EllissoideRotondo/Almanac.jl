@@ -1,11 +1,8 @@
-# Kernels that the CK and SCLK groups write for themselves: no CK or SCLK kernel is on
-# this machine, so the tests write a type 1 SCLK text kernel and a frame kernel by hand
-# and CK files with the CSPICE writers, and then load them with both engines.
+# Kernels that the CK and SCLK groups write for themselves: a type 1 SCLK text kernel, a
+# frame kernel and CK files from the CSPICE writers, loaded with both engines.
 #
-# The CK writers are called through `ccall` on `SPICE.libcspice`: `ckw01_c`, `ckw02_c`,
-# `ckw03_c` and `ckw05_c` directly (the SPICE.jl wrappers of types 2 and 3 pass one
-# record fewer than they are given), and the Fortran-style `ckw04b_`/`ckw04a_`/`ckw04e_`
-# and `ckw06_`, which have no C wrapper.
+# The writers are called through `ccall` on `SPICE.libcspice`: the SPICE.jl wrappers of types
+# 2 and 3 pass one record fewer than given, and `ckw04*_` and `ckw06_` have no C wrapper.
 
 module CKFix
 
@@ -14,7 +11,7 @@ using Almanac: taylor_var, derivatives
 
 const LIB = SPICE.libcspice
 
-# --- clocks ---------------------------------------------------------------------------------
+# Clocks
 
 "Clock with two fields, two partitions, four coefficient records, parallel time TDB."
 const SC_TDB = -77
@@ -97,7 +94,7 @@ function sclk_kernel()
     return PATHS[:sclk] = path
 end
 
-# --- frames ---------------------------------------------------------------------------------
+# Frames
 
 """
 CK frames of the tests: name => (CK ID, clock). The frame ID is the CK ID. Frames with
@@ -155,7 +152,7 @@ function frame_kernel()
     return PATHS[:fk] = path
 end
 
-# --- attitude profile -----------------------------------------------------------------------
+# Attitude profile
 
 """
     quat(t, k) -> NTuple{4}
@@ -201,7 +198,7 @@ function packet(t::Float64, k::Integer, subtyp::Integer)
         vcat(q, av)
 end
 
-# --- time tags --------------------------------------------------------------------------------
+# Time tags
 
 "Number of pointing instances of the large segments (more than two directory groups)."
 const NREC = 260
@@ -226,7 +223,7 @@ end
 "Nominal seconds of the tick value `tick` of clock `SC_TDB`."
 seconds(tick::Real) = tick * RATE
 
-# --- thin wrappers of the CSPICE writers ------------------------------------------------------
+# Thin wrappers of the CSPICE writers
 
 "Flat C array (record after record) of the vectors `v`."
 flat(v) = Float64[x for rec in v for x in rec]
@@ -296,9 +293,8 @@ function ckw04(h, t0, t1, inst, ref, avflag, segid, starts, records)
         h, t0, inst, ref, avflag, segid, ncodeunits(ref), ncodeunits(segid)
     )
     SPICE.handleerror()
-    # One call for each record: with several records in one call `ckw04a_` packs the
-    # array in place and, for the first records after the first one, overwrites the
-    # midpoint and the radius of a record before it moves them.
+    # One call per record: with several records `ckw04a_` packs the array in place and overwrites
+    # the midpoint and radius of a record before it moves them.
     for (rec, start) in zip(records, starts)
         ccall(
             (:ckw04a_, LIB), Cint, (
@@ -348,7 +344,7 @@ function write_ck(body, name::AbstractString)
     return path
 end
 
-# --- the CK files -----------------------------------------------------------------------------
+# The CK files
 
 "Interpolation interval starts of the type 3 and type 5 segments: indices into the time tags."
 const START_INDEX = [1, 40, 41, 100, 101, 180, 230]
@@ -412,7 +408,6 @@ function ck_files()
     avvs = [a[3] for a in att]
     starts = tk[START_INDEX]
 
-    # File 1: types 1, 2 and 3.
     PATHS[:ck1] = write_ck("test_types123.bc") do h
         ckw01(h, tk[1], tk[end], -77001, "J2000", "type 1 with av", tk, quats, avvs)
         ckw01(h, tk[1], tk[end], -77011, "J2000", "type 1 without av", tk, quats, nothing)
@@ -425,13 +420,13 @@ function ck_files()
         )
         ckw03(h, tk[1], tk[end], -77003, "J2000", "type 3 with av", tk, quats, avvs, starts)
         ckw03(h, tk[1], tk[end], -77013, "J2000", "type 3 without av", tk, quats, nothing, starts)
-        # Relative to a body-fixed frame, and for the instrument with another clock ID.
+        # Relative to a body-fixed frame, for the instrument with another clock ID.
         ckw03(h, tk[1], tk[end], -77030, "IAU_EARTH", "type 3 in IAU_EARTH", tk, quats, avvs, starts)
         ckw03(
             h, tk[1], tk[end], -99001, "ECLIPJ2000", "type 3, clock by CK_*_SCLK", tk, quats,
             avvs, starts
         )
-        # On the TDT clock: 80 tags, one count (3000 ticks, about 60 s) apart.
+        # TDT clock: 80 tags, 3000 ticks apart.
         tt = [3000.0 * (10 + i) for i in 1:80]
         at = [attitude(TDT_RATE * t, 2) for t in tt]
         ckw03(
@@ -440,7 +435,6 @@ function ck_files()
         )
     end
 
-    # File 2: types 4, 5 and 6.
     PATHS[:ck2] = write_ck("test_types456.bc") do h
         iv = type4_intervals()
         recs = [chebyshev_record(a, b, 0, (9, 8, 9, 10, 7, 7, 6)) for (a, b) in iv]
@@ -452,8 +446,7 @@ function ck_files()
                 RATE, starts
             )
         end
-        # Type 6: four mini-segments, one of each subtype; the second and the fourth end
-        # before their interval does (a gap), and the rates differ.
+        # Type 6: four mini-segments, one of each subtype; the second and fourth have a gap.
         bounds = [tk[1], tk[60], tk[130], tk[200], tk[260]]
         spec = (
             (0, 7, 1:60, RATE), (1, 9, 60:120, RATE), (2, 3, 130:200, RATE * 1.0001),
@@ -468,9 +461,8 @@ function ck_files()
         ckw06(h, -77006, "J2000", true, tk[1], tk[260], "type 6", minis, bounds, false)
     end
 
-    # File 3, loaded last: a second attitude profile for part of the range of the type 3
-    # instrument, so that the priority rule shows; first a segment without angular
-    # velocity, then (higher priority) one with it on a shorter range.
+    # File 3, loaded last: a second profile for part of the range of the type 3 instrument, to
+    # test priority; first without angular velocity, then (higher priority) with it.
     PATHS[:ck3] = write_ck("test_priority.bc") do h
         r1 = 120:170
         a1 = [attitude(seconds(t), 5) for t in tk[r1]]

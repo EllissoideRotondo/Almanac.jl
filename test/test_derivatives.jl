@@ -1,51 +1,14 @@
-# Group 3: time derivatives of states and rotations.
+# Group 3: time derivatives of states and rotations. `spkder` and `pxder` are checked three ways:
+# orders 0 and 1 equal `spkezr`, `pxform` and `sxform`; order k+1 is the central difference of
+# order k; every order is the nested `ForwardDiff` derivative.
 #
-# Three independent checks of `spkder` and `pxder`:
-#   (a) orders 0 and 1 are the `spkezr` state (the `pxform` matrix and the derivative
-#       block of `sxform`);
-#   (b) order k+1 is the central finite difference of order k;
-#   (c) every order is the nested `ForwardDiff.derivative` of the position function
-#       (of `pxform`), evaluated through the generic path with a `Dual` epoch. The
-#       public calls answer a `Dual` epoch from the analytical derivatives (the
-#       ForwardDiff extension), so the generic evaluators are reached with `invoke`
-#       (`generic_pos`, `generic_rot`); the public calls are checked as well.
-#
-# Tolerance of (b). The central difference (f(t+h) - f(t-h)) / 2h has the truncation
-# error h^2/6 * |f'''| and the rounding error eps * |f| / h. With tau the time scale of
-# the motion (|f^(k)| ~ |f| / tau^k) the relative errors are (h/tau)^2 / 6 and
-# eps * tau / h:
-#
-#   case                         tau (s)   h (s)   truncation   rounding   tolerance
-#   inertial frame, MOON_PA      >= 3.7e5  2000    <= 5e-6      <= 4e-14   2e-4
-#   IAU_EARTH (tau = 1 / omega)  1.4e4     20      4e-7         1.4e-13    2e-5
-#
-# The tolerance has a margin of 40 above the truncation error, because the high
-# derivatives of a Chebyshev record carry the fit error of the record amplified by
-# (degree^2 / record length)^k. All three points t-h, t, t+h lie in one record
-# (`record_safe_epochs`), so no difference is taken across a record boundary.
-#
-# Tolerance of (c). Both paths differentiate the same polynomial, so they differ only in
-# rounding, which the same amplification raises with the order. Starting values per
-# order 0..4, relative to the norm of the derivative: see `AD_RTOL`.
-#
-# Size of (c). A `Dual` nested k deep through the generic evaluators is a new compilation
-# of the SPK and frame code for each k, and the cost grows fast with k (about 2 s, 3 s,
-# 6 s and 16 s for the position). The default run therefore nests the generic path to
-# `AD_GENERIC_ORDER` = 1 and the public calls to `AD_PUBLIC_ORDER` = 2; the exhaustive run
-# (`ALMANAC_TEST_FULL=1`) nests both to order 4. Depth 2 is the first depth at which the
-# extension assembles a dual number from dual numbers; a deeper nesting runs the same
-# methods on another type. Check (b) covers orders 1 to 4 of `spkder` and `pxder` in both
-# runs.
-#
-# Size of (a). The per-epoch assertions of (a) use `EPOCHS_EXACT` epochs (2 in the default
-# run, all 12 in the exhaustive run): the relation between the orders does not depend on
-# the epoch, and the checks (b) and (c) use the larger sets.
+# The difference tolerance is 40 times the truncation error h^2/6 |f'''|, because high derivatives
+# of a Chebyshev record carry the amplified fit error; the three points lie in one record
+# (`record_safe_epochs`). A `Dual` nested k deep recompiles the code for each k, so the default
+# run nests to `AD_GENERIC_ORDER` and `AD_PUBLIC_ORDER` and the exhaustive run to 4.
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# The default run compiles the test code at `@optlevel 0` (until the end of the file), because
+# compilation is most of its run time.
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -188,14 +151,11 @@ group("3. derivatives", Kernels.FULL_SET_FILES...) do
     end
 
     @apart @testset "spkder: nested ForwardDiff through the generic path" begin
-        # The epoch that reaches Almanac is a Dual (nested up to `AD_PUBLIC_ORDER` deep).
         probe = spkpos(ctx, 301, ForwardDiff.Dual(epochs[1], 1.0), "J2000", "NONE", 399)[1]
         @test eltype(probe) <: ForwardDiff.Dual
         @test ForwardDiff.value.(probe) == spkpos(ctx, 301, epochs[1], "J2000", "NONE", 399)[1]
-        # Regression: the light time of a Dual epoch has the value of the plain call; it was
-        # sqrt(r.r) / c of the position in the output frame, which can differ in the last bit
-        # from the norm that CSPICE takes before the frame change. ("LT+S" takes that path;
-        # "NONE" computes the light time from the geometric position and is a guard.)
+        # Regression: the light time of a Dual epoch has the value of the plain call (it was sqrt(r.r) / c
+        # in the output frame, which can differ in the last bit). "LT+S" takes that path; "NONE" is a guard.
         for et in epochs, (ref, ab) in (("J2000", "NONE"), ("IAU_EARTH", "LT+S"))
             d = ForwardDiff.Dual(et, 1.0)
             @test ForwardDiff.value(spkpos(ctx, 301, d, ref, ab, 399)[2]) == spkpos(ctx, 301, et, ref, ab, 399)[2]
@@ -243,15 +203,14 @@ group("3. derivatives", Kernels.FULL_SET_FILES...) do
             R, dR = pxder(ctx, from, to, et, Val(1))
             X = sxform(ctx, from, to, et)
             @test isapprox(R, pxform(ctx, from, to, et); atol = 4eps())
-            # `sxform` takes the rate of a PCK frame with the arithmetic of `tisbod_`, and
-            # `pxder` the derivative of the evaluated matrix: the same function, rounded
-            # otherwise. Measured: 6e-16 relative.
+            # `sxform` takes the PCK frame rate with the arithmetic of `tisbod_`, `pxder` the derivative of
+            # the evaluated matrix: the same function, rounded differently (6e-16 relative).
             @test der_reldiff(dR, X[SVector(4, 5, 6), SOneTo(3)]) <= 2.0e-15
             Xc = SPICE.sxform(from, to, et)
             worst = max(worst, der_reldiff(dR, Xc[4:6, 1:3]))
         end
         measured(@sprintf("  %-58s max=%.3e", "pxder order 1 against CSPICE sxform, relative", worst))
-        # Measured 3.4e-16 since `sxform` follows `tisbod_`: the bound is the one above.
+        # Measured 3.4e-16: the bound above.
         @test worst <= 2.0e-15
         # Between inertial frames every derivative is zero.
         jet = pxder(ctx, "J2000", "GALACTIC", epochs[1], Val(3))
@@ -302,10 +261,8 @@ group("3. derivatives", Kernels.FULL_SET_FILES...) do
         jp = pxder(ctx, "J2000", "IAU_EARTH", et, Val(3))
         @test all(ForwardDiff.value.(jd[k]) == jp[k] for k in 1:3)
         @test all(ForwardDiff.partials.(jd[k], 1) == jp[k + 1] for k in 1:3)
-        # Regression: the value of `sxform` with a Dual epoch is the plain `sxform`, whose
-        # rate block follows `tisbod_` (6e-16 from the exact derivative, see above); it was
-        # the exact derivative. The partials of the rotation block are order 1 of `pxder`,
-        # and `pxder` with a Dual epoch keeps the exact order 1.
+        # Regression: `sxform` with a Dual epoch has the value of the plain `sxform` (rate block as in
+        # `tisbod_`); it was the exact derivative. The partials of the rotation block are order 1 of `pxder`.
         Xd = sxform(ctx, "J2000", "IAU_EARTH", ForwardDiff.Dual(et, 1.0))
         @test ForwardDiff.value.(Xd) == sxform(ctx, "J2000", "IAU_EARTH", et)
         @test ForwardDiff.partials.(Xd[SOneTo(3), SOneTo(3)], 1) == jp[2]
@@ -314,9 +271,8 @@ group("3. derivatives", Kernels.FULL_SET_FILES...) do
     end
 
     @apart @testset "calls without derivatives refuse a Dual epoch" begin
-        # (fault fixed: limbpt, termpt, tangpt, occult, et2lst and fovtrg threw a
-        # MethodError for a Dual epoch; they take a plain epoch, and a Dual now throws
-        # SpiceError(:badarg))
+        # Regression: limbpt, termpt, tangpt, occult, et2lst and fovtrg threw a MethodError for a Dual
+        # epoch; they take a plain epoch, so a Dual epoch throws SpiceError(:badarg).
         t = ForwardDiff.Dual(epochs[1], 1.0)
         z = [0.0, 0.0, 1.0]
         calls = (

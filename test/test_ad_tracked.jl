@@ -1,8 +1,6 @@
-# Group: automatic differentiation with the tracked numbers of ReverseDiff and Tracker.
-# See `adfixtures.jl` for the behaviours and the tolerances. ReverseDiff runs without a
-# compiled tape, because a compiled tape keeps the branches of its first epoch (segment,
-# record). Run time of the group (default tier, `test/parallel.jl` with 8 threads):
-# 46 s.
+# Group: automatic differentiation with the tracked numbers of ReverseDiff and Tracker (see
+# `adfixtures.jl`). ReverseDiff runs without a compiled tape, which keeps the branches of its
+# first epoch (segment, record).
 isdefined(@__MODULE__, :ad_check) || include("adfixtures.jl")
 
 import ReverseDiff, Tracker
@@ -10,8 +8,7 @@ using ADTypes: AutoReverseDiff, AutoTracker
 
 group("ad tracked", Kernels.FULL_SET_FILES..., Kernels.GM_TPC) do
     ctx, epochs, default, full = ad_setup()
-    # Tracker has no arithmetic between a `Dual` and a `TrackedReal`, so ForwardDiff runs
-    # over ReverseDiff only.
+    # Tracker has no arithmetic between a `Dual` and a `TrackedReal`: ForwardDiff runs over ReverseDiff only.
     for (bname, backend, nested) in (
             ("ReverseDiff", AutoReverseDiff(), true),
             ("Tracker", AutoTracker(), false),

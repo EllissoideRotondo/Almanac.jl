@@ -1,15 +1,9 @@
-# Group EK 1: read access to an EK file through an owned handle.
-#
-# CSPICE is the oracle. The EK files are generated with the CSPICE writers (`ekbseg`,
-# `ekappr`, `ekacec`/`ekaced`/`ekacei`, and the fast writers) from a seeded random model
-# with every column class and data type, null entries, and entries that continue over
-# several data pages. Then `eknseg`, `ekssum` and every column entry are read with both
-# engines and compared with each other and with the model.
+# Group EK 1: read access to an EK file through an owned handle, against CSPICE. Files from the
+# CSPICE writers with a seeded random model (every column class and data type, nulls, entries
+# over several pages) are read with both engines and compared.
 
-# The code of the EK groups is long and most of it runs once, so Julia compiles the
-# module of the tests without optimization while this file runs (5 s less for the five
-# EK groups); the last line of the file gives the default level back. The level of
-# Almanac does not change.
+# The code of the EK groups mostly runs once, so the test module is compiled without
+# optimization while this file runs; the last line restores the level.
 Base.Experimental.@optlevel 0
 
 isdefined(@__MODULE__, :EKLIB) || include("ekfixtures.jl")
@@ -77,9 +71,8 @@ group("EK files: segments, summaries and column entries through a handle") do
         nk(f) = neo_kind(f)
         @test nk(() -> ekssum(hn, 0)) == ck(() -> c_ekssum(hc, 0)) == :indexoutofrange
         @test nk(() -> ekssum(hn, 99)) == ck(() -> c_ekssum(hc, 99))
-        # No oracle call for a segment that does not exist: `ekrcei_c` does not check the
-        # segment number before it reads the segment tree, and the search through
-        # undefined pages took from 1 s to 10 minutes.
+        # No oracle call for a missing segment: `ekrcei_c` reads the segment tree before it checks the
+        # segment number, and the search through undefined pages took up to 10 minutes.
         @test nk(() -> ekrcei(hn, 9, 1, "ID")) == :invalidindex
         @test nk(() -> ekrcei(hn, 1, 1, "NAME")) == ck(() -> c_ekrcei(hc, 1, 1, "NAME")) == :wrongdatatype
         @test nk(() -> ekrced(hn, 1, 1, "ID")) == ck(() -> c_ekrced(hc, 1, 1, "ID")) == :wrongdatatype

@@ -1,10 +1,6 @@
-# Fixtures of the geometry groups: direct calls into CSPICE, an instrument kernel that
-# the tests write, DSK files for the Moon that the tests write with the Almanac DSK
-# writer, and synthetic bodies for the occultation cases.
-#
-# CSPICE is called from the main task only. Each direct call ends with `c_check`, which
-# turns a CSPICE error into a Julia error and resets the CSPICE error state; `c_kind`
-# gives the kind of that error.
+# Fixtures of the geometry groups: direct calls into CSPICE (from the main task only), an
+# instrument kernel, Moon DSK files and synthetic bodies for the occultation cases.
+# Each call ends with `c_check`; `c_kind` gives the kind of the error.
 
 isdefined(@__MODULE__, :DSKLIB) || include("dskfixtures.jl")
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")     # for `@gf_light`
@@ -12,9 +8,7 @@ isdefined(@__MODULE__, :GFO) || include("gforacle.jl")     # for `@gf_light`
 const GEOLIB = SPICE.libcspice
 const GV = Vector{Float64}
 
-# ---------------------------------------------------------------------------------------
 # Direct calls into CSPICE
-# ---------------------------------------------------------------------------------------
 
 function g_subpnt(method, target, et, fixref, abcorr, obsrvr)
     sp = zeros(3); te = Ref(0.0); sv = zeros(3)
@@ -374,9 +368,7 @@ function both_dvpool(ctx, name)
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
 # Comparison helpers
-# ---------------------------------------------------------------------------------------
 
 "Relative difference of two vectors, `|a - b| / |b|`."
 grel(a, b) = norm(collect(a) .- collect(b)) / max(norm(collect(b)), floatmin())
@@ -390,9 +382,7 @@ geo_epoch(rng) = (rand(rng) - 0.5) * 6.0e8
 "The error kinds of CSPICE and of Almanac for the same call."
 kinds(cf, nf) = (c_kind(cf), neo_kind(nf))
 
-# ---------------------------------------------------------------------------------------
 # Instrument kernel
-# ---------------------------------------------------------------------------------------
 
 const GEO_IK_PATH = Ref("")
 
@@ -546,9 +536,7 @@ function point_camera!(ctx, zdir, twist)
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
 # DSK files for the Moon
-# ---------------------------------------------------------------------------------------
 
 const GEO_DSK_PATH = Ref("")
 
@@ -610,9 +598,7 @@ function geo_setup(; dsk::Bool = false)
     return neo_context(paths)
 end
 
-# ---------------------------------------------------------------------------------------
 # Shared pieces of the geometry groups
-# ---------------------------------------------------------------------------------------
 
 "Body-fixed frames of each test body."
 const GEO_FIXED = Dict(
@@ -657,9 +643,7 @@ end
 "Central difference of the vector function `f` at `t` with the step `h`."
 geo_fd(f, t, h) = (collect(f(t + h)) .- collect(f(t - h))) ./ (2h)
 
-# ---------------------------------------------------------------------------------------
 # Synthetic bodies for the occultation cases
-# ---------------------------------------------------------------------------------------
 
 const GEO_OCC_PATHS = Ref(("", ""))
 "Half of the time span of the synthetic ephemerides, seconds about J2000."

@@ -1,8 +1,5 @@
-# Shared helpers of the test groups.
-#
-# CSPICE (through SPICE.jl) has one process-wide kernel state and is not thread safe.
-# Each group therefore calls `oracle_load` once at its start and never calls SPICE.jl
-# from a spawned task.
+# Shared helpers of the test groups. CSPICE has one process-wide kernel state and is not
+# thread safe, so each group calls `oracle_load` once and never calls SPICE.jl from a task.
 
 using Test, Random, LinearAlgebra, Printf
 using StaticArrays
@@ -400,8 +397,7 @@ function spksub_both(
     return pc, kc, pn, kn
 end
 
-# Tolerances of the state comparison, used by the groups states, identities, rotations,
-# aberration and management.
+# Tolerances of the state comparison.
 
 "Thresholds of one comparison class. `rel_*` are relative to the vector norm."
 struct StateTol
@@ -411,23 +407,18 @@ struct StateTol
     max_vel_kms::Float64
 end
 
-# The absolute bound `max_pos_km` holds for a component whose vector norm is so small
-# that the bound is above the rounding of the norm. One unit in the last place of a
-# coordinate of Neptune or Pluto (4.5e9 to 9e9 km) is 9.5e-7 km, so there the bound is
-# `ULP_ALLOWANCE` units in the last place of the norm instead: the measured maximum of
-# 1.9e-6 km in the first run is two such units, at a relative difference of 1.8e-15.
+# Where the vector norm is so small that `max_pos_km` is above its rounding, the bound is
+# `ULP_ALLOWANCE` units in the last place of the norm (one ulp of a Neptune or Pluto
+# coordinate is 9.5e-7 km).
 const ULP_ALLOWANCE = 4
 
-# Inertial frame that is the frame of the segments. The Chebyshev sums use the
-# operations of CSPICE, and on the development machine every state was equal to the
-# last bit (maximum difference 0 over 109,200 samples); the bound allows one rounding
-# for a CSPICE build with different floating-point contraction.
+# Chebyshev sums use the CSPICE operations and the states were equal to the last bit; the
+# bound allows one rounding for a CSPICE build with other floating-point contraction.
 const TOL_J2000 = StateTol(3.0e-16, 1.0e-15, 1.0e-6, 1.0e-12)
-# Constant rotation on top: one matrix product more.
+# A constant rotation adds one matrix product.
 const TOL_INERTIAL = StateTol(3.0e-16, 1.0e-15, 1.0e-6, 1.0e-12)
-# Body-fixed frames. The angle W uses the operations of CSPICE as well, so only the
-# matrix products differ in rounding. Measured: relative position 3.3e-16 at most,
-# relative velocity 9.0e-15 at most (q99 3.5e-15), velocity 2.9e-11 km/s at most.
+# Body-fixed frames: only the matrix products differ in rounding (measured relative
+# position 3.3e-16, relative velocity 9.0e-15, velocity 2.9e-11 km/s).
 const TOL_BODYFIXED = StateTol(3.0e-16, 2.0e-14, 1.0e-6, 1.0e-9)
 
 "Lowest norm used as the divisor of a relative difference (km, km/s)."
@@ -483,8 +474,7 @@ function assert_states(label::AbstractString, d, tol::StateTol)
         @test rv.q75 <= tol.rel_q75
         @test rv.q99 <= tol.rel_q99
         @test av.max <= tol.max_vel_kms
-        # Light time is |r|/c: the same relative error as the position norm, plus one
-        # rounding of the square root and one of the division.
+        # Light time is |r|/c: the relative error of the norm plus a square root and a division.
         @test lt.q99 <= max(tol.rel_q99, 4eps())
         @test lt.max <= max(10 * tol.rel_q99, 4eps())
     end
