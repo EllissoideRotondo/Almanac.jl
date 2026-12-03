@@ -337,7 +337,7 @@ function _ck_eval04(
     q1 = chb(cb, ncf[2]); cb += ncf[2]
     q2 = chb(cb, ncf[3]); cb += ncf[3]
     q3 = chb(cb, ncf[4]); cb += ncf[4]
-    mag = sqrt(q0 * q0 + q1 * q1 + q2 * q2 + q3 * q3)
+    mag = _m_vnormg4(q0, q1, q2, q3)            # `vhatg_`, then `q2m_`
     cmat = primal(mag) > 0.0 ? _m_q2m(q0 / mag, q1 / mag, q2 / mag, q3 / mag, true) :
         one(Mat3{T})
     av = zero(Vec3{T})

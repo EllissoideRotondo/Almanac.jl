@@ -328,7 +328,7 @@ function lgresp(first::Real, step::Real, yvals::AbstractVector, x::Real)
     Base.require_one_based_indexing(yvals)
     newx = (_m_f(x) - _m_f(first)) / h + 1.0
     w = _m_work(yvals, typeof(newx + _m_f(zero(eltype(yvals)))))
-    return _neville!(w, n, Float64, newx, _ignore_equal)
+    return _neville_grid!(w, n, newx)
 end
 
 """

@@ -244,11 +244,17 @@ function spk_jet(
     return _chain_combine(ks, et, tjet, tframe, ojet, oframe, ref)
 end
 
+"Number of bodies of a target chain that `SPKGEO` of CSPICE holds (`CHLEN`)."
+const SPKGEO_CHLEN = 20
+
 """
     spk_jet_long(ks, targ::Int32, et, ref::Int32, obs::Int32, ::Val{N}) -> NTuple{N+1,Vec3}
 
-`spk_jet` for a target chain of more than MAXCHAIN bodies; it allocates. As in
-`SPKGEO`, the length of a chain has no limit.
+`spk_jet` for a target chain of more than MAXCHAIN bodies; it allocates. The length of
+a chain has no limit. As in `SPKGEO`, a target chain of `SPKGEO_CHLEN` bodies or more
+keeps its first `SPKGEO_CHLEN - 1` bodies and its last one: the links from body
+`SPKGEO_CHLEN - 1` on are summed first, and the chain of the observer meets the target
+chain only at a body that is kept.
 """
 @noinline function spk_jet_long(
         ks::KernelSet, targ::Int32, et::T, ref::Int32, obs::Int32,
@@ -269,12 +275,20 @@ end
         body = segs[i].center
         push!(tbody, body)
     end
+    # `CTARG` of `SPKGEO`: with the links folded, position `SPKGEO_CHLEN` is the last body.
+    folded = length(tseg) >= SPKGEO_CHLEN - 1
+    function position(b)
+        folded || return something(findfirst(==(b), tbody), 0)
+        k = findfirst(==(b), view(tbody, 1:(SPKGEO_CHLEN - 1)))
+        k === nothing || return k
+        return last(tbody) == b ? SPKGEO_CHLEN : 0
+    end
     ojet = ntuple(_ -> zero(Vec3{T}), Val(N + 1))
     oframe = Int32(1)
     body = obs
     depth = 0
-    common = findfirst(==(body), tbody)
-    while common === nothing
+    common = position(body)
+    while common == 0
         body == 0 && throw_no_connection(ks, targ, obs, t, last(tbody), body)
         segs = get(ks.spk, body, nothing)
         segs === nothing && throw_no_connection(ks, targ, obs, t, last(tbody), body)
@@ -285,13 +299,27 @@ end
         ojet, oframe = depth == 1 ? _chain_first(ks, et, ojet, segs[i], Val(N)) :
             _chain_add(ks, et, ojet, oframe, segs[i], Val(N))
         body = segs[i].center
-        common = findfirst(==(body), tbody)
+        common = position(body)
     end
     tjet = ntuple(_ -> zero(Vec3{T}), Val(N + 1))
     tframe = oframe
-    for k in 1:(common - 1)
-        tjet, tframe = k == 1 ? _chain_first(ks, et, tjet, tseg[k], Val(N)) :
-            _chain_add(ks, et, tjet, tframe, tseg[k], Val(N))
+    if folded && common == SPKGEO_CHLEN
+        # `STARG(CHLEN)`: the sum of the links from SPKGEO_CHLEN - 1 to the last one,
+        # added to the sum of the links before it.
+        fjet, fframe = _chain_first(ks, et, tjet, tseg[SPKGEO_CHLEN - 1], Val(N))
+        for k in SPKGEO_CHLEN:length(tseg)
+            fjet, fframe = _chain_add(ks, et, fjet, fframe, tseg[k], Val(N))
+        end
+        for k in 1:(SPKGEO_CHLEN - 2)
+            tjet, tframe = k == 1 ? _chain_first(ks, et, tjet, tseg[k], Val(N)) :
+                _chain_add(ks, et, tjet, tframe, tseg[k], Val(N))
+        end
+        tjet, tframe = map(+, _hop(ks, tframe, fframe, et, tjet), fjet), fframe
+    else
+        for k in 1:(common - 1)
+            tjet, tframe = k == 1 ? _chain_first(ks, et, tjet, tseg[k], Val(N)) :
+                _chain_add(ks, et, tjet, tframe, tseg[k], Val(N))
+        end
     end
     depth == 0 && (oframe = tframe)   # no observer segment: CSPICE takes the target frame
     return _chain_combine(ks, et, tjet, tframe, ojet, oframe, ref)

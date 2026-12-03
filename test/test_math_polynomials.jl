@@ -84,6 +84,9 @@ group("20. math: polynomials and interpolation") do
         end
         versus!(t, :lgresp, () -> lgresp(0.0, 1.0, Float64[], 1.0), () -> CS.lgresp(0.0, 1.0, Float64[], 1.0))
         versus!(t, :hrmesp, () -> hrmesp(0.0, 1.0, Float64[], 1.0), () -> CS.hrmesp(0.0, 1.0, Float64[], 1.0))
+        # Regression: lgresp gives the zero of lgresp_c, 0.0 here, where the operations of
+        # lgrint give -0.0.
+        @test lgresp(0.0, 1.0, [1.0e-300, -0.0, -0.0], 1.0) === CS.lgresp(0.0, 1.0, [1.0e-300, -0.0, -0.0], 1.0) === 0.0
         @test throws_kind(() -> lgrint([1.0, 2.0], [1.0], 1.0), :badarg)
         @test throws_kind(() -> hrmint([1.0, 2.0], [1.0, 2.0], 1.0), :badarg)
         @test throws_kind(() -> hrmesp(0.0, 1.0, [1.0, 2.0, 3.0], 1.0), :badarg)

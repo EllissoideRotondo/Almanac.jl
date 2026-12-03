@@ -78,6 +78,34 @@ function write_zero_kernel(path)
     rec = [1000.0, 2000.0, -0.0]
     spkw02(h, ZERO_BODY, EARTH, "J2000", 0.0, 200.0, "zero", 100.0, [rec, rec], 0.0)
     spkw02(h, ZERO_BODY - 1, ZERO_BODY, "J2000", 0.0, 200.0, "zero 2", 100.0, [rec, rec], 0.0)
+    # A circle that starts on the x axis: y and vx are 0.0 at the first epoch.
+    circle = [[7000cos(0.1k), 7000sin(0.1k), 0.0, -0.7sin(0.1k), 0.7cos(0.1k), 0.0] for k in 0:7]
+    spkw08(h, ZERO_BODY - 2, EARTH, "J2000", 0.0, 70.0, "zero 8", 3, circle, 0.0, 10.0)
+    spkcls(h)
+    return path
+end
+
+"Body with a chain of `k` links to the Earth in the kernel of `write_chain_kernel`."
+chain_body(k) = -7100 - k
+
+"""
+    write_chain_kernel(path, rng) -> path
+
+Write the SPK file `path` with a chain of 25 type 2 segments of degree 1 over [0, 100] s:
+`chain_body(k)` relative to `chain_body(k - 1)`, and `chain_body(1)` relative to the
+Earth. The observers -7200 and -7201 are relative to `chain_body(3)` and
+`chain_body(22)`.
+"""
+function write_chain_kernel(path, rng)
+    h = spkopn(path, "long chain", 0)
+    for k in 1:25
+        rec = [1.0e6 * randn(rng), 0.3, 1.0e5 * randn(rng), 2.0, 1.0e4 * randn(rng), -1.0]
+        c = k == 1 ? EARTH : chain_body(k - 1)
+        spkw02(h, chain_body(k), c, "J2000", 0.0, 100.0, "link $k", 100.0, [rec], 0.0)
+    end
+    rec = [3.3e5, 1.0, -7.7e4, 0.5, 1.1e3, 0.1]
+    spkw02(h, -7200, chain_body(3), "J2000", 0.0, 100.0, "observer", 100.0, [rec], 0.0)
+    spkw02(h, -7201, chain_body(22), "J2000", 0.0, 100.0, "observer 2", 100.0, [rec], 0.0)
     spkcls(h)
     return path
 end
@@ -87,8 +115,9 @@ group("9. SPK data types against CSPICE") do
     path = joinpath(mktempdir(), "almanac_types.bsp")
     cases = write_type_kernel(path, rng)
     zpath = write_zero_kernel(joinpath(mktempdir(), "almanac_zero.bsp"))
-    oracle_load([path, zpath])
-    ctx = neo_context([path, zpath])
+    cpath = write_chain_kernel(joinpath(mktempdir(), "almanac_chain.bsp"), MersenneTwister(SEED + 91))
+    oracle_load([path, zpath, cpath])
+    ctx = neo_context([path, zpath, cpath])
     ks = KernelSet(ctx)
     println("  ", length(cases), " segments in ", path)
     @test sort(unique(c.dtype for c in cases)) == [1, 3, 5, 8, 9, 12, 13, 14, 15, 17, 18, 19, 20, 21]
@@ -147,6 +176,27 @@ group("9. SPK data types against CSPICE") do
             check!(fails, isequal(collect(spkgeo(ctx, t, et, "J2000", o)[1]), ref), "spkgeo", t, o, et)
             q = state_query(ctx, t, "J2000", "NONE", o)
             check!(fails, isequal(collect(q(et)[1]), ref), "state_query", t, o, et)
+        end
+        @test isempty(fails)
+    end
+
+    # `spke08` interpolates with `lgresp`, whose operations give 0.0 where those of
+    # `lgrint` give -0.0.
+    @apart @testset "type 8: the signed zeros of lgresp" begin
+        ref = collect(SPICE.spkgeo(ZERO_BODY - 2, 0.0, "J2000", EARTH)[1])
+        @test !signbit(ref[2])
+        @test isequal(collect(spkgeo(ctx, ZERO_BODY - 2, 0.0, "J2000", EARTH)[1]), ref)
+    end
+
+    # SPKGEO keeps 20 bodies of a target chain: links 19 on are summed first, and an
+    # observer chain that meets the target chain beyond them goes on to its last body.
+    @apart @testset "chains of 19 links and more: the CSPICE state to the bit" begin
+        fails = Failures()
+        for k in (19, 20, 21, 25), o in (EARTH, -7200, -7201), et in (0.0, 37.5, 100.0)
+            for (t, b) in ((chain_body(k), o), (o, chain_body(k)))
+                ref = collect(SPICE.spkgeo(t, et, "J2000", b)[1])
+                check!(fails, isequal(collect(spkgeo(ctx, t, et, "J2000", b)[1]), ref), "spkgeo", t, b, et)
+            end
         end
         @test isempty(fails)
     end

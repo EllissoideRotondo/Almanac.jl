@@ -505,6 +505,26 @@ group(
         @test same
     end
 
+    # `cke04_` normalizes the quaternion with `vhatg_`, whose norm is that of `vnormg_`
+    # (components divided by the largest); the plain norm changes the last bit.
+    @apart @testset "type 4: the CSPICE rotation to the bit" begin
+        case = only(c for c in CK_CASES if c.dtype == 4)
+        tags = ck_tags(case)
+        fails = Failures()
+        for _ in 1:60
+            tick = ck_interior_tick(rng, case, tags, 1:(length(tags) - 1))
+            et = SPICE.sct2e(case.sc, tick)
+            oracle_frame_reset(case.inst)
+            check!(fails, isequal(pxform(ctx, "J2000", case.frame, et), SPICE.pxform("J2000", case.frame, et)), "pxform", tick)
+            oracle_frame_reset(case.inst)
+            check!(fails, isequal(sxform(ctx, "J2000", case.frame, et), SPICE.sxform("J2000", case.frame, et)), "sxform", tick)
+            oracle_ck_reset(case.inst)
+            a, c = ckgpav(ctx, case.inst, tick, 0.0, "J2000"), SPICE.ckgpav(case.inst, tick, 0.0, "J2000")
+            check!(fails, isequal(a[1], c[1]) && isequal(a[2], c[2]) && a[3] === c[3], "ckgpav", tick)
+        end
+        @test isempty(fails)
+    end
+
     @apart @testset "type 1 frames at their pointing instances" begin
         for case in CK_CASES[1:2]
             tags = ck_tags(case)
