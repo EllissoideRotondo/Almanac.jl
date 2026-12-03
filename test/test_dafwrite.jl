@@ -3483,6 +3483,53 @@ group("9. DAF access, SPK and CK writers") do
         dafcls(r)
     end
 
+    # The size and the maps come from one handle. A summary past the mapped length makes
+    # `_open_daf` map the file again with its new size, as for a file that another task
+    # appends to between the size and the summaries. CSPICE is not called.
+    @apart @testset "a file renamed or appended to while it is read" begin
+        st(k) = [[k, 2.0, 3.0, 0.0, 0.0, 0.0] for _ in 1:4]
+        function onefile(p, body)
+            h = spkopn(p, "RACE", 0)
+            spkw08(h, body, 399, "J2000", 0.0, 300.0, "RACE", 1, st(1.0), 0.0, 100.0)
+            spkcls(h)
+            return p
+        end
+        segs(daf) = [s.target for s in daf.segments]
+        a = onefile(joinpath(dir, "race_a.bsp"), -811)
+        b = onefile(joinpath(dir, "race_b.bsp"), -812)
+        h = spkopn(b * ".tmp", "RACE", 0)          # b with 40 segments: a larger file
+        for _ in 1:40
+            spkw08(h, -812, 399, "J2000", 0.0, 300.0, "RACE", 1, st(2.0), 0.0, 100.0)
+        end
+        spkcls(h)
+        mv(b * ".tmp", b; force = true)
+        io = open(a, "r")
+        Sys.iswindows() || mv(b, a; force = true)  # Windows cannot replace an open file
+        daf = Almanac._open_daf(io, a)
+        @test segs(daf) == [-811]
+        # A size larger than the file: the map fails, and the true size is taken.
+        daf = Almanac._open_daf(io, a, filesize(io) + 4096)
+        @test segs(daf) == [-811]
+        close(io)
+
+        c = onefile(joinpath(dir, "race_c.bsp"), -813)
+        stale = filesize(c)
+        w = spkopa(c)
+        many = [[4.0, 2.0, 3.0, 0.0, 0.0, 0.0] for _ in 1:400]   # past the last record
+        spkw08(w, -814, 399, "J2000", 0.0, 39900.0, "RACE", 1, many, 0.0, 100.0)
+        spkcls(w)
+        @test filesize(c) > stale
+        daf = open(io -> Almanac._open_daf(io, c, stale), c)
+        @test segs(daf) == [-813, -814]
+        # The last map keeps the segments that fit in it.
+        daf = open(io -> Almanac._open_daf(io, c, stale; tries = 1), c)
+        @test segs(daf) == [-813] && daf.names == ["RACE"]
+        # The same bytes cut to the first size, which does not change: refused.
+        bad = joinpath(dir, "race_bad.bsp")
+        write(bad, read(c)[1:stale])
+        @test throws_kind(() -> Almanac.open_daf(bad), :baddaf)
+    end
+
     # CSPICE N0067 cuts a path to 255 characters (`zzddhopn`, `rdker`, `rdtext`), so files
     # whose paths share the first 255 characters are confused; Almanac keeps the whole path.
     # CSPICE is not called.

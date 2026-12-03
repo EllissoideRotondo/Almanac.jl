@@ -80,16 +80,15 @@ end
 # --- Reading a file image ---
 
 """
-    _das_probe(path, who) -> (raw_file_record, swap)
+    _das_probe(io, path, who) -> (raw_file_record, swap)
 
-Check that `path` is an existing DAS file that this machine can read, and return its
-file record and whether its byte order is the other one. A file without the binary file
-format string (bytes 85 to 92 zero) is taken as native.
+Check that the file `path`, open as `io`, is a DAS file that this machine can read, and
+return its file record and whether its byte order is the other one. A file without the
+binary file format string (bytes 85 to 92 zero) is taken as native.
 """
-function _das_probe(path::AbstractString, who::AbstractString)
-    _chk_filename(who, path)
-    _isfile(path) || throw(SpiceError(:filenotfound, "$who: the file $path does not exist"))
-    raw = _open_read(io -> read(io, _DAS_RECLEN), path, who)
+function _das_probe(io::IOStream, path::AbstractString, who::AbstractString)
+    seekstart(io)
+    raw = read(io, _DAS_RECLEN)
     length(raw) == _DAS_RECLEN || throw(
         SpiceError(
             :filereadfailed,
@@ -163,14 +162,21 @@ end
 """
     _das_load(path, who, writable) -> DASHandle
 
-Read the DAS file `path` and return an open handle that holds its address spaces: owned
-copies if `writable`, else memory-mapped where the file allows it. Throws the errors of
-`_das_probe`, `SpiceError(:dasfilereadfailed)` for a directory record past the end of the
-file, and `SpiceError(:baddasdirectory)` for a directory that does not agree with the
-file.
+Read the DAS file `path` through one open stream and return an open handle that holds
+its address spaces: owned copies if `writable`, else memory-mapped where the file allows
+it. Throws `SpiceError(:filenotfound)` for a missing file, the errors of `_das_probe`,
+`SpiceError(:dasfilereadfailed)` for a directory record past the end of the file, and
+`SpiceError(:baddasdirectory)` for a directory that does not agree with the file.
 """
 function _das_load(path::AbstractString, who::AbstractString, writable::Bool)
-    frec, swap = _das_probe(path, who)
+    _chk_filename(who, path)
+    _isfile(path) || throw(SpiceError(:filenotfound, "$who: the file $path does not exist"))
+    return _open_read(io -> _das_load(io, path, who, writable), path, who)
+end
+
+# `_das_load` of the file `path` open as `io`: the file record and the body come from `io`.
+function _das_load(io::IOStream, path::AbstractString, who::AbstractString, writable::Bool)
+    frec, swap = _das_probe(io, path, who)
     idword = String(frec[1:8])
     ifname = String(rstrip(String(frec[9:68]), [' ', '\0']))
     nresvr = _daf_frint(frec, 68, swap)
@@ -178,7 +184,7 @@ function _das_load(path::AbstractString, who::AbstractString, writable::Bool)
     ncomr = _daf_frint(frec, 76, swap)
     ncomc = _daf_frint(frec, 80, swap)
     bad(msg) = throw(SpiceError(:baddasdirectory, "$who: $msg in $path"))
-    return open(path, "r") do io
+    return let
         nrecords = Int(filesize(io) ÷ _DAS_RECLEN)
         raw = _mmap(io, Vector{UInt8}, (nrecords * _DAS_RECLEN,))
         try

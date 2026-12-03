@@ -177,18 +177,23 @@ function _ad_spk_jet(
     return _ad_lift_jet(jet, et, v)
 end
 
+# The value is that of the plain call, which differs from order 0 of the series of
+# `rotation_jet` in the last bits for a dynamic frame; the partials are the exact jet.
 function _ad_frame_rotation(ks::KernelSet, from::Int32, to::Int32, et::T) where {T <: Real}
-    jet = rotation_jet(ks, from, to, primal(et), Val(_ad_order(T)))
-    return _ad_lift(0, jet, et)
+    t = primal(et)
+    jet = rotation_jet(ks, from, to, t, Val(_ad_order(T)))
+    return _ad_lift(0, Base.setindex(jet, frame_rotation(ks, from, to, t), 1), et)
 end
 
-# Order 1 of `frame_jet` has the `sxform` rate at the plain epoch as value (the angular
-# velocity of a CK, the blocks of `zzdynfrm_` and `tisbod_`); the partials are the next
-# orders of the exact jet. The other orders are those of `rotation_jet`.
+# Order 0 of `frame_jet` is `frame_rotation`. Order 1 has the `sxform` rate at the plain
+# epoch as value (the angular velocity of a CK, the blocks of `zzdynfrm_` and `tisbod_`);
+# the partials are the next orders of the exact jet. The other orders are those of
+# `rotation_jet`.
 function _ad_frame_jet(
         ks::KernelSet, from::Int32, to::Int32, et::T,
         v::Val{N}
     ) where {T <: Real, N}
+    N == 0 && return (_ad_frame_rotation(ks, from, to, et),)
     t = primal(et)
     jet = rotation_jet(ks, from, to, t, Val(N + _ad_order(T)))
     N == 1 || return _ad_lift_jet(jet, et, v)

@@ -32,8 +32,8 @@ wsum(w, x) = sum(w .* x)
 
 Scalar functions of the epoch, by name. The default cases reach each derivative point
 of `src/ad.jl` once: `spk_jet` (orders 0 and 2), `abcorr_position`, `abcorr_state`,
-`abcorr_jet`, `frame_rotation` (PCK and binary PCK frames, and `pxfrm2`), `frame_jet`
-(`sxform`), `_exact_frame_jet` (`pxder`), the
+`abcorr_jet`, `frame_rotation` (PCK, binary PCK and dynamic frames, and `pxfrm2`),
+`frame_jet` (`sxform`), `_exact_frame_jet` (`pxder`), the
 points of the chain plans of the prepared queries, the
 geometry of `subpnt`, the time scales and the tables; and the two root solvers that run on plain
 numbers, that of `nearpt` (`subpnt` with `NEAR POINT`) and that of `prop2b`, whose
@@ -56,6 +56,7 @@ function ad_cases(ctx, tab, rtab, ray)
         "spkder LT order 2" => t -> wsum(W3, spkder(ctx, "MOON", t, "J2000", "LT", "EARTH", Val(2))[3]),
         "spkder NONE order 2" => t -> wsum(W3, spkder(ctx, "MOON", t, "J2000", "EARTH", Val(2))[3]),
         "pxform MOON_PA" => t -> sum(W33 .* pxform(ctx, "J2000", "MOON_PA", t)),
+        "pxform AD_GSE" => t -> sum(W33 .* pxform(ctx, "J2000", "AD_GSE", t)),
         # pxfrm2: `_m_mxm` after two derivative points (Zygote failed on the SMatrix tuple
         # constructor)
         "pxfrm2" => t -> sum(W33 .* pxfrm2(ctx, "IAU_EARTH", "J2000", t, t - 2.0)),

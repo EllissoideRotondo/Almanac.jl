@@ -5,6 +5,7 @@
 
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
+import ForwardDiff
 
 isdefined(@__MODULE__, :CKFix) || include("ckfixtures.jl")
 isdefined(@__MODULE__, :DynFix) || include("dynfixtures.jl")
@@ -211,6 +212,20 @@ group(
                 "matrix; sx: derivative block, relative; ezr: relative)"
         )
         foreach(measured, rows)
+    end
+
+    # A `Dual` epoch takes its value from the plain call; its partial is that of `pxder`.
+    @apart @testset "pxform and frame_jet with a Dual epoch: the value of the plain call" begin
+        fails = Failures()
+        for (name, family, center) in DynFix.FRAMES, et in random_epochs(rng, 3, -span, span)
+            d = ForwardDiff.Dual(et, 1.0)
+            r = pxform(ctx, "J2000", name, et)
+            check!(fails, ForwardDiff.value.(pxform(ctx, "J2000", name, d)) == r, "pxform", name, et)
+            id = Int32(namfrm(ctx, name))
+            j = Almanac.frame_jet(ks, Int32(1), id, d, Val(0))[1]
+            check!(fails, ForwardDiff.value.(j) == r, "frame_jet order 0", name, et)
+        end
+        @test isempty(fails)
     end
 
     # With the arithmetic of `zzdynfrm_` (`vhat_`, `dvhat_`, `ducrss_`),

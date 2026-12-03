@@ -641,6 +641,26 @@ group("11. DAS files and DLA segment lists") do
         @test dasrdd(r, 1, 2) == [1.0, 2.0]
         dascls(r)
     end
+
+    # The file record and the body come from one handle, so a rename over the path
+    # between the two reads cannot combine two files.
+    @apart @testset "(k) a file replaced by a rename after it was opened" begin
+        path = joinpath(dir, "renamed.das")
+        other = joinpath(dir, "renamed_other.das")
+        for (p, n, ncomr) in ((path, 3, 0), (other, 900, 20))
+            h = dasonw(p, "TEST", "rename", ncomr)
+            dasadd(h, collect(1.0:n))
+            dascls(h)
+        end
+        io = open(path, "r")
+        if !Sys.iswindows()                   # Windows cannot replace an open file
+            mv(other, path; force = true)
+        end
+        h = Almanac._das_load(io, path, "dasopr", false)
+        close(io)
+        @test daslla(h) == (0, 3, 0) && dasrdd(h, 1, 3) == [1.0, 2.0, 3.0]
+        dascls(h)
+    end
 end
 
 FULL || @eval Base.Experimental.@optlevel -1    # the level of the session again

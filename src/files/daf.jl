@@ -358,28 +358,96 @@ that fails a check, and the kinds of `_daf_little` for an unknown byte order.
 """
 function open_daf(path::AbstractString)
     _isfile(path) || throw(SpiceError(:filenotfound, "no such file: $path"))
-    nbytes = filesize(path)
+    io = try
+        open(path, "r")
+    catch e
+        (e isa SystemError && !_isfile(path)) || rethrow()
+        throw(SpiceError(:filenotfound, "no such file: $path"))
+    end
+    try
+        return _open_daf(io, path)
+    finally
+        close(io)
+    end
+end
+
+# Maps of a file whose size changes while it is read; the last one keeps the segments
+# whose summaries fit in it.
+const _DAF_OPEN_TRIES = 4
+
+"""
+    _open_daf(io, path, nbytes=filesize(io); tries=_DAF_OPEN_TRIES) -> DAF
+
+Return the `DAF` of the file open as `io`, mapped with its first `nbytes` bytes. When a
+check fails and the size of the file is no longer `nbytes`, maps the file again with its
+present size, at most `tries` maps in all. The last map ends the list of segments at the
+first summary past its end if the file has grown meanwhile. A file that another task
+appends to thus loads with the segments whose summaries were written before the map.
+"""
+function _open_daf(
+        io::IOStream, path::AbstractString, nbytes::Integer = filesize(io);
+        tries::Int = _DAF_OPEN_TRIES
+    )
+    @assert tries >= 1
+    attempt = 1
+    while true
+        # invariant: `attempt - 1` maps failed a check, each before a change of the size
+        n = Int(nbytes)
+        grown = attempt == tries ? (() -> filesize(io) > n) : (() -> false)
+        try
+            return _open_daf_once(io, path, n, grown)
+        catch e
+            (e isa SpiceError && e.kind === :baddaf) || rethrow()
+            now = filesize(io)
+            (now != nbytes && attempt < tries) || rethrow()
+            nbytes = now
+            attempt += 1
+        end
+    end
+    return
+end
+
+function _open_daf_once(io::IOStream, path::AbstractString, nbytes::Int, grown)
     nbytes >= 2 * _DAF_RECLEN || throw(
         SpiceError(
             :baddaf,
             "file of $nbytes bytes is too short to be a DAF: $path"
         )
     )
-    nwords = Int(nbytes ÷ 8)
-    return open(path, "r") do io
-        raw = _mmap(io, Vector{UInt8}, (8 * nwords,))
-        _daf_parse(io, raw, path, () -> _mmap(io, Vector{Float64}, (nwords,), 0))
+    nwords = nbytes ÷ 8
+    raw = _daf_mmap(io, Vector{UInt8}, 8 * nwords, path)
+    native = () -> _daf_mmap(io, Vector{Float64}, nwords, path)
+    return _daf_parse(io, raw, path, native; grown)
+end
+
+# `_mmap` of the first `n` elements of the file of `io`; `:baddaf` if the file is shorter.
+function _daf_mmap(io::IOStream, ::Type{A}, n::Int, path::AbstractString) where {A}
+    return try
+        _mmap(io, A, (n,))
+    catch e
+        e isa ArgumentError || rethrow()
+        throw(
+            SpiceError(
+                :baddaf,
+                "file of $(filesize(io)) bytes is shorter than the $(n * sizeof(eltype(A))) " *
+                    "bytes read: $path"
+            )
+        )
     end
 end
 
 """
-    _daf_parse(io, raw, path, native) -> DAF
+    _daf_parse(io, raw, path, native; grown = () -> false) -> DAF
 
 Return the `DAF` of the bytes `raw`, with the checks of [`open_daf`](@ref). `io` reads
 the same bytes, and `native()` returns the words of `raw` as a `Vector{Float64}` when they
 have the native byte order. `raw` is unmapped on return; the result does not refer to it.
+A summary, or a link to a summary record, past the end of `raw` ends the list of
+segments if `grown()` is true, and is refused otherwise.
 """
-function _daf_parse(io::IO, raw::Vector{UInt8}, path::AbstractString, native)
+function _daf_parse(
+        io::IO, raw::Vector{UInt8}, path::AbstractString, native; grown = () -> false
+    )
     nwords = length(raw) ÷ 8
     nrecords = length(raw) ÷ _DAF_RECLEN
     nrecords >= 2 || throw(
@@ -448,7 +516,8 @@ function _daf_parse(io::IO, raw::Vector{UInt8}, path::AbstractString, native)
             names = String[]
             rec = fward
             visited = 0
-            while rec != 0
+            cut = false                              # a summary past the map ends the chain
+            while rec != 0 && !cut
                 # invariant: `visited` summary records were read, and none twice while
                 # `visited <= nrecords`
                 visited += 1
@@ -459,10 +528,10 @@ function _daf_parse(io::IO, raw::Vector{UInt8}, path::AbstractString, native)
                     )
                 )
                 base = (rec - 1) * _DAF_RECLEN       # 0-based byte offset of the record
-                next = _daf_int(
-                    data[(rec - 1) * _DAF_RECWORDS + 1], 0, nrecords,
-                    "next summary record", path
-                )
+                link = data[(rec - 1) * _DAF_RECWORDS + 1]
+                # A summary record written after the map ends the chain if `grown()`.
+                next = isinteger(link) && link > nrecords && grown() ? 0 :
+                    _daf_int(link, 0, nrecords, "next summary record", path)
                 nsum = _daf_int(
                     data[(rec - 1) * _DAF_RECWORDS + 3], 0, maxsum,
                     "summary count of record $rec", path
@@ -484,6 +553,7 @@ function _daf_parse(io::IO, raw::Vector{UInt8}, path::AbstractString, native)
                     end
                     if kind === :CK
                         b, e = Int(ic[5]), Int(ic[6])
+                        (cut = 1 <= b <= e && e > nwords && grown()) && (pop!(names); break)
                         (1 <= b <= e <= nwords) || throw(
                             SpiceError(
                                 :baddaf,
@@ -508,6 +578,7 @@ function _daf_parse(io::IO, raw::Vector{UInt8}, path::AbstractString, native)
                     # end address is the begin address minus one) loads, as in CSPICE;
                     # an evaluation of it throws.
                     empty = b == e + 1 && b >= 1
+                    (cut = 1 <= b <= e && e > nwords && grown()) && (pop!(names); break)
                     (empty || 1 <= b <= e <= nwords) || throw(
                         SpiceError(
                             :baddaf,
