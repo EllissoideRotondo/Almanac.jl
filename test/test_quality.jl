@@ -123,7 +123,8 @@ group("8. quality gates", Kernels.FULL_SET_FILES...) do
         @test bodn2c(pctx, "MY  PROBEX") === nothing && bodn2c(pctx, "MY") === nothing
         # `ucase_` changes the ASCII letters only, so 'é' does not become 'É'.
         @test bodn2c(pctx, "ÉtoILE") == bodn2c(pctx, " ÉTOILE") == -78 && bodn2c(pctx, "étoile") === nothing
-        @test namfrm(pctx, " my frame ") == -77001 && namfrm(pctx, "MYFRAME") == 0
+        # A frame name is the `<name>` of `FRAME_<name>`, without a blank (`namfrm_`).
+        @test namfrm(pctx, " my_frame ") == -77001 && namfrm(pctx, "my frame") == 0
         @test Almanac.name_lookup(Almanac.NameTable(), "EARTH") === nothing
     end
 

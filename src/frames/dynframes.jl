@@ -19,53 +19,6 @@ const _DYN_NOVECTOR = DynVector(0, 1, false, 0x00, 0, 0, 0, 0, 0, zero(SVector{3
 # --- Parsing ---
 
 """
-    _dyn_lookup(pool, id, name, item, required) -> Union{Nothing,Tuple{String,PoolValue}}
-
-Return the name and value of the frame definition variable `FRAME_<id>_<item>`, or of
-`FRAME_<name>_<item>` if the first is absent, with the rules of `zzdynvac_`: a name
-longer than 32 characters is not searched for. Throws
-`SpiceError(:varnametoolong)` if both names are too long and
-`SpiceError(:kernelvarnotfound)` if `required` and no variable exists; returns `nothing`
-if not `required` and no variable exists.
-"""
-function _dyn_lookup(
-        pool::AbstractDict, id::Integer, name::AbstractString,
-        item::AbstractString, required::Bool
-    )
-    k1 = "FRAME_$(id)_$(item)"
-    k2 = "FRAME_$(name)_$(item)"
-    kv = _frame_key(pool, k1, k2)
-    kv === nothing || return kv
-    (length(k1) > _TK_MAXNAME && length(k2) > _TK_MAXNAME) && throw(
-        SpiceError(
-            :varnametoolong,
-            "kernel variables $k1 and $k2 are longer than $_TK_MAXNAME characters"
-        )
-    )
-    required || return nothing
-    throw(
-        SpiceError(
-            :kernelvarnotfound, "at least one of the kernel variables $k1 or " *
-                "$k2 is needed to define the frame $name, and neither is in the kernel pool"
-        )
-    )
-end
-
-@noinline _dyn_badtype(key, name, want) = throw(
-    SpiceError(
-        :badvariabletype,
-        "the kernel variable $key of the definition of frame $name must be $want"
-    )
-)
-@noinline _dyn_badsize(key, name, maxn, n) = throw(
-    SpiceError(
-        :badvariablesize,
-        "the kernel variable $key of the definition of frame $name has $n values; at most " *
-            "$maxn are allowed"
-    )
-)
-
-"""
     _dyn_values(pool, id, name, item, T, maxn, required = true) -> Union{Vector{T}, Nothing}
 
 Return the values of the definition item `item`, of element type `String` or `Float64`
@@ -112,25 +65,8 @@ function _dyn_frameid(ks::KernelSet, id, name, item)
     return n
 end
 
-"""
-    _dyn_bodyid(ks, id, name, item) -> Int32
-
-Return the body ID of a required definition item that holds a body name or a body ID,
-as `zzdynbid_`. Throws `SpiceError(:notranslation)` for an unknown name.
-"""
-function _dyn_bodyid(ks::KernelSet, id, name, item)
-    key, v = _dyn_lookup(ks.pool, id, name, item, true)
-    length(v) > 1 && _dyn_badsize(key, name, 1, length(v))
-    v isa Vector{Float64} && return _gipool_first(v, key)::Int32
-    code = _body_code_lookup(ks.name2code, v[1])       # BODS2C, which has no CHKFSTR
-    code === nothing && throw(
-        SpiceError(
-            :notranslation, "the body name '$(v[1])' of the " *
-                "kernel variable $key could not be translated to an ID code"
-        )
-    )
-    return Int32(code)
-end
+"The body ID of a required definition item, as `zzdynbid_` (`_frame_bodyid`)."
+_dyn_bodyid(ks::KernelSet, id, name, item) = _frame_bodyid(ks.pool, ks.name2code, id, name, item)
 
 """
     _dyn_degrees(units) -> Float64

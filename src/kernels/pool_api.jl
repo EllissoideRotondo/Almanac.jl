@@ -163,7 +163,8 @@ function _pool_key(
     return String(buf)
 end
 
-_body_key(code::Integer, item::AbstractString) = _pool_key("BODY", code, "_", strip(item))
+# `bodvcd_` appends `item` with its leading blanks; the trailing blanks do not count.
+_body_key(code::Integer, item::AbstractString) = _pool_key("BODY", code, "_", rstrip(item, ' '))
 
 # `bodvrd_c` signals SPICE(NOTRANSLATION) for a name without a code, where the state
 # calls signal SPICE(IDCODENOTFOUND).
@@ -183,10 +184,7 @@ Return the values of the kernel-pool variable `BODY<id>_<item>` for `body`, as
 `body` is a body name, a string that holds an integer (`"399"`) or an integer NAIF ID
 code. `item` is case sensitive, as in CSPICE. The values have the units of the kernel:
 km for `"RADII"`, km^3/s^2 for `"GM"` in the NAIF kernels. There is no `maxn` argument.
-
-!!! warning "Difference from CSPICE"
-    Blanks around `item` are ignored; CSPICE ignores only the trailing blanks and keeps
-    the leading ones as part of the name.
+Trailing blanks of `item` are ignored; leading blanks are part of the name, as in CSPICE.
 
 Throws `SpiceError`:
 - `:emptystring` if `body` or `item` is the empty string;
@@ -466,8 +464,16 @@ end
 Return the ID of the frame `name`, or 0 if the frame is not known, as
 `namfrm_c`.
 
-Built-in frames and frames defined in the kernel pool are known. Throws
+A built-in frame is known by its name. A frame of the kernel pool is known by the
+variable `FRAME_<name> = <id>`, where `<name>` is `name` in upper case without blanks
+around it; the name in `FRAME_<id>_NAME` alone is not enough. Throws
 `SpiceError(:emptystring)` if `name` is empty.
+
+!!! warning "Difference from CSPICE"
+    After a call that reads the definition of a pool frame (`frinfo`, or a rotation in
+    that frame), CSPICE also knows the frame by the name in `FRAME_<id>_NAME`, so its
+    result depends on the calls made before. `namfrm` gives the result of a new CSPICE
+    process.
 
 # Examples
 ```jldoctest
@@ -488,9 +494,7 @@ end
 
 "Return the frame ID of `name`, or 0, as `namfrm_` of SPICELIB (without the empty-string check of `namfrm_c`)."
 function _namfrm(ks::KernelSet, name::AbstractString)
-    # The lookups of `frame_id`, without its error for an unknown name.
-    id = name_lookup(BUILTIN_FRAMENAME2ID, name)
-    id === nothing && (id = name_lookup(ks.framename2id, name))
+    id = _frame_name_id(ks.framename2id, name)
     return id === nothing ? 0 : Int(id)
 end
 

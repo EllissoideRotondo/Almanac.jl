@@ -233,10 +233,6 @@ end
 
 # --- Frames defined in the kernel pool ---
 
-"Return the single integer value of pool variable `key`, rounded as `gipool_` rounds it, or `nothing` if the variable is missing, is not numeric, has more than one element, or is outside the range of `gipool_`."
-_pool_int(pool::AbstractDict{String, PoolValue}, key::AbstractString) =
-    _gipool_first(get(pool, key, nothing), key; single = true, strict = false)
-
 """
     _frame_key(pool, k1, k2) -> Union{Nothing,Tuple{String,PoolValue}}
 
@@ -255,66 +251,162 @@ is there.
 end
 
 """
-    _frame_item(pool, name2code, id, name, item) -> Union{Int32,Nothing}
+    _dyn_lookup(pool, id, name, item, required) -> Union{Nothing,Tuple{String,PoolValue}}
 
-Return the value of the frame definition variable `FRAME_<id>_<item>`, or of
-`FRAME_<name>_<item>` if the first is absent (the two forms of `zzdynbid`). A string
-value of `CENTER` is translated as a body name, as `zzdynbid` does with `bods2c`; a
-string `CLASS` or `CLASS_ID` is refused, as by `zzdynvai`. `nothing` if neither form
-gives one integer.
+Return the name and value of the frame definition variable `FRAME_<id>_<item>`, or of
+`FRAME_<name>_<item>` if the first is absent, with the rules of `zzdynvac_`: a name
+longer than 32 characters is not searched for. Throws
+`SpiceError(:varnametoolong)` if both names are too long and
+`SpiceError(:kernelvarnotfound)` if `required` and no variable exists; returns `nothing`
+if not `required` and no variable exists.
 """
-function _frame_item(
-        pool::AbstractDict{String, PoolValue}, name2code, id::Int32,
-        name::AbstractString, item::AbstractString
+function _dyn_lookup(
+        pool::AbstractDict, id::Integer, name::AbstractString,
+        item::AbstractString, required::Bool
     )
-    kv = _frame_key(pool, "FRAME_$(id)_$(item)", "FRAME_$(name)_$(item)")
-    kv === nothing && return nothing
-    key, v = kv
-    length(v) == 1 || return nothing
-    v isa Vector{String} && return item == "CENTER" ? _body_code_lookup(name2code, v[1]) : nothing
-    return _pool_int(pool, key)
+    k1 = "FRAME_$(id)_$(item)"
+    k2 = "FRAME_$(name)_$(item)"
+    kv = _frame_key(pool, k1, k2)
+    kv === nothing || return kv
+    (length(k1) > _TK_MAXNAME && length(k2) > _TK_MAXNAME) && throw(
+        SpiceError(
+            :varnametoolong,
+            "kernel variables $k1 and $k2 are longer than $_TK_MAXNAME characters"
+        )
+    )
+    required || return nothing
+    throw(
+        SpiceError(
+            :kernelvarnotfound, "at least one of the kernel variables $k1 or " *
+                "$k2 is needed to define the frame $name, and neither is in the kernel pool"
+        )
+    )
+end
+
+@noinline _dyn_badtype(key, name, want) = throw(
+    SpiceError(
+        :badvariabletype,
+        "the kernel variable $key of the definition of frame $name must be $want"
+    )
+)
+@noinline _dyn_badsize(key, name, maxn, n) = throw(
+    SpiceError(
+        :badvariablesize,
+        "the kernel variable $key of the definition of frame $name has $n values; at most " *
+            "$maxn are allowed"
+    )
+)
+
+"""
+    _frame_bodyid(pool, name2code, id, name, item) -> Int32
+
+Return the body ID of the required definition item `item` of frame `id`, which holds a
+body name or a body ID, as `zzdynbid_`. Throws `SpiceError` with the kinds of
+`_dyn_lookup`, `:badvariablesize` for more than one value and `:notranslation` for an
+unknown body name.
+"""
+function _frame_bodyid(pool::AbstractDict, name2code, id, name, item)
+    key, v = _dyn_lookup(pool, id, name, item, true)
+    length(v) > 1 && _dyn_badsize(key, name, 1, length(v))
+    v isa Vector{Float64} && return _gipool_first(v, key)::Int32
+    code = _body_code_lookup(name2code, v[1])       # BODS2C, which has no CHKFSTR
+    code === nothing && throw(
+        SpiceError(
+            :notranslation, "the body name '$(v[1])' of the " *
+                "kernel variable $key could not be translated to an ID code"
+        )
+    )
+    return Int32(code)
+end
+
+"""
+    _frame_intitem(pool, id, name, item) -> Int32
+
+Return the single integer of the required definition item `item` of frame `id`, as
+`zzdynvai_` with room for one value. Throws `SpiceError` with the kinds of
+`_dyn_lookup`, `:badvariabletype` for a string and `:badvariablesize` for more than one
+value.
+"""
+function _frame_intitem(pool::AbstractDict, id, name, item)
+    key, v = _dyn_lookup(pool, id, name, item, true)
+    v isa Vector{Float64} || _dyn_badtype(key, name, "numeric")
+    length(v) > 1 && _dyn_badsize(key, name, 1, length(v))
+    return _gipool_first(v, key)::Int32
+end
+
+"""
+    _frame_parse(pool, name2code, id, names) -> FrameDef
+
+Return the definition of frame `id`, whose `FRAME_<id>_NAME` variable has the values
+`names`, as `frinfo_` reads it from the pool: the center (`zzdynbid_`), then the class
+and the class ID (`zzdynvai_`), each under `FRAME_<id>_<item>` or `FRAME_<name>_<item>`.
+Throws `SpiceError` with the kind of `frinfo_`: `:invaliddimension` if `names` has more
+than one value, then the kinds of `_frame_bodyid` and `_frame_intitem`.
+"""
+function _frame_parse(pool::AbstractDict, name2code, id::Int32, names::Vector{String})
+    length(names) == 1 || throw(
+        SpiceError(
+            :invaliddimension, "the kernel variable FRAME_$(id)_NAME has " *
+                "$(length(names)) values; a frame name variable must have one value"
+        )
+    )
+    name = String(strip(names[1], ' '))
+    key = isempty(name) ? " " : name         # `FRAME_ _<item>`, which no pool name matches
+    center = _frame_bodyid(pool, name2code, id, key, "CENTER")
+    class = _frame_intitem(pool, id, key, "CLASS")
+    classid = _frame_intitem(pool, id, key, "CLASS_ID")
+    return FrameDef(id, name, class, classid, center)
+end
+
+"Number of characters of a frame name that `namfrm_` puts after `FRAME_` in the 32 characters of a pool variable name."
+const _FRAME_NAME_MAX = _TK_MAXNAME - 6
+
+"Class of a `FrameDef` whose definition `frinfo_` refuses; using the frame throws the error."
+const _FRAME_INCOMPLETE = Int32(0)
+
+"The frame ID of the pool variable name `key` = `FRAME_<id>_NAME`, with `<id>` written as `intstr_` writes it, or `nothing`."
+function _frame_name_var_id(key::AbstractString)
+    (startswith(key, "FRAME_") && endswith(key, "_NAME") && ncodeunits(key) > 11) || return nothing
+    s = SubString(key, 7, lastindex(key) - 5)
+    id = tryparse(Int32, s)
+    return (id === nothing || string(id) != s) ? nothing : id
 end
 
 """
     build_frames(pool, name2code) -> (frames, framename2id)
 
-Read the frame definitions of a frame kernel from `pool`. A frame exists
-for each `FRAME_<id>_NAME` that has its class, class ID and center, each under the
-`FRAME_<id>_<item>` key or the `FRAME_<name>_<item>` key; a center may be a body
-name of `name2code`, which holds the names of the pool, of the kernels and of `boddef`. Returns `frames::Dict{Int32,FrameDef}` and `framename2id::Dict{String,Int32}`
-keyed by normalized name, the latter from the `FRAME_<NAME> = id` variables and from
-the frame names. An incomplete definition is left out, so the frame is unknown.
+Read the frame definitions of a frame kernel from `pool`. `frames::Dict{Int32,FrameDef}`
+has an entry for each `FRAME_<id>_NAME` string variable. Its class and class ID and its
+center come from `_frame_parse`; a center may be a body name of `name2code`, which holds
+the names of the pool, of the kernels and of `boddef`. A definition that `frinfo_`
+refuses has the class `_FRAME_INCOMPLETE`, and a query of the frame throws the error of
+`frinfo_`. `framename2id::Dict{String,Int32}` maps `<name>` to the value of each
+`FRAME_<name>` variable that `namfrm_` can read: one integer, and `<name>` of at most 26
+characters, none a lower-case letter. The names of `FRAME_<id>_NAME` are not entered.
 """
 function build_frames(pool::AbstractDict{String, PoolValue}, name2code::AbstractDict{String, Int32})
     frames = Dict{Int32, FrameDef}()
     framename2id = Dict{String, Int32}()
     for (key, val) in pool
-        (startswith(key, "FRAME_") && endswith(key, "_NAME") && length(key) > 11) || continue
-        (val isa Vector{String} && length(val) == 1) || continue
-        id = tryparse(Int32, SubString(key, 7, lastindex(key) - 5))
+        val isa Vector{String} || continue
+        id = _frame_name_var_id(key)
         id === nothing && continue
-        name = String(strip(val[1], ' '))
-        isempty(name) && continue
-        class = _frame_item(pool, name2code, id, name, "CLASS")
-        classid = _frame_item(pool, name2code, id, name, "CLASS_ID")
-        center = _frame_item(pool, name2code, id, name, "CENTER")
-        (class === nothing || classid === nothing || center === nothing) && continue
-        frames[id] = FrameDef(id, name, class, classid, center)
+        frames[id] = try
+            _frame_parse(pool, name2code, id, val)
+        catch err
+            err isa SpiceError || rethrow()
+            name = length(val) == 1 ? String(strip(val[1], ' ')) : ""     # `frmnam_`
+            FrameDef(id, name, _FRAME_INCOMPLETE, 0, 0)
+        end
     end
-    # The `FRAME_<NAME> = id` form is the one `namfrm` reads; it has priority.
-    for (id, f) in frames
-        framename2id[normalize_name(f.name)] = id
-    end
-    for (key, _) in pool
-        startswith(key, "FRAME_") || continue
-        id = _pool_int(pool, key)
-        (id === nothing || !haskey(frames, id)) && continue
-        suffix = SubString(key, 7)
-        (
-            endswith(suffix, "_CLASS") || endswith(suffix, "_CLASS_ID") ||
-                endswith(suffix, "_CENTER")
-        ) && continue
-        framename2id[normalize_name(suffix)] = id
+    for (key, val) in pool
+        (startswith(key, "FRAME_") && 6 < ncodeunits(key) <= 6 + _FRAME_NAME_MAX) || continue
+        name = SubString(key, 7)
+        normalize_name(name) == name || continue
+        # `gipool_(FRAME_<name>, 1, 8, ...)`, then the test of one value
+        id = _gipool_first(val, key; room = 8, single = true, strict = false)
+        (id === nothing || id == 0) && continue
+        framename2id[String(name)] = id
     end
     return frames, framename2id
 end
@@ -338,18 +430,43 @@ end
 """
     frame_id(ks, name) -> Int32
 
-Return the ID of the frame `name` (case and outer blanks do not matter): a
-built-in frame first, then a pool-defined frame (the order of `namfrm`). Throws `SpiceError(:unknownframe)`
-otherwise. An integer argument is returned as `Int32`. Reads `ks.framename2id` only.
+Return the ID of the frame `name`, as `_frame_name_id` finds it. Throws
+`SpiceError(:unknownframe)` for a name that it does not find. An integer argument is
+returned as `Int32`.
 """
 function frame_id(ks::KernelSet, name::AbstractString)::Int32
-    id = name_lookup(BUILTIN_FRAMENAME2ID, name)
-    id === nothing || return id
-    id = name_lookup(ks.framename2id, name)
+    id = _frame_name_id(ks.framename2id, name)
     id === nothing || return id
     throw(SpiceError(:unknownframe, "the frame name '$name' is not known"))
 end
 frame_id(::KernelSet, id::Integer) = _int32_arg(id)
+
+"`s` cut to its first `n` characters, as a `SubString`."
+@inline function _first_chars(s::SubString, n::Int)
+    j = nextind(s, 0, n)
+    return j < lastindex(s) ? SubString(s, 1, j) : s
+end
+
+"""
+    _frame_name_id(names, name) -> Union{Int32,Nothing}
+
+Return the ID of the frame `name` as `namfrm_` of a new CSPICE process finds it: `name`
+without its leading blanks and in upper case, cut to 32 characters, among the built-in
+frames, then cut to 26 characters as the `<name>` of a `FRAME_<name>` variable of
+`names` (the table `framename2id` of `build_frames`), then as the name of a frame of
+`add_frame!`. `nothing` if none matches. Allocates nothing for a `String` name.
+"""
+@inline function _frame_name_id(names::NameTable, name::AbstractString)
+    s = lstrip(==(' '), name)
+    id = name_lookup(BUILTIN_FRAMENAME2ID, _first_chars(s, _TK_MAXNAME))
+    id === nothing || return id
+    cut = _first_chars(s, _FRAME_NAME_MAX)
+    id = name_lookup(names, cut)
+    id === nothing || return id
+    # A frame of `add_frame!` with a longer name.
+    ncodeunits(cut) < ncodeunits(s) && return name_lookup(names, s)
+    return nothing
+end
 
 """
     frame_name(ks, id) -> Union{String,Nothing}
@@ -368,13 +485,22 @@ frame_name(ks::KernelSet, id::Integer) = frame_name(ks.frames, id)
     _frame_def_or_nothing(ks, id) -> Union{FrameDef,Nothing}
 
 `frame_def` with `nothing` for an unknown frame (`frinfo` with FOUND false), in the same
-order. Does not allocate.
+order. Throws the error of `frinfo_` for a definition that it refuses. Does not allocate.
 """
 @inline function _frame_def_or_nothing(ks::KernelSet, id::Integer)
     f = _frame_lookup(ks.frames, id)
-    f === nothing || return f
+    if f !== nothing
+        f.class == _FRAME_INCOMPLETE && _frame_refused(ks, f.id)
+        return f
+    end
     13000 <= id < 14000 && return FrameDef(Int32(id), "", 2, Int32(id) - Int32(10000), 399)
     return nothing
+end
+
+"Throw the error of `frinfo_` for the frame `id` of the pool, whose definition `build_frames` found incomplete."
+@noinline function _frame_refused(ks::KernelSet, id::Int32)
+    _frame_parse(ks.pool, ks.name2code, id, ks.pool["FRAME_$(id)_NAME"]::Vector{String})
+    throw(SpiceError(:bug, "the definition of frame $id is complete in a snapshot that refused it"))
 end
 
 "The frame `id` of the built-in frames, then of `frames`; `nothing` for neither or an ID outside the 32-bit range."

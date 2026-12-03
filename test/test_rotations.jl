@@ -315,8 +315,8 @@ group("2. rotations against CSPICE", Kernels.TEXT_SET_FILES..., Kernels.MOON_BPC
             # frame without data (`CHAIN_NODATA`) does not hide an unknown frame ID.
             seti = (k, v) -> pipool(ctx, k, v)
             seti("FRAME_-1977240_CLASS", [4]); seti("FRAME_-1977240_CLASS_ID", [-1977240]); seti("FRAME_-1977240_CENTER", [399])
-            pcpool(ctx, "FRAME_-1977240_NAME", ["CHAIN_NODATA"])
-            append!(vars, ["FRAME_-1977240_CLASS", "FRAME_-1977240_CLASS_ID", "FRAME_-1977240_CENTER", "FRAME_-1977240_NAME"])
+            pcpool(ctx, "FRAME_-1977240_NAME", ["CHAIN_NODATA"]); seti("FRAME_CHAIN_NODATA", [-1977240])
+            append!(vars, ["FRAME_-1977240_CLASS", "FRAME_-1977240_CLASS_ID", "FRAME_-1977240_CENTER", "FRAME_-1977240_NAME", "FRAME_CHAIN_NODATA"])
             nodata = try
                 pxform(ctx, "CHAIN_NODATA", "J2000", 0.0)
             catch e
@@ -325,7 +325,7 @@ group("2. rotations against CSPICE", Kernels.TEXT_SET_FILES..., Kernels.MOON_BPC
             @test nodata isa Almanac.SpiceError && nodata.kind !== :unknownframe
             @test throws_kind(() -> pxform(ctx, "CHAIN_NODATA", 99999, 0.0), :unknownframe)
             # A center given by a name of `boddef` (`zzdynbid_` calls `bods2c_`); a class
-            # given as a string is refused (`zzdynvai_`), so that frame is unknown.
+            # given as a string is refused (`zzdynvai_`).
             for (setc, seti, _) in both
                 setc("FRAME_-1977241_NAME", ["CHAIN_BYNAME"])
                 seti("FRAME_-1977241_CLASS", [4]); seti("FRAME_-1977241_CLASS_ID", [-1977241])
@@ -342,7 +342,7 @@ group("2. rotations against CSPICE", Kernels.TEXT_SET_FILES..., Kernels.MOON_BPC
             SPICE.boddef("ALMANAC_CHAIN_SAT", -1977241)
             boddef(ctx, "ALMANAC_CHAIN_SAT", -1977241)
             @test frinfo(ctx, -1977241) == SPICE.frinfo(-1977241) == (-1977241, 4, -1977241)
-            @test frinfo(ctx, -1977242) === nothing
+            @test throws_kind(() -> frinfo(ctx, -1977242), :badvariabletype)
         finally
             foreach(SPICE.dvpool, vars)
             foreach(v -> dvpool(ctx, v), vars)

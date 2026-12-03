@@ -50,7 +50,7 @@ const ERROR_KINDS = (
     :inputoutofbounds, :inputstoolarge, :insidebody, :insufficientangles, :intindextoosmall,
     :intlennotpos, :intoutofrange, :invalidaddress, :invalidangle, :invalidarchtype, :invalidargument,
     :invalidaxis, :invalidaxislength, :invalidconststep, :invalidcount, :invaliddatatype,
-    :invaliddegree, :invaliddescrtime, :invalidelements, :invalidellipse,
+    :invaliddegree, :invaliddescrtime, :invaliddimension, :invalidelements, :invalidellipse,
     :invalidendpntspec, :invalidepoch, :invalidfiletype, :invalidfixref, :invalidformat, :invalidfov,
     :invalidframe, :invalidframedef, :invalidgeometry, :invalidindex, :invalidlimbtype,
     :invalidlocus, :invalidlonextent, :invalidmetadata, :invalidmethod, :invalidname, :invalidnode,

@@ -317,6 +317,83 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         end
     end
 
+    # Regression: frames of the pool as a new CSPICE process reads them. `namfrm` reads
+    # `FRAME_<NAME>` only (CSPICE learns the names of `FRAME_<id>_NAME` from `frinfo`, so
+    # the names are looked up before any call on these IDs), and a definition that
+    # `frinfo` refuses keeps its name and throws the error of `frinfo` when it is used.
+    @apart @testset "frames of the pool: names, incomplete definitions, tkfram" begin
+        tk(id) = [
+            "TKFRAME_$(id)_SPEC = 'MATRIX'", "TKFRAME_$(id)_RELATIVE = 'J2000'",
+            "TKFRAME_$(id)_MATRIX = (1 0 0 0 1 0 0 0 1)",
+        ]
+        def(id, name; center = "399") = vcat(
+            ["FRAME_$(id)_NAME = '$name'", "FRAME_$(id)_CLASS = 4", "FRAME_$(id)_CLASS_ID = $id"],
+            center === nothing ? String[] : ["FRAME_$(id)_CENTER = $center"],
+        )
+        lines = vcat(
+            def(-990109, "ODD9"), tk(-990109),                              # no FRAME_ODD9
+            "FRAME_ODD3 = -990103", def(-990103, "ODD3X"), tk(-990103),
+            "FRAME_odd5 = -990105", def(-990105, "ODD5"), tk(-990105),
+            "FRAME_ODD11 = (-990111, 5)", def(-990111, "ODD11"), tk(-990111),
+            "FRAME_ODD12 = '-990112'", def(-990112, "ODD12"), tk(-990112),
+            "FRAME_ODD13 = -990113", def(-990113, "ODD  13"), tk(-990113),
+            "FRAME_ODD4 = -990104", def(-990104, "ODD4"; center = nothing), tk(-990104),
+            "FRAME_ODD7 = -990107", def(-990107, "ODD7"; center = "'NOBODY'"), tk(-990107),
+            "FRAME_ODD6 = -990106", "FRAME_-990106_NAME = ('ODD6', 'ODD6B')", tk(-990106),
+            "FRAME_TKD = -990204", "FRAME_-990204_NAME = 'TKD'", "FRAME_TKD_CLASS = 4",
+            "FRAME_TKD_CENTER = 399", "FRAME_TKD_CLASS_ID = -990204", tk(-990204),
+            "FRAME_ABCDEFGHIJKLMNOPQRSTUVWXYZ = -990120", def(-990120, "LONG"), tk(-990120),
+        )
+        c2 = SpiceContext()
+        lmpool(c2, lines)
+        neo(f) = try
+            f()
+        catch e
+            e isa Almanac.SpiceError || rethrow()
+            e.kind
+        end
+        try
+            SPICE.lmpool(lines)
+            for name in (
+                    "ODD9", "ODD3", "ODD3X", "ODD5", "odd5", "ODD11", "ODD12", "ODD13", "ODD  13",
+                    " odd4 ", "ODD6", "ABCDEFGHIJKLMNOPQRSTUVWXYZ12", "IAU_EARTH" * " "^23 * "X",
+                )
+                code = Ref{Cint}(0)
+                ccall((:namfrm_c, SPICE.libcspice), Cvoid, (Cstring, Ref{Cint}), name, code)
+                @test namfrm(c2, name) == code[]
+            end
+            for id in (-990103, -990104, -990106)
+                @test frmnam(c2, id) == SPICE.frmnam(id)
+            end
+            o1, o2, o3, o4 = (Ref{Cint}(0) for _ in 1:4)
+            for id in (-990104, -990107, -990106)
+                ccall(
+                    (:frinfo_c, SPICE.libcspice), Cvoid,
+                    (Cint, Ref{Cint}, Ref{Cint}, Ref{Cint}, Ref{Cint}), id, o1, o2, o3, o4
+                )
+                @test neo(() -> frinfo(c2, id)) === cspice_kind() !== :none
+            end
+            r = zeros(9)
+            for name in ("ODD9", "ODD4", "ODD7")
+                ccall(
+                    (:pxform_c, SPICE.libcspice), Cvoid, (Cstring, Cstring, Cdouble, Ptr{Float64}),
+                    name, "J2000", 0.0, r
+                )
+                @test neo(() -> pxform(c2, name, "J2000", 0.0)) === cspice_kind() !== :none
+            end
+            ccall(
+                (:ccifrm_c, SPICE.libcspice), Cvoid,
+                (Cint, Cint, Cint, Ref{Cint}, Ptr{UInt8}, Ref{Cint}, Ref{Cint}),
+                4, -990107, 33, Ref{Cint}(0), zeros(UInt8, 33), Ref{Cint}(0), Ref{Cint}(0)
+            )
+            @test neo(() -> ccifrm(c2, 4, -990107)) === cspice_kind() === :notranslation
+            # `tkfram_` finds the name of a frame with `frmnam_`, not with `ccifrm_`.
+            @test neo_tkfram(c2, -990204) == oracle_tkfram(-990204) == (SMatrix{3, 3}(1.0I), 1)
+        finally
+            foreach(v -> SPICE.dvpool(String(strip(first(split(v, "="))))), lines)
+        end
+    end
+
     # Regression: an integer of the pool is read by `gipool_`, which rounds a tie away from
     # zero (`i_dnnt`), not to even (class 2, center 398, frame 10014 here).
     @apart @testset "integer pool values with a fraction of one half" begin

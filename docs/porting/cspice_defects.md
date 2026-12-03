@@ -49,6 +49,7 @@ error or the correct result.
 | `sc01` (`sctiks`, `scencd`) | A blank field (`","`, `".9"`) is refused with `SPICE(INVALIDSCLKSTRING)` in a new process, and after other clock calls gives a value that depends on them | The blank field counts as its offset | `sclk` |
 | `zzrefch0`, `zzfrmch0` (`pxform`, `sxform`, every query in a frame) | Frame definitions that form a cycle (frame A relative to B, B relative to A) make the search of the chain loop forever | `:framechain` after 1000 links | `rotations` |
 | `et2lst` | The short message is cut to `SPICE(CANTGETROTATIONTYPE`, without its closing parenthesis | `:cantgetrotationtype` | `frameinfo` |
+| `framex` (`namfrm` and every call that takes a frame name) | After `frinfo` reads the definition of a pool frame, `namfrm` also finds the frame by the name in `FRAME_<id>_NAME`; in a new process it needs `FRAME_<name>`, so the result depends on earlier calls | The result of a new process | `frameinfo` |
 | `ccifrm` | Finds the `FRAME_<ID>_NAME` variable by replacing the first `_CLASS` of the key `FRAME_<name>_CLASS`, so a frame name that contains `_CLASS` gives a wrong variable | Replaces the trailing `_CLASS` | `frameinfo` |
 
 ### SPK, CK and binary PCK

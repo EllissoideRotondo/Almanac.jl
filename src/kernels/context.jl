@@ -77,13 +77,14 @@ function build_kernelset(
         frames[p.id] = FrameDef(p.id, p.name, FRAME_PROVIDER_CLASS, Int32(i), p.center)
         framename2id[normalize_name(p.name)] = p.id
     end
-    tk = build_tk(pool, frames)
+    frametable = NameTable(framename2id)
+    tk = build_tk(pool, frames, frametable)
     bodyrot = build_bodyrot(pool)
     lsk = build_lsk(pool)
     return _dyn_levels(
         KernelSet(
             copy(loaded), daf, _segment_lists(spk), _segment_lists(pck), pool, NameTable(name2code), code2name, frames,
-            NameTable(framename2id), tk, bodyrot, lsk, _segment_lists(ck), build_sclk(pool), build_ckmeta(pool),
+            frametable, tk, bodyrot, lsk, _segment_lists(ck), build_sclk(pool), build_ckmeta(pool),
             Dict{Int32, DynFrame}(), Dict{Int32, SwitchFrame}(), nothing, false,
             Tuple{String, Int32}[], dskfiles, _dsk_segment_table(dskfiles), ekfiles,
             _ek_build_tables(ekfiles)

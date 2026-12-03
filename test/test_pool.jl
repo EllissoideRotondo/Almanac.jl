@@ -129,6 +129,17 @@ group(
         @test throws_kind(() -> namfrm(ctx, ""), :emptystring)
         @test throws_kind(() -> bodvrd(ctx, "EARTH", "NO_SUCH_ITEM"), :kernelvarnotfound)
         @test throws_kind(() -> bodvrd(ctx, "NO_SUCH_BODY", "RADII"), :notranslation)
+        # Regression: the item is appended with its leading blanks (`BODY399_ RADII`).
+        for item in (" RADII", "RADII ", " RADII ")
+            dim, v = Ref{Cint}(0), zeros(3)
+            ccall(
+                (:bodvrd_c, SPICE.libcspice), Cvoid, (Cstring, Cstring, Cint, Ref{Cint}, Ptr{Float64}),
+                "EARTH", item, 3, dim, v
+            )
+            want = cspice_kind()
+            @test want === :none ? bodvrd(ctx, "EARTH", item) == v : throws_kind(() -> bodvrd(ctx, "EARTH", item), want)
+            @test bodfnd(ctx, 399, item) == SPICE.bodfnd(399, item)
+        end
         # Allocation: the returned vector and the key String; upper bounds, because the
         # count differs between Julia versions.
         let ks = KernelSet(ctx)

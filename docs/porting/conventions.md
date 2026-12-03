@@ -146,7 +146,8 @@ arguments only, with three consequences.
   set by `gfstol` is the default of the `tol` keyword of every search.
 - **Repeatable answers.** Some CSPICE results depend on an earlier call: `ckgp` right
   after `ckgpav` on overlapping segments, the dates of a text kernel loaded after
-  certain `str2et` calls, or the four padding bytes of a binary PCK segment summary,
+  certain `str2et` calls, a frame name known only from `FRAME_<id>_NAME` (which
+  `namfrm` finds after `frinfo` has read the frame), or the four padding bytes of a binary PCK segment summary,
   which CSPICE fills from the last SPK or CK summary it handled. Almanac.jl always
   returns what CSPICE returns in a new process.
 

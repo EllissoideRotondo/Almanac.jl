@@ -16,6 +16,12 @@ a frame of the kernel pool. An ID in 13000:13999 without a definition is a PCK f
 of the Earth with the class ID `frcode - 10000`, as in CSPICE. `nothing` takes the
 place of the `found` flag.
 
+A pool frame with a `FRAME_<frcode>_NAME` variable but an incomplete definition throws
+the error of CSPICE: `SpiceError(:invaliddimension)` for more than one name,
+`:kernelvarnotfound` for a missing center, class or class ID, `:notranslation` for an
+unknown center name, `:badvariabletype` or `:badvariablesize` for a malformed value.
+Every call that uses the frame throws the same.
+
 !!! warning "Difference from CSPICE"
     A frame of [`add_frame!`](@ref) has class 7, which CSPICE does not have. Its class
     ID is the number of its entry in the list of loaded kernels.
@@ -189,8 +195,9 @@ The built-in frames are searched first. `nothing` takes the place of the `found`
 
 Throws `SpiceError(:invalidframedef)` if a `FRAME_*_CLASS` variable that the search
 meets is not a number, or a matching definition lacks its `_CLASS_ID`, `_NAME` or
-`FRAME_<name>` variable, and `SpiceError(:kernelvarnotfound)` if it lacks its
-`FRAME_<code>_CENTER` variable.
+`FRAME_<name>` variable. Its center throws the errors of [`frinfo`](@ref):
+`SpiceError(:kernelvarnotfound)` if it is missing, `SpiceError(:notranslation)` for an
+unknown body name.
 
 # Examples
 ```jldoctest
@@ -216,6 +223,7 @@ function ccifrm(ks::KernelSet, frclss::Integer, clssid::Integer)
     _ccifrm_check(ks, frclss, clssid)
     best = nothing
     for f in values(ks.frames)      # invariant: `best` is the match with the smallest ID so far
+        f.class == _FRAME_INCOMPLETE && continue
         (f.class == frclss && f.classid == clssid && !haskey(BUILTIN_FRAMES, f.id)) || continue
         (best === nothing || f.id < best.id) && (best = f)
     end
@@ -228,8 +236,8 @@ end
 The checks of the pool search of `ccifrm_`, on the `FRAME_*_CLASS` variables in sorted
 order up to the first that matches: a class that is not a number, or a matching class
 without `_CLASS_ID`, a matching ID without `_NAME`, or a name without `FRAME_<name>`,
-throws `SpiceError(:invalidframedef)`; a definition without `FRAME_<code>_CENTER`
-throws `SpiceError(:kernelvarnotfound)`. CSPICE takes the order of its hash table, so it
+throws `SpiceError(:invalidframedef)`; the center of the match throws the errors of
+`_frame_bodyid`. CSPICE takes the order of its hash table, so it
 can return a match before it meets a malformed definition that this check meets first.
 """
 function _ccifrm_check(ks::KernelSet, frclss::Integer, clssid::Integer)
@@ -259,14 +267,8 @@ function _ccifrm_check(ks::KernelSet, frclss::Integer, clssid::Integer)
                     "$(strip(name[1])) but associated frame ID assignment was not found"
             )
         )
-        center = "FRAME_$(_gipool_first(code, "FRAME_" * strip(name[1])))_CENTER"
-        haskey(ks.pool, center) || throw(
-            SpiceError(
-                :kernelvarnotfound,
-                "the center of frame $(strip(name[1])), the kernel variable $center, is not in " *
-                    "the kernel pool"
-            )
-        )
+        fname = strip(name[1])
+        _frame_bodyid(ks.pool, ks.name2code, _gipool_first(code, "FRAME_" * fname), fname, "CENTER")
         return nothing
     end
     return nothing
@@ -435,12 +437,13 @@ julia> try tkfram(ctx, -1000) catch err; err.kind end
 """
 function tkfram(ks::KernelSet, frcode::Integer)
     frcode = _int32_arg(frcode)
-    r = frcode == 0 ? nothing : ccifrm(ks, 4, frcode)
-    if r !== nothing
-        tk = get(ks.tk, Int32(r[1]), nothing)
+    # `ks.tk` holds the data of class ID `frcode` under the ID of the frame.
+    f = _frame_lookup(ks.frames, frcode)
+    if f !== nothing && f.class == 4 && f.classid == frcode
+        tk = get(ks.tk, frcode, nothing)
         tk === nothing || return tk.rot, Int(tk.relative)
     end
-    tk = _tk_parse(ks.pool, ks.frames, frcode)    # throws the error of `tkfram_`
+    tk = _tk_parse(ks.pool, ks.frames, ks.framename2id, frcode)    # throws the error of `tkfram_`
     return tk.rot, Int(tk.relative)
 end
 
@@ -647,7 +650,7 @@ pckcov(pck::AbstractString, idcode::Integer) = pckcov!(Window(), pck, idcode)
 Return `true` if the kernel pool holds the variable `BODY<body>_<item>`, as
 `bodfnd_c`.
 
-`body` is a NAIF ID code. `item` is case sensitive; blanks around it are ignored. The
+`body` is a NAIF ID code. `item` is case sensitive; its trailing blanks are ignored. The
 variable can be numeric or character.
 
 See also [`bodvcd`](@ref).
