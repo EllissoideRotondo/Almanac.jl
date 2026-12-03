@@ -207,6 +207,10 @@ end
 Return the union of the windows `a` and `b`, as
 `wnunid_c` of CSPICE.
 
+!!! warning "Difference from CSPICE"
+    If the first two left endpoints that the call compares include a NaN, the interval
+    of `b` comes first. CSPICE can then loop forever.
+
 # Examples
 ```jldoctest
 julia> a = Window([1, 3, 7, 11]); b = Window([2, 8]);
@@ -266,6 +270,10 @@ Return the intersection of the windows `a` and `b`, as
 `wnintd_c` of CSPICE.
 
 Two intervals that share only an endpoint give the interval of that one point.
+
+!!! warning "Difference from CSPICE"
+    If the first two right endpoints that the call compares include a NaN, the interval
+    of `b` comes first. The result of CSPICE is then undefined.
 
 See also [`wnunid`](@ref), which has an example, and [`wndifd`](@ref).
 

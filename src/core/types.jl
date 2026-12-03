@@ -278,6 +278,8 @@ Definition of a reference frame. `class` is the SPICE frame class: 1 inertial,
 2 PCK body-fixed, 3 CK, 4 fixed offset (TK), 5 dynamic. `classid` is the ID inside
 the class (for class 2 the body or binary PCK frame class ID; for class 4 the ID used
 in the `TKFRAME_<classid>_*` variables). `center` is the body at the frame origin.
+`complete` is false for a pool definition that `frinfo_` refuses; then only `id` and
+`name` are set.
 """
 struct FrameDef
     id::Int32
@@ -285,7 +287,9 @@ struct FrameDef
     class::Int32
     classid::Int32
     center::Int32
+    complete::Bool
 end
+FrameDef(id, name, class, classid, center) = FrameDef(id, name, class, classid, center, true)
 
 """
     TKFrame

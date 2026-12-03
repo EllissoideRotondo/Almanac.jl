@@ -90,6 +90,12 @@ group("10. windows") do
             nbad += !valid_window(comp.data)
         end
         @test nbad == 0
+        # Regression (CSPICE defect): a NaN in the first comparison leaves the flag of
+        # `wnunid_` and `wnintd_` undefined, and `wnunid_` can loop forever. Almanac takes `b`.
+        n = Window(); wninsd!(n, NaN, 7.0)
+        @test isequal(collect(wnunid(n, Window([5.5, 8.5]))), [5.5, 8.5, NaN, 7.0])
+        n = Window(); wninsd!(n, NaN, NaN)
+        @test isempty(wnintd(n, Window([0.0, 1.0])))
         for (k, v) in sort!(collect(bad); by = first)
             @test v == 0
             measured(@sprintf("  %-58s trials=%d mismatches=%d", "windows: $k vs CSPICE", ntrial, v))

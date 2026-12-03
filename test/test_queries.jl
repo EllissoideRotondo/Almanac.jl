@@ -114,6 +114,13 @@ end
                 "FRAME_-100003_CENTER = 399", "TKFRAME_-100003_RELATIVE = 'ECLIPJ2000'",
                 "TKFRAME_-100003_SPEC = 'ANGLES'", "TKFRAME_-100003_UNITS = 'DEGREES'",
                 "TKFRAME_-100003_AXES = ( 3, 2, 1 )", "TKFRAME_-100003_ANGLES = ( 40.0, -25.0, 5.0 )",
+                # TKD is relative to BADF, a definition without a center that `frinfo` refuses.
+                "FRAME_TKD = -100004", "FRAME_-100004_NAME = 'TKD'",
+                "FRAME_-100004_CLASS = 4", "FRAME_-100004_CLASS_ID = -100004",
+                "FRAME_-100004_CENTER = 399", "TKFRAME_-100004_RELATIVE = 'BADF'",
+                "TKFRAME_-100004_SPEC = 'MATRIX'", "TKFRAME_-100004_MATRIX = ( 1 0 0 0 1 0 0 0 1 )",
+                "FRAME_BADF = -100005", "FRAME_-100005_NAME = 'BADF'",
+                "FRAME_-100005_CLASS = 4", "FRAME_-100005_CLASS_ID = -100005",
             ]
         )
         epochs = [ets; -1000.0; 1000.0; 0.0; t0; t1; t1 + 10.0; -0.0]
@@ -127,11 +134,12 @@ end
                 check_state_query!(fails, q, ctx, targ, ref, obs, et)
             end
         end
-        # IAU_MARS has no constants in the pool: its link throws at each epoch.
+        # IAU_MARS has no constants in the pool, and BADF no center: their links throw at
+        # each epoch.
         for (from, to) in (
                     ("TKB", "IAU_EARTH"), ("TKB", "TKA"), ("TKA", "TKB"), ("IAU_EARTH", "TKB"),
                     ("TKB", "ECLIPJ2000"), ("TKC", "J2000"), ("TKC", "TKB"), ("J2000", "TKC"),
-                    ("J2000", "IAU_MARS"), ("TKB", "IAU_MARS"),
+                    ("J2000", "IAU_MARS"), ("TKB", "IAU_MARS"), ("TKD", "J2000"),
                 ), et in epochs
             q = rotation_query(ctx, from, to)
             check_rotation_query!(fails, q, ctx, from, to, et)

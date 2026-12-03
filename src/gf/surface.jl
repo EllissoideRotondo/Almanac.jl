@@ -420,6 +420,10 @@ Throws `SpiceError(:invalidstep)`, `SpiceError(:invalidtolerance)`,
 The errors of `subpnt`, such as missing ephemeris data, come from the epochs that the
 search samples.
 
+!!! warning "Difference from CSPICE"
+    A NaN `step`, `tol`, `adjust` or `refval` throws, as described in
+    [`gfdist`](@ref). CSPICE accepts it.
+
 # Examples
 The example needs a leap seconds kernel, an SPK, and a PCK with the radii and the
 orientation of Mars, loaded with [`furnsh`](@ref).
@@ -496,6 +500,10 @@ the result are those of [`gfdist`](@ref).
 Throws the errors of [`gfsubc`](@ref), with `"Ellipsoid"` as the only method, and
 `SpiceError(:badarg)` if `dvec` does not have 3 elements, `SpiceError(:zerovector)` if
 `dvec` is zero, and `SpiceError(:noframe)` if `dref` is not known.
+
+!!! warning "Difference from CSPICE"
+    A NaN `step`, `tol`, `adjust` or `refval` throws, as described in
+    [`gfdist`](@ref). CSPICE accepts it.
 
 See also [`gfsubc`](@ref), [`gfposc`](@ref), [`sincpt`](@ref).
 

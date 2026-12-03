@@ -2021,7 +2021,7 @@ function _dsk_segments_ok(ks::KernelSet, segs::Vector{DSKSegment})
     isempty(segs) && return false
     for seg in segs                      # invariant: the segments before `seg` pass
         isnan(seg.boxrad) && return false  # `_dsk_segment` set NaN where `zzsegbox` throws
-        _frame_def_or_nothing(ks, seg.dskdsc.frmcde) === nothing && return false
+        _frame_def_complete(ks, seg.dskdsc.frmcde) === nothing && return false
     end
     return true
 end

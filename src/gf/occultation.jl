@@ -177,6 +177,8 @@ The result is a new `Window` that is a subset of the confinement window `cnfine`
     Surface names in `bshape` are surfaces of `back`. `gfoclt_c` of CSPICE N0067 looks
     them up as surfaces of `front`. Surfaces given by number are not affected.
 
+    A NaN `step` or `tol` throws, as described in [`gfdist`](@ref). CSPICE accepts it.
+
 The keywords are those of [`gfdist`](@ref). A DSK shape uses the tolerances that
 [`dskstl`](@ref) set on the context. An observer on the surface of a target, such as a
 ground station under `front = "EARTH"`, gives `:notdisjoint` or a wrong window; for the
@@ -266,6 +268,9 @@ function that the caller supplies, as
 keywords `bail`, `report` and `threads`, the result and the errors are those of
 [`gfoclt`](@ref). `gfocce(..., tol, step, gfrefn, cnfine)` gives the window of
 `gfoclt(..., step, cnfine; tol)`.
+
+!!! warning "Difference from CSPICE"
+    A NaN `tol` throws, as described in [`gfdist`](@ref). CSPICE accepts it.
 
 See also [`gfoclt`](@ref), [`gfevnt`](@ref), [`gffove`](@ref).
 

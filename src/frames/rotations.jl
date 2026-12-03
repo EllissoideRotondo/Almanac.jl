@@ -705,7 +705,7 @@ function _frame_step(ks::KernelSet, id::Int32, et::T) where {T <: Real}
     end
     throw(
         SpiceError(
-            :notsupported,
+            :unknownframetype,
             "frame $id has class $class; only classes 1 to 6 are supported"
         )
     )
@@ -733,7 +733,7 @@ function _frame_parent(ks::KernelSet, id::Int32)
     end
     throw(
         SpiceError(
-            :notsupported,
+            :unknownframetype,
             "frame $id has class $class; only classes 1 to 6 are supported"
         )
     )

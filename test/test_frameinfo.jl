@@ -430,6 +430,40 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         end
     end
 
+    # Regression: a frame of class 0 is a complete definition that the chains refuse, and
+    # `ccifrm` returns the frame that its pool search finds: the ID of `FRAME_<name>`,
+    # with the center of that ID, and the first of several names.
+    @apart @testset "ccifrm and frinfo: class 0, the ID of FRAME_<name>, two names" begin
+        lines = [
+            "FRAME_F0 = 1400001", "FRAME_1400001_NAME = 'F0'", "FRAME_1400001_CLASS = 0",
+            "FRAME_1400001_CLASS_ID = 1400001", "FRAME_1400001_CENTER = 399",
+            "FRAME_1500002_NAME = 'XX'", "FRAME_XX = 1500001", "FRAME_1500002_CLASS = 4",
+            "FRAME_1500002_CLASS_ID = 77", "FRAME_1500002_CENTER = 399",
+            "FRAME_1500001_CENTER = 5", "FRAME_1400006_NAME = ('A6', 'B6')",
+            "FRAME_A6 = 1400006", "FRAME_1400006_CLASS = 4",
+            "FRAME_1400006_CLASS_ID = 1400006", "FRAME_1400006_CENTER = 399",
+        ]
+        c2 = SpiceContext()
+        lmpool(c2, lines)
+        try
+            SPICE.lmpool(lines)
+            @test frinfo(c2, 1400001) == SPICE.frinfo(1400001) == (399, 0, 1400001)
+            for (c, k) in ((0, 1400001), (4, 77), (4, 1400006))
+                @test ccifrm(c2, c, k) == SPICE.ccifrm(c, k) !== nothing
+            end
+            r = zeros(9)
+            ccall(
+                (:pxform_c, SPICE.libcspice), Cvoid, (Cstring, Cstring, Cdouble, Ptr{Float64}),
+                "J2000", "F0", 0.0, r
+            )
+            kind = cspice_kind()
+            @test throws_kind(() -> pxform(c2, "J2000", "F0", 0.0), kind)
+            @test kind === :unknownframetype
+        finally
+            foreach(l -> SPICE.dvpool(first(split(l, " = "))), lines)
+        end
+    end
+
     # Regression: an integer of the pool is read by `gipool_`, which rounds a tie away from
     # zero (`i_dnnt`), not to even (class 2, center 398, frame 10014 here).
     @apart @testset "integer pool values with a fraction of one half" begin

@@ -206,7 +206,7 @@ fixed-offset frame with data; `nothing` for any other frame, whose parent can de
 the epoch, and for a frame that `_frame_step` refuses.
 """
 function _frame_link(ks::KernelSet, id::Int32)
-    fd = _frame_def_or_nothing(ks, id)
+    fd = _frame_def_complete(ks, id)
     fd === nothing && return nothing
     if fd.class == 1 && 1 <= id <= N_INERTIAL_FRAMES
         rot = Mat3{Float64}(transpose(inertial_rotation(id)))

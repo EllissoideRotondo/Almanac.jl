@@ -189,6 +189,10 @@ The arguments, the keywords, the result and the errors are those of [`gfdist`](@
 The search also reads the state 1 s before and 1 s after each epoch that it samples,
 as CSPICE does, so the kernels must cover `cnfine` with that margin.
 
+!!! warning "Difference from CSPICE"
+    A NaN `step`, `tol`, `adjust` or `refval` throws, as described in
+    [`gfdist`](@ref). CSPICE accepts it.
+
 See also [`gfdist`](@ref).
 
 # References
@@ -240,6 +244,10 @@ Throws the errors of [`gfdist`](@ref), and `SpiceError` with the kind
 - `:insidebody` or `:badgeometry` if the observer is not outside a sphere at an epoch
   of the search.
 
+!!! warning "Difference from CSPICE"
+    A NaN `step`, `tol`, `adjust` or `refval` throws, as described in
+    [`gfdist`](@ref). CSPICE accepts it.
+
 See also [`gfdist`](@ref), [`gfoclt`](@ref).
 
 # References
@@ -289,6 +297,10 @@ arguments, the keywords and the result are those of [`gfdist`](@ref).
 
 Throws the errors of [`gfdist`](@ref), and `SpiceError(:invalidoption)` if `abcorr` is a
 transmission correction.
+
+!!! warning "Difference from CSPICE"
+    A NaN `step`, `tol`, `adjust` or `refval` throws, as described in
+    [`gfdist`](@ref). CSPICE accepts it.
 
 See also [`gfdist`](@ref), [`gfilum`](@ref), [`phaseq`](@ref).
 
@@ -386,6 +398,10 @@ Throws the errors of [`gfdist`](@ref), and `SpiceError` with the kind
   planetographic systems);
 - `:badframe` if, for these two systems, the center of `frame` has no radii loaded.
 
+!!! warning "Difference from CSPICE"
+    A NaN `step`, `tol`, `adjust` or `refval` throws, as described in
+    [`gfdist`](@ref). CSPICE accepts it.
+
 # Examples
 The example needs a leap seconds kernel and an SPK with the Earth and the Sun.
 ```julia
@@ -461,6 +477,10 @@ Throws `SpiceError(:invalidstep)` if `step <= 0`, NaN, or does not advance the t
 `adjust` is NaN or infinite, or not zero with a relation other than `"ABSMIN"` and
 `"ABSMAX"`, or if `refval` is NaN.
 
+!!! warning "Difference from CSPICE"
+    A NaN `step`, `tol`, `adjust` or `refval` throws, as described in
+    [`gfdist`](@ref). CSPICE accepts it.
+
 # Examples
 ```jldoctest
 julia> cnfine = Window([0.0, 10.0]);
@@ -517,6 +537,9 @@ and `ctx` acts as in [`gfuds`](@ref).
 Throws `SpiceError(:invalidstep)` if `step <= 0`, NaN, or does not advance the time
 (CSPICE then loops for ever) and `SpiceError(:invalidtolerance)` if
 `tol <= 0` or NaN.
+
+!!! warning "Difference from CSPICE"
+    A NaN `step` or `tol` throws, as described in [`gfdist`](@ref). CSPICE accepts it.
 
 # Examples
 ```jldoctest
@@ -638,6 +661,10 @@ Throws `SpiceError` with the kind
 Also throws the errors of the search for the quantity: [`gfdist`](@ref),
 [`gfrr`](@ref), [`gfpa`](@ref), [`gfsep`](@ref), [`gfposc`](@ref), [`gfsubc`](@ref),
 [`gfsntc`](@ref), [`gfilum`](@ref).
+
+!!! warning "Difference from CSPICE"
+    A NaN `tol`, `adjust` or `refval` throws, as described in [`gfdist`](@ref).
+    CSPICE accepts it.
 
 # Examples
 The example needs a leap seconds kernel and an SPK with the Earth and the Moon, loaded

@@ -467,7 +467,7 @@ Return the ID of the frame `name`, or 0 if the frame is not known, as
 
 A built-in frame is known by its name. A frame of the kernel pool is known by the
 variable `FRAME_<name> = <id>`, where `<name>` is `name` in upper case without blanks
-around it; the name in `FRAME_<id>_NAME` alone is not enough. Throws
+around it, cut to 26 characters; the name in `FRAME_<id>_NAME` alone is not enough. Throws
 `SpiceError(:emptystring)` if `name` is empty.
 
 !!! warning "Difference from CSPICE"

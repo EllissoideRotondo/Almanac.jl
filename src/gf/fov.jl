@@ -81,6 +81,9 @@ not valid, the errors of [`getfov`](@ref), and the kinds of [`fovtrg`](@ref) for
 shape of the field of view and for an observer inside the target. The errors of
 [`spkpos`](@ref) come from the epochs that the search samples.
 
+!!! warning "Difference from CSPICE"
+    A NaN `step` or `tol` throws, as described in [`gfdist`](@ref). CSPICE accepts it.
+
 See also [`gfrfov`](@ref), [`gffove`](@ref), [`fovtrg`](@ref).
 
 # References
@@ -128,6 +131,9 @@ and its field of view, and `SpiceError` with the kind
 - `:invalidoption` if `abcorr` is not one of the three, such as a correction with light
   time.
 
+!!! warning "Difference from CSPICE"
+    A NaN `step` or `tol` throws, as described in [`gfdist`](@ref). CSPICE accepts it.
+
 See also [`gftfov`](@ref), [`gffove`](@ref), [`fovray`](@ref).
 
 # References
@@ -166,6 +172,9 @@ The other arguments, the keywords `bail`, `report` and `threads`, the result and
 errors are those of [`gftfov`](@ref) and [`gfrfov`](@ref).
 `gffove(inst, tshape, raydir, target, tframe, abcorr, obsrvr, tol, step, gfrefn, cnfine)`
 gives the window of `gftfov` or `gfrfov` with the step `step` and the tolerance `tol`.
+
+!!! warning "Difference from CSPICE"
+    A NaN `tol` throws, as described in [`gfdist`](@ref). CSPICE accepts it.
 
 See also [`gftfov`](@ref), [`gfrfov`](@ref), [`gfevnt`](@ref).
 

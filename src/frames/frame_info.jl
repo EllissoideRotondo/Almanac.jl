@@ -184,14 +184,17 @@ Return `(frcode, frname, center)` of the frame with the class `frclss` and the c
 ID `clssid`, as
 `ccifrm_c`, or `nothing` if there is none.
 
-The built-in frames are searched first. `nothing` takes the place of the `found` flag.
+The built-in frames are searched first. In the kernel pool, the name is the first value
+of the `_NAME` variable of the matching `FRAME_<x>_CLASS` variable, the ID is the value
+of `FRAME_<name>`, and the center is read as [`frinfo`](@ref) reads it. `nothing` takes
+the place of the `found` flag.
 
 !!! warning "Difference from CSPICE"
-    If several frames of the kernel pool match, the one with the smallest ID is
-    returned; CSPICE returns the first one in the order of its hash table. The variable
-    of the frame name is the key `FRAME_<x>_CLASS` with its trailing `_CLASS` replaced
-    by `_NAME`. CSPICE replaces the first `_CLASS`, so it reads a wrong variable when
-    `<x>` contains `_CLASS`.
+    If several frames of the kernel pool match, the first in the sorted order of the
+    `FRAME_*_CLASS` variable names is returned; CSPICE returns the first one in the
+    order of its hash table. The variable of the frame name is the key
+    `FRAME_<x>_CLASS` with its trailing `_CLASS` replaced by `_NAME`. CSPICE replaces
+    the first `_CLASS`, so it reads a wrong variable when `<x>` contains `_CLASS`.
 
 Throws `SpiceError(:invalidframedef)` if a `FRAME_*_CLASS` variable that the search
 meets is not a number, or a matching definition lacks its `_CLASS_ID`, `_NAME` or
@@ -220,27 +223,29 @@ function ccifrm(ks::KernelSet, frclss::Integer, clssid::Integer)
     for f in BUILTIN_NONINERTIAL_FRAMES
         f.class == frclss && f.classid == clssid && return Int(f.id), f.name, Int(f.center)
     end
-    _ccifrm_check(ks, frclss, clssid)
+    found = _ccifrm_pool(ks, frclss, clssid)
+    found === nothing || return found
     best = nothing
-    for f in values(ks.frames)      # invariant: `best` is the match with the smallest ID so far
-        f.class == _FRAME_INCOMPLETE && continue
-        (f.class == frclss && f.classid == clssid && !haskey(BUILTIN_FRAMES, f.id)) || continue
+    for f in values(ks.frames)      # invariant: `best` is the provider match of smallest ID so far
+        (f.class == FRAME_PROVIDER_CLASS == frclss && f.classid == clssid) || continue
         (best === nothing || f.id < best.id) && (best = f)
     end
     return best === nothing ? nothing : (Int(best.id), best.name, Int(best.center))
 end
 
 """
-    _ccifrm_check(ks, frclss, clssid)
+    _ccifrm_pool(ks, frclss, clssid) -> Union{Tuple{Int,String,Int},Nothing}
 
-The checks of the pool search of `ccifrm_`, on the `FRAME_*_CLASS` variables in sorted
-order up to the first that matches: a class that is not a number, or a matching class
-without `_CLASS_ID`, a matching ID without `_NAME`, or a name without `FRAME_<name>`
-(`<name>` with its leading blanks, cut to 26 characters), throws `SpiceError(:invalidframedef)`; the center of the match throws the errors of
-`_frame_bodyid`. CSPICE takes the order of its hash table, so it
-can return a match before it meets a malformed definition that this check meets first.
+The pool search of `ccifrm_`, on the `FRAME_*_CLASS` variables in sorted order up to
+the first whose class and class ID match. The result is the first value of its `_NAME`
+variable, the value of `FRAME_<name>` (`<name>` with its leading blanks, cut to 26
+characters) and the center of `_frame_bodyid`. A class that is not a number, or a
+matching class without `_CLASS_ID`, a matching ID without `_NAME`, or a name without
+`FRAME_<name>` throws `SpiceError(:invalidframedef)`. CSPICE takes the order of its
+hash table, so it can return a match before it meets a malformed definition that this
+search meets first.
 """
-function _ccifrm_check(ks::KernelSet, frclss::Integer, clssid::Integer)
+function _ccifrm_pool(ks::KernelSet, frclss::Integer, clssid::Integer)
     bad(key, what) = throw(
         SpiceError(
             :invalidframedef, "invalid frame specification " *
@@ -261,7 +266,7 @@ function _ccifrm_check(ks::KernelSet, frclss::Integer, clssid::Integer)
             bad(key, "associated frame name assignment was not found")
         # `prefix_` puts `FRAME_` before the name in 32 characters: the key keeps the
         # leading blanks of the name and its first 26 characters.
-        fname = rstrip(==(' '), name[1])
+        fname = String(rstrip(==(' '), name[1]))
         key = "FRAME_" * rstrip(==(' '), _first_chars(SubString(fname), _FRAME_NAME_MAX))
         code = get(ks.pool, key, nothing)
         (code isa Vector{Float64} && !isempty(code)) || throw(
@@ -271,8 +276,9 @@ function _ccifrm_check(ks::KernelSet, frclss::Integer, clssid::Integer)
                     "$fname but associated frame ID assignment was not found"
             )
         )
-        _frame_bodyid(ks.pool, ks.name2code, _gipool_first(code, key), fname, "CENTER")
-        return nothing
+        frcode = _gipool_first(code, key)::Int32
+        center = _frame_bodyid(ks.pool, ks.name2code, frcode, fname, "CENTER")
+        return Int(frcode), fname, Int(center)
     end
     return nothing
 end

@@ -365,11 +365,6 @@ of a pool variable name.
 const _FRAME_NAME_MAX = _TK_MAXNAME - 6
 
 """
-Class of a `FrameDef` whose definition `frinfo_` refuses; using the frame throws the error.
-"""
-const _FRAME_INCOMPLETE = Int32(0)
-
-"""
 The frame ID of the pool variable name `key` = `FRAME_<id>_NAME`, with `<id>` written as
 `intstr_` writes it, or `nothing`.
 """
@@ -387,7 +382,7 @@ Read the frame definitions of a frame kernel from `pool`. `frames::Dict{Int32,Fr
 has an entry for each `FRAME_<id>_NAME` string variable. Its class and class ID and its
 center come from `_frame_parse`; a center may be a body name of `name2code`, which holds
 the names of the pool, of the kernels and of `boddef`. A definition that `frinfo_`
-refuses has the class `_FRAME_INCOMPLETE`, and a query of the frame throws the error of
+refuses has `complete` false, and a query of the frame throws the error of
 `frinfo_`. `framename2id::Dict{String,Int32}` maps `<name>` to the value of each
 `FRAME_<name>` variable that `namfrm_` can read: one integer, and `<name>` of at most 26
 characters, none a lower-case letter. The names of `FRAME_<id>_NAME` are not entered.
@@ -404,7 +399,7 @@ function build_frames(pool::AbstractDict{String, PoolValue}, name2code::Abstract
         catch err
             err isa SpiceError || rethrow()
             name = length(val) == 1 ? String(strip(val[1], ' ')) : ""     # `frmnam_`
-            FrameDef(id, name, _FRAME_INCOMPLETE, 0, 0)
+            FrameDef(id, name, 0, 0, 0, false)
         end
     end
     for (key, val) in pool
@@ -498,11 +493,18 @@ order. Throws the error of `frinfo_` for a definition that it refuses. Does not 
 @inline function _frame_def_or_nothing(ks::KernelSet, id::Integer)
     f = _frame_lookup(ks.frames, id)
     if f !== nothing
-        f.class == _FRAME_INCOMPLETE && _frame_refused(ks, f.id)
+        f.complete || _frame_refused(ks, f.id)
         return f
     end
     13000 <= id < 14000 && return FrameDef(Int32(id), "", 2, Int32(id) - Int32(10000), 399)
     return nothing
+end
+
+"`_frame_def_or_nothing` with `nothing`, not the error, for a definition that `frinfo_` refuses."
+@inline function _frame_def_complete(ks::KernelSet, id::Integer)
+    f = _frame_lookup(ks.frames, id)
+    f === nothing || f.complete || return nothing
+    return _frame_def_or_nothing(ks, id)
 end
 
 """

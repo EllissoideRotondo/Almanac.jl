@@ -84,7 +84,7 @@ const ERROR_KINDS = (
     :toomanyhits, :toomanysurfaces, :transferfile, :typemismatch, :typenotsupported, :unallocatednode,
     :undefinedframe, :uninitialized, :uninitializedvalue, :unitsmissing, :unitsnotrec,
     :unknownbff, :unknownckmeta, :unknowncompare, :unknownfilarc, :unknownframe,
-    :unknownframespec, :unknownkerneltype, :unknownmode, :unknownspktype, :unknownsystem,
+    :unknownframespec, :unknownframetype, :unknownkerneltype, :unknownmode, :unknownspktype, :unknownsystem,
     :unmatchendpts, :unnaturalrelation, :unorderedrefs, :unorderedtimes, :unparsedtime,
     :unrecognizedtype, :unresolvednames, :unresolvedtimes, :unsupportedbff,
     :unsupportedspec, :updatepending, :valueoutofrange, :variablenotfound, :varnametoolong, :vectortoobig,

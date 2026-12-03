@@ -187,6 +187,10 @@ Also throws the kinds of [`srfrec`](@ref) if the radii of `target` are missing o
 valid. The errors of [`spkcpt`](@ref) and [`spkcpo`](@ref) come from the epochs that
 the search samples.
 
+!!! warning "Difference from CSPICE"
+    A NaN `step`, `tol`, `adjust` or `refval` throws, as described in
+    [`gfdist`](@ref). CSPICE accepts it.
+
 See also [`ilumin`](@ref), [`illumg`](@ref), [`gfpa`](@ref).
 
 # References
