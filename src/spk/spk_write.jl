@@ -237,7 +237,7 @@ resolved in `ctx` (default: the default context); built-in frames need no kernel
 address components of the descriptor are zero; [`dafena`](@ref) sets them.
 
 Throws `SpiceError`:
-- `:badarg` if `body`, `center` or a frame ID is not a 32-bit integer;
+- `:badarg` if `body`, `center`, a frame ID or `type` is not a 32-bit integer;
 - `:emptystring` if `frame` is an empty string;
 - `:barycenterephem` if `body == 0`;
 - `:bodyandcentersame` if `body == center`;
@@ -253,7 +253,7 @@ function spkpds(
         ctx::SegContext, body::Integer, center::Integer, frame::NameOrID,
         type::Integer, first::Real, last::Real
     )
-    _seg_int32(body => "body", center => "center", frame => "frame")
+    _seg_int32(body => "body", center => "center", frame => "frame", type => "type")
     _chkfstr("spkpds", "string `frame`", frame)       # CHKFSTR of spkpds_c
     body == 0 && throw(
         SpiceError(

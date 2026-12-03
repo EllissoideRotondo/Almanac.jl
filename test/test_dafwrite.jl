@@ -1787,6 +1787,8 @@ group("9. DAF access, SPK and CK writers") do
         c2 = writer_case("spkw02")
         pc2, pn2 = write_both(c2, dir, "body_is_center", [merge(c2.gen(rng, 1), (body = 0, center = 0))])
         @test read(pc2) == read(pn2)
+        # Regression: a segment type outside 32 bits is :badarg, not :unknownspktype.
+        @test neo_kind(() -> spkpds(-1, 399, "J2000", 2^32 + 2, 0.0, 1.0)) === :badarg
     end
 
     @apart @testset "writers: every input check" begin

@@ -235,8 +235,8 @@ end
 
 The checks of the pool search of `ccifrm_`, on the `FRAME_*_CLASS` variables in sorted
 order up to the first that matches: a class that is not a number, or a matching class
-without `_CLASS_ID`, a matching ID without `_NAME`, or a name without `FRAME_<name>`,
-throws `SpiceError(:invalidframedef)`; the center of the match throws the errors of
+without `_CLASS_ID`, a matching ID without `_NAME`, or a name without `FRAME_<name>`
+(`<name>` with its leading blanks, cut to 26 characters), throws `SpiceError(:invalidframedef)`; the center of the match throws the errors of
 `_frame_bodyid`. CSPICE takes the order of its hash table, so it
 can return a match before it meets a malformed definition that this check meets first.
 """
@@ -259,16 +259,19 @@ function _ccifrm_check(ks::KernelSet, frclss::Integer, clssid::Integer)
         name = get(ks.pool, key[1:(end - 6)] * "_NAME", nothing)
         (name isa Vector{String} && !isempty(name)) ||
             bad(key, "associated frame name assignment was not found")
-        code = get(ks.pool, "FRAME_" * strip(name[1]), nothing)
+        # `prefix_` puts `FRAME_` before the name in 32 characters: the key keeps the
+        # leading blanks of the name and its first 26 characters.
+        fname = rstrip(==(' '), name[1])
+        key = "FRAME_" * rstrip(==(' '), _first_chars(SubString(fname), _FRAME_NAME_MAX))
+        code = get(ks.pool, key, nothing)
         (code isa Vector{Float64} && !isempty(code)) || throw(
             SpiceError(
                 :invalidframedef,
                 "invalid frame specification found in kernel pool: frame name is " *
-                    "$(strip(name[1])) but associated frame ID assignment was not found"
+                    "$fname but associated frame ID assignment was not found"
             )
         )
-        fname = strip(name[1])
-        _frame_bodyid(ks.pool, ks.name2code, _gipool_first(code, "FRAME_" * fname), fname, "CENTER")
+        _frame_bodyid(ks.pool, ks.name2code, _gipool_first(code, key), fname, "CENTER")
         return nothing
     end
     return nothing

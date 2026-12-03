@@ -1282,6 +1282,13 @@ function dsk_part_12(env)
             ) === :frameidnotfound === c_kind(
                 () -> c_dskw02(ch, s, mn3, mx3, spaixd, Cint.(spaixi); frame = "NO_SUCH_FRAME")
             )
+        # Regression: an ID outside 32 bits is :badarg, as in the other segment writers.
+        @test neo_kind(
+            () -> dskw02(
+                wctx, h, s.center, 2^31, s.dclass, s.frame, s.corsys, zeros(10),
+                s.bounds..., mn3, mx3, s.first, s.last, s.verts, s.plates, spaixd, spaixi
+            )
+        ) === :badarg
     finally
         c_dascls(ch)
         dascls(h)

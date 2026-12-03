@@ -317,6 +317,42 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         end
     end
 
+    # Regression: `ccifrm_` looks up `FRAME_<name>` in 32 characters made by `prefix_`, so
+    # the key keeps the leading blanks of the name and its first 26 characters.
+    @apart @testset "ccifrm: the key FRAME_<name> of a long name or leading blanks" begin
+        long = "A_VERY_LONG_FRAME_NAME_ABCDEFG"
+        def(id, name, key) = [
+            "FRAME_$(id)_NAME = '$name'", "FRAME_$key = $id", "FRAME_$(id)_CLASS = 4",
+            "FRAME_$(id)_CLASS_ID = $id", "FRAME_$(id)_CENTER = 399",
+        ]
+        cases = [(1400003, def(1400003, long, long[1:26])), (1400009, def(1400009, "  LEADBL", "LEADBL"))]
+        try
+            for (id, lines) in cases
+                SPICE.kclear()
+                SPICE.lmpool(lines)
+                code, cent, name = Ref{Cint}(0), Ref{Cint}(0), zeros(UInt8, 33)
+                ccall(
+                    (:ccifrm_c, SPICE.libcspice), Cvoid,
+                    (Cint, Cint, Cint, Ref{Cint}, Ptr{UInt8}, Ref{Cint}, Ref{Cint}),
+                    4, id, 33, code, name, cent, Ref{Cint}(0)
+                )
+                kind = cspice_kind()
+                want = kind === :none ? (Int(code[]), unsafe_string(pointer(name)), Int(cent[])) : kind
+                c2 = SpiceContext()
+                lmpool(c2, lines)
+                got = try
+                    ccifrm(c2, 4, id)
+                catch e
+                    e isa Almanac.SpiceError || rethrow()
+                    e.kind
+                end
+                @test got == want
+            end
+        finally
+            oracle_load(set)
+        end
+    end
+
     # Regression: frames of the pool as a new CSPICE process reads them. `namfrm` reads
     # `FRAME_<NAME>` only (CSPICE learns the names of `FRAME_<id>_NAME` from `frinfo`, so
     # the names are looked up before any call on these IDs), and a definition that

@@ -283,10 +283,8 @@ function _dsk_mkspin!(
         )
         for iz in gmin[3]:gmax[3], iy in gmin[2]:gmax[2], ix in gmin[1]:gmax[1]
             # The check of `zzvoxcvo`; it fails only for a grid made from a NaN.
-            (1 <= ix <= nx && 1 <= iy <= ny && 1 <= iz <= nz) || _throw_spice(
-                :valueoutofrange,
-                "the voxel grid coordinates ($ix, $iy, $iz) are outside the grid of dimensions $nx, $ny, $nz"
-            )
+            (1 <= ix <= nx && 1 <= iy <= ny && 1 <= iz <= nz) ||
+                _throw_voxel_outside(ix, iy, iz, nx, ny, nz)
             c1 = (ix - 1) ÷ cgscal + 1
             c2 = (iy - 1) ÷ cgscal + 1
             c3 = (iz - 1) ÷ cgscal + 1
@@ -305,6 +303,14 @@ function _dsk_mkspin!(
     spaixi[5] = nvxptr
     spaixi[6] = _dsk_untngl!(spaixi, vxpoff, nvxptr, cval, cnext, vxpoff + maxptr, maxvxl)
     return nvxtot
+end
+
+# The message is joined from two short `string` calls: one call with twelve arguments
+# goes through `print_to_string(::Vararg{Any})`, which `juliac --trim=safe` refuses.
+@noinline function _throw_voxel_outside(ix::Int, iy::Int, iz::Int, nx::Int, ny::Int, nz::Int)
+    msg = "the voxel grid coordinates (" * string(ix, ", ", iy, ", ", iz) *
+        ") are outside the grid of dimensions " * string(nx, ", ", ny, ", ", nz)
+    return _throw_spice(:valueoutofrange, msg)
 end
 
 "Throws `:badvertexindex` at the first vertex number of `plates` that is not in `1:nv`."
@@ -562,6 +568,7 @@ The segment becomes the last one of the file. It is on disk after [`dskcls`](@re
 call that throws adds nothing to the file.
 
 Throws `SpiceError`, with the kinds of CSPICE:
+- `:badarg` if `center`, `surfid`, `dclass`, a frame ID or `corsys` is not a 32-bit integer;
 - `:emptystring` if `frame` is an empty string;
 - `:frameidnotfound` if the frame is not known;
 - `:timesoutoforder` unless `first < last`;
@@ -635,6 +642,10 @@ function dskw02(
         dclass::Integer, frame::NameOrID, corsys::Integer, corpar, mncor1::Real, mxcor1::Real,
         mncor2::Real, mxcor2::Real, mncor3::Real, mxcor3::Real, first::Real, last::Real,
         vrtces, plates, spaixd, spaixi
+    )
+    _seg_int32(
+        center => "center", surfid => "surface ID", dclass => "data class", frame => "frame",
+        corsys => "coordinate system"
     )
     _chkfstr("dskw02", "string `frame`", frame)       # CHKFSTR of dskw02_c
     frmcde = frame isa Integer ? Int(frame) : _namfrm(ks, frame)
