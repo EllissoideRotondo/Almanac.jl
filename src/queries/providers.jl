@@ -212,17 +212,19 @@ one of them.
 
 `f` can run on several threads at once, so it must not change shared data. It receives
 the epoch type of the call that reaches it: `Float64`, a `ForwardDiff.Dual` for a dual-number
-epoch, and a Taylor number of this package from [`spkder`](@ref) for a geometric
-derivative of order 2 or more or a corrected derivative of order 1 or more. On a Taylor
-number `f` may use arithmetic, powers, `abs`, `sqrt`, `cbrt`, `hypot`, `exp`, `log`
-and their variants (`exp2`, `expm1`, `log10`, ...), and the trigonometric (in radians)
-and hyperbolic functions and their inverses, but no comparison. `f` may make calls on `ctx` for
-other bodies, but not for `body` in the interval it covers.
+epoch, and a [Taylor number](@ref "Epoch types and thread safety") of this package from
+[`spkder`](@ref) for a geometric derivative of order 2 or more or a corrected
+derivative of order 1 or more. On a Taylor number `f` may use arithmetic, powers,
+`abs`, `sqrt`, `cbrt`, `hypot`, `exp`, `log` and their variants (`exp2`, `expm1`,
+`log10`, ...), and the trigonometric (in radians) and hyperbolic functions and their
+inverses, but no comparison. `f` may make calls on `ctx` for other bodies. A call for
+`body` at an epoch in `[t0, t1]` calls `f` again without end, and so ends in a
+`StackOverflowError`.
 
 A program compiled with `juliac --trim=safe` may call `add_ephemeris!`. If such a
-program makes a call that passes `f` a `Dual` epoch, or asks for a jet of order 4 or
-more, or of order 2 or more with an aberration correction, `juliac` refuses to build the
-program, because `f` is then called dynamically; see
+program makes a call that passes `f` a `Dual` epoch, or asks [`spkder`](@ref) for order
+4 or more, or for order 2 or more with an aberration correction, `juliac` refuses to
+build the program, because `f` is then called dynamically; see
 [Programs compiled with `--trim`](@ref "Programs compiled with --trim").
 
 `body` and `center` are NAIF codes or names, and `frame` a frame name or code, all
@@ -234,7 +236,9 @@ Throws `SpiceError`:
 - `:idcodenotfound` for an unknown body or center name;
 - `:unknownframe` for an unknown frame;
 - `:baddescrtimes` if `t1 < t0`;
-- `:barycenterephem` if `body` and `center` are the same body.
+- `:barycenterephem` if `body` and `center` are the same body. CSPICE gives this kind to
+  an SPK segment of body 0, and `:bodyandcentersame` to a segment of a body relative
+  to itself.
 
 A call that reaches the body throws `SpiceError(:badarraysize)` if `f` returns
 something other than six numbers.

@@ -260,9 +260,10 @@ The edit stays through a later [`furnsh`](@ref) and through the [`unload`](@ref)
 binary kernel. It is lost at [`kclear`](@ref) and at the `unload` of a text kernel or a
 meta-kernel, as in CSPICE.
 
-Throws `SpiceError(:emptystring)` if `name` is the empty string and
-`SpiceError(:badvarname)`, if `values` is not empty, when `name` is blank or longer than
-32 characters.
+Throws `SpiceError`:
+- `:emptystring` if `name` is the empty string;
+- `:badvarname` if `values` is not empty and `name` is blank or longer than 32
+  characters.
 
 # Examples
 ```jldoctest
@@ -332,8 +333,9 @@ end
 Delete the kernel-pool variable `name`, as
 `dvpool_c`.
 
-A name that is not in the pool changes nothing. The deletion is a direct edit of the
-pool, with the rules of [`pdpool`](@ref).
+A name that is not in the pool changes nothing and marks no agent for
+[`cvpool`](@ref). The deletion is a direct edit of the pool, with the rules of
+[`pdpool`](@ref).
 
 Throws `SpiceError(:emptystring)` if `name` is the empty string.
 
@@ -389,15 +391,11 @@ assignment. A tab separates values, as a blank does, and stays a tab inside a qu
 string. The variables are direct edits of the pool, with the rules of
 [`pdpool`](@ref).
 
-Throws the errors of a malformed assignment that [`ldpool`](@ref) lists; the pool is
-then unchanged.
+Throws the errors of a malformed assignment that [`ldpool`](@ref) lists.
 
 !!! warning "Difference from CSPICE"
-    A vector left open at the end with no value, as in `A = (`, deletes `A` and notifies no
-    watcher. CSPICE deletes the values but leaves a damaged entry of the name, which
-    `gnpool` of CSPICE returns and on which later calls can signal an error. `A += (`
-    with no value leaves a defined `A` unchanged, as in CSPICE; for an undefined `A`, it
-    changes nothing, where CSPICE leaves the same damaged entry.
+    A malformed assignment leaves the pool unchanged, and a vector left open with no
+    value (`A = (`) is handled differently; see [`ldpool`](@ref).
 
 # Examples
 ```jldoctest
@@ -436,18 +434,25 @@ is read as a [text kernel in JSON](@ref "Text kernels in JSON").
 Throws `SpiceError`:
 - `:emptystring` if `fname` is empty;
 - `:fileopenfailed` if the file does not exist;
-- for a malformed assignment, the kind of CSPICE: `:badvarassign` for an assignment
-  without the form `NAME = value` or with a vector `( )` of no values, `:badvarname` for
-  a name of more than 32 characters, `:typemismatch` for strings and numbers in one
-  variable or an empty string, `:numberexpected` for a value that is not a number, and
-  `:badtimespec` for an `@` time that cannot be parsed. A JSON kernel throws `:badkernel`.
+- for a malformed assignment, the kind of CSPICE:
+  - `:badvarassign` for an assignment without the form `NAME = value`, or with no
+    values, as in `A = ( )`;
+  - `:badvarname` for a name of more than 32 characters;
+  - `:typemismatch` for strings and numbers in one variable, or for an empty string, as
+    in `A = ''`;
+  - `:numberexpected` for a value that is not a number;
+  - `:badtimespec` for an `@` time that cannot be parsed;
+- `:badkernel` for a malformed JSON kernel.
 
 !!! warning "Difference from CSPICE"
-    A vector left open at the end with no value, as in `A = (`, deletes `A` and notifies no
-    watcher. CSPICE deletes the values but leaves a damaged entry of the name, which
-    `gnpool` of CSPICE returns and on which later calls can signal an error. `A += (`
-    with no value leaves a defined `A` unchanged, as in CSPICE; for an undefined `A`, it
-    changes nothing, where CSPICE leaves the same damaged entry.
+    A malformed assignment leaves the pool unchanged. CSPICE keeps the assignments of
+    the lines before the malformed one.
+
+    A vector left open at the end with no value, as in `A = (`, deletes `A` and marks no
+    agent for [`cvpool`](@ref). In CSPICE, `A` then has no values but [`gnpool`](@ref)
+    still lists it, and some later calls, such as `dtpool` of `A`, signal an error. `A += (` with no value leaves a defined `A`
+    unchanged, as in CSPICE. For an undefined `A`, it changes nothing; CSPICE then
+    leaves `A` listed with no values.
 
 # References
 
@@ -815,7 +820,7 @@ end
 
 Watch the kernel-pool variables `names` for the agent `agent`, as
 `swpool_c`. An
-agent is a name that the caller chooses for one watcher.
+agent is a name that the caller chooses; it has a watch on the variables.
 
 After this call, and after every later change of one of the variables,
 [`cvpool`](@ref) returns `true` once for `agent`. The names are added to the ones
@@ -866,11 +871,21 @@ Return `true` if a variable that `agent` watches changed since the last call for
 agent, or since [`swpool`](@ref), as
 `cvpool_c`.
 
-The call clears the pending update. A change is an assignment by [`furnsh`](@ref),
-[`ldpool`](@ref), [`lmpool`](@ref), [`pdpool`](@ref), [`pcpool`](@ref) or
-[`pipool`](@ref), or a deletion by [`dvpool`](@ref). [`clpool`](@ref),
-[`kclear`](@ref) and the [`unload`](@ref) of a text kernel count as a change of every
-watched variable, as in CSPICE. An agent without a watch gives `false`.
+A change marks the agents that watch the variable, and this call clears the mark of
+`agent`. These calls mark the agents, as in CSPICE:
+- an assignment of a text kernel by [`furnsh`](@ref), [`ldpool`](@ref) or
+  [`lmpool`](@ref), also when the value does not change, except a vector left open at
+  the end of the text;
+- [`pdpool`](@ref), [`pcpool`](@ref) and [`pipool`](@ref), also when the value does
+  not change;
+- [`dvpool`](@ref) of a variable that exists;
+- the `furnsh` of a meta-kernel, for the variables `KERNELS_TO_LOAD`, `PATH_SYMBOLS`
+  and `PATH_VALUES` that it deletes;
+- [`clpool`](@ref), [`kclear`](@ref) and the [`unload`](@ref) of a text kernel, for
+  every agent that has a watch.
+
+The load or the unload of a binary kernel marks no agent. An agent without a watch
+gives `false`.
 
 Throws `SpiceError(:emptystring)` if `agent` is the empty string.
 
@@ -896,11 +911,11 @@ Delete the watches of `agent`, as the SPICELIB routine
 
 After this call, [`cvpool`](@ref) returns `false` for `agent` until a new
 [`swpool`](@ref). An agent that has no watch is no error, and the call then changes
-nothing. CSPICE N0067 has no C function for this routine, so an empty `agent` is an agent
-that has no watch.
+nothing. An empty `agent` is also an agent without a watch: CSPICE N0067 has no C
+function for this routine, so nothing checks for the empty string.
 
-Throws `SpiceError(:updatepending)` if `agent` has an update that [`cvpool`](@ref) has not
-returned; the watches are then kept.
+Throws `SpiceError(:updatepending)` if `agent` has a mark that [`cvpool`](@ref) has not
+cleared; the watches are then kept.
 
 # Examples
 ```jldoctest
@@ -943,12 +958,10 @@ end
 Return the number of changes of the kernel pool of `ctx` since the context was made.
 This call has no CSPICE counterpart.
 
-Keep the value and compare it later to find out whether the pool changed. The call
-takes no lock; [`cvpool`](@ref) takes the lock of the context, because it clears the
-pending update. A call counts once if the pool after it differs from the pool before
-it. A call that leaves every variable with the same values does not count, even when it
-notifies watchers: the load of a binary kernel, [`pdpool`](@ref) of the values that the
-variable has, or [`dvpool`](@ref) of a variable that does not exist.
+Keep the value and compare it later to find out whether the pool changed. A call
+counts once if the pool after it differs from the pool before it. A call that leaves
+every variable with the same values does not count, also when it marks agents for
+[`cvpool`](@ref), as [`pdpool`](@ref) of the values that the variable has.
 
 # Examples
 ```jldoctest

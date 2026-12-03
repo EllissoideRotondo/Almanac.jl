@@ -62,8 +62,12 @@ The context `ctx` (default: the default context) or the kernel set `ks` must hol
 leap-second kernel. As in CSPICE N0067, the checksum in column 69 and the line numbers in
 column 1 are not read.
 
-A year or a day of the epoch outside the 32-bit integers wraps as in CSPICE, so the
-epoch of such a set has no meaning.
+CSPICE computes the year and the day number of the epoch in 32-bit integers. Two
+inputs take them outside that range, and they then wrap as in CSPICE, so the epoch has
+no meaning:
+- a `frstyr` within 100 of `typemax(Int32)`;
+- a day field (columns 21 to 32 of the first line) of many digits, such as
+  `999999999999`.
 
 Throws `SpiceError`:
 - `:badarg` if `frstyr` is outside the 32-bit integers or `lines` does not hold two

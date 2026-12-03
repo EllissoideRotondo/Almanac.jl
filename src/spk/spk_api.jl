@@ -430,9 +430,10 @@ light time, as
   the same with the prefix `X` for transmission. Letter case and blanks are ignored.
   An [`Aberration`](@ref) value is also accepted.
 
-The call does not allocate, with integer IDs or with names in any case, unless it throws or
-a chain has more than 10 SPK segments. With ForwardDiff loaded, `et`
-can be a dual number (see [Differentiate with ForwardDiff](@ref)).
+At a `Float64` epoch with integer IDs the call does not allocate, for every correction,
+unless it throws or a chain has more than 10 SPK segments. The tests check this, and
+check one form with names (`"Moon"`, `"J2000"`, `"NONE"`, `"Earth"`). With ForwardDiff
+loaded, `et` can be a dual number (see [Differentiate with ForwardDiff](@ref)).
 
 The SPK segments connect a body to its center, and that center to the next one. The
 call needs such a chain from `targ` and from `obs` to a common body.

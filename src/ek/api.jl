@@ -279,10 +279,12 @@ Load the EK file at `path` for queries, as
 `eklef_c`, and return the value to pass to
 [`ekuef`](@ref).
 
-The result is the path itself, not an integer handle as in CSPICE. It is not a
-[`DASHandle`](@ref): [`ekcls`](@ref), [`eknseg`](@ref) and the calls that read one
-file do not take it. The call has the effect of [`furnsh`](@ref) on a file that is an
-EK.
+The call has the effect of [`furnsh`](@ref) on a file that is an EK.
+
+!!! warning "Difference from CSPICE"
+    The result is the path itself, not an integer handle. It is not a
+    [`DASHandle`](@ref): [`ekcls`](@ref), [`eknseg`](@ref) and the calls that read one
+    file do not take it.
 
 All segments of a table must have columns with the same names and attributes.
 
@@ -319,7 +321,10 @@ end
 
 Unload the EK file that [`eklef`](@ref) loaded, as
 `ekuef_c`. `path` is the value that
-`eklef` returned; `ekuef_c` takes an integer handle.
+`eklef` returned.
+
+!!! warning "Difference from CSPICE"
+    `path` is a path. `ekuef_c` takes an integer handle.
 
 A path that is not loaded changes nothing, as in CSPICE. An [`EKResult`](@ref) of an
 earlier [`ekfind`](@ref) stays readable after the call.

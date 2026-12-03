@@ -4,7 +4,7 @@ CSPICE gives a position and its velocity. Almanac.jl gives derivatives of any or
 
 ## Differentiate with `spkder` and `pxder`
 
-[`spkder`](@ref)`(targ, et, ref, [abcorr,] obs, Val(N))` returns a position and its first `N` derivatives with respect to the epoch, in seconds past J2000 TDB; the aberration correction `abcorr` is optional and goes before the observer. [`pxder`](@ref)`(from, to, et, Val(N))` returns a rotation and its first `N` derivatives. The order is passed as `Val(N)`, so the result is a tuple of static arrays, and with a `Float64` epoch the call allocates no memory in the cases that [Validation](@ref) lists.
+[`spkder`](@ref)`(targ, et, ref, [abcorr,] obs, Val(N))` returns a position and its first `N` derivatives with respect to the epoch, in seconds past J2000 TDB; the aberration correction `abcorr` is optional and goes before the observer. [`pxder`](@ref)`(from, to, et, Val(N))` returns a rotation and its first `N` derivatives. The order is passed as `Val(N)`, so the result is a tuple of static arrays, and with a `Float64` epoch the call allocates no memory under the condition that the docstring of [`spkezr`](@ref) gives.
 
 ```@example der
 using Almanac, SPICEKernels
@@ -80,7 +80,7 @@ For a second derivative, as in the last line, ForwardDiff differentiates the fir
 
 ## Differences from `spkezr` and `sxform`
 
-Order 0 of [`spkder`](@ref) is the position of `spkezr`, and order 0 of [`pxder`](@ref) is the result of `pxform`; each higher order is the derivative of that result with respect to the epoch, except for the SPK types whose velocity is not the derivative of their position: types 3, 8, 9 and 14, and the subtypes 0 and 1 of types 18 and 19, which store or interpolate the velocity separately, and types 10 and 15, whose formulas (SGP4 and the precessing conic) give a velocity of their own. For these types, order 1 of a geometric position is that velocity, as in `spkezr`, and the higher orders are its derivatives.
+Order 0 of [`spkder`](@ref) is the position of `spkezr`, and order 0 of [`pxder`](@ref) is the result of `pxform`; each higher order is the derivative of that result with respect to the epoch, except for the SPK types whose velocity is not the derivative of their position: types 3, 8, 9 and 14, and the subtypes 0 and 1 of types 18 and 19, which store or interpolate the velocity separately, and types 10 (SGP4) and 15 (precessing conic, a conic orbit whose node and periapsis turn at constant rates), whose formulas give a velocity of their own. For these types, order 1 of a geometric position is that velocity, as in `spkezr`, and the higher orders are its derivatives.
 
 !!! warning "Velocity of these SPK types"
     For SPK types 3, 8, 9, 10, 14 and 15, and the subtypes 0 and 1 of types 18 and 19, automatic differentiation of `spkpos` returns the stored or computed velocity, not the derivative of the position.

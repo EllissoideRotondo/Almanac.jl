@@ -284,34 +284,31 @@ CSPICE.
     `SPICE(RWCONFLICT)`. `ctx` sees only the segments written before the load.
 
     A load that fails leaves `ctx` unchanged. When a file of a meta-kernel fails,
-    CSPICE keeps the meta-kernel, the files loaded before that one, and the variables
-    `KERNELS_TO_LOAD`, `PATH_SYMBOLS` and `PATH_VALUES` in the pool.
+    CSPICE keeps the meta-kernel, the files loaded before that one, and the meta-kernel
+    variables `KERNELS_TO_LOAD`, `PATH_SYMBOLS` and `PATH_VALUES` in the pool.
 
-    A segment whose addresses are reversed or outside the file throws `:baddaf` at the
-    load. CSPICE loads the file and reads the addresses only at a query. This holds for
-    an old `NAIF/DAF` file too, whose type is decided first as in CSPICE.
+    A vector left open at the end with no value, as in `A = (`, also differs; see
+    [`ldpool`](@ref).
 
-    CSPICE loads at most 5300 files in all. Here only a meta-kernel is limited: with its
-    files, it loads fewer than 5300.
-
-    A vector left open at the end with no value, as in `A = (`, deletes `A` and notifies no
-    watcher. CSPICE deletes the values but leaves a damaged entry of the name, which
-    `gnpool` of CSPICE returns and on which later calls can signal an error. `A += (`
-    with no value leaves a defined `A` unchanged, as in CSPICE; for an undefined `A`, it
-    changes nothing, where CSPICE leaves the same damaged entry.
-
-Throws `SpiceError(:emptystring)` if `path` is empty, `SpiceError(:blankfilename)` if it
-holds only blanks, `SpiceError(:nosuchfile)` if the file (or a file that a meta-kernel
-lists) does not exist, and `SpiceError(:recursiveloading)` if a meta-kernel lists a
-meta-kernel. A file of fewer than 12 bytes and no complete line throws
-`SpiceError(:filereadfailed)`, a transfer format file `:transferfile`, a DAF or DAS file
-of another type `:unknownkerneltype`, and a damaged binary file `:baddaf`. An old
-`NAIF/DAF` file whose first summary has an address below 1 throws `:dafnegaddr`, as in
-CSPICE. A malformed
-assignment in a text kernel throws the kinds that [`ldpool`](@ref) lists, and a
-meta-kernel whose numbers of `PATH_SYMBOLS` and `PATH_VALUES` differ throws
-`:pathmismatch`, and one that would load 5300 files or more with itself throws
-`:nomoreroom`.
+Throws `SpiceError`:
+- `:emptystring` if `path` is empty, `:blankfilename` if it holds only blanks;
+- `:nosuchfile` if the file, or a file that a meta-kernel lists, does not exist;
+- `:recursiveloading` if a meta-kernel lists a meta-kernel;
+- `:filereadfailed` for a file of fewer than 12 bytes and no complete line;
+- `:transferfile` for a transfer format file (a binary kernel converted to text, to
+  move it to another computer);
+- `:unknownkerneltype` for a DAF or DAS file of another type;
+- `:baddaf` for a damaged binary file. Unlike CSPICE, this includes a segment whose
+  addresses are reversed or outside the file: CSPICE loads the file and reads the
+  addresses only at a query. This holds also for an old DAF file (see
+  [`getfat`](@ref)), whose type is decided first as in CSPICE;
+- `:dafnegaddr` for an old DAF file whose first summary has an address below 1, as in
+  CSPICE;
+- the kinds that [`ldpool`](@ref) lists, for a malformed assignment in a text kernel;
+- `:pathmismatch` for a meta-kernel whose numbers of `PATH_SYMBOLS` and `PATH_VALUES`
+  differ;
+- `:nomoreroom` for a meta-kernel that would load 5300 files or more with itself.
+  Unlike CSPICE, which loads at most 5300 files in all, this is the only limit.
 
 # Examples
 ```julia
@@ -402,8 +399,8 @@ end
 Unload every kernel of `ctx` and empty its kernel pool, as
 `kclear_c`.
 
-Direct edits of the pool are removed and the pool watchers are told of the change.
-The names of [`boddef`](@ref) stay, as in CSPICE. The time defaults of
+Direct edits of the pool are removed, and [`cvpool`](@ref) returns `true` for every agent
+that has a watch. The names of [`boddef`](@ref) stay, as in CSPICE. The time defaults of
 [`timdef`](@ref) are not reset. A binary kernel stays memory-mapped until the garbage
 collector frees the snapshots that hold it, as after [`unload`](@ref).
 

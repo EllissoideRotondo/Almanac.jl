@@ -53,7 +53,7 @@ rtab = rotation_table("J2000", "IAU_EARTH", t0, t1)
 maximum(abs, table_rotation(rtab, et) - pxform("J2000", "IAU_EARTH", et))
 ```
 
-The matrix is not orthogonalized again, so its distance from orthogonality is of the order of the error of the table. Over 400 days with the default arguments, as for the position tables below, the error, the Frobenius norm of the difference of the matrices, was about 2e-12 for `IAU_MOON` relative to J2000 and about 4e-11 for `IAU_EARTH` ([Known limits of accuracy](@ref)).
+The matrix is not orthogonalized again, so its distance from orthogonality is of the order of the error of the table. Over 400 days with the default arguments, the error, the Frobenius norm of the difference of the matrices, was about 2e-12 for `IAU_MOON` relative to J2000 and about 4e-11 for `IAU_EARTH` ([Known limits of accuracy](@ref)).
 
 ## Measured accuracy
 

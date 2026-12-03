@@ -498,7 +498,7 @@ A context holds:
 - the loaded kernels and the kernel pool ([`furnsh`](@ref), [`unload`](@ref),
   [`kclear`](@ref), [`pdpool`](@ref), [`boddef`](@ref));
 - the time defaults of [`timdef`](@ref), [`tsetyr`](@ref) and [`tparch`](@ref);
-- the pool watchers of [`swpool`](@ref);
+- the watches of the agents of [`swpool`](@ref);
 - the DSK tolerances of [`dskstl`](@ref) and the search tolerance of [`gfstol`](@ref).
 
 A context can be shared between threads. A call that reads it takes no lock. A call

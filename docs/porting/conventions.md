@@ -80,6 +80,8 @@ calls that change a context or set or read one of its settings take only a conte
 - A [`furnsh`](@ref) that fails leaves the context unchanged. When a file of a
   meta-kernel fails, CSPICE keeps the meta-kernel, the files loaded before that one,
   and the variables `KERNELS_TO_LOAD`, `PATH_SYMBOLS` and `PATH_VALUES` in the pool.
+- A malformed assignment in [`ldpool`](@ref) or [`lmpool`](@ref) leaves the pool
+  unchanged. CSPICE keeps the assignments of the lines before the malformed one.
 - CSPICE loads at most 5300 files in all (`SPICE(NOMOREROOM)`). Almanac has no such
   limit; only a meta-kernel that would load 5300 files or more with itself throws
   `SpiceError(:nomoreroom)`, which ends a list that its own files extend.

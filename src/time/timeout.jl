@@ -458,19 +458,21 @@ A picture without a system or zone mark is UTC, and one without a calendar mark 
 Gregorian, unless [`timdef`](@ref) changed the default of the context. The result has
 no trailing blanks. [`tpictr`](@ref) makes a picture from a sample string.
 
-CSPICE counts days in 32-bit integers, so an epoch beyond about ±5.8 million years
-(`abs(et)` above about 1.855e14 s) gives the date of a wrapped day number, as in CSPICE.
+CSPICE counts days in 32-bit integers. For `abs(et)` above about 1.855e14 s (about
+±5.8 million years), every component, `JULIAND`, `SP2000` and `SP1950` included, is
+that of a wrapped day number, as in CSPICE.
 
 Throws `SpiceError`:
 - `:emptystring` if `pictur` is the empty string;
 - `:missingtimeinfo` if no leap-second kernel is loaded;
-- `:valueoutofrange` if `et` is infinite or NaN, or if a component that the picture
-  writes overflows (`et = ±floatmax()`).
+- `:valueoutofrange` if `et` is infinite or NaN;
+- `:valueoutofrange` if `et = ±floatmax()` and the picture writes an hour, a minute, a
+  second, `JULIAND`, `SP2000` or `SP1950`. These components overflow there.
 
 !!! warning "Difference from CSPICE"
-    CSPICE returns a string of an arbitrary epoch for an infinite or NaN `et`, such as
-    `1971` for the picture `YYYY`, and for a component that overflows; Almanac throws
-    `SpiceError(:valueoutofrange)`.
+    For an infinite or NaN `et`, CSPICE returns the string of an arbitrary epoch, such
+    as `1971` for the picture `YYYY`. For a component that overflows, it writes 0.
+    Almanac throws `SpiceError(:valueoutofrange)` in both cases.
 
 # Examples
 ```julia
@@ -969,6 +971,9 @@ Throws `SpiceError`:
   leap-second kernel is loaded, as in CSPICE;
 - `:valueoutofrange` if `et` is infinite or NaN;
 - `:yearoutofrange` if the year is before 1 A.D. in an ISO format.
+
+For `abs(et)` above about 1.855e14 s, the string is that of a wrapped day number, as in
+CSPICE: `et2utc(1e15, "C", 0)` gives `"5877595 B.C. JUN 23 13:45:31"`.
 
 !!! warning "Difference from CSPICE"
     CSPICE returns a string of an arbitrary epoch for an infinite or NaN `et`, such as

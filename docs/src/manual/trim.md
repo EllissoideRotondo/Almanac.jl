@@ -27,5 +27,4 @@ The `:recursiontoodeep` case occurs only with `--trim`: elsewhere, `pxder` and `
 
 A call of `add_ephemeris!` or `add_frame!` at the top level of a module runs while
 `juliac` compiles the program. The program keeps the body or the frame, but not the
-compiled code of its function, so a call that reaches it throws `:notsupported`. To
-avoid this, add the bodies and frames when the program runs.
+compiled code of its function. Add the bodies and frames when the program runs.

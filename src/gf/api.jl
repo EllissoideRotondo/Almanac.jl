@@ -20,7 +20,7 @@ Throws `SpiceError(:invalidtolerance)` if `value <= 0` or NaN; the default is th
 unchanged.
 
 !!! warning "Difference from CSPICE"
-    CSPICE accepts a NaN tolerance, since it tests only `value <= 0`.
+    A NaN tolerance throws. CSPICE tests only for a value `<= 0`, and accepts a NaN.
 
 # Examples
 ```jldoctest
@@ -109,12 +109,15 @@ another thread does not change a search that runs, and several searches can run 
 same time.
 
 Throws `SpiceError` with the kind
-- `:invalidstep` if `step <= 0`, NaN, or does not advance the time (CSPICE then
-  loops for ever), `:invalidtolerance` if `tol <= 0` or NaN;
+- `:invalidstep` if `step <= 0` or NaN, or if `step` is too small to advance the time
+  at an epoch of the search;
+- `:invalidtolerance` if `tol <= 0` or NaN;
 - `:notrecognized` if `relate` is not a relation;
-- `:valueoutofrange` if `adjust < 0`, `:invalidvalue` if `adjust` is NaN or infinite,
-  or not zero with a relation other than `"ABSMIN"` and `"ABSMAX"`, or if `refval` is
-  NaN;
+- `:valueoutofrange` if `adjust < 0`;
+- `:invalidvalue` in each of these cases:
+  - `adjust` is NaN or infinite;
+  - `adjust` is not zero, with a relation other than `"ABSMIN"` and `"ABSMAX"`;
+  - `refval` is NaN;
 - `:idcodenotfound` if a body name is not known, `:bodiesnotdistinct` if the two bodies
   are the same;
 - `:invalidoption` if `abcorr` is not a correction.
@@ -123,8 +126,15 @@ The errors of [`spkezr`](@ref), such as missing ephemeris data, come from the ep
 that the search samples.
 
 !!! warning "Difference from CSPICE"
-    A NaN `step` or `tol` throws where CSPICE refuses a value `<= 0`, with the same kind.
-    CSPICE runs the search with the NaN.
+    A NaN `step` or `tol` throws. CSPICE tests only for a value `<= 0`, and accepts a
+    NaN.
+
+    A `step` that does not advance the time throws. CSPICE then samples the same epoch
+    for ever.
+
+    A NaN or infinite `adjust` throws. CSPICE accepts it for `"ABSMIN"` and `"ABSMAX"`.
+    A NaN `refval` throws. CSPICE accepts it, and finds no event for `"<"`, `">"` and
+    `"="`.
 
 # Examples
 The example needs a leap seconds kernel and an SPK with the Earth and the Moon.

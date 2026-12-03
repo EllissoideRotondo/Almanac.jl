@@ -11,8 +11,8 @@ correction, resolved once by [`state_query`](@ref). Evaluate it with
 or call it: `q(et)` is `spkezr(q, et)`.
 
 The fields `targ`, `obs` and `ref` hold the NAIF codes of the target and the observer
-and the frame ID, and `corr` the [`Aberration`](@ref). The type parameter tells whether
-the query holds a chain plan (see [`state_query`](@ref)).
+and the frame ID, and `corr` the [`Aberration`](@ref). The type parameter is `Nothing`
+for a query without a chain plan (see [`state_query`](@ref)).
 """
 struct StateQuery{P <: Union{Nothing, _SPKPlan}}
     ks::KernelSet
@@ -43,10 +43,9 @@ for the same arguments and kernels, to the last bit, without the lookup of the n
 each epoch. `spkder` gives the position and its derivatives without the light time. The
 epoch can be a `ForwardDiff.Dual`, as for `spkezr`. This call has no CSPICE counterpart.
 
-For the correction `"NONE"`, the query also finds once the chains of SPK segments from
-the target and from the observer to their common body, and holds them as a *chain
-plan*. This happens when every body on the chains has segments of one center. An
-evaluation then makes no search of the chains.
+For the correction `"NONE"`, when every body on the chains from `targ` and `obs` to
+their common body has SPK segments of one center, the query finds the chains once and
+holds them as a *chain plan*. An evaluation then does not search them.
 
 Throws `SpiceError`:
 
@@ -106,8 +105,8 @@ Base.broadcastable(q::StateQuery) = Ref(q)
 The orientation of one frame relative to another, resolved once by
 [`rotation_query`](@ref). Evaluate it with [`pxform`](@ref)`(q, et)` or
 [`sxform`](@ref)`(q, et)`, or call it: `q(et)` is `pxform(q, et)`. The fields `from`
-and `to` hold the frame IDs. The type parameter tells whether the query holds a chain
-plan (see [`rotation_query`](@ref)).
+and `to` hold the frame IDs. The type parameter is `Nothing` for a query without a
+chain plan (see [`rotation_query`](@ref)).
 """
 struct RotationQuery{P <: Union{Nothing, _FramePlan}}
     ks::KernelSet

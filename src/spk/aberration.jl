@@ -696,8 +696,7 @@ spkezp(
 )
 
 """
-    spkder([ctx,] targ, et, ref, obs, Val(N)) -> NTuple{N+1,SVector{3}}
-    spkder([ctx,] targ, et, ref, abcorr, obs, Val(N)) -> NTuple{N+1,SVector{3}}
+    spkder([ctx,] targ, et, ref, [abcorr,] obs, Val(N)) -> NTuple{N+1,SVector{3}}
     spkder(q::StateQuery, et, Val(N)) -> NTuple{N+1,SVector{3}}
 
 Return the position of `targ` relative to `obs` in frame `ref` at `et` and its time
@@ -708,8 +707,8 @@ seconds past J2000 TDB. `targ`, `obs` and `ref` are names or integer IDs. The fo
 without `abcorr` is geometric, as is `abcorr = "NONE"`; `abcorr` is a string or an
 [`Aberration`](@ref), as for [`spkezr`](@ref). The form with a [`StateQuery`](@ref)
 evaluates a query of [`state_query`](@ref). With ForwardDiff loaded, `et` can be a
-dual number. The call does not allocate under the condition that [`spkezr`](@ref)
-states.
+dual number. The call allocates as [`spkezr`](@ref) does: its docstring gives the
+condition.
 
 Order 0 is the position of [`spkezr`](@ref), to rounding. With `CN` or `CN+S` it can
 differ from the position of [`spkpos`](@ref) by up to 2e-11 relative, as that of
@@ -722,9 +721,9 @@ higher orders are its derivatives. A dual-number epoch gives the same derivative
 this call.
 
 Order 1 is the velocity of `spkezr` for a geometric state. With an `LT` correction it
-differs from that velocity, by about 1e-8 relative for the Moon seen from the Earth,
-because CSPICE approximates the rate of the light time; see
-[Differences from `spkezr` and `sxform`](@ref "Differences from spkezr and sxform").
+differs from that velocity, because CSPICE approximates the rate of the light time;
+[Differences from `spkezr` and `sxform`](@ref "Differences from spkezr and sxform")
+gives the size of the difference.
 
 With a correction, the function differentiated is, in the inertial frame centered at
 the solar system barycenter,
@@ -753,6 +752,8 @@ Throws `SpiceError(:badarg)` if `N` is not an integer `>= 0`,
 
 # Examples
 ```julia
+furnsh("naif0012.tls")
+furnsh("de440s.bsp")
 et = str2et("2025-03-01T12:00:00")
 r, v, a = spkder("MOON", et, "J2000", "EARTH", Val(2))          # km, km/s, km/s^2
 r, v, a, j = spkder("MOON", et, "J2000", "LT+S", "EARTH", Val(3))

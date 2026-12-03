@@ -553,14 +553,20 @@ Return the file architecture and the kernel type of the file `path`, as
 
 Results are, for example, `("DAF", "SPK")`, `("DAF", "CK")`, `("DAF", "PCK")`,
 `("DAS", "DSK")` and `("KPL", "LSK")`. The result is `("?", "?")` for a file that is not
-recognized; a text kernel without the `KPL/<type>` first line is one.
+recognized. A text kernel is recognized only when its first line starts with
+`KPL/<type>`, such as `KPL/LSK`, which names its type.
 
-Throws `SpiceError(:emptystring)` if `path` is empty, `:blankfilename` if it holds only
-blanks, `:filenotfound` if the file does not exist, and `:filereadfailed` if the file has
-fewer than 12 bytes and no complete line. For a DAF without a type in its ID word, it
-throws the errors of [`dafopr`](@ref), and `:dafnegaddr` if an address of the first
-summary that the type test reads is not positive. A word that the file does not hold
-reads as 0, as in CSPICE.
+An *old DAF file* is a DAF file whose ID word, the first eight characters, is
+`NAIF/DAF`: it does not name the type. For such a file, the type is read from the file
+as CSPICE reads it: an SPK or a CK from the sizes of its summaries and its first
+segment, else `"?"`.
+
+Throws `SpiceError`:
+- `:emptystring` if `path` is empty, `:blankfilename` if it holds only blanks;
+- `:filenotfound` if the file does not exist;
+- `:filereadfailed` if the file has fewer than 12 bytes and no complete line;
+- for an old DAF file, the errors of [`dafopr`](@ref), and `:dafnegaddr` if an address
+  of the first summary is not positive.
 
 # References
 
