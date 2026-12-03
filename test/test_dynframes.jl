@@ -213,7 +213,7 @@ group(
         foreach(measured, rows)
     end
 
-    # Regression: with the arithmetic of `zzdynfrm_` (`vhat_`, `dvhat_`, `ducrss_`),
+    # With the arithmetic of `zzdynfrm_` (`vhat_`, `dvhat_`, `ducrss_`),
     # `frmchg_` (`zzmsxf_`) and `spkgeo_` (`mxvg_`) the results equal CSPICE to the last bit
     # for these frames, whose vectors need no sine or cosine. Own random stream.
     @apart @testset "two-vector frames and spkezr to the last bit" begin
@@ -230,11 +230,9 @@ group(
         @test isempty(fails)
     end
 
-    # An of-date frame and an inertial-rotation-state frame with a PCK base: `zzdynfrm_`
-    # goes to the base and back with the state transformation of the base, so the Earth
-    # rotation rate (7.3e-5 rad/s) cancels in both engines down to the precession rate
-    # (8e-12 rad/s) or zero, and the difference is measured relative to that rate. Own
-    # random stream.
+    # An of-date frame and an inertial-state frame on a PCK base: `zzdynfrm_` goes to the
+    # base and back, so the Earth rotation rate cancels down to the precession rate (8e-12
+    # rad/s) or zero, and the difference is relative to that rate. Own random stream.
     @apart @testset "of-date and inertial-state frames on a PCK base frame" begin
         r4 = MersenneTwister(SEED + 1703)
         rate = 7.292115e-5
@@ -253,11 +251,10 @@ group(
         @test ds <= 5.0e-15
     end
 
-    # Regression: the state transformations of the of-date frames come, as in `zzdynfrm_`,
-    # from the angles and analytic rates of `zzeprc76_`, `zzenut80_` and `zzmobliq_` through
-    # `eul2xf_`. The f2c routines are called directly. `zzmobliq_` has no sine or cosine and
-    # is compared to the last bit; the others use `sin` and `cos`, which differ in the last
-    # bit between Julia and the C library on some arguments. Own random stream.
+    # The rates of the of-date frames come from the analytic rates of `zzeprc76_`,
+    # `zzenut80_` and `zzmobliq_` through `eul2xf_`, as in `zzdynfrm_`. `zzmobliq_` is
+    # compared to the last bit; the others use `sin` and `cos`, whose last bit differs
+    # between Julia and the C library. Own random stream.
     @apart @testset "of-date rates as zzeprc76_, zzenut80_, zzmobliq_" begin
         r3 = MersenneTwister(SEED + 1702)
         n = 200
@@ -363,11 +360,9 @@ group(
                     check!(fails, iszero(sx), "inertial: zero sxform rate", name, et)
                     check!(fails, !iszero(dR), "inertial: nonzero derivative", name, et)
                 else
-                    # The floor is 1e-12 rad/s: the derivative of a true-of-date frame
-                    # passes near zero where the nutation rate cancels the precession rate,
-                    # and the difference between `sxform` and `pxder` does not (at most
-                    # 2.6e-17 rad/s: nutation coefficients that the rates of `zzwahr_`
-                    # omit), so a quotient has no bound there.
+                    # Floor 1e-12 rad/s: the rate of a true-of-date frame passes near zero,
+                    # where the difference of `sxform` and `pxder` (at most 2.6e-17 rad/s,
+                    # terms that the rates of `zzwahr_` omit) does not.
                     es = max(es, df_rel(sx, dR, 1.0e-12))
                 end
             end

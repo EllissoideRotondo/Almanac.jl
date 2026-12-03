@@ -1,6 +1,6 @@
 # Evaluation of the SPK types other than the Chebyshev types 2 and 3 (type 10 is in
-# `types/type10.jl`), as the `spkrNN`/`spkeNN` pairs of CSPICE: `state(data, seg, et::T) ->
-# (pos, vel)`, with higher jet orders from a truncated Taylor series (`_state_jet`). Types
+# `types/type10.jl`), as the `spkrNN`/`spkeNN` pairs of CSPICE: `_spk_state(data, seg, et)`
+# gives `(pos, vel)`, and `_spk_more` takes higher jet orders from a `Taylor` epoch. Types
 # other than 2, 3 and 20 read and check their directory at each call.
 
 """

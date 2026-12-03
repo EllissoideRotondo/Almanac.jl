@@ -109,7 +109,8 @@ kernel missing; a file with the wrong SHA-256 is deleted and throws an error.
 function fetch_kernels(io::IO = stdout)
     verify_kernels()
     get(ENV, "ALMANAC_DOWNLOAD_KERNELS", "1") == "0" && return missing_kernels(all_kernels()...)
-    for path in all_kernels()     # invariant: the kernels before `path` were fetched or reported
+    # invariant: the kernels before `path` were fetched or reported
+    for path in all_kernels()
         (isfile(path) || !haskey(SOURCES, basename(path))) && continue
         urls, sha = SOURCES[basename(path)]
         mkpath(dirname(path))

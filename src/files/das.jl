@@ -4,7 +4,7 @@
 # One handle is not safe for concurrent use.
 
 const _DAS_RECLEN = 1024
-const _DAS_NW = (1024, 128, 256)          # words in a record of type 1 (char), 2 (dp), 3 (int)
+const _DAS_NW = (1024, 128, 256)  # words in a record of type 1 (char), 2 (dp), 3 (int)
 const _DAS_NEXT = (2, 3, 1)
 const _DAS_PREV = (3, 1, 2)
 
@@ -33,7 +33,7 @@ nor the file.
 """
 mutable struct DASHandle
     const path::String               # the path as given to the open call
-    const file::String               # the absolute path of the file, links resolved; "" for scratch
+    const file::String               # absolute path, links resolved; "" for scratch
     const writable::Bool
     isopen::Bool
     const idword::String
@@ -136,7 +136,7 @@ function _das_extent(
     ) where {T}
     n == 0 && return T[]
     adjacent = true
-    for k in 2:length(clusters)          # invariant: clusters 1 .. k-1 are one run of records
+    for k in 2:length(clusters)  # invariant: clusters 1 .. k-1 are one run of records
         adjacent &= clusters[k - 1][1] + clusters[k - 1][2] == clusters[k][1]
     end
     if adjacent && !swap && !copy
@@ -397,7 +397,8 @@ function _das_write_image(h::DASHandle)
                 try
                     chown(tmp, Int(st.uid), Int(st.gid))
                 catch e
-                    e isa Base.IOError || rethrow()  # the process may not give the file away
+                    # the process may not give the file away
+                    e isa Base.IOError || rethrow()
                 end
                 _rename_over(tmp, h.file)
             catch

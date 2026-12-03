@@ -1,8 +1,7 @@
-# States for an observer or a target with a constant position or velocity relative to its
-# center of motion: `spkcpo`, `spkcpt`, `spkcvo`, `spkcvt`, with their private routines
-# (`zzcvxsta`, `zzspkfzo`, `zzspkfzt`, `zzspkfao`, `zzspkfat`, `zzspkfap`, `zzspkflt`,
-# `zzcorsxf`). Generic over the epoch number type; discrete decisions and iteration counts
-# use `primal`. No function allocates.
+# States for an observer or a target at a constant position or velocity relative to its
+# center: `spkcpo`, `spkcpt`, `spkcvo`, `spkcvt`, with `zzcvxsta`, `zzspkfzo`, `zzspkfzt`,
+# `zzspkfao`, `zzspkfat`, `zzspkfap`, `zzspkflt` and `zzcorsxf`. Generic over the epoch
+# number type; decisions and iteration counts use `primal`. No function allocates.
 
 """
     _GeoFixed

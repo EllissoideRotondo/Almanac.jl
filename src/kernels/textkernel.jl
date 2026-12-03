@@ -642,9 +642,10 @@ end
 """
     apply_assignments!(pool, tk) -> pool
 
-Apply the assignments of `tk` to `pool` in order: `=` replaces a variable and `+=`
-appends to it; `=` of an empty value (a vector left open with no value) deletes it. A stored vector is never mutated, because older snapshots share it.
-Throws `SpiceError(:typemismatch)` when `+=` mixes numeric and string values.
+Apply the assignments of `tk` to `pool` in order: `=` replaces a variable and `+=` appends
+to it; `=` of an empty value (a vector left open with no value) deletes it. A stored vector
+is never mutated, because older snapshots share it. Throws `SpiceError(:typemismatch)` when
+`+=` mixes numeric and string values.
 """
 function apply_assignments!(pool::Dict{String, PoolValue}, tk::TextKernel)
     for a in tk.assignments
@@ -731,10 +732,16 @@ const METAKERNEL_VARIABLES = ("KERNELS_TO_LOAD", "PATH_SYMBOLS", "PATH_VALUES")
 # Past this length a name is no file on any system; it ends the path symbol substitution.
 const _MAX_KERNEL_NAME = 1 << 15
 
-"Return the assignments of `tk` that notify the watchers of their variables: all but a vector left open at the end."
+"""
+Return the assignments of `tk` that notify the watchers of their variables: all but a vector
+left open at the end.
+"""
 notified_assignments(tk::TextKernel) = view(tk.assignments, 1:(length(tk.assignments) - tk.open))
 
-"Return whether `tk` assigns a variable of `METAKERNEL_VARIABLES`, which makes it a meta-kernel in `furnsh`."
+"""
+Return whether `tk` assigns a variable of `METAKERNEL_VARIABLES`, which makes it a
+meta-kernel in `furnsh`.
+"""
 is_metakernel(tk::TextKernel) = any(a -> a.name in METAKERNEL_VARIABLES, notified_assignments(tk))
 
 # Past this number of files a meta-kernel throws `:nomoreroom`, as `furnsh_c` past the
@@ -753,7 +760,9 @@ function _metakernel_pool!(pool::Dict{String, PoolValue}, tk::TextKernel)
     return pool
 end
 
-"Return the logical strings of the string variable `name` of `pool`, empty if there is none."
+"""
+Return the logical strings of the string variable `name` of `pool`, empty if there is none.
+"""
 function _pool_logical_strings(pool::Dict{String, PoolValue}, name::String)
     v = get(pool, name, nothing)
     return v isa Vector{String} ? pool_strings_joined(v, "+") : String[]

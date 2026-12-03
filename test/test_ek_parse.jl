@@ -4,7 +4,8 @@
 
 Base.Experimental.@optlevel 0
 
-isdefined(@__MODULE__, :EKLIB) || include("ekfixtures.jl")      # `ek_part`, and `dskfixtures.jl`
+# `ek_part`, and `dskfixtures.jl`
+isdefined(@__MODULE__, :EKLIB) || include("ekfixtures.jl")
 isdefined(@__MODULE__, :CKFix) || include("ckfixtures.jl")
 isdefined(Almanac, :_ek_encode_query) ||
     Base.include(Almanac, joinpath(@__DIR__, "..", "src", "ek", "query_parse.jl"))
@@ -124,7 +125,8 @@ function ekq_catalogue()
         attrs = Almanac.EKColumnAttr[]
         for c in 0:(cc[] - 1)
             cbuf = zeros(UInt8, 33)
-            att = zeros(Cint, 6)        # SpiceEKAttDsc: class, type, strlen, size, indexd, nullok
+            # SpiceEKAttDsc: class, type, strlen, size, indexd, nullok
+            att = zeros(Cint, 6)
             ccall(
                 (:ekcii_c, DSKLIB), Cvoid, (Cstring, Cint, Cint, Ptr{UInt8}, Ptr{Cint}),
                 table, c, 33, cbuf, att
@@ -250,7 +252,8 @@ function ekq_c_decode(e)
     constraints = Q._EKQConstraint[]
     for n in 1:ncns
         lt, lc, rt, rc = fs(), fs(), fs(), fs()
-        v = [Ref{Cint}(0) for _ in 1:10]    # cnstyp ltidx lcidx opcode rtidx rcidx dtype cbeg cend ival
+        # Cnstyp ltidx lcidx opcode rtidx rcidx dtype cbeg cend ival
+        v = [Ref{Cint}(0) for _ in 1:10]
         dval = Ref{Float64}(0.0)
         ccall(
             (:zzekqcon_, DSKLIB), Cint, (
@@ -373,7 +376,7 @@ function ekq_compare(fx, query::String; guard_not::Bool = false, skip_casts::Boo
         n.kind === c.kind && return :signal, string(n.kind)
         return :diff_signal, "Almanac $(n.kind), CSPICE $(c.kind) [$(c.errmsg)]"
     end
-    # Regression: CSPICE stops the semantic check at the first IS NULL or IS NOT NULL and
+    # CSPICE stops the semantic check at the first IS NULL or IS NOT NULL and
     # leaves entry 7 of the cell unset; Almanac checks every constraint.
     stopped = !c.error && c.kind === :none && c.i[7] != 1
     (n.error && stopped) && return :fixed, "CSPICE stops its check at IS NULL: " * n.errmsg
@@ -1300,7 +1303,7 @@ group("ek_parse: EK query parser against CSPICE", Kernels.LSK) do
                 @test msg == "" ? !r[2] : r == (nothing, true, msg)
                 @test ekq_compare(fx, query)[1] === (msg == "" ? :valid : :unsafe)
             end
-            # Regression: CSPICE does not check the constraints and order-by columns after
+            # CSPICE does not check the constraints and order-by columns after
             # IS NULL and accepts these queries; Almanac refuses them.
             for (q, status) in (
                     "SELECT ICOL FROM ALPHA WHERE ICOL IS NULL AND CCOL = 5" => :fixed,

@@ -145,7 +145,8 @@ function _gf_solve!(
         start::Float64, finish::Float64
     ) where {F}
     tol = run.tol
-    !(tol > 0) && _gf_throw_tol(tol)    # zzgfsolvx (NaN too); for `gfevnt` the first check of `tol`
+    # zzgfsolvx (NaN too); for `gfevnt` the first check of `tol`
+    !(tol > 0) && _gf_throw_tol(tol)
     start > finish && throw(
         SpiceError(
             :badtimecase,
@@ -289,7 +290,7 @@ have thrown.
 function _gf_task_error(e::CompositeException)
     @assert !isempty(e.exceptions)
     first = nothing
-    for x in e.exceptions                # invariant: no exception before `x` is an interrupt
+    for x in e.exceptions  # invariant: no exception before `x` is an interrupt
         err = x isa TaskFailedException ? x.task.exception : x
         err isa InterruptException && return err
         first === nothing && (first = err)

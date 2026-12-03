@@ -1,9 +1,7 @@
-# Benchmark of the calls that the other scripts do not time: Almanac against CSPICE
-# (SPICE.jl), one group per call, each ending in its CSPICE row.
+# Benchmark of the calls that the other scripts do not time, Almanac against CSPICE
+# (SPICE.jl): time conversion, names and pool, conics, ellipsoids, one `gfdist` search and
+# the load of the standard kernel set. The engines are compared first.
 #     julia --startup-file=no --project=benchmark benchmark/api.jl
-# Calls: time conversion, names and pool, conics, geometry on ellipsoids, one `gfdist`
-# search, the load of the standard kernel set. The engines are compared first; SPICE.jl rows
-# include its conversions.
 
 include("common.jl")
 using Almanac

@@ -45,7 +45,7 @@ at the address `addr` into `out[1:n]` (`zzekrd04`). The entry must have at least
 """
 function _ek_stream_i!(out::AbstractVector, ints::AbstractVector{Int32}, addr::Int, first::Int, n::Int)
     _, base = _ek_pgpg(3, addr)
-    off = addr - base + first            # position of the element in the page, if it is there
+    off = addr - base + first  # position of the element in the page, if it is there
     done = 0
     while done < n
         # invariant: `done` elements are copied; the next one is at stream offset `off` of

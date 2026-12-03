@@ -1,16 +1,12 @@
-# Replay of the calls that NAIF's test suite (tspice) made to SPICELIB against Almanac.jl,
-# and comparison of the results, call by call, in a new `SpiceContext` per family.
+# Replay of the SPICELIB calls of NAIF's test suite (tspice) against Almanac.jl, call by
+# call, in a new `SpiceContext` per family. The classes of a call are in
+# test/tspice/README.md. Output: a table per routine and `LOGDIR/replay.tsv`.
 #     julia --project=test test/tspice/replay.jl LOGDIR [FAMILY ...]
-# The classes of a call (`match`, `cspice`, `near`, `spread`, `value`, `error`, `adapter`,
-# `skipped`) are in test/tspice/README.md. Output: a table per routine and
-# `LOGDIR/replay.tsv`.
 
-# The recording and the oracle take sin, cos, exp, ... from CORE-MATH (correctly rounded).
-# With TSPICE_MATH=core (the default) Almanac does too (crmath.jl, TSPICE_CRMATH_LIB) and
-# `RTOL` and `ATOL` are zero, so a change in the last bit of an output is a mismatch.
-# TSPICE_MATH=julia keeps Julia's functions, which differ in the last bit for some
-# arguments, and compares within 1e-12 relative and 1e-14 absolute. TSPICE_RTOL and
-# TSPICE_ATOL replace either default.
+# TSPICE_MATH=core (the default) takes sin, cos, exp, ... from CORE-MATH, as the recording
+# does, and compares at zero tolerance. TSPICE_MATH=julia keeps Julia's functions and
+# compares within 1e-12 relative and 1e-14 absolute. TSPICE_RTOL and TSPICE_ATOL replace
+# either default.
 const MATH = get(ENV, "TSPICE_MATH", "core")
 MATH in ("core", "julia") || error("TSPICE_MATH=$MATH: give core or julia")
 MATH == "core" && include(joinpath(@__DIR__, "crmath.jl"))
@@ -23,11 +19,10 @@ MATH == "core" && (
         error("Almanac.rotate($CRMATH_X, 3) does not take its sine from CORE-MATH (crmath.jl)")
 )
 
-# With TSPICE_ORACLE=1 each mismatch is also computed by CSPICE (through SPICE.jl, with the
-# loads of the family mirrored): a call where Almanac agrees with CSPICE and both differ
-# from SPICELIB is counted as `cspice` (some CSPICE routines are not translations of
-# SPICELIB's: vperp_c, the time defaults). The oracle is built by cspice/build_cspice.sh;
-# SPICE.jl loads it through `oracle_env` (oracle.jl), with TSPICE_ORACLE_LIB its path.
+# With TSPICE_ORACLE=1 CSPICE also computes each mismatch: a call where Almanac agrees with
+# CSPICE and both differ from SPICELIB counts as `cspice` (vperp_c and the time defaults are
+# not translations of SPICELIB). cspice/build_cspice.sh builds the oracle; `oracle_env`
+# (oracle.jl) loads it from TSPICE_ORACLE_LIB.
 const ORACLE = get(ENV, "TSPICE_ORACLE", "0") == "1"
 # SPICE.jl is loaded also without the oracle: the wrappers below name its library
 import SPICE
@@ -1236,11 +1231,9 @@ CSPICE_EXTRA["timdef"] = cspice_timdef
 CSPICE_EXTRA["evsgp4"] = cspice_evsgp4
 CSPICE_EXTRA["azlcpo"] = cspice_azlcpo
 
-# Routines whose SPICE.jl wrapper takes the arguments differently from the log: general
-# matrix routines (Julia matrices of their own shape), spkaps (acceleration of 6 numbers),
-# latsrf, srfnrm and dskrb2 (lists of points), vequ (an output vector). The matrix routines
-# are called at the level of the f2c translation (`mxvg_` ...), the others through the C
-# interface.
+# Routines whose SPICE.jl wrapper takes other arguments than the log: general matrix
+# routines, spkaps, latsrf, srfnrm, dskrb2 and vequ. The matrix routines are called at the
+# level of the f2c translation (`mxvg_` ...), the others through the C interface.
 const SpI = Cint
 "An array of the log as a vector of doubles; an array of one value can come as a number."
 _dv(x) = Float64.(vec(vcat(x)))
@@ -1718,7 +1711,8 @@ end
 
 function unload_by_handle(ctx, c)
     path = get(HANDLES, jl(c.inputs[1]), nothing)
-    path === nothing && return []      # not loaded by handle (F_SGMETA unloads its write handles)
+    # Not loaded by handle (F_SGMETA unloads its write handles)
+    path === nothing && return []
     unload(ctx, path)
     delete!(HMAP, jl(c.inputs[1]))
     close_reader(path)
@@ -1919,7 +1913,8 @@ const MAPPINGS = Dict{String, Function}(
     "dtpool" => function (ctx, c)
         found, n, typ = c.outputs[1].values[1], c.outputs[2].values[1], c.outputs[3].values[1]
         r = dtpool(ctx, jl(c.inputs[1]))
-        r[2] === :X && return [("found", Any[found], Any[false])]   # Almanac: (0, :X) when absent
+        # Almanac: (0, :X) when absent
+        r[2] === :X && return [("found", Any[found], Any[false])]
         found || return [("found", Any[false], Any[true])]
         return [("n,type", Any[n, typ], Any[r[1], string(r[2])])]
     end,
@@ -2160,13 +2155,10 @@ const GF_MAXDIFF = Dict{String, Float64}()
 
 foreach(n -> (MAPPINGS[n] = gf_search_mapping), GF_SEARCHES)
 
-# --- the GF searches that take procedures
-# --------------------------------------------------
-#
-# GFEVNT, GFFOVE and GFOCCE take the step, refinement, progress report and interrupt check
-# as procedures, which are not logged. Every tspice call passes GFSTEP, whose step is the
-# last one that GFSSTP set (at any depth), and GFREFN; Almanac takes the step as a number
-# and gfrefn.
+# --- the GF searches that take procedures --------------------------------------------
+# GFEVNT, GFFOVE and GFOCCE take the step, refinement, report and interrupt check as
+# procedures, which are not logged. Every tspice call passes GFSTEP, whose step is the last
+# that GFSSTP set, and GFREFN; Almanac takes the step as a number and gfrefn.
 "The step of SPICELIB's GFSTEP: the last that GFSSTP set in this family."
 const GF_STEP = Ref{Union{Nothing, Float64}}(nothing)
 
@@ -2444,7 +2436,8 @@ end
 # many calls of Almanac and of SPICELIB agree with CSPICE exactly, within `RTOL`, within
 # `NEAR`, or not. It measures how close each is to CSPICE; it does not change the counts.
 const ORACLE_ALL = ORACLE && get(ENV, "TSPICE_ORACLE_ALL", "0") == "1"
-const AGREEMENT = Dict{String, Vector{Int}}()     # n, Almanac exact/rtol/near/far, SPICELIB the same
+# n, Almanac exact/rtol/near/far, SPICELIB the same
+const AGREEMENT = Dict{String, Vector{Int}}()
 
 function _agreement_level(x, o)
     (x === nothing || o === nothing) && return x === o ? 1 : 4

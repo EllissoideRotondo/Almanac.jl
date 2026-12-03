@@ -1501,7 +1501,8 @@ function vtmvg(v1::AbstractVector, matrix::AbstractMatrix, v2::AbstractVector)
     size(matrix) == (length(v1), length(v2)) ||
         throw(SpiceError(:badarg, "the matrix size does not fit the vectors"))
     val = zero(_m_f(zero(eltype(v1))) * _m_f(zero(eltype(matrix))) * _m_f(zero(eltype(v2))))
-    @inbounds for k in 1:length(v1), l in 1:length(v2)   # invariant: sum of terms before (k, l)
+    # invariant: sum of terms before (k, l)
+    @inbounds for k in 1:length(v1), l in 1:length(v2)
         val += _m_f(v1[begin + k - 1]) * _m_f(matrix[begin + k - 1, begin + l - 1]) * _m_f(v2[begin + l - 1])
     end
     return val
@@ -1534,7 +1535,8 @@ See also [`mxv`](@ref), [`mtxvg`](@ref), [`mxmg`](@ref).
 function mxvg(m1::AbstractMatrix, v2::AbstractVector)
     size(m1, 2) == length(v2) || throw(SpiceError(:badarg, "the matrix and the vector do not fit"))
     out = zeros(_m_eltype(m1, v2), size(m1, 1))
-    @inbounds for i in 1:size(m1, 1), k in 1:size(m1, 2)   # invariant: out[i] sums terms before k
+    # invariant: out[i] sums terms before k
+    @inbounds for i in 1:size(m1, 1), k in 1:size(m1, 2)
         out[i] += _m_f(m1[begin + i - 1, begin + k - 1]) * _m_f(v2[begin + k - 1])
     end
     return out
@@ -1567,7 +1569,8 @@ See also [`mtxv`](@ref), [`mxvg`](@ref).
 function mtxvg(m1::AbstractMatrix, v2::AbstractVector)
     size(m1, 1) == length(v2) || throw(SpiceError(:badarg, "the matrix and the vector do not fit"))
     out = zeros(_m_eltype(m1, v2), size(m1, 2))
-    @inbounds for i in 1:size(m1, 2), k in 1:size(m1, 1)   # invariant: out[i] sums terms before k
+    # invariant: out[i] sums terms before k
+    @inbounds for i in 1:size(m1, 2), k in 1:size(m1, 1)
         out[i] += _m_f(m1[begin + k - 1, begin + i - 1]) * _m_f(v2[begin + k - 1])
     end
     return out

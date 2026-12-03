@@ -218,7 +218,7 @@ end
     end
 
     @testset "ABSMIN and ABSMAX of longitude with adjust and no extremum" begin
-        # Regression for a defect of CSPICE N0067 (`zzgflong`): when no region holds an
+        # A defect of CSPICE N0067 (`zzgflong`): when no region holds an
         # extremum, CSPICE reads the first interval of the empty window to apply the adjust
         # value, so it is not called. At this epoch the Moon seen from the Earth is on the
         # negative x axis of J2000, in none of the regions where extrema are searched.
@@ -232,7 +232,7 @@ end
     end
 
     @testset "longitude and right ascension of reclat_, as zzgfcoq" begin
-        # Regression: `zzgfcoq` and `zzgflong` take the azimuth from the Fortran `reclat_`
+        # `zzgfcoq` and `zzgflong` take the azimuth from the Fortran `reclat_`
         # and `recrad_` (arc tangent of the raw components), not from `reclat_c` and
         # `recrad_c`. Random vectors match `reclat_` bit for bit and the library within 4
         # ulps; denormal x and y match the library bit for bit.
@@ -271,7 +271,7 @@ end
     end
 
     @testset "planetographic coordinates without a lookup in the kernel pool" begin
-        # Regression: the coordinates of a planetographic longitude equal those of `recpgr`
+        # The coordinates of a planetographic longitude equal those of `recpgr`
         # bit for bit, and the conversion does not allocate. `recpgr` reads the sense of the
         # longitude from the pool at each evaluation.
         r3 = MersenneTwister(SEED + 6302)
@@ -317,7 +317,7 @@ end
             @test neo(a...) === kind
             @test ora(a...) === kind
         end
-        # Regression: a NaN reference value is `:invalidvalue` for longitude and right
+        # A NaN reference value is `:invalidvalue` for longitude and right
         # ascension too (CSPICE takes the NaN).
         for (sys, crd) in (("LATITUDINAL", "LONGITUDE"), ("RA/DEC", "RIGHT ASCENSION"), ("RECTANGULAR", "X")),
                 rel in ("<", "="), w in (cn, Window())

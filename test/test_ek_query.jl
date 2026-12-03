@@ -201,7 +201,8 @@ function ekq_literal(rng, ctx, tab::EKQTable, c::Int)
         r = rand(rng)
         r < 0.12 && return v + 0.5, string(v + 0.5)             # between two integers
         r < 0.18 && return v - 0.25, string(v - 0.25)
-        r < 0.24 && return Float64(v), string(Float64(v))         # a double with an integer value
+        # A double with an integer value
+        r < 0.24 && return Float64(v), string(Float64(v))
         return v, string(v)
     elseif col.dtype === :DP
         v === nothing && (v = round(500 * randn(rng); digits = 1))
@@ -700,7 +701,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         ekuef(c, h)                                         # not loaded: no change
         @test ktotal(c, "ALL") == 0
         @test neo_kind(() -> eklef(c, joinpath(dirname(paths[1]), "none.bes"))) == :filenotfound
-        # Regression: a file that is not an EK fails with the kind of `eklef_c`.
+        # A file that is not an EK fails with the kind of `eklef_c`.
         mktempdir() do d
             xfr = joinpath(d, "x.xsp")
             write(xfr, "DAFETF NAIF DAF ENCODED TRANSFER FILE\n")
@@ -760,7 +761,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
             b = c_ekpsel(q)
             @test a == b
         end
-        # Regression: `ekpsel` and `ekfind` have a `KernelSet` form without time settings.
+        # `ekpsel` and `ekfind` have a `KernelSet` form without time settings.
         ks, q = KernelSet(ctx), "SELECT ID, NAME FROM EVENTS WHERE ID < 50"
         @test ekpsel(ks, q) == ekpsel(ctx, q)
         @test ekfind(ks, q)[1].nmrows == ekfind(ctx, q)[1].nmrows > 0
@@ -808,7 +809,8 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         )
     end
 
-    stats = Dict{String, Vector{Int}}()          # kind => [queries, compat equal, default equal, same rows, errors]
+    # kind => [queries, compat equal, default equal, same rows, errors]
+    stats = Dict{String, Vector{Int}}()
     examples = String[]
     function record(kind, q, r)
         s = get!(stats, kind, zeros(Int, 5))
@@ -1102,7 +1104,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         other = copy(EK_LINK_COLS)
         other[2] = EKColSpec("GID", :DP)
         retyped = c_ek_write(joinpath(d2, "retyped.bes"), [ek_random_segment(rng2, "LINKS", other, 5)])
-        # Regression: the duplicate column names of a later segment come after the missing
+        # The duplicate column names of a later segment come after the missing
         # column of segment 1, because `eklef` checks one segment completely before the
         # next.
         other = copy(EK_LINK_COLS)
@@ -1126,7 +1128,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
     end
 
     ek_part("ORDER BY and a join on a fixed-count string column of 40 characters") do
-        # Regression for a defect of CSPICE N0067 (`zzekjsrt`): on a fixed-count (class 9)
+        # A defect of CSPICE N0067 (`zzekjsrt`): on a fixed-count (class 9)
         # string column longer than 32 characters, a join fails in `ekfind` and an
         # ORDER BY in the first fetch, with STRINGTRUNCATED. Almanac returns the rows.
         cols = [EKColSpec("ID", :INT; fixed = true), EKColSpec("S", :CHR; strlen = 40, fixed = true)]

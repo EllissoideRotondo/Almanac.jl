@@ -146,7 +146,8 @@ end
         add_ephemeris!(et -> probe(et) .+ 1, other, -1000, 399, "J2000", t0, t1)
         @test q(0.0) === before                       # another context: no effect
         add_ephemeris!(et -> probe(et) .+ 1, ctx, -1000, 399, "J2000", -10.0, 10.0; name = "later")
-        @test q(0.0) === before                       # a later load: the query keeps its kernels
+        # A later load: the query keeps its kernels
+        @test q(0.0) === before
         @test state_query(ctx, "PROBE", "J2000", "NONE", "EARTH")(0.0)[1][1] == before[1][1] + 1
         unload(ctx, "later")
     end
@@ -176,7 +177,7 @@ end
         @test kind(() -> q(t1 + 10)) === kind(() -> spkezr(ctx, -1000, t1 + 10, "J2000", "NONE", 399))
     end
 
-    # Regression: the default `show` prints one short line, not the whole snapshot of the
+    # The default `show` prints one short line, not the whole snapshot of the
     # kernels.
     @testset "show: one short line" begin
         q = state_query(ctx, "PROBE", "J2000", "LT+S", "EARTH")

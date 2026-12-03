@@ -184,7 +184,10 @@ DAF(path, kind, data, segments::Vector{Segment}, cksegments::Vector{CKSegment}, 
 "Value of a kernel-pool variable: numeric or character, always a vector."
 const PoolValue = Union{Vector{Float64}, Vector{String}}
 
-"One assignment of a text kernel: `name = value` or, if `append`, `name += value`. An empty `value` without `append` deletes `name`."
+"""
+One assignment of a text kernel: `name = value` or, if `append`, `name += value`. An empty
+`value` without `append` deletes `name`.
+"""
 struct Assignment
     name::String
     append::Bool
@@ -210,10 +213,10 @@ TextKernel(path::String, assignments::Vector{Assignment}) = TextKernel(path, ass
 """
     EphemerisProvider
 
-A body whose state comes from a function of the program instead of a file: `f(et)`
-returns the state (km, km/s) of `body` relative to `center` in frame `frame` for
-`t0 <= et <= t1`. It enters the list of loaded kernels as a file with one SPK segment (`kind` is
-`:SPK`), so the rules of priority and of `unload` are those of a file.
+A body whose state comes from a function of the program instead of a file: `f(et)` returns
+the state (km, km/s) of `body` relative to `center` in frame `frame` for `t0 <= et <= t1`.
+It enters the list of loaded kernels as a file with one SPK segment (`kind` is `:SPK`), so
+the rules of priority and of `unload` are those of a file.
 """
 struct EphemerisProvider
     name::String
@@ -225,17 +228,18 @@ struct EphemerisProvider
     f::Any
     kind::Symbol
     bodies::Vector{Tuple{String, Int32}}   # body names that come and go with the provider
-    ftype::Any                             # the type of `f` that `add_ephemeris!` saw; it selects the C pointers
+    # the type of `f` at `add_ephemeris!`, which selects the C pointers
+    ftype::Any
 end
 
 """
     FrameProvider
 
-A frame whose orientation comes from a function of the program: `f(et)` returns the
-3x3 matrix that takes vectors from frame `id` (named `name`, centered on `center`) to
-frame `relative`. It enters the list of loaded kernels as a file (`kind` is `:TEXT`, as a frame
-kernel), and the frame table gives it class `FRAME_PROVIDER_CLASS` with its index in
-the list of loaded kernels as the class ID.
+A frame whose orientation comes from a function of the program: `f(et)` returns the 3x3
+matrix that takes vectors from frame `id` (named `name`, centered on `center`) to frame
+`relative`. It enters the list of loaded kernels as a file (`kind` is `:TEXT`, as a frame
+kernel), and the frame table gives it class `FRAME_PROVIDER_CLASS` with its index in the
+list of loaded kernels as the class ID.
 """
 struct FrameProvider
     name::String
@@ -245,7 +249,8 @@ struct FrameProvider
     relative::Int32
     f::Any
     kind::Symbol
-    ftype::Any                             # the type of `f` that `add_frame!` saw; it selects the C pointers
+    # the type of `f` at `add_frame!`, which selects the C pointers
+    ftype::Any
 end
 
 "Frame class of a `FrameProvider` (CSPICE uses 1 to 6)."
@@ -386,22 +391,9 @@ struct NameTable <: AbstractDict{String, Int32}
     slots::Vector{Int32}
 end
 
-# Immutable snapshot of everything loaded, built by `build_kernelset`. `mutable` with
-# `const` fields only, so that the atomic reference in `SpiceContext` is one word.
-# - `loaded`: the load list, in load order. `daf`: data of the DAF files; `Segment.file`
-#   indexes it.
-# - `spk`, `pck`, `ck`, `dsk`: segments in CSPICE search order, as `SegmentList`s.
-# - `pool`: kernel-pool variables, in load order. `pooledited`: true if `pool` is not the
-#   pool that `furnsh` gives from the text kernels of `loaded`: it has direct edits, or
-#   it is the reload of `unload`.
-# - `name2code`, `code2name`: body names of the pool (the built-in table comes after these).
-# - `frames`, `framename2id`: frames of the pool (the built-in table comes before these).
-# - `tk`: fixed-offset frames by ID. `bodyrot`: text-PCK constants. `lsk`: leap seconds.
-# - `sclk`: type 1 clocks by ID. `ckmeta`: SCLK and SPK names of each CK ID.
-# - `dyn`, `switch`: dynamic (class 5) and switch (class 6) frame definitions by ID.
-# - `inner`: snapshot for evaluating a dynamic frame, `nothing` at the recursion limit.
-# - `bodydefs`: the pairs of `boddef`, oldest first.
-# - `dskfiles`, `ekfiles`: loaded DSK and EK files; `ektables`: the tables of the EK files.
+# Snapshot of everything loaded (`build_kernelset`); `const` fields only, so the atomic
+# reference in `SpiceContext` is one word. Segment lists are in CSPICE search order. The
+# built-in body table ranks below `name2code`, and the built-in frame table above `frames`.
 
 """
     KernelSet(ctx::SpiceContext = default_context())
@@ -431,8 +423,8 @@ julia> gdpool(ks, "MY_VALUES")
 ```
 """
 mutable struct KernelSet
-    const loaded::Vector{Loaded}
-    const daf::Vector{Vector{Float64}}
+    const loaded::Vector{Loaded}                    # load order
+    const daf::Vector{Vector{Float64}}              # indexed by `Segment.file`
     const spk::Dict{Int32, SegmentList{Segment}}
     const pck::Dict{Int32, SegmentList{Segment}}
     const pool::Dict{String, PoolValue}
@@ -445,12 +437,12 @@ mutable struct KernelSet
     const lsk::Union{Nothing, LeapSeconds}
     const ck::Dict{Int32, SegmentList{CKSegment}}
     const sclk::Dict{Int32, SclkType1}
-    const ckmeta::Dict{Int32, NTuple{2, Int32}}
+    const ckmeta::Dict{Int32, NTuple{2, Int32}}     # SCLK and SPK IDs of each CK ID
     const dyn::Dict{Int32, DynFrame}
     const switch::Dict{Int32, SwitchFrame}
-    const inner::Union{Nothing, DynLevel{KernelSet}}
-    const pooledited::Bool
-    const bodydefs::Vector{Tuple{String, Int32}}
+    const inner::Union{Nothing, DynLevel{KernelSet}}  # `nothing` at the recursion limit
+    const pooledited::Bool              # `pool` has direct edits, or reloads after `unload`
+    const bodydefs::Vector{Tuple{String, Int32}}    # pairs of `boddef`, oldest first
     const dskfiles::Vector{DSKFile}
     const dsk::Dict{Int32, Vector{DSKSegment}}
     const ekfiles::Vector{EKFile}
@@ -501,10 +493,11 @@ A context holds:
 - the watches of the agents of [`swpool`](@ref);
 - the DSK tolerances of [`dskstl`](@ref) and the search tolerance of [`gfstol`](@ref).
 
-A context can be shared between threads. A call that reads it takes no lock. A call
-that changes the context (a load, an unload, an edit of the pool or of a setting, a
-[`cvpool`](@ref) that clears an update) is atomic: a call that runs at the same time sees the context before the change or after it, never a part
-of it. Two changes on two threads are applied one after the other.
+A context can be shared between threads. A call that reads it takes no lock. A call that
+changes the context (a load, an unload, an edit of the pool or of a setting, a
+[`cvpool`](@ref) that clears an update) is atomic: a call that runs at the same time sees
+the context before the change or after it, never a part of it. Two changes on two threads
+are applied one after the other.
 
 # Examples
 ```jldoctest

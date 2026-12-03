@@ -67,7 +67,8 @@ function main(args)
     mean = isempty(known) ? 1.0 : sum(values(known)) / length(known)
     jobs = partition(selected, g -> get(known, g, mean), njobs)
 
-    Kernels.fetch_kernels()     # once here, so that the processes do not download in parallel
+    # Once here, so that the processes do not download in parallel
+    Kernels.fetch_kernels()
     logdir = mktempdir()
     julia = `$(Base.julia_cmd()) --startup-file=no --threads=$(Threads.nthreads())
         --project=$TESTDIR $(joinpath(TESTDIR, "runtests.jl"))`

@@ -281,7 +281,7 @@ function _ek_ixlast(
     cmp(below, nrows) && return nrows
     b = 1
     e = nrows
-    while e > b + 1                      # invariant: entry b is below the value, entry e is not
+    while e > b + 1  # invariant: entry b is below the value, entry e is not
         m = (b + e) ÷ 2
         if cmp(below, m)
             b = m
@@ -348,7 +348,8 @@ function _ek_key(qs::_EKQSeg, cons::Vector, active::Vector{Bool}, compat::Bool)
         ix = _ek_ixvals(qs, kc)
         minptr = 1
         maxptr = nrows
-        for (i, c) in enumerate(cons)    # invariant: minptr:maxptr satisfies constraints before i
+        # invariant: minptr:maxptr satisfies constraints before i
+        for (i, c) in enumerate(cons)
             (c.lhs.colidx == col && active[i]) || continue
             op = c.opcode
             if op == _EKQ_LT
@@ -515,7 +516,7 @@ function _ek_table_rows(
         keyfnd, keycol, begidx, endidx = _ek_key(qs, cons, activv, compat)
         ix = keyfnd ? _ek_ixvals(qs, keycol) : _EK_NOIX
         rows = Int32[]
-        for r in begidx:endidx           # invariant: `rows` holds the matches before position r
+        for r in begidx:endidx  # invariant: `rows` holds the matches before position r
             recptr = keyfnd ? _ek_ixlk(f, keycol, r, ix) : Int(qs.seg.recptrs[r])
             ok = true
             for (i, c) in enumerate(cons)
@@ -758,7 +759,8 @@ function _ek_weed!(sets::Vector{_EKRowSet}, compat::Bool)
             tags[pos] = tag
             c > 1 || continue
             w = 0
-            for i in 1:counts[pos]       # invariant: rows[1:w*nt] holds the kept row vectors before i
+            # invariant: rows[1:w*nt] holds the kept row vectors before i
+            for i in 1:counts[pos]
                 off = (i - 1) * nt
                 _ek_rowindex_has(seen, tag, rows, off) && continue
                 w != i - 1 && copyto!(rows, w * nt + 1, rows, off + 1, nt)
@@ -797,7 +799,7 @@ _EKRowIndex(nt::Int) = _EKRowIndex(nt, Int[], Int32[], Dict{UInt64, Int}(), Int[
 
 @inline function _ek_rowhash(tag::Int, rows::Vector{Int32}, off::Int, nt::Int)
     h = hash(tag)
-    for j in 1:nt                        # invariant: h hashes the tag and rows[off+1:off+j-1]
+    for j in 1:nt  # invariant: h hashes the tag and rows[off+1:off+j-1]
         h = hash(rows[off + j], h)
     end
     return UInt64(h)
@@ -807,7 +809,7 @@ end
 function _ek_rowindex_has(ix::_EKRowIndex, tag::Int, rows::Vector{Int32}, off::Int)
     nt = ix.nt
     k = get(ix.last, _ek_rowhash(tag, rows, off, nt), 0)
-    while k > 0                          # invariant: the entries after k with this hash differ
+    while k > 0  # invariant: the entries after k with this hash differ
         if ix.tags[k] == tag
             same = true
             for j in 1:nt                # invariant: the first j-1 pointers of both agree
@@ -1001,7 +1003,7 @@ function _ek_order(
         push!(senses, sense)
     end
     function jle(a::Int, b::Int)
-        for (k, sense) in zip(keys, senses)   # invariant: the keys before this one are equal
+        for (k, sense) in zip(keys, senses)  # invariant: the keys before this one are equal
             rel = _ek_keycmp(k, a, k, b)
             rel == _EKQ_EQ && continue
             sense == 1 && (rel = rel == _EKQ_LT ? _EKQ_GT : _EKQ_LT)

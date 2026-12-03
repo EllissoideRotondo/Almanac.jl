@@ -205,8 +205,9 @@ See also [`bodvcd`](@ref), [`gdpool`](@ref).
 - [NAIF documentation of `bodvrd_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/bodvrd_c.html)
 """
 function bodvrd(ks::KernelSet, body::NameOrID, item::AbstractString)
-    body isa AbstractString && _chkfstr("bodvrd", "body name", body)   # CHKFSTR of bodvrd_c,
-    _chkfstr("bodvrd", "item", item)                                     # body then item
+    # CHKFSTR of bodvrd_c: body, then item
+    body isa AbstractString && _chkfstr("bodvrd", "body name", body)
+    _chkfstr("bodvrd", "item", item)
     return gdpool(ks, _body_key(_bodvrd_code(ks, body), item))
 end
 

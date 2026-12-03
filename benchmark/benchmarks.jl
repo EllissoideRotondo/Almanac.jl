@@ -1,8 +1,7 @@
-# The AirspeedVelocity.jl suite, run by the benchmark workflow on both revisions, so a
-# benchmark must call only what `main` has too. Locally, `Pkg.add("AirspeedVelocity")` and
-# then `benchpkg Almanac --rev=main,dirty --path=.` from the root. Each benchmark loops over
-# 100 epochs; the group "cspice" is the same on both revisions and shows the noise of the
-# runner.
+# The AirspeedVelocity.jl suite of the benchmark workflow, which runs it on both revisions:
+# a benchmark calls only what `main` has. Each loops over 100 epochs; the group "cspice"
+# shows the noise of the runner. Locally, after `Pkg.add("AirspeedVelocity")`:
+#     benchpkg Almanac --rev=main,dirty --path=.
 
 haskey(ENV, "ALMANAC_KERNEL_DIR") ||
     (ENV["ALMANAC_KERNEL_DIR"] = joinpath(first(DEPOT_PATH), "scratchspaces", "almanac-benchmark-kernels"))

@@ -251,14 +251,14 @@ function _ekw_frx(h::DASHandle, segdsc::Vector{Int32}, coldsc::Vector{Int32}, re
     tsize = _ek_trsz(ints, tree)
     # `pos` is in the run of the entries with an equal value, or just before that run.
     k = pos
-    while k >= 1                         # invariant: the entries k+1 .. pos are not the record
+    while k >= 1  # invariant: the entries k+1 .. pos are not the record
         ptr = _ek_trdp(ints, tree, k)
         ptr == recptr && return k
         _ekw_rel(h, coldsc, ptr, key, isnull) == 0 || break
         k -= 1
     end
     k = pos + 1
-    while k <= tsize                     # invariant: the entries pos+1 .. k-1 are not the record
+    while k <= tsize  # invariant: the entries pos+1 .. k-1 are not the record
         ptr = _ek_trdp(ints, tree, k)
         ptr == recptr && return k
         _ekw_rel(h, coldsc, ptr, key, isnull) == 0 || break
@@ -702,7 +702,7 @@ function _ekw_unlink_chain(
     next = _ekw_gfwd(h, t, p)
     _ekw_unlink(h, segdsc, t, p)
     nseen = min(nwords, base + _ekw_DSIZE[t] - datptr)
-    while nseen < nwords                 # invariant: the pages that hold `nseen` words lost a link
+    while nseen < nwords  # invariant: the pages that hold `nseen` words lost a link
         p = next
         next = _ekw_gfwd(h, t, p)
         _ekw_unlink(h, segdsc, t, p)

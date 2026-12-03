@@ -269,7 +269,7 @@ sub_alloc_rec(ks) = @allocated srfrec(ks, 301, 0.1, 0.2)
     end
 
     @testset "DSK method without any DSK file loaded" begin
-        # Regression: with no DSK file loaded, the error is that of NOLOADEDDSKFILES,
+        # With no DSK file loaded, the error is that of NOLOADEDDSKFILES,
         # signaled when the DSK segment search begins (`zzdskbss`).
         files = collect(Kernels.FULL_SET_FILES)
         oracle_load(files)

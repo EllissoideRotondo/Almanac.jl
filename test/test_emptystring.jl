@@ -204,7 +204,8 @@ const EMPTYSTRING_CALLS = let KS = KernelSet(SpiceContext()), CTX = SpiceContext
         "tangpt" => (method, target, fixref, abcorr, corloc, obsrvr, dref) -> tangpt(KS, method, target, NaN, fixref, abcorr, corloc, obsrvr, dref, Float64[]),
         "termpt" => (method, ilusrc, target, fixref, abcorr, corloc, obsrvr) -> termpt(KS, method, ilusrc, target, NaN, fixref, abcorr, corloc, obsrvr, Float64[], NaN, -1, NaN, NaN, -1),
         "timdef" => (action, item) -> timdef(CTX, action, item),
-        "timdef" => (value) -> timdef(CTX, "SET", "CALENDAR", value),   # `value` for SET only
+        # `value` for SET only
+        "timdef" => (value) -> timdef(CTX, "SET", "CALENDAR", value),
         "timout" => (pictur) -> timout(KS, NaN, pictur),
         "tipbod" => (ref) -> tipbod(KS, ref, -1, NaN),
         "tisbod" => (ref) -> tisbod(KS, ref, -1, NaN),
@@ -251,7 +252,7 @@ group("empty string arguments") do
             )
             @test neo_kind(f) === :invalidcount
         end
-        # Regressions: `timdef_c` compares the action with `eqstr_c`, which ignores
+        # `timdef_c` compares the action with `eqstr_c`, which ignores
         # every blank; a blank shape is a shape that is not recognized, not an empty
         # string; an empty unit in a kernel is a unit that is not recognized.
         @testset "blank and kernel strings are not empty arguments" begin

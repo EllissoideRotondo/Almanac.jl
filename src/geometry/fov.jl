@@ -336,7 +336,7 @@ function _geo_fovaxi(bounds::Vector{Vec3{Float64}})
         )
     end
     axis = zero(Vec3{Float64})
-    for i in 1:n                         # invariant: axis is the sum of the unit vectors 1 .. i-1
+    for i in 1:n  # invariant: axis is the sum of the unit vectors 1 .. i-1
         axis = _m_hat(bounds[i]) + axis
     end
     axis = (1.0 / n) * axis
@@ -358,7 +358,7 @@ function _geo_wind2d(poly::Vector{SVector{2, Float64}}, point::SVector{2, Float6
     n < 3 && _throw_spice(:degeneratecase, "a polygon needs 3 vertices; it has $n")
     atotal = 0.0
     rvec = poly[1] - point
-    for i in 2:(n + 1)                       # invariant: atotal is the angle swept by the sides 1 .. i-2
+    for i in 2:(n + 1)  # invariant: atotal is the angle swept by the sides 1 .. i-2
         rnext = poly[i <= n ? i : 1] - point
         sep = vsepg(rnext, rvec)
         atotal += (rnext[1] * -rvec[2] + rnext[2] * rvec[1]) >= 0.0 ? sep : -sep
@@ -394,7 +394,7 @@ function _geo_wind_rays(plane::SpicePlane, bounds::Vector{Vec3{Float64}}, point:
     _m_dot(normal, v1) < 0.0 && (normal = -normal)
     rvec = _m_perp(v1 - point, normal, true)
     atotal = 0.0
-    for i in 2:(n + 1)                       # invariant: atotal is the angle swept by the sides 1 .. i-2
+    for i in 2:(n + 1)  # invariant: atotal is the angle swept by the sides 1 .. i-2
         rnext = _m_perp(vertex(i <= n ? i : 1) - point, normal, true)
         sep = vsep(rnext, rvec)
         atotal += _m_dot(rnext, _m_ucrss(normal, rvec)) >= 0.0 ? sep : -sep
@@ -438,7 +438,7 @@ function _geo_elvupy(
     )
     ctrvec = center - apex
     pasize = 0.0
-    for i in 1:n                         # invariant: pasize is the largest angle of 1 .. i-1
+    for i in 1:n  # invariant: pasize is the largest angle of 1 .. i-1
         asep = vsep(axis, bounds[i])
         asep >= Float64(pi) / 2 && _throw_spice(
             :invalidfov,
@@ -473,7 +473,7 @@ function _geo_elvupy(
         (x / a)^2 + (y / b)^2 <= 1.0 && return true
     end
     # The ellipse through a side of the pyramid.
-    for i in 1:n                         # invariant: the ellipse does not meet the sides 1 .. i-1
+    for i in 1:n  # invariant: the ellipse does not meet the sides 1 .. i-1
         j = i < n ? i + 1 : 1
         nx, xpt1, xpt2 = inelpl(ellscl, psv2pl(apex, bounds[i], bounds[j]))
         nx > 0 || continue
@@ -589,7 +589,7 @@ function _geo_fov_polygon(
         fx::Vec3{Float64}, fy::Vec3{Float64}
     )
     fpol = Vector{SVector{2, Float64}}(undef, length(bounds))
-    for i in eachindex(bounds)           # invariant: fpol[1:i-1] are the vertices in the plane
+    for i in eachindex(bounds)  # invariant: fpol[1:i-1] are the vertices in the plane
         nx, p = inrypl(zero(Vec3{Float64}), bounds[i], plane)
         nx == 1 || _throw_spice(
             :degeneratecase,

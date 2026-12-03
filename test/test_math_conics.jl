@@ -32,7 +32,8 @@ function prop2b_scale(mu, s, dt)
     y = outcome(() -> prop2b(mu, s, dt))
     y isa Symbol && return 1.0
     change = 0.0
-    for i in 1:7, step in (nextfloat, prevfloat)    # invariant: `change` covers the inputs before i
+    # invariant: `change` covers the inputs before i
+    for i in 1:7, step in (nextfloat, prevfloat)
         s2 = i <= 6 ? setindex(SVector{6, Float64}(s), step(s[i]), i) : s
         dt2 = i == 7 ? step(dt) : dt
         z = outcome(() -> prop2b(mu, s2, dt2))
@@ -76,7 +77,8 @@ group("16. math: conics") do
         vc = sqrt(abs(mu) / r)
         u = rand(rng)
         vel = u < 0.1 ? vc * normalize(vcrss(pos, r3())) :                 # circular
-            u < 0.15 ? sqrt(2.0) * vc * normalize(vcrss(pos, r3())) :     # parabolic at periapsis
+            # Parabolic at periapsis
+            u < 0.15 ? sqrt(2.0) * vc * normalize(vcrss(pos, r3())) :
             vc * (0.1 + 2.9 * rand(rng)) * normalize(r3())
         w = rand(rng)
         w < 0.08 && (pos = SVector(pos[1], pos[2], 0.0); vel = SVector(vel[1], vel[2], 0.0))
@@ -187,7 +189,8 @@ group("16. math: conics") do
         end
         el = SVector(7000.0, 0.1, 0.5, 1.0, 2.0, 0.0, 100.0, 398600.4418)
         s = conics(el, 100.0)
-        @test vnorm(s[SVector(1, 2, 3)]) ≈ 7000.0 rtol = 1.0e-14                    # at periapsis
+        # At periapsis
+        @test vnorm(s[SVector(1, 2, 3)]) ≈ 7000.0 rtol = 1.0e-14
         @test abs(s[SVector(1, 2, 3)] ⋅ s[SVector(4, 5, 6)]) <= 1.0e-9
         period = 2pi * sqrt((7000.0 / 0.9)^3 / 398600.4418)
         @test conics(el, 100.0 + period) ≈ s rtol = 1.0e-11

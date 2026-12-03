@@ -1,8 +1,7 @@
-# Binary PCK writer: `pckopn`, `pckw02`, `pck03b`/`pck03a`/`pck03e`, `pckw20` and `pckcls`.
-# A binary PCK is a DAF whose summaries hold 2 doubles (the coverage) and 5 integers (frame
-# class ID of the body-fixed frame, base frame, data type, first and last address).
-# `pckw02` makes the checks of SPICELIB `pckw02` in the same order and stores the records
-# of `spkw02` (`_seg_cheb_records`), so the file equals that of CSPICE byte for byte.
+# Binary PCK writer: `pckopn`, `pckw02`, `pck03b`/`pck03a`/`pck03e`, `pckw20`, `pckcls`.
+# A summary holds the coverage (2 doubles) and 5 integers: frame class ID, base frame,
+# data type, first and last address. `pckw02` stores the records of `spkw02`
+# (`_seg_cheb_records`), so the file equals that of CSPICE byte for byte.
 
 """
     _pck_irfnum(frame) -> Int
@@ -13,7 +12,8 @@ as `irfnum_` compares it: letter case and blanks do not count.
 function _pck_irfnum(frame::NameOrID)
     frame isa Integer && return 1 <= frame <= N_INERTIAL_FRAMES ? Int(frame) : 0
     key = _ucase(replace(frame, ' ' => ""))
-    for (i, def) in enumerate(INERTIAL_FRAME_DEFS)   # invariant: no frame before i has the name
+    # invariant: no frame before i has the name
+    for (i, def) in enumerate(INERTIAL_FRAME_DEFS)
         def[1] == key && return i
     end
     return 0

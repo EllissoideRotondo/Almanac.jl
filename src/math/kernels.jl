@@ -353,7 +353,7 @@ end
 "Distance between two vectors of equal length, as `vdistg_`; the largest difference is taken with the `max` of f2c, which keeps the previous value at a NaN."
 function _m_vdistg(v1::AbstractVector, v2::AbstractVector)
     scale = 0.0
-    @inbounds for i in eachindex(v1, v2)       # invariant: scale bounds the differences seen
+    @inbounds for i in eachindex(v1, v2)  # invariant: scale bounds the differences seen
         d = abs(primal(_m_f(v1[i]) - _m_f(v2[i])))
         scale = _f2c_max(scale, d)
     end
@@ -619,7 +619,8 @@ end
         return true, convert(typeof(none), positn)  # `vequ_`: keeps the sign of a zero
     end
     t = 1.0 - pmag * pmag
-    scale = primal(t) <= 0.0 ? zero(t) : sqrt(t)  # `sqrt(max(0, t))` of f2c, which keeps a NaN
+    # `sqrt(max(0, t))` of f2c, which keeps a NaN
+    scale = primal(t) <= 0.0 ? zero(t) : sqrt(t)
     q = 1.0 * p + (sign * scale) * ux
     return true, SVector(q[1] * a, q[2] * b, q[3] * c)
 end

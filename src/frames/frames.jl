@@ -358,13 +358,21 @@ function _frame_parse(pool::AbstractDict, name2code, id::Int32, names::Vector{St
     return FrameDef(id, name, class, classid, center)
 end
 
-"Number of characters of a frame name that `namfrm_` puts after `FRAME_` in the 32 characters of a pool variable name."
+"""
+Number of characters of a frame name that `namfrm_` puts after `FRAME_` in the 32 characters
+of a pool variable name.
+"""
 const _FRAME_NAME_MAX = _TK_MAXNAME - 6
 
-"Class of a `FrameDef` whose definition `frinfo_` refuses; using the frame throws the error."
+"""
+Class of a `FrameDef` whose definition `frinfo_` refuses; using the frame throws the error.
+"""
 const _FRAME_INCOMPLETE = Int32(0)
 
-"The frame ID of the pool variable name `key` = `FRAME_<id>_NAME`, with `<id>` written as `intstr_` writes it, or `nothing`."
+"""
+The frame ID of the pool variable name `key` = `FRAME_<id>_NAME`, with `<id>` written as
+`intstr_` writes it, or `nothing`.
+"""
 function _frame_name_var_id(key::AbstractString)
     (startswith(key, "FRAME_") && endswith(key, "_NAME") && ncodeunits(key) > 11) || return nothing
     s = SubString(key, 7, lastindex(key) - 5)
@@ -497,7 +505,10 @@ order. Throws the error of `frinfo_` for a definition that it refuses. Does not 
     return nothing
 end
 
-"Throw the error of `frinfo_` for the frame `id` of the pool, whose definition `build_frames` found incomplete."
+"""
+Throw the error of `frinfo_` for the frame `id` of the pool, whose definition `build_frames`
+found incomplete.
+"""
 @noinline function _frame_refused(ks::KernelSet, id::Int32)
     _frame_parse(ks.pool, ks.name2code, id, ks.pool["FRAME_$(id)_NAME"]::Vector{String})
     throw(SpiceError(:bug, "the definition of frame $id is complete in a snapshot that refused it"))

@@ -225,7 +225,7 @@ function _ekw_pdec(decl::AbstractString)
     n = length(tokens)
     keys = ("DATATYPE", "SIZE", "INDEXED", "NULLS_OK", "FIXED_COUNT")
     attloc = zeros(Int, 5)
-    for i in 1:n                         # invariant: `attloc` holds the last keyword places before i
+    for i in 1:n  # invariant: `attloc` holds the last keyword places before i
         j = findfirst(==(tokens[i]), keys)
         j === nothing || (attloc[j] = i)
     end
@@ -636,7 +636,7 @@ function ekdelr(h::DASHandle, segno::Integer, recno::Integer)
         )
     )
     recptr = _ek_trdp(h.ints, segdsc[_EK_RTIDX], recno)
-    for i in 1:ncols                     # invariant: the entries of the columns before i are deleted
+    for i in 1:ncols  # invariant: the entries of the columns before i are deleted
         dscbas = mbase + _EK_SDSCSZ + (i - 1) * _EK_CDSCSZ
         _ekw_de(h, segdsc, h.ints[(dscbas + 1):(dscbas + _EK_CDSCSZ)], recptr)
     end
@@ -1056,7 +1056,7 @@ function ekifld(
         npage = (Int(nrows) + nrp - 1) ÷ nrp
         remain = Int(nrows)
         sizehint!(ptrs, remain)
-        for _ in 1:npage                 # invariant: `ptrs` holds the pointers of the pages before
+        for _ in 1:npage  # invariant: `ptrs` holds the pointers of the pages before
             _, pbase = _ekw_aps(h, segdsc, 3)
             nr = min(nrp, remain)
             for j in 1:nr
@@ -1141,7 +1141,7 @@ function _ekw_fast_counts(
         )
         if size == -1
             least = class == 6 ? 0 : 1
-            for r in 1:nrows             # invariant: the entry sizes of the rows before r are valid
+            for r in 1:nrows  # invariant: the entry sizes of the rows before r are valid
                 n = Int(entszs[r])
                 if nullok && nlflgs[r] != 0
                     n < 0 && throw(
@@ -1362,7 +1362,7 @@ function _ekw_ff01(h::DASHandle, segno::Integer, rcptrs::EKFastLoad)
         )
     )
     colord = zeros(Int, ncols)
-    for i in 1:ncols                     # invariant: `colord` knows the columns of the blocks before i
+    for i in 1:ncols  # invariant: `colord` knows the columns of the blocks before i
         colidx = Int(stack[(i - 1) * (nrows + 1) + 1])
         (1 <= colidx <= ncols) || _ekw_bug("ekffld: column position $colidx on the stack")
         colord[colidx] = i

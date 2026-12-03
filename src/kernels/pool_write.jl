@@ -11,7 +11,8 @@ const _POOL_X_SIZES = (
 
 # --- Snapshot swaps (called under the lock of the context) ---
 
-const _NAMES_POOL_KINDS = (:missingkpv, :baddimensions, :blanknameassigned)   # of `build_names`
+# Error kinds of `build_names`
+const _NAMES_POOL_KINDS = (:missingkpv, :baddimensions, :blanknameassigned)
 
 """
     _pool_x_namepool(pool, edited::Bool) -> AbstractDict
@@ -53,7 +54,7 @@ function _pool_x_bodydefs!(
         final[_body_norm(name)] = code
     end
     names = Dict{Int32, String}()
-    for (name, code) in bodydefs    # invariant: `names` holds the latest valid name per code
+    for (name, code) in bodydefs  # invariant: `names` holds the latest valid name per code
         final[_body_norm(name)] == code && (names[code] = name)
     end
     # A name of `boddef` that the pool defines too is the pool's: its code keeps no name
@@ -449,10 +450,10 @@ Throws `SpiceError`:
     the lines before the malformed one.
 
     A vector left open at the end with no value, as in `A = (`, deletes `A` and marks no
-    agent for [`cvpool`](@ref). In CSPICE, `A` then has no values but [`gnpool`](@ref)
-    still lists it, and some later calls, such as `dtpool` of `A`, signal an error. `A += (` with no value leaves a defined `A`
-    unchanged, as in CSPICE. For an undefined `A`, it changes nothing; CSPICE then
-    leaves `A` listed with no values.
+    agent for [`cvpool`](@ref). In CSPICE, `A` then has no values but [`gnpool`](@ref) still
+    lists it, and some later calls, such as `dtpool` of `A`, signal an error. `A += (` with
+    no value leaves a defined `A` unchanged, as in CSPICE. For an undefined `A`, it changes
+    nothing; CSPICE then leaves `A` listed with no values.
 
 # References
 
@@ -729,7 +730,8 @@ julia> gnpool(ctx, "BODY%%%_GM")
 - [NAIF documentation of `gnpool_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/gnpool_c.html)
 """
 function gnpool(ks::KernelSet, name::AbstractString, start::Integer = 1, room::Integer = typemax(Int))
-    _chkfstr("gnpool", "template", name)          # CHKFSTR of gnpool_c, before the room check of gnpool_
+    # CHKFSTR of gnpool_c, before the room check of gnpool_
+    _chkfstr("gnpool", "template", name)
     room >= 1 || throw(
         SpiceError(
             :badarraysize, "the amount of room specified as " *

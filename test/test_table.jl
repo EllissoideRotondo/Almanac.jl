@@ -1,8 +1,7 @@
-# Group: ephemeris and rotation tables (`ephemeris_table`, `table_*`, `rotation_table`)
-# against CSPICE at random epochs. Native grid (geometric, inertial, SPK type 2): the table
-# is the kernel polynomial, so the position agrees to a few units of rounding (6e-16
-# relative) and the velocity to rounding times degree^2 (8e-13). Interpolation: within
-# `maxerr` plus the Almanac-CSPICE difference.
+# Group: ephemeris and rotation tables against CSPICE at random epochs. On the native grid
+# (geometric, inertial, SPK type 2) the table is the kernel polynomial: the position agrees
+# to 6e-16 relative and the velocity to 8e-13. An interpolated table agrees within `maxerr`
+# plus the difference of Almanac and CSPICE.
 
 # Compile time: in the default run the test code is compiled without optimization
 # (`@optlevel 0` until the end of the file).
@@ -70,14 +69,14 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
             return p
         end
         pos(c, et) = spkpos(c, -1000, et, "J2000", "NONE", 399)[1]
-        # Regression: a higher-priority segment over part of an interval is found, not only
+        # A higher-priority segment over part of an interval is found, not only
         # one at the middle of the interval (the second file differs by 2000 km at 32).
         c2 = SpiceContext()
         furnsh(c2, one_body_spk("long.bsp", 0.0, 128.0, 128.0, [7000.0, 10.0, 0.0]))
         furnsh(c2, one_body_spk("short.bsp", 16.0, 48.0, 32.0, [7995.0, 2.5, -1000.0]))
         tab = ephemeris_table(c2, -1000, 0.0, 128.0, "J2000", "NONE", 399)
         @test rel(table_position(tab, 32.0), pos(c2, 32.0)) <= 1.0e-12
-        # Regression: a segment of degree 0 gives at least the two coefficients of a fit.
+        # A segment of degree 0 gives at least the two coefficients of a fit.
         c0 = SpiceContext()
         furnsh(c0, one_body_spk("degree0.bsp", 0.0, 200.0, 100.0, [7000.0]))
         tab = ephemeris_table(c0, -1000, 0.0, 200.0, "J2000", "NONE", 399)
@@ -135,10 +134,11 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
         @test throws_kind(() -> table_jet(tab, NaN, Val(2)), :spkinsuffdata)
         @test table_position(tab, lo) isa SVector{3, Float64} && table_position(tab, hi) isa SVector{3, Float64}
         if Base.JLOptions().check_bounds != 1
-            @test all(isfinite, table_unchecked(tab, hi + 1.0))   # extrapolation, by contract
+            # Extrapolation, by contract
+            @test all(isfinite, table_unchecked(tab, hi + 1.0))
         end
         @test occursin("EphemerisTable{Float64}", sprint(show, tab))
-        # Regression: with t0 < 0 < t1 the interpolation path has dt = (t1 - t0) / nint, and
+        # With t0 < 0 < t1 the interpolation path has dt = (t1 - t0) / nint, and
         # t0 + nint * dt rounds below t1 (here by 6e-8 s); a query at t1 does not throw.
         a, b = -693100438.6067185, 99924979.28518063
         @assert a + 32 * ((b - a) / 32) < b
@@ -188,7 +188,7 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
         table_to_spk(ctx, h, tab, "moon from the table")
         fit = ephemeris_table(ctx, 399, t0, t1, "MOON_PA", "NONE", 301; tol = 1.0e-6)
         @test throws_kind(() -> table_to_spk(ctx, h, fit, "x"; first = t0 - 10.0), :coveragegap)
-        # Regression: table_to_spk refuses a frame ID that no context knows; spkw02_c
+        # Table_to_spk refuses a frame ID that no context knows; spkw02_c
         # signals SPICE(INVALIDREFFRAME) for a frame that it cannot resolve.
         unknown = Almanac.EphemerisTable(
             fit.coef, fit.t0, fit.dt, fit.nint, fit.ncoef,

@@ -257,7 +257,7 @@ function ckw01(
     _ck_nonzero_quats(who, q, nrec, 4)
     data = _ck_pointing(q, av, nrec, avflag)
     append!(data, t)
-    for i in 1:((nrec - 1) ÷ 100)              # directory: midpoints between records 100i and 100i+1
+    for i in 1:((nrec - 1) ÷ 100)  # directory: midpoints between records 100i and 100i+1
         push!(data, (t[100i] + t[100i + 1]) / 2.0)
     end
     push!(data, Float64(nrec))
@@ -335,7 +335,7 @@ function ckw02(
     _seg_idchars(who, segid)
     _seg_idlen(who, segid)
     t0[1] < 0.0 && throw(SpiceError(:invalidsclktime, "$who: the first START time $(t0[1]) is negative"))
-    for i in 1:nrec                      # invariant: intervals 1 .. i-1 are valid and ordered
+    for i in 1:nrec  # invariant: intervals 1 .. i-1 are valid and ordered
         t1[i] <= t0[i] && throw(
             SpiceError(
                 :degenerateinterval, "$who: the STOP time is " *
@@ -451,7 +451,7 @@ function ckw03(
     )
     _seg_increasing(who, st, "STARTS")
     index = 0
-    for i in 1:nints                     # invariant: starts 1 .. i-1 match records up to `index`
+    for i in 1:nints  # invariant: starts 1 .. i-1 match records up to `index`
         match = false
         while !match && index < nrec
             index += 1
@@ -495,7 +495,7 @@ mutable struct CKW04Writer
     const refcod::Int
     const avflag::Bool
     const segid::String
-    const packets::Vector{Float64}      # (reference, size, packet) triples, as `sgwvpk` writes them
+    const packets::Vector{Float64}      # (reference, size, packet) triples of `sgwvpk`
     const sizes::Vector{Int}            # the stored packet sizes
     const refs::Vector{Float64}
     open::Bool

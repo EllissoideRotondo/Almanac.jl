@@ -129,7 +129,8 @@ group("14. math: coordinates", Kernels.PCK11) do
         @test recpgr(ctx, "EARTH", p, 6378.0, 0.003)[1] == recgeo(p, 6378.0, 0.003)[1]
         @test recpgr(ctx, 301, p, 1737.4, 0.0)[1] == recgeo(p, 1737.4, 0.0)[1]
         @test recpgr(ctx, "SUN", p, 695700.0, 0.0)[1] == recgeo(p, 695700.0, 0.0)[1]
-        @test recpgr(ctx, "VENUS", p, 6051.8, 0.0)[1] == recgeo(p, 6051.8, 0.0)[1]      # retrograde
+        # Retrograde
+        @test recpgr(ctx, "VENUS", p, 6051.8, 0.0)[1] == recgeo(p, 6051.8, 0.0)[1]
         # the pool variable BODY<id>_PGR_POSITIVE_LON overrides the rotation sense
         tk = joinpath(mktempdir(), "pgr.tk")
         write(tk, "\\begindata\nBODY499_PGR_POSITIVE_LON = 'EAST'\nBODY599_PGR_POSITIVE_LON = 'NORTH'\n\\begintext\n")
@@ -224,7 +225,7 @@ group("14. math: coordinates", Kernels.PCK11) do
         @test throws_kind(() -> xfmsta(ctx, s, "RECTANGULAR", "GEODETIC", "NOSUCHBODY"), :idcodenotfound)
         @test throws_kind(() -> xfmsta(ctx, [0.0, 0, 1, 1, 0, 0], "RECTANGULAR", "SPHERICAL", "EARTH"), :invalidstate)
         @test xfmsta(ctx, [0.0, 0, 2, 0, 0, 3], "RECTANGULAR", "LATITUDINAL", "EARTH") == [2.0, 0.0, pi / 2, 3.0, 0.0, 0.0]
-        # Regression: the C wrappers reject an empty string (CHKFSTR) before any other
+        # The C wrappers reject an empty string (CHKFSTR) before any other
         # check, for each string argument in order; an ID body is not a string.
         @test throws_kind(() -> xfmsta(ctx, [1.0], "", "POLAR", "EARTH"), :emptystring)
         @test throws_kind(() -> xfmsta(ctx, s, "RECTANGULAR", "", "EARTH"), :emptystring)
@@ -277,7 +278,7 @@ group("14. math: coordinates", Kernels.PCK11) do
         )
     end
 
-    # Regression: an infinite angle gives NaN, as in CSPICE, not a `DomainError` from
+    # An infinite angle gives NaN, as in CSPICE, not a `DomainError` from
     # `sincos`. One call per caller of sine and cosine of an input angle.
     @apart @testset "infinite angles give the NaN results of CSPICE" begin
         cases = [

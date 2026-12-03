@@ -322,7 +322,7 @@ function wndifd(a::Window, b::Window)
     c = Float64[]
     apb = 1
     bpb = 1
-    while apb + 1 <= acard               # invariant: c is the difference for a's intervals before apb
+    while apb + 1 <= acard  # invariant: c is the difference for a's intervals before apb
         f = A[apb]
         l = A[apb + 1]
         unrslv = bpb + 1 <= bcard
@@ -524,7 +524,7 @@ function wnsumd(w::Window)
     idxlon = 1
     mshort = d[2] - d[1]
     mlong = mshort
-    for i in 1:2:card                    # invariant: sums and extremes cover intervals before i
+    for i in 1:2:card  # invariant: sums and extremes cover intervals before i
         m = d[i + 1] - d[i]
         sum += m
         sumsqr += m * m
@@ -556,7 +556,7 @@ With `gap = 0` it merges the intervals that overlap or touch (`d[j] + 0.0 == d[j
 function _wn_merge!(d::Vector{Float64}, card::Int, gap::Float64)
     i = 2
     j = 2
-    while j < card                       # invariant: d[1:i-1] is final; j is the next right endpoint
+    while j < card  # invariant: d[1:i-1] is final; j is the next right endpoint
         if d[j] + gap < d[j + 1]
             d[i] = d[j]
             d[i + 1] = d[j + 1]
@@ -737,7 +737,7 @@ function wnfltd!(w::Window, smlint::Real)
     d = w.data
     card = length(d)
     i = 0
-    for j in 2:2:card                    # invariant: d[1:i] holds the kept intervals before j-1
+    for j in 2:2:card  # invariant: d[1:i] holds the kept intervals before j-1
         if d[j] - d[j - 1] > small
             i += 2
             d[i - 1] = d[j - 1]

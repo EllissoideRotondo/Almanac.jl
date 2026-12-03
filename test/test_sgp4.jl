@@ -316,7 +316,8 @@ end
 function sgp4_time(f, n::Int, et::Float64, args...)
     acc = 0.0
     t = time_ns()
-    for i in 1:n                  # invariant: `acc` holds the sum of the first i - 1 results
+    # invariant: `acc` holds the sum of the first i - 1 results
+    for i in 1:n
         acc += f(args..., et + 1.0e-3 * i)
     end
     return (time_ns() - t) / n + 0.0 * acc
@@ -454,7 +455,7 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
         @test throws_kind(() -> getelm(ctx0, 1957, [l1, put(l2, 9:16, " 34.26é2")]), :badtle)
         # No leap-second kernel.
         @test throws_kind(() -> getelm(SpiceContext(), 1957, [l1, l2]), :noleapseconds)
-        # Regression: the lines are checked before the leap seconds, as in zzgetelm_.
+        # The lines are checked before the leap seconds, as in zzgetelm_.
         @test throws_kind(() -> getelm(SpiceContext(), 1957, [l1, put(l2, 3:7, "00006")]), :badtle)
     end
 

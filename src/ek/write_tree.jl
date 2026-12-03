@@ -374,7 +374,7 @@ end
 
 function _ekw_trls(h::DASHandle, tree::Integer, ival::Integer)
     vals = _ek_tree_values(h.ints, tree)
-    for i in eachindex(vals)             # invariant: the entries before i have another value
+    for i in eachindex(vals)  # invariant: the entries before i have another value
         vals[i] == ival && return i
     end
     return 0
@@ -1313,7 +1313,7 @@ function _ekw_tr1s(h::DASHandle, tree::Integer, values::AbstractVector{<:Integer
     tsize = _EK_MXKEYR
     d = 1
     s = 1
-    while tsize < size                   # invariant: a tree of depth d holds up to tsize keys
+    while tsize < size  # invariant: a tree of depth d holds up to tsize keys
         d += 1
         s = d == 2 ? _EK_MXKEYR : s * _EK_MXKIDC + _EK_MXKIDR
         tsize = s * _EK_MXKEYC + _EK_MXKEYR

@@ -71,7 +71,7 @@ function _geo_asryel(
     delta = p2 / npt
     udir = _m_hat(dir)
     diff = zero(Vec3{Float64})
-    for i in 0:(npt - 1)                     # invariant: extidx, extprx are the extreme of the points 0 .. i-1
+    for i in 0:(npt - 1)  # invariant: extidx, extprx are the extreme of the points 0 .. i-1
         theta = i * delta
         st, ct = sincos(theta)
         diff = -1.0 * v2 + ct * smajor + st * sminor

@@ -624,7 +624,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
     end
     @test length(leapdays) >= 27
 
-    n = nsample(150, 400)     # strings of each family (the timdef checks take 150 of a family)
+    # Strings of each family (the timdef checks take 150 of a family)
+    n = nsample(150, 400)
     families = [
         "ISO" => () -> ts_iso(rng), "month name" => () -> ts_named(rng),
         "numeric month" => () -> ts_numeric(rng), "day of year" => () -> ts_dayofyear(rng),
@@ -688,7 +689,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         filter!(x -> x[2] !== :none && x[2] !== x[3], bad)
         isempty(bad) || @info "malformed strings: kinds that differ from CSPICE" bad
         @test isempty(bad)
-        # Regression: the day arithmetic of CSPICE `ttrans` wraps in 32-bit integers, so a
+        # The day arithmetic of CSPICE `ttrans` wraps in 32-bit integers, so a
         # Julian date with a day number outside them gives a wrong ET; Almanac throws and
         # agrees below the limit.
         ORACLE_CAST_X86 &&
@@ -725,7 +726,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
 
     @apart @testset "utc2et, tparse, tpictr, tparch" begin
         all_strings = reduce(vcat, [corpus[name] for name in order])
-        # Regression: a year or a day of 1e11 gives a day number outside 32 bits, which
+        # A year or a day of 1e11 gives a day number outside 32 bits, which
         # CSPICE wraps; Almanac throws.
         wraps = ("99999999999 Jan 1", "2000 Jan 99999999999")
         for s in wraps
@@ -784,21 +785,21 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         tparch(cctx, "Y")                                         # only "YES" turns it on
         @test tparse(cctx, "1996-02-30") == tparse("1996-03-01")
         @test throws_kind(() -> tparch(cctx, ""), :emptystring)
-        # Regression: the argument is put in upper case with ASCII rules, so "YEſ" (long s)
+        # The argument is put in upper case with ASCII rules, so "YEſ" (long s)
         # does not turn the check on; `eqstr_` compares ASCII letters only.
         tparch(cctx, "YEſ")
         @test tparse(cctx, "1996-02-30") == tparse("1996-03-01")
 
-        # Regression for a defect of CSPICE N0067: `str2et` of a second 60 in a time zone
+        # A defect of CSPICE N0067: `str2et` of a second 60 in a time zone
         # turns on the range check of `tparch` for the rest of the process (see
         # `oracle_unchecked`). In Almanac a conversion does not change the setting.
         lctx = neo_context([Kernels.LSK])
         leap = "1990-12-31 15:59:60 PST"            # the leap second at the end of 1990
         @test utc2et(lctx, "1996-02-30") == utc2et(lctx, "1996-03-01")
         @test str2et(lctx, leap) == SPICE.str2et(leap)
-        @test utc2et(lctx, "1996-02-30") == utc2et(lctx, "1996-03-01")   # still unchecked
+        @test utc2et(lctx, "1996-02-30") == utc2et(lctx, "1996-03-01")   # unchecked
         try
-            @test_throws SPICE.SpiceError SPICE.utc2et("1996-02-30")     # checked now
+            @test_throws SPICE.SpiceError SPICE.utc2et("1996-02-30")     # CSPICE checks
         finally
             c_tparch("NO")
         end
@@ -850,7 +851,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         @test throws_kind(() -> timout(ctx, 0.0, ""), cspice_kind())
         @test throws_kind(() -> timout(Almanac.empty_kernelset(), 0.0, ""), :emptystring)
         @test throws_kind(() -> et2utc(ctx, -7.0e10, "ISOC", 0), :yearoutofrange)
-        # Regression: an epoch that is not finite throws `:valueoutofrange` (CSPICE returns
+        # An epoch that is not finite throws `:valueoutofrange` (CSPICE returns
         # an arbitrary epoch).
         for (x, f) in ((NaN, "J"), (Inf, "C"), (-Inf, "ISOD"))
             @test throws_kind(() -> et2utc(ctx, x, f, 3), :valueoutofrange)
@@ -859,7 +860,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         for (x, p) in ((NaN, "HR:MN:SC"), (Inf, "YYYY"), (-Inf, "JULIAND.### ::TDB"), (floatmax(), "SP2000"))
             @test throws_kind(() -> timout(ctx, x, p), :valueoutofrange)
         end
-        # Regression: at et = ±floatmax() the time of day and the Julian date overflow to
+        # At et = ±floatmax() the time of day and the Julian date overflow to
         # NaN; et2utc writes them as CSPICE on x86 does, and the ISO formats throw.
         if Sys.ARCH === :x86_64
             cases = [(s * floatmax(), f, p) for s in (1.0, -1.0) for f in ("C", "D", "J", "ISOC", "ISOD") for p in (0, 3, 14)]
@@ -1022,7 +1023,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         @test throws_kind(() -> unitim(ctx, 0.0, "TDB", "XYZ"), :badtimetype)
         @test throws_kind(() -> unitim(Almanac.empty_kernelset(), 0.0, "TDB", "TAI"), :missingtimeinfo)
         @test oracle_outcome(() -> SPICE.unitim(0.0, "UTC", "TDB")) === nothing
-        # Regression: an infinite epoch gives NaN, as CSPICE does.
+        # An infinite epoch gives NaN, as CSPICE does.
         for x in (Inf, -Inf)
             @test isequal(unitim(ctx, x, "TDT", "TDB"), SPICE.unitim(x, "TDT", "TDB"))
             @test isequal(deltet(ctx, x, "ET"), SPICE.deltet(x, "ET"))
@@ -1074,7 +1075,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         lt = Ref(0.0)
         ccall((:deltet_c, SPICE.libcspice), Cvoid, (Cdouble, Cstring, Ref{Cdouble}), 0.0, "TDB", lt)
         @test throws_kind(() -> deltet(ctx, 0.0, "TDB"), cspice_kind())
-        # Regression: the epoch type is not stripped: `deltet_` reads its first four
+        # The epoch type is not stripped: `deltet_` reads its first four
         # characters and does not ignore a leading blank.
         @test deltet(ctx, 1.0e8, "UTC  x") == SPICE.deltet(1.0e8, "UTC  x") == deltet(ctx, 1.0e8, "UTC")
         @test deltet(ctx, 1.0e8, "et  x") == SPICE.deltet(1.0e8, "et  x") == deltet(ctx, 1.0e8, "ET")
@@ -1233,11 +1234,11 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
             end
             @test throws_kind(() -> timdef(ctx, "PUT", "ZONE", "PST"), cspice_timdef("PUT", "ZONE", "PST"))
             @test throws_kind(() -> timdef(ctx, "GET", "YEAR"), cspice_timdef("GET", "YEAR", ""))
-            # Regression: the action and the item are put in upper case with ASCII rules, so
+            # The action and the item are put in upper case with ASCII rules, so
             # a long s (U+017F) is not an S; `ucase_` changes ASCII letters only.
             @test throws_kind(() -> timdef(ctx, "GET", "ſYSTEM"), cspice_timdef("GET", "ſYSTEM", ""))
             @test throws_kind(() -> timdef(ctx, "ſET", "SYSTEM", "TDB"), cspice_timdef("ſET", "SYSTEM", "TDB"))
-            # Regression: TIMDEF reads the item and the value into variables of 16
+            # TIMDEF reads the item and the value into variables of 16
             # characters after `ljust_`, and the zone into 14 after the prefix `::`, so a
             # character after that is ignored and a GET returns the value without blanks.
             pad(s, n, tail) = rpad(s, n) * tail
@@ -1316,7 +1317,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
                 @test tparse(yctx, "79 Jan 1") == tparse("2079 Jan 1")
                 @test tparse(yctx, "80 Jan 1") == tparse("1980 Jan 1")
                 @test tparse("80 Jan 1") == tparse("1980 Jan 1") && tparse("68 Jan 1") == tparse("2068 Jan 1")
-                tsetyr(yctx, 0); tsetyr(yctx, -5)                   # no change, as in CSPICE
+                # No change, as in CSPICE
+                tsetyr(yctx, 0); tsetyr(yctx, -5)
                 @test str2et(yctx, "79 Jan 1") == str2et(yctx, "2079 Jan 1")
                 timdef(yctx, "SET", "CALENDAR", "MIXED")            # keeps the interval
                 @test str2et(yctx, "79 Jan 1") == str2et(yctx, "2079 Jan 1")
@@ -1324,12 +1326,13 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
             finally
                 SPICE.tsetyr(1969)
             end
-            # Regression: `tparse(s)` reads the interval of the default context, as
+            # `tparse(s)` reads the interval of the default context, as
             # `str2et(s)` and `tparse_c` (via `tsetyr_c`) do.
             try
                 tsetyr(1980)
                 @test tparse("79 Jan 1") == tparse("2079 Jan 1")
-                @test tparse(KernelSet(yctx), "79 Jan 1") == tparse("1979 Jan 1")   # no context: 1969
+                # No context: 1969
+                @test tparse(KernelSet(yctx), "79 Jan 1") == tparse("1979 Jan 1")
             finally
                 tsetyr(1969)
             end

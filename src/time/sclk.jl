@@ -52,7 +52,7 @@ function _sclk_build(pool::AbstractDict, sc::Integer)
         tikmsc *= moduli[i]
     end
     mxtick = 0.0
-    for i in eachindex(pstart)        # invariant: mxtick = rounded length of partitions 1:i-1
+    for i in eachindex(pstart)  # invariant: mxtick = rounded length of partitions 1:i-1
         mxtick = _dnint(pstop[i] - pstart[i] + mxtick)
     end
     return SclkType1(
@@ -194,7 +194,8 @@ before all, found with the bisection of `scte01`. Requires `length(coef) >= 3`.
     n = length(coef) ÷ 3
     @inbounds x < coef[3 * (n - 1) + col] || return n
     lower, upper = 1, n
-    while lower < upper - 1     # invariant: record `lower` is <= x or lower == 1; record `upper` is > x
+    # invariant: record `lower` is <= x or lower == 1; record `upper` is > x
+    while lower < upper - 1
         middle = (lower + upper) ÷ 2
         if @inbounds x < coef[3 * (middle - 1) + col]
             upper = middle

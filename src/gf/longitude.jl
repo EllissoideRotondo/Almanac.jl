@@ -29,7 +29,10 @@ _gf_relx_sin(q::GFCoordinate, relate, refval, cnfine::Window, run::_GFRun, prefi
     0.0, cnfine, run, prefix, "done."
 )
 
-"The first checks of `zzgfcslv`: `SpiceError(:valueoutofrange)` if `adjust < 0` or `tol <= 0` or NaN."
+"""
+The first checks of `zzgfcslv`: `SpiceError(:valueoutofrange)` if `adjust < 0` or `tol <= 0`
+or NaN.
+"""
 function _gf_cslv_checks(adjust::Real, tol::Real)
     adjust < 0 && throw(
         SpiceError(

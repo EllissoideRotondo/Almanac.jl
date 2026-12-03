@@ -173,7 +173,7 @@ function hx2dp(str::AbstractString)
     (neg || b[pos] == UInt8('+')) && (pos += 1)
     digits = Int[]
     fndexp = false
-    while pos <= hi && !fndexp              # invariant: digits holds the mantissa before pos
+    while pos <= hi && !fndexp  # invariant: digits holds the mantissa before pos
         d = _hx_digit(b[pos])
         if d >= 0
             push!(digits, d)

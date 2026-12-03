@@ -52,7 +52,7 @@ az_alloc_rd(a, b, c) = @allocated drdazl(a, b, c, true, false)
                 check!(fails, isapprox(jf, drdazl(range, az, el, ccw, plsz); rtol = 1.0e-12), "drdazl = ForwardDiff", k, range, az, el, ccw, plsz)
             end
         end
-        # Special points. Regression: `reclat_` tests the unscaled components, so a point on
+        # Special points. `reclat_` tests the unscaled components, so a point on
         # the z axis keeps its azimuth.
         for v in (
                     [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, -2.0], [-1.0, 0.0, 0.0],
@@ -91,7 +91,8 @@ az_alloc_rd(a, b, c) = @allocated drdazl(a, b, c, true, false)
             lon = 2pi * rand(rng)
             lat = pi * (rand(rng) - 0.5)
             pos = (1 + 0.1 * rand(rng)) .* [rad[1] * cos(lon) * cos(lat), rad[2] * sin(lon) * cos(lat), rad[3] * sin(lat)]
-            k % 50 == 0 && (pos = [0.0, 0.0, rand(rng, (-1, 1)) * rad[3]])     # on the polar axis
+            # On the polar axis
+            k % 50 == 0 && (pos = [0.0, 0.0, rand(rng, (-1, 1)) * rad[3]])
             ccw = rand(rng, Bool)
             plsz = rand(rng, Bool)
             a = azlcpo(ctx, "ELLIPSOID", t, et, cor, ccw, plsz, pos, ctr, cref)
@@ -171,7 +172,8 @@ az_alloc_rd(a, b, c) = @allocated drdazl(a, b, c, true, false)
             check!(fails, isapprox(ForwardDiff.value.(d), v; rtol = 1.0e-12), "dual value", et, cor)
             dp = ForwardDiff.partials.(d, 1)[SOneTo(3)]
             fd = geo_fd(t -> f(t)[SOneTo(3)], et, 20.0)
-            w = SVector(1.0 / v[1], 1.0, 1.0)          # range in units of itself, angles in radians
+            # Range in units of itself, angles in radians
+            w = SVector(1.0 / v[1], 1.0, 1.0)
             gput!(st, "d(range, az, el)/dt against central difference", norm(w .* (dp .- fd)) / norm(w .* fd))
             gput!(st, "d(range, az, el)/dt against the returned rates", norm(w .* (dp .- v[SVector(4, 5, 6)])) / norm(w .* v[SVector(4, 5, 6)]))
         end
@@ -181,7 +183,7 @@ az_alloc_rd(a, b, c) = @allocated drdazl(a, b, c, true, false)
         @test gget(st, "d(range, az, el)/dt against the returned rates") < 1.0e-3
     end
 
-    # Regression: `recazl_` calls the Fortran `recrad_` and `reclat_`, which differ in the
+    # `recazl_` calls the Fortran `recrad_` and `reclat_`, which differ in the
     # last bit of the azimuth from `reclat_c` and `recrad_c` (they scale first).
     @testset "recazl: the azimuth of recazl_" begin
         r2 = MersenneTwister(SEED + 1041)

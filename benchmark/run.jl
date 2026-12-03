@@ -1,12 +1,8 @@
-# Run the benchmark suite and summarize the speed-ups over CSPICE.
+# Run the benchmark scripts, each in a new process that writes `results/<script>.md`, and
+# list the Almanac rows with a CSPICE row in `summary.md`. Default: `states aberration
+# rotations api latency`. Environment: ALMANAC_BENCH_SECONDS, ALMANAC_BENCH_REPS,
+# ALMANAC_BENCH_THREADS, ALMANAC_KERNEL_DIR.
 #     julia --startup-file=no --project=benchmark benchmark/run.jl [script ...]
-# Each script runs in a new process and writes `benchmark/results/<script>.md`; `summary.md`
-# lists the Almanac rows with a CSPICE row, slowest first. Default suite: `states aberration
-# rotations api latency`; `states` gets `--threads=8` (ALMANAC_BENCH_THREADS), the others
-# one thread. Not in the suite: `pepper.jl` (takes a directory of kernels), `table_gpu.jl`
-# (needs CUDA.jl), `ephemerides.jl` (needs Ephemerides.jl). Environment:
-# ALMANAC_BENCH_SECONDS (per row, default 2), ALMANAC_BENCH_REPS (`latency`, default 3),
-# ALMANAC_KERNEL_DIR (as in `test/kernels.jl`).
 
 using Printf, Dates
 

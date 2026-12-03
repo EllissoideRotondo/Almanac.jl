@@ -1,8 +1,7 @@
-# Time strings to ET: a close port of the CSPICE parser. `zztime.c` gives the token list
-# and its editing operations, `tpartv.c` the meaning of each token, `tcheck.c` the range
-# checks, and `str2et.c`, `utc2et.c`, `tparse.c` and `tpictr.c` the public calls. The
-# acceptance rules are those of the C source step by step, so the code keeps its structure
-# and its fixed sizes (64 tokens, a picture of 320 characters, a 12-character pattern key).
+# Time strings to ET, a close port of the CSPICE parser: `zztime.c` (tokens and their
+# edits), `tpartv.c` (meaning of each token), `tcheck.c` (range checks) and the public
+# calls of `str2et.c`, `utc2et.c`, `tparse.c` and `tpictr.c`. The code keeps the structure
+# and the fixed sizes of the C source (64 tokens, 320-character picture, 12-character key).
 
 # --- Tables ---
 

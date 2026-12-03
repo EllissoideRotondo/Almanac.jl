@@ -122,7 +122,7 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
         @test throws_kind(() -> spkezr(ctx, 301, 0.0, "J2000", "RL+S", 399), :invalidoption)
         @test throws_kind(() -> spkpos(ctx, 301, 0.0, "J2000", "RL+S", 399), :spkinvalidoption)
         @test throws_kind(() -> spkder(ctx, 301, 0.0, "J2000", "RL+S", 399, Val(1)), :invalidoption)
-        # Regression: the checks run in the order of CSPICE: the strings, then the body
+        # The checks run in the order of CSPICE: the strings, then the body
         # names, then in `spkezr` the correction, and in `spkpos` the frame and observer
         # data before it. `ckind` gives the short error kind of `spkezr_c` or `spkpos_c`
         # (SPICE.jl gives the long message only).
@@ -195,7 +195,7 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
         end
     end
 
-    # Regression: the light time is `vnorm_` of the position (scaled by the largest
+    # The light time is `vnorm_` of the position (scaled by the largest
     # component) over `clight_`, and `zzstelab_` scales the same way. Both are equal to the
     # last bit.
     @apart @testset "light time and zzstelab_ to the last bit" begin
@@ -306,7 +306,8 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
                 note("spkltc dlt", abs(d - cd) / max(abs(cd), 1.0e-9), 1.0e-8, et, ref, targ, obs, ab)
                 check!(fails, spkltc(ctx, targ, et, ref, Aberration(ab), ssb) == spkltc(ctx, targ, et, ref, ab, ssb), "spkltc Aberration form", et, ref, targ, obs, ab)
 
-                cs, cl, cd = SPICE.spkaps(targ, et, ref, ab, cssb, vcat(acc, zeros(3)))   # SPICE.jl wants 6
+                # SPICE.jl wants 6
+                cs, cl, cd = SPICE.spkaps(targ, et, ref, ab, cssb, vcat(acc, zeros(3)))
                 s, l, d = spkaps(ctx, targ, et, ref, ab, cssb, acc)
                 note("spkaps state", ab_reldiff(s[SOneTo(3)], cs[1:3]) + ab_reldiff(s[SVector(4, 5, 6)], cs[4:6]), tol, et, ref, targ, obs, ab)
                 note("spkaps lt", abs(l - cl) / cl, tol, et, ref, targ, obs, ab)

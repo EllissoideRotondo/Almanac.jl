@@ -86,7 +86,7 @@ group("2. rotations against CSPICE", Kernels.TEXT_SET_FILES..., Kernels.MOON_BPC
             pxform(ctx, "MOON_PA", "MOON_ME", et),
             SPICE.pxform("MOON_PA", "MOON_ME", et); atol = 1.0e-15
         )
-        # Regression: an epoch narrower than Float64 is accepted for a PCK frame.
+        # An epoch narrower than Float64 is accepted for a PCK frame.
         for e in (Float32(et), Float16(1000))
             @test pxform(ctx, "J2000", "IAU_EARTH", e) == pxform(ctx, "J2000", "IAU_EARTH", Float64(e))
             @test sxform(ctx, "J2000", "IAU_EARTH", e) == sxform(ctx, "J2000", "IAU_EARTH", Float64(e))
@@ -192,11 +192,9 @@ group("2. rotations against CSPICE", Kernels.TEXT_SET_FILES..., Kernels.MOON_BPC
         @test throws_kind(() -> pxfrm2(ctx, "J2000", "NO_SUCH_FRAME", et, et), :unknownframe)
     end
 
-    # Regression: the rate of a binary PCK frame is that of `pckmat_` and `tisbod_` (angles
-    # and rates from `chbint_` to `eul2xf_`), not the derivative of a `Taylor` evaluation,
-    # which differs in the last bits. `eul2xf_` uses `sin` and `cos`, which differ in the
-    # last bit between Julia and the C library on some arguments; with the C library swapped
-    # in all agree. Own random stream.
+    # The rate of a binary PCK frame is that of `pckmat_` and `tisbod_` (`chbint_` to
+    # `eul2xf_`), not the derivative of a `Taylor` evaluation. `eul2xf_` uses `sin` and
+    # `cos`, whose last bit differs between Julia and the C library. Own random stream.
     @apart @testset "binary PCK rates as tisbod_" begin
         r2 = MersenneTwister(SEED + 201)
         n = 200
@@ -207,9 +205,9 @@ group("2. rotations against CSPICE", Kernels.TEXT_SET_FILES..., Kernels.MOON_BPC
         @test nexact >= 0.6 * 2n
     end
 
-    # Regression: a TK frame of ANGLES is `eul2m_`, which applies `rotate_` to the third
+    # A TK frame of ANGLES is `eul2m_`, which applies `rotate_` to the third
     # angle and `rotmat_` to the other two; a sample is compared only where `rotate_` agrees
-    # to the last bit. Regression: the axes are read by `gipool_`, which rounds 2.5 to 3
+    # to the last bit. The axes are read by `gipool_`, which rounds 2.5 to 3
     # (`i_dnnt`), not to even. Own random stream.
     @apart @testset "TK frames: ANGLES as tkfram_ and eul2m_" begin
         r2 = MersenneTwister(SEED + 202)

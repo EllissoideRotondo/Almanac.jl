@@ -220,7 +220,8 @@ function difference_lines(rng, m, t0, epochs)
         dl[(m + 3):2:(m + 7), i] = s[4:6]
         kq = rand(rng, (m - 5):(m - 1), 3)      # KQMAX1 = max(KQ) + 1 is not above m
         for c in 1:3, j in 1:m
-            dl[m + 7 + (c - 1) * m + j, i] = 1.0e-3 * randn(rng) / 2.0^j             # DT(j, c)
+            # DT(j, c)
+            dl[m + 7 + (c - 1) * m + j, i] = 1.0e-3 * randn(rng) / 2.0^j
         end
         dl[4m + 8, i] = maximum(kq) + 1                                    # KQMAX1
         dl[(4m + 9):(4m + 11), i] = kq

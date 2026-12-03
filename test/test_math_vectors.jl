@@ -26,7 +26,8 @@ signal no error, and it does not call Almanac.
 """
 function dvsep_overflows(s1, s2)
     u1, u2 = CS.dvhat(s1), CS.dvhat(s2)
-    iszero(CS.vcrss(u1[1:3], u2[1:3])) && return false    # `dvsep_` returns 0 before the quotient
+    # `dvsep_` returns 0 before the quotient
+    iszero(CS.vcrss(u1[1:3], u2[1:3])) && return false
     return isinf(CS.vdot(u1[1:3], u2[4:6]) + CS.vdot(u1[4:6], u2[1:3]))
 end
 
@@ -281,11 +282,10 @@ group("12. math: vectors and matrices") do
         end
         measured("  dvsep: $nguard of $n inputs not given to dvsep_c (infinite numerator, CSPICE stops the process)")
         measured("  ducrss: derivative of $nskip of $n inputs not compared (intermediate result of CSPICE not finite)")
-        # Fixed cases of the operation order: `ducrss_` and `dvsep_` call the f2c `dvhat_`,
-        # which divides, not `dvhat_c`, which multiplies by a reciprocal. The reciprocal of
-        # a velocity below 5.6e-309 is infinite (first case); the orders differ by rounding
-        # (second, third), and a position of 1e-300 makes that as large as the result
-        # (fourth).
+        # Cases of the operation order: `ducrss_` and `dvsep_` call the f2c `dvhat_`, which
+        # divides, not `dvhat_c`, which multiplies by a reciprocal. The reciprocal of a
+        # velocity below 5.6e-309 is infinite (first case); the orders differ by rounding
+        # (second, third), which a position of 1e-300 makes as large as the result (fourth).
         sden1 = [-6.354774078047717e-7, 8.943378680402032e-6, 1.6011695882103261e-6, 0.0, 0.0, 0.0]
         sden2 = [1.0e300, 1.0e300, 1.0e300, -2.572684309046176e-10, -4.428686661044401e-10, -2.7522373404770423e-10]
         sa = [-2.9, 8.2, -11.9, 2.1, -12.4, -6.1]
@@ -362,7 +362,7 @@ group("12. math: vectors and matrices") do
             versus!(t, :mxmtg, () -> mxmtg(m1, m4), () -> CS.mxmtg(m1, m4))
             versus!(t, :xposeg, () -> xposeg(m1), () -> CS.xposeg(m1))
         end
-        # regression: `vzerog_c` gives false for a vector without elements
+        # `vzerog_c` gives false for a vector without elements
         @test vzerog(Float64[]) === CS.vzerog(Float64[]) === false
         @test throws_kind(() -> vaddg([1.0, 2.0], [1.0]), :badarg)
         @test throws_kind(() -> mxmg(zeros(2, 3), zeros(2, 3)), :badarg)

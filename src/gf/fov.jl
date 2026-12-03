@@ -1,8 +1,7 @@
 # Geometry finder, visibility in a field of view: `gftfov`, `gfrfov` and `gffove`, with
-# `zzgffvin` and `zzgffvst`. As for `gfoclt`, the search is for the intervals on which a
-# binary state is true. `geometry/fov.jl` holds the two parts of `zzgffvu`:
-# `_geo_fov_setup` (reads the field of view and makes every check, once per search) and
-# `_geo_fov_visible` (the test at an epoch).
+# `zzgffvin` and `zzgffvst`; a search for the intervals on which a binary state is true.
+# `geometry/fov.jl` holds the two parts of `zzgffvu`: `_geo_fov_setup` (checks, once per
+# search) and `_geo_fov_visible` (the test at an epoch).
 
 """
     _gf_fove(ks, inst, tshape, raydir, target, tframe, abcorr, obsrvr, cnfine, run) -> Window

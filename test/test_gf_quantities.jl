@@ -1,8 +1,7 @@
-# Group: `gfdist`, `gfrr`, `gfsep`, `gfpa` and `gfevnt` against CSPICE. End points must
-# agree within 2e-6 s, twice the default tolerance. Range rate, and separation with stellar
-# aberration: CSPICE decides "is decreasing" from differences of velocities, so the extremum
-# is noise within hundredths of a second, and there an end point may differ if the quantity
-# has the same value at both epochs.
+# Group: `gfdist`, `gfrr`, `gfsep`, `gfpa` and `gfevnt` against CSPICE. End points agree
+# within 2e-6 s. For range rate, and separation with stellar aberration, CSPICE decides "is
+# decreasing" from differences of velocities, so near an extremum an end point may differ
+# where the quantity has the same value at both epochs.
 
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")
 
@@ -201,7 +200,8 @@ const GF_DAY = 86400.0
         @test all(t -> dist(t) >= dist(t - 60.0) && dist(t) >= dist(t + 60.0), apo[1:2:end])
         near = gfdist(ctx, "MOON", "NONE", "EARTH", "ABSMIN", 0.0, 0.0, GF_DAY, year)
         @test wncard(near) == 1 && dist(near[1]) == minimum(dist, peri[1:2:end])
-        @test abs(near[1] - et("2025 NOV 05 22:30 UTC")) < 3600.0      # perigee of 5 November 2025
+        # Perigee of 5 November 2025
+        @test abs(near[1] - et("2025 NOV 05 22:30 UTC")) < 3600.0
 
         # Moon and Sun seen from the Earth: smallest separation at new Moon, largest at
         # full Moon.
@@ -220,8 +220,10 @@ const GF_DAY = 86400.0
         @test wncard(newm) in (12, 13) && wncard(fullm) in (12, 13)
         @test all(t -> sep(t) < deg2rad(5.4), newm[1:2:end])
         @test all(t -> sep(t) > deg2rad(174.6), fullm[1:2:end])
-        @test abs(newm[1] - et("2025 JAN 29 12:36 UTC")) < 3 * 3600.0  # new Moon of 29 January 2025
-        @test abs(fullm[1] - et("2025 JAN 13 22:27 UTC")) < 3 * 3600.0 # full Moon of 13 January 2025
+        # New Moon of 29 January 2025
+        @test abs(newm[1] - et("2025 JAN 29 12:36 UTC")) < 3 * 3600.0
+        # Full Moon of 13 January 2025
+        @test abs(fullm[1] - et("2025 JAN 13 22:27 UTC")) < 3 * 3600.0
         # The phase angle of the Moon is near 180 degrees at new Moon.
         pa = gfpa(ctx, "MOON", "SUN", "LT+S", "EARTH", "LOCMAX", 0.0, 0.0, GF_DAY, year)
         @test wncard(pa) == wncard(newm)
@@ -365,7 +367,7 @@ const GF_DAY = 86400.0
         @test throws_kind(() -> evt("COORDINATE", cnames, cvals("VELOCITY"), 1.0e-6, -1.0, cn; op = "ABSMAX"), :valueoutofrange)
         @test throws_kind(() -> evt(" ", tpar..., 1.0e-6, 0.0, cn), :notrecognized)
         # A NaN tolerance fails where CSPICE refuses `tol <= 0`, with its kind (CSPICE
-        # takes the NaN). Regression: COORDINATE took the NaN.
+        # takes the NaN), also for COORDINATE.
         @test throws_kind(() -> evt("DISTANCE", tpar..., NaN, 0.0, cn), :invalidtolerance)
         @test isempty(evt("DISTANCE", tpar..., NaN, 0.0, Window()))
         @test throws_kind(() -> evt("COORDINATE", cnames, cvals("POSITION"), NaN, 0.0, cn), :valueoutofrange)

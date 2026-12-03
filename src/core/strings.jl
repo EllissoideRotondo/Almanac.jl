@@ -75,7 +75,7 @@ function _eqstr(a::AbstractString, b::AbstractString)
     cb = codeunits(b)
     i = 1
     j = 1
-    while true                           # invariant: the non-blank characters before i and j agree
+    while true  # invariant: the non-blank characters before i and j agree
         while i <= length(ca) && ca[i] == UInt8(' ')
             i += 1
         end

@@ -513,7 +513,8 @@ function gfsntc(
     _chkfstr("gfsntc", "string `target`", target)       # CHKFSTR of gfsntc_c
     _chkfstr("gfsntc", "string `fixref`", fixref)
     _chkfstr("gfsntc", "string `method`", method)
-    _chkfstr("gfsntc", "string `abcorr`", abcorr)       # twice in gfsntc_c, which does not check `obsrvr`
+    # twice in gfsntc_c, which does not check `obsrvr`
+    _chkfstr("gfsntc", "string `abcorr`", abcorr)
     _chkfstr("gfsntc", "string `dref`", dref)
     _chkfstr("gfsntc", "string `crdsys`", crdsys)
     _chkfstr("gfsntc", "string `coord`", coord)

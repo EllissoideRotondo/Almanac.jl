@@ -28,11 +28,9 @@ function _unmap!(a::Array)
     return nothing
 end
 
-# The table of open files and of mapped files, the only global state of the package.
-# `_OPEN_FILES` holds weak references by device and inode; `_MAPPED_FILES` counts the live
-# maps of each file. The Windows and mapped-file rules are in AGENTS.md. A writer that moves
-# bytes in place first claims the file (`_rewrite_claim!`) under the lock, and `_mmap` waits
-# while it is in `_REWRITING`.
+# The open and mapped files, the only global state of the package: weak references by
+# device and inode, and the count of live maps of each file. A writer that moves bytes in
+# place claims the file (`_rewrite_claim!`); `_mmap` waits while it is in `_REWRITING`.
 const _OPEN_FILES = Tuple{WeakRef, UInt64, UInt64, Bool}[]
 const _MAPPED_FILES = Dict{Tuple{UInt64, UInt64}, Threads.Atomic{Int}}()
 const _OPEN_FILES_LOCK = ReentrantLock()
@@ -99,7 +97,7 @@ end
         pin = ccall(
             (:ReOpenFile, "kernel32"), stdcall, Ptr{Cvoid}, (Ptr{Cvoid}, UInt32, UInt32, UInt32),
             h, 0x00000080, 0x00000007, 0x00000000
-        )                                # FILE_READ_ATTRIBUTES; share read, write and delete
+        )  # FILE_READ_ATTRIBUTES; share read, write and delete
         return pin == reinterpret(Ptr{Cvoid}, -1) ? nothing : pin
     end
     _unpin_file(pin::Ptr{Cvoid}) = (ccall((:CloseHandle, "kernel32"), stdcall, Cint, (Ptr{Cvoid},), pin); nothing)
@@ -118,7 +116,7 @@ end
 
 @inline function _daf_f64(raw::AbstractVector{UInt8}, off::Int, little::Bool)
     v = UInt64(0)
-    for i in 1:8                      # invariant: v holds bytes off+1 .. off+i-1, little-endian
+    for i in 1:8  # invariant: v holds bytes off+1 .. off+i-1, little-endian
         v |= UInt64(raw[off + i]) << (8 * (i - 1))
     end
     return reinterpret(Float64, little ? v : bswap(v))
@@ -132,7 +130,8 @@ trailing blanks and nulls. A name record that is not in `raw` gives `""`.
 """
 function _daf_name(raw::AbstractVector{UInt8}, rec::Int, i::Int, ss::Int)
     namsiz = 8 * ss
-    off = rec * _DAF_RECLEN + (i - 1) * namsiz      # 0-based; record `rec + 1` starts at `rec * 1024`
+    # 0-based; record `rec + 1` starts at `rec * 1024`
+    off = rec * _DAF_RECLEN + (i - 1) * namsiz
     off + namsiz <= length(raw) || return ""
     return String(rstrip(String(raw[(off + 1):(off + namsiz)]), [' ', '\0']))
 end

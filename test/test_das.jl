@@ -252,7 +252,7 @@ group("11. DAS files and DLA segment lists") do
         c_dascls(ch)
         h = dasopr(path)
         @test dasec(h) == many
-        # Regression: `dasopw` of a file that a handle has open signals FILEOPENCONFLICT, as
+        # `dasopw` of a file that a handle has open signals FILEOPENCONFLICT, as
         # CSPICE does.
         @test neo_kind(() -> dasopw(path)) === :fileopenconflict
         dascls(h)
@@ -270,7 +270,8 @@ group("11. DAS files and DLA segment lists") do
     uchars = ""
     @apart @testset "(d) a file that is not segregated" begin
         ch = c_dasonw(unseg, "TEST", "not segregated", 1)
-        for _ in 1:120                   # 360 clusters: more than one directory record holds
+        # 360 clusters: more than one directory record holds
+        for _ in 1:120
             a = rand(rng, Cint, rand(rng, 1:600)); append!(uints, a); c_dasadi(ch, a)
             b = randn(rng, rand(rng, 1:300)); append!(udps, b); c_dasadd(ch, b)
             c = randstring(rng, rand(rng, 1:2000)); uchars *= c; c_dasadc(ch, c)
@@ -460,7 +461,7 @@ group("11. DAS files and DLA segment lists") do
             @test neo_kind(() -> f(h)) === :dasnosuchhandle
         end
         @test neo_kind(() -> dasrdi(h, 1, 1)) === :dasnosuchhandle
-        # Regression: the updates on a closed handle signal DASNOSUCHHANDLE, not
+        # The updates on a closed handle signal DASNOSUCHHANDLE, not
         # `invalidaddress`: `dasudd` calls `daslla` first, which signals it before the
         # addresses are checked.
         @test neo_kind(() -> dasudd(h, 1, 1, [1.0])) === :dasnosuchhandle
@@ -469,7 +470,8 @@ group("11. DAS files and DLA segment lists") do
         @test occursin("closed", sprint(show, h))
 
         @test neo_kind(() -> dasonw(cfile, "TEST", "x", 0)) === :fileopenfail
-        @test isfile(cfile) && getfat(cfile) == ("DAS", "DSK")       # the file is not damaged
+        # The file is not damaged
+        @test isfile(cfile) && getfat(cfile) == ("DAS", "DSK")
         @test neo_kind(() -> dasonw(" ", "TEST", "x", 0)) === :blankfilename
         @test neo_kind(() -> dasonw(joinpath(dir, "n1.das"), " ", "x", 0)) === :blankfiletype
         @test neo_kind(() -> dasonw(joinpath(dir, "n2.das"), "T\x01", "x", 0)) === :illegalcharacter
@@ -493,7 +495,7 @@ group("11. DAS files and DLA segment lists") do
         @test neo_kind(() -> dasac(w, String[])) === :invalidargument
         @test neo_kind(() -> dasac(w, ["tab\there"])) === :illegalcharacter
         @test neo_kind(() -> dasudd(w, 1, 2, [1.0, 2.0])) === :invalidaddress
-        # Regression: `dasadi` of a value that does not fit in 32 bits throws
+        # `dasadi` of a value that does not fit in 32 bits throws
         # `:valueoutofrange` and appends none of the values.
         dasadi(w, [7, 8])
         @test neo_kind(() -> dasadi(w, [1, 2^40])) === :valueoutofrange
@@ -503,7 +505,7 @@ group("11. DAS files and DLA segment lists") do
         @test occursin("write", sprint(show, w))
         dascls(w)
 
-        # Regression: updates outside the address spaces give the error kinds of CSPICE
+        # Updates outside the address spaces give the error kinds of CSPICE
         # (`dasudd`, `dasudi`); then the same inside, with `dasudc`, on two copies of one
         # file.
         cp(joinpath(dir, "generic.das"), joinpath(dir, "upd_c.das"))
@@ -561,9 +563,9 @@ group("11. DAS files and DLA segment lists") do
     end
 
     @apart @testset "(h) a closed file can be deleted" begin
-        # Regression (Windows CI, `rm` of a DSK file: EACCES): `dascls` of a read handle
-        # releases the memory maps, because Windows cannot delete a mapped file. `file_held`
-        # (Linux only) reads the open files and maps; on Windows `rm` is the check.
+        # `dascls` of a read handle releases the memory maps, because Windows cannot delete
+        # a mapped file. `file_held` (Linux only) reads the open files and maps; on Windows
+        # `rm` is the check.
         path = joinpath(dir, "released.bds")
         dskcls(dskopn(path, "released", 0))
         @test !file_held(path)
@@ -582,7 +584,7 @@ group("11. DAS files and DLA segment lists") do
         @test !ispath(path)
     end
 
-    # Regression: `dascls` writes in place, or replaces beside the target while a read
+    # `dascls` writes in place, or replaces beside the target while a read
     # handle maps it, so a symbolic link and the mode stay.
     @apart @testset "(i) dascls through a symbolic link keeps the link and the mode" begin
         target = joinpath(dir, "link_target.das")
@@ -626,7 +628,7 @@ group("11. DAS files and DLA segment lists") do
         end
     end
 
-    # Regression: a handle keeps the resolved path, so `dascls` after a change of the
+    # A handle keeps the resolved path, so `dascls` after a change of the
     # working directory writes the file that it opened.
     @apart @testset "(j) dascls of a file opened by a relative path, after cd" begin
         top = mktempdir(dir)

@@ -33,7 +33,7 @@ gfv_d3(t) = 1.0e-3 * ((t - 11.0) * (t - 17.5) + (t - 3.0) * (t - 17.5) + (t - 3.
         @test isempty(fails)
         @test throws_kind(() -> uddf(f1, 1.0, 0.0), :dividebyzero)
         @test GFO.kind(() -> GFO.uddf(f1, 1.0, 0.0)) === :dividebyzero
-        # Regression: the zero step is refused after the two calls of the function, as in
+        # The zero step is refused after the two calls of the function, as in
         # `uddf_` (the check is in `qderiv_`).
         calls = Ref(0)
         @test throws_kind(() -> uddf(x -> (calls[] += 1; x), 1.0, 0.0), :dividebyzero)
@@ -231,7 +231,7 @@ gfv_d3(t) = 1.0e-3 * ((t - 11.0) * (t - 17.5) + (t - 3.0) * (t - 17.5) + (t - 3.
         @test collect(gfudb(GFState(t -> true), 1.0e-9, Window([1.0e9, 1.0e9]))) == [1.0e9, 1.0e9]
         @test collect(gfudb(GFState(t -> true), 1.0, Window([1.0e9, nextfloat(1.0e9, 3)]))) ==
             [1.0e9, nextfloat(1.0e9, 3)]
-        # Regression: a NaN or infinite adjustment or reference value is :invalidvalue, not
+        # A NaN or infinite adjustment or reference value is :invalidvalue, not
         # :valueoutofrange.
         @test throws_kind(() -> gfuds(f1, qdec, "ABSMIN", 0.0, NaN, 0.3, cn), :invalidvalue)
         @test throws_kind(() -> gfuds(f1, qdec, "ABSMAX", 0.0, Inf, 0.3, cn), :invalidvalue)

@@ -213,7 +213,8 @@ group("13. math: rotations") do
         # angular velocity: the quaternion rate of a rotation about a fixed axis
         axis = vhat([0.3, -0.5, 0.8])
         rate = 0.37
-        qf(τ) = m2q(xpose(axisar(axis, 0.6 + rate * τ)))      # frame rotation: the transpose
+        # Frame rotation: the transpose
+        qf(τ) = m2q(xpose(axisar(axis, 0.6 + rate * τ)))
         q0 = qf(0.0)
         dq = ForwardDiff.derivative(qf, 0.0)
         @test qdq2av(q0, dq) ≈ rate * axis rtol = 1.0e-13

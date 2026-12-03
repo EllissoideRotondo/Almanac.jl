@@ -118,7 +118,7 @@ end
         end
 
         @testset "threads keyword: the error of the serial search" begin
-            # Regression: with `threads = true` the caller gets the error of the first
+            # With `threads = true` the caller gets the error of the first
             # failing interval, as in the serial search, and not the `CompositeException` of
             # `Threads.@threads`.
             function caught(f)

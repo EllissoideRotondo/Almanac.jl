@@ -1,8 +1,7 @@
-# Group: static proof that the numeric kernels do not allocate (AllocCheck).
-#
-# AllocCheck examines the compiled code, so zero covers every path that does not throw. The
-# calls that take names (`spkezr`, `pxform`, ...) allocate by design on some paths and are
-# measured by the groups `states`, `rotations` and `dynframes`.
+# Group: static proof that the numeric kernels do not allocate (AllocCheck). AllocCheck
+# examines the compiled code, so zero covers every path that does not throw. The calls that
+# take names allocate on some paths; the groups `states`, `rotations` and `dynframes`
+# measure them.
 
 import AllocCheck
 
@@ -36,7 +35,8 @@ group("allocation proof: numeric kernels (AllocCheck)") do
         (Almanac.spk_eval, (Vector{Float64}, Almanac.Segment, F, Val{1})),
     ]
     bad = String[]
-    for (f, tt) in cases        # invariant: `bad` names the functions before this one with a finding
+    # invariant: `bad` names the functions before this one with a finding
+    for (f, tt) in cases
         found = AllocCheck.check_allocs(f, tt)
         isempty(found) && continue
         push!(bad, string(f))

@@ -592,13 +592,13 @@ end
     _tk_parse(pool, frames, names, frcode) -> TKFrame
 
 Relative frame and constant matrix of the TK frame with the class ID `frcode`, from the
-`TKFRAME_*` variables of `pool`, as `tkfram_` of CSPICE. The variables keyed by name use
-the name of the frame with the ID `frcode`, as in CSPICE. `_frame_name_id` finds the
-relative frame in the frame name table `names`, as `namfrm_` does. Throws the `SpiceError` of
-`tkfram_`, in its order: `:zeroframeid`, `:incompleteframe` (no frame has the ID
-`frcode`), `:competingframespec`, the kinds of `badkpv` for `_SPEC` and `_RELATIVE`,
-`:badframespec` (unknown relative frame), `:badframespec2` (relative to itself), and
-the kinds of `_tk_matrix`.
+`TKFRAME_*` variables of `pool`, as `tkfram_` of CSPICE. The variables keyed by name use the
+name of the frame with the ID `frcode`, as in CSPICE. `_frame_name_id` finds the relative
+frame in the frame name table `names`, as `namfrm_` does. Throws the `SpiceError` of
+`tkfram_`, in its order: `:zeroframeid`, `:incompleteframe` (no frame has the ID `frcode`),
+`:competingframespec`, the kinds of `badkpv` for `_SPEC` and `_RELATIVE`, `:badframespec`
+(unknown relative frame), `:badframespec2` (relative to itself), and the kinds of
+`_tk_matrix`.
 """
 function _tk_parse(pool::AbstractDict, frames::AbstractDict, names::NameTable, frcode::Integer)
     frcode == 0 && throw(

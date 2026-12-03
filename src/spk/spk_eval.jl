@@ -25,7 +25,7 @@ function find_segment(list::SegmentList, et::Float64)
     b = list.bounds
     isempty(b) && return find_segment(list.segs, et)
     lo, hi = 0, length(b) + 1
-    @inbounds while hi - lo > 1            # invariant: b[lo] <= et < b[hi] (b[0] = -∞, b[end+1] = +∞)
+    @inbounds while hi - lo > 1  # invariant: b[lo] <= et < b[hi] (b[0] = -∞, b[end+1] = +∞)
         mid = (lo + hi) >>> 1
         b[mid] <= et ? (lo = mid) : (hi = mid)
     end

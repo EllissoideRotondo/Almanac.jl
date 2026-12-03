@@ -127,8 +127,8 @@ call that throws for an invalid input does not change the file.
 """
 mutable struct DAFHandle
     const path::String               # the path as given to the open call
-    const file::String               # the absolute path of the file, links resolved; "" in memory
-    io::Union{IOStream, IOBuffer}    # an `IOBuffer` for a handle in memory (`dafops`); see `_daf_moving`
+    const file::String               # absolute path, links resolved; "" in memory
+    io::Union{IOStream, IOBuffer}    # an `IOBuffer` in memory (`dafops`); see `_daf_moving`
     const writable::Bool
     const swap::Bool                 # the file has the other byte order (read only)
     const nd::Int
@@ -1017,7 +1017,7 @@ mark is missing from a comment area that is not empty.
 function _daf_comment_extent(h::DAFHandle, fward::Int, who::AbstractString)
     ncomr = fward - 2
     notused = 0
-    while ncomr > 0                      # invariant: reserved records after ncomr are all null
+    while ncomr > 0  # invariant: reserved records after ncomr are all null
         rec, _ = _daf_crec(h, ncomr + 1)
         eocpos = findfirst(==(_DAF_EOC), rec)
         eocpos !== nothing && return (ncomr - 1) * _DAF_CRECLEN + eocpos - 1, ncomr, notused
@@ -1072,7 +1072,7 @@ function dafec(h::DAFHandle)
         )
     )
     start = 1
-    for k in 1:ncomc                     # invariant: lines holds the lines that end before k
+    for k in 1:ncomc  # invariant: lines holds the lines that end before k
         if chars[k] == _DAF_EOL
             push!(lines, String(rstrip(String(chars[start:(k - 1)]))))
             start = k + 1

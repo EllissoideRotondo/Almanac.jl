@@ -814,7 +814,8 @@ function spkw20(
         cdata, dscale::Real, tscale::Real, initjd::Real, initfr::Real
     )
     _seg_int32(body => "body", center => "center", frame => "frame")
-    frame isa AbstractString && _chkfstr("spkw20", "string `frame`", frame)       # CHKFSTR of spkw20_c
+    # CHKFSTR of spkw20_c
+    frame isa AbstractString && _chkfstr("spkw20", "string `frame`", frame)
     _chkfstr("spkw20", "string `segid`", segid)
     refcod, data = _seg_cheb20(
         "spkw20", "SPK", ctx, h, frame, first, last, segid, intlen, cdata, dscale, tscale,
@@ -1522,10 +1523,9 @@ end
 
 const _SPK19_PKTSZS = (12, 6, 6)
 
-# What differs between the mini-segment writers `spkw19` and `ckw06` (`_CK06_MINI` in
-# ck_write.jl), apart from the clock rates and the quaternion checks of `ckw06`: the
-# packet sizes, the largest subtype and degree, the words of the messages, and the
-# bound that the last epoch of a mini-segment is compared with (`ckw06` of SPICELIB
+# What differs between the mini-segment writers `spkw19` and `ckw06` (`_CK06_MINI`),
+# apart from clock rates and quaternion checks: packet sizes, largest subtype and degree,
+# message words, and the bound of the last epoch of a mini-segment (`ckw06` of SPICELIB
 # compares it with the start of the interval, not with its end).
 const _SPK19_MINI = (
     pktszs = _SPK19_PKTSZS, maxsub = 2, maxdeg = 27, endbound = true,
@@ -1919,7 +1919,7 @@ function _seg_add_cheb_packets!(
     cf = _seg_vec(who, "coeffs", vec(collect(Float64, coeffs)), n * pktsiz)
     ep = _seg_vec(who, "epochs", epochs, n)
     _seg_ordered_refs(who, refs, ep)
-    for i in 1:n                    # invariant: records 1:i-1 are in `packets`, each after its epoch
+    for i in 1:n  # invariant: records 1:i-1 are in `packets`, each after its epoch
         push!(packets, ep[i])
         append!(packets, @view cf[((i - 1) * pktsiz + 1):(i * pktsiz)])
     end

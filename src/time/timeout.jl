@@ -787,7 +787,8 @@ function timout(
             if type == _TC_MONTH || type == _TC_WKDAY
                 name = type == _TC_MONTH ? _MONTH_NAMES[clamp(_nint(values[_TC_MM]), 1, 12)] :
                     _WEEKDAY_NAMES[clamp(_nint(values[_TC_WKDAY]), 1, 7)]
-                style = (ident[i] - (type == _TC_MONTH ? 4 : 12))   # 0..5, as the marks are listed
+                # 0..5, as the marks are listed
+                style = (ident[i] - (type == _TC_MONTH ? 4 : 12))
                 nc = style < 3 ? 3 : ncodeunits(name)
                 # The name in the letter case of the mark: upper, as listed, or lower.
                 _bresize(num, 0)

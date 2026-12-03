@@ -62,7 +62,7 @@ function _geo_illumg(
         target::NameOrID, ilusrc::NameOrID, et::Real, fixref::NameOrID, abcorr::AbcorrArg,
         obsrvr::NameOrID, spoint::AbstractVector
     )
-    _chkfstr("illumg/ilumin", "string `method`", method)       # CHKFSTR of illumg_c and ilumin_c
+    _chkfstr("illumg/ilumin", "string `method`", method)  # CHKFSTR of illumg_c and ilumin_c
     _chkfstr("illumg/ilumin", "string `target`", target)
     _chkfstr("illumg/ilumin", "string `ilusrc`", ilusrc)
     _chkfstr("illumg/ilumin", "string `fixref`", fixref)

@@ -239,7 +239,7 @@ function _daf_init!(
     # holds the nulls (and, for one reserved record, the end-of-comments mark) of the
     # last comment record that was written. The same bytes are written here.
     crec = resv > 0 ? zeros(UInt8, _DAF_CRECLEN) : fill(UInt8(' '), _DAF_CRECLEN)
-    for recno in 2:(resv + 1)                # invariant: comment records 2 .. recno-1 are written
+    for recno in 2:(resv + 1)  # invariant: comment records 2 .. recno-1 are written
         crec[1] = recno == 2 ? _DAF_EOC : 0x00
         _daf_write_crec!(h, recno, crec)
     end
@@ -601,7 +601,7 @@ end
 "Add `delta` to the two address components of every summary of `h`, as the end of `dafarr` and `dafrrr`."
 function _daf_shift_addresses!(h::DAFHandle, delta::Int)
     dafbfs(h)
-    while daffna(h)                      # invariant: every summary before the current one is shifted
+    while daffna(h)  # invariant: every summary before the current one is shifted
         dc, ic = dafus(dafgs(h), h.nd, h.ni)
         ic[h.ni - 1] += delta
         ic[h.ni] += delta

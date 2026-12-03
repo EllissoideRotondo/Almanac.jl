@@ -3,8 +3,8 @@
 #     julia --project=test test/tspice/run.jl [options] [FAMILY ...]
 #     --dir DIR            recording, oracle and results (default ~/.cache/almanac-tspice)
 #     --record             record again
-#     --jobs N             parallel processes (default: CPU threads, one per 3 GB free memory)
-#     --no-oracle          skip the check of mismatches with CSPICE (the baseline is not applied)
+#     --jobs N             parallel processes (default: CPU threads, 3 GB free memory each)
+#     --no-oracle          no check of mismatches with CSPICE and no baseline
 #     --julia-math         replay with Julia's math functions at tolerance 1e-12 / 1e-14
 #                          (TSPICE_RTOL, TSPICE_ATOL) instead of CORE-MATH at zero
 #     --update-baseline    make this run the baseline

@@ -191,8 +191,8 @@ group("10. windows") do
         wninsd!(c, 2.0, 5.0)
         @test collect(c) == [1.0, 6.0] && collect(w) == [1.0, 2.0, 5.0, 6.0]
         @test w[3] == 5.0 && length(w) == 4 && card(w) == 4 && card([3, 4, 5]) == 3
-        # Regression: `wninsd!` takes the `min` and `max` of f2c, which keep the first of two
-        # equal zeros and skip a NaN, so signed zeros and NaN endpoints give the CSPICE window.
+        # `wninsd!` takes the `min` and `max` of f2c, which keep the first of two equal zeros
+        # and skip a NaN, so signed zeros and NaN endpoints give the CSPICE window.
         for pairs in ([(-0.0, 0.0), (0.0, 1.0)], [(0.0, 1.0), (NaN, NaN)], [(0.0, 1.0), (2.0, 3.0), (1.0, NaN)])
             c = SPICE.SpiceDoubleCell(10)
             n = Window()

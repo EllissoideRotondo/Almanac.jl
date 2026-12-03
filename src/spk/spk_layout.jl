@@ -270,7 +270,7 @@ for the later interval, else 0). Throws the `SpiceError` of `_spk19_head` or
 """
 function _spk19_check(data::Vector{Float64}, seg::Segment)
     later, n, pbas, ivbas = _spk19_head(data, seg)
-    for mini in 1:n                             # invariant: mini-segments 1:mini-1 are valid
+    for mini in 1:n  # invariant: mini-segments 1:mini-1 are valid
         _spk19_mini(data, seg, pbas, ivbas, mini)
     end
     a = seg.baddr - 1

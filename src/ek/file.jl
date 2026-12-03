@@ -14,7 +14,7 @@ const _EK_DPSIZE = 126            # data doubles of a double page
 const _EK_IPSIZE = 254            # data integers of an integer page
 const _EK_NULL = -2               # data pointer of a null entry
 const _EK_UNINIT = -1             # data pointer of an entry that was never written
-const _EK_NOBACK = -3             # data pointer without backup (shadowing; never written here)
+const _EK_NOBACK = -3             # data pointer without backup (shadowing; not written)
 
 # Positions in a segment descriptor (`eksegdsc.inc`).
 const _EK_EKTIDX = 1              # segment type
@@ -139,7 +139,7 @@ end
 @inline function _ek_lstlei(ints::AbstractVector{Int32}, first::Int, n::Int, key::Int)
     lo = 0
     hi = n
-    while lo < hi                        # invariant: elements 1..lo are <= key, elements hi+1..n are > key
+    while lo < hi  # invariant: elements 1..lo are <= key, elements hi+1..n are > key
         mid = (lo + hi + 1) >> 1
         if ints[first + mid - 1] <= key
             lo = mid
@@ -244,7 +244,7 @@ function _ek_tree_walk!(
     nkeys = Int(ints[base + (isroot ? _EK_TRNKR : _EK_TRNKC)])
     kidbase = base + (isroot ? _EK_TRKIDR : _EK_TRKIDC)
     datbase = base + (isroot ? _EK_TRDATR : _EK_TRDATC)
-    for i in 1:nkeys                     # invariant: `pos` values are in `out`, in key order
+    for i in 1:nkeys  # invariant: `pos` values are in `out`, in key order
         child = below > 1 ? Int(ints[kidbase + i]) : 0
         child > 0 && (pos = _ek_tree_walk!(out, pos, ints, child, false, below - 1))
         pos < length(out) || throw(SpiceError(:bug, "a tree holds more keys than its root states"))
@@ -285,7 +285,8 @@ end
 end
 
 function _ek_rstr(chars::AbstractVector{UInt8}, first::Int, last::Int)
-    while last >= first && chars[last] == UInt8(' ')   # invariant: characters after `last` are blank
+    # invariant: characters after `last` are blank
+    while last >= first && chars[last] == UInt8(' ')
         last -= 1
     end
     return String(chars[first:last])

@@ -1,8 +1,7 @@
-# Ephemeris tables: the position of one body relative to another on a fixed time interval,
-# as one flat array of Chebyshev coefficients on intervals of equal length. A query needs no
-# kernel set, segment search or chain of bodies, so it suits the inner loop of an optimizer
-# and a GPU kernel (the table is an `isbits` value when its array is one; see
-# `ext/AlmanacAdaptExt.jl`).
+# Ephemeris tables: the position of one body relative to another on a fixed interval, as
+# one flat array of Chebyshev coefficients on intervals of equal length. A query needs no
+# kernel set, segment search or chain of bodies, so it suits an optimizer loop and a GPU
+# kernel (the table is `isbits` when its array is; see `ext/AlmanacAdaptExt.jl`).
 
 """
     EphemerisTable{T,A<:AbstractVector{T}}
@@ -100,10 +99,9 @@ the records of the kernels covers whole records, so its span can be wider.
 @inline table_span(tab::EphemerisTable) = (tab.t0, _tab_last(tab.t0, tab.nint * tab.dt))
 
 # A query at `et` is in the table if `0 <= et - t0 <= nint * dt`. The test is on the
-# difference, because `t0 + nint * dt` can round below the `t1` of `ephemeris_table` and
-# `rotation_table`: their `dt = (t1 - t0) / nint` (`nint` a power of 2) gives
-# `t1 - t0 == nint * dt` exactly, but `t0 + nint * dt < t1` when `t1 - t0` is rounded
-# (for example when `t0 < 0 < t1`).
+# difference: `dt = (t1 - t0) / nint` (`nint` a power of 2) gives `t1 - t0 == nint * dt`
+# exactly, but `t0 + nint * dt` can round below `t1` when `t1 - t0` is rounded (for
+# example when `t0 < 0 < t1`).
 @inline _tab_inside(t0::Float64, len::Float64, t::Float64) = 0.0 <= t - t0 <= len
 
 # The last epoch `et` with `et - t0 <= len`, the end of the span of a table.
@@ -220,7 +218,8 @@ function _tab_chain(ks::KernelSet, targ::Int32, obs::Int32, t::Float64)
     (a === nothing || b === nothing) && return nothing
     root(list, body) = isempty(list) ? body : last(list).center
     root(a, targ) == root(b, obs) || return nothing
-    while !isempty(a) && !isempty(b) && last(a) == last(b)   # invariant: the tails removed are equal
+    # invariant: the tails removed are equal
+    while !isempty(a) && !isempty(b) && last(a) == last(b)
         pop!(a)
         pop!(b)
     end
@@ -330,7 +329,7 @@ function _tab_fit(
     basis = Matrix{Float64}(undef, n, n)
     radius = dt / 2
     scale = 0.0
-    for i in 0:(nint - 1)      # invariant: the coefficients of the intervals before `i` are set
+    for i in 0:(nint - 1)  # invariant: the coefficients of the intervals before `i` are set
         mid = start + (2i + 1) * radius
         for j in 1:n
             et = mid + radius * x[j]
@@ -340,7 +339,7 @@ function _tab_fit(
             scale = max(scale, split ? norm(view(r, 1:3)) : norm(r))
             basis[j, 1] = 1.0
             basis[j, 2] = s
-            for k in 3:n       # invariant: basis[j, m] is the polynomial of degree m - 1 at s
+            for k in 3:n  # invariant: basis[j, m] is the polynomial of degree m - 1 at s
                 basis[j, k] = 2 * s * basis[j, k - 1] - basis[j, k - 2]
             end
         end

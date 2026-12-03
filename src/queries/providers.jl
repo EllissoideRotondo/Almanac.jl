@@ -3,11 +3,10 @@
 # `PROVIDER_DTYPE`, so every call that finds SPK segments (states, corrections, the
 # event searches, tables) uses it, with the priority of a file loaded at that moment.
 
-# A provider function is stored as `Any`. `add_ephemeris!` and `add_frame!` know its type
-# `F` and make C function pointers for `Float64` epochs (`_PROVIDER_JETS`,
-# `_PROVIDER_ROTATIONS`), so a `juliac --trim=safe` program works with providers. The
-# pointers are valid in one process: they are in per-process tables by `F` that `__init__`
-# empties, and `_dynamic_call` remakes them.
+# A provider function is stored as `Any`. `add_ephemeris!` and `add_frame!` make C function
+# pointers for `Float64` epochs from its type `F`, so a `juliac --trim=safe` program works
+# with providers. The pointers are valid in one process: `__init__` empties the tables by
+# `F`, and `_dynamic_call` remakes them.
 const _PROVIDER_JETS = (
     (Float64, 0), (Float64, 1), (Float64, 2), (Float64, 3),
     (Taylor{1, Float64}, 0), (Taylor{1, Float64}, 1),
@@ -20,7 +19,10 @@ const _PROVIDER_ROTATIONS = (
 const _PROVIDER_JET_POINTERS = _PointerTable{NTuple{length(_PROVIDER_JETS), Ptr{Cvoid}}}()
 const _PROVIDER_ROTATION_POINTERS = _PointerTable{NTuple{length(_PROVIDER_ROTATIONS), Ptr{Cvoid}}}()
 
-"Empty the tables of C function pointers: those of an earlier process are not valid in a loaded package image."
+"""
+Empty the tables of C function pointers: those of an earlier process are not valid in a
+loaded package image.
+"""
 function __init__()
     _pointers_reset!(_DYN_POINTERS)
     _pointers_reset!(_PROVIDER_JET_POINTERS)
@@ -49,13 +51,19 @@ end
     return Expr(:tuple, ptrs...)
 end
 
-"Enter the pointers of the function type `F` in the tables, with the types known: the path of `add_ephemeris!` and `add_frame!`."
+"""
+Enter the pointers of the function type `F` in the tables, with the types known: the path of
+`add_ephemeris!` and `add_frame!`.
+"""
 _provider_register_jets(::Type{F}) where {F} =
     (_pointers_put!(_PROVIDER_JET_POINTERS, F, _provider_jet_pointers(F)); nothing)
 _provider_register_rotations(::Type{F}) where {F} =
     (_pointers_put!(_PROVIDER_ROTATION_POINTERS, F, _provider_rotation_pointers(F)); nothing)
 
-"The pointers of the provider `p` in the table `t` of this process, made by `make(p.ftype)` on first use (see above)."
+"""
+The pointers of the provider `p` in the table `t` of this process, made by `make(p.ftype)`
+on first use (see above).
+"""
 @inline function _provider_pointers(t::_PointerTable, make::M, p::Union{EphemerisProvider, FrameProvider}) where {M}
     ptrs = _pointers_get(t, p.ftype)
     return _pointers_found(ptrs) ? ptrs : _provider_pointers_slow(t, make, p)
@@ -205,26 +213,25 @@ Make `body` a body whose state relative to `center` in `frame` is `f(et)` for
 `t0 <= et <= t1` (ET, seconds past J2000 TDB). `f` returns six numbers: the position
 (km) and the velocity (km/s).
 
-The body is then available to every call that reads SPK data. It enters the list of
-loaded kernels as a file named `name` with one SPK segment, so the rules of a file hold: it has
-priority over the files loaded before it, outside `[t0, t1]` the files that cover the
-body apply, and [`unload`](@ref) with `name` removes it. An empty `name` stands for
+The body is then available to every call that reads SPK data. It enters the list of loaded
+kernels as a file named `name` with one SPK segment, so the rules of a file hold: it has
+priority over the files loaded before it, outside `[t0, t1]` the files that cover the body
+apply, and [`unload`](@ref) with `name` removes it. An empty `name` stands for
 `"ephemeris of body <code>"`, with the NAIF code of `body`.
 
 `bodies`, pairs such as `["MYSAT" => -1001]`, are body names that hold while the
 body is loaded, as for [`furnsh`](@ref) of a handle; `body` and `center` may be
 one of them.
 
-`f` can run on several threads at once, so it must not change shared data. It receives
-the epoch type of the call that reaches it: `Float64`, a `ForwardDiff.Dual` for a dual-number
+`f` can run on several threads at once, so it must not change shared data. It receives the
+epoch type of the call that reaches it: `Float64`, a `ForwardDiff.Dual` for a dual-number
 epoch, and a [Taylor number](@ref "Epoch types and thread safety") of this package from
-[`spkder`](@ref) for a geometric derivative of order 2 or more or a corrected
-derivative of order 1 or more. On a Taylor number `f` may use arithmetic, powers,
-`abs`, `sqrt`, `cbrt`, `hypot`, `exp`, `log` and their variants (`exp2`, `expm1`,
-`log10`, ...), and the trigonometric (in radians) and hyperbolic functions and their
-inverses, but no comparison. `f` may make calls on `ctx` for other bodies. A call for
-`body` at an epoch in `[t0, t1]` calls `f` again without end, and so ends in a
-`StackOverflowError`.
+[`spkder`](@ref) for a geometric derivative of order 2 or more or a corrected derivative of
+order 1 or more. On a Taylor number `f` may use arithmetic, powers, `abs`, `sqrt`, `cbrt`,
+`hypot`, `exp`, `log` and their variants (`exp2`, `expm1`, `log10`, ...), and the
+trigonometric (in radians) and hyperbolic functions and their inverses, but no comparison.
+`f` may make calls on `ctx` for other bodies. A call for `body` at an epoch in `[t0, t1]`
+calls `f` again without end, and so ends in a `StackOverflowError`.
 
 A program compiled with `juliac --trim=safe` may call `add_ephemeris!`. If such a
 program makes a call that passes `f` a `Dual` epoch, or asks [`spkder`](@ref) for order
@@ -353,8 +360,8 @@ that takes the coordinates of a vector in frame `name` to its coordinates in fra
 [`pxform`](@ref)`(name, relative, et)`.
 
 The frame is then available to every call that takes a frame; [`frinfo`](@ref) gives it
-class 7, a class that CSPICE does not have. It enters the list of loaded kernels as a frame kernel
-named `path` (`"frame <name>"` if `path` is empty), which [`unload`](@ref) takes. A
+class 7, a class that CSPICE does not have. It enters the list of loaded kernels as a frame
+kernel named `path` (`"frame <name>"` if `path` is empty), which [`unload`](@ref) takes. A
 frame of a text kernel with the same name or ID loses to it, whatever the load order.
 
 `f` can run on several threads at once, so it must not change shared data. It receives

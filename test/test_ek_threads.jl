@@ -17,7 +17,8 @@ group("EK queries: thread safety", Kernels.LSK) do
         )
         return
     end
-    _, paths = ek_standard_files(SEED + 1; scale = 0.15)      # the files of the group `ek_query`
+    # The files of the group `ek_query`
+    _, paths = ek_standard_files(SEED + 1; scale = 0.15)
     base = [Kernels.LSK, paths[1], paths[2]]
     extra = paths[3]
     queries = [

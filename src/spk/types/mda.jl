@@ -59,7 +59,7 @@ function _spk_mda(data::Vector{Float64}, seg::Segment, et::T) where {T <: Real}
     (kqmax1 >= 2 || max(kq1, kq2, kq3) == 0) ||
         _badsegment(seg, "KQMAX1 = 1 with a difference order above 0")
     g = r                                       # G(j) is data[g+j]
-    ref = r + m                                 # position i is data[ref+2i-1], velocity data[ref+2i]
+    ref = r + m  # position i is data[ref+2i-1], velocity data[ref+2i]
     dtb = r + m + 6                             # DT(j,i) is data[dtb+(i-1)m+j]
 
     delta = et - tl

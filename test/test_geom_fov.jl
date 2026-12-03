@@ -242,11 +242,17 @@ end
         dir(x, y) = [sind(x) * cosd(y), sind(y), cosd(x) * cosd(y)]
         star = vcat(dir(-85, 0), dir(-2.5, 3), dir(80, 12), dir(75, 0), dir(80, -12), dir(-2.5, -3))
         for bnd in (
-                star, [1.0, 0.0, 9.0, 2.0, 0.0, 18.0, 0.0, 1.0, 9.0],              # two parallel vectors
-                [1.0, 0.0, 0.1, -1.0, 0.0, 0.1, 0.0, 1.0, -0.1, 0.0, -1.0, -0.1],          # not in one half space
-                [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 0.0, -1.0, 0.0],            # in a plane
-                [1.0, 0.0, 0.01, -1.0, 0.0, 0.01, 0.3, 1.5e-12, 1.0],      # a corner in the plane of a side
-                [1.0, 1.0, 1.0, 1.0, -1.0, -1.0, -1.0, 1.0, -1.0, -1.0, -1.0, 0.9],        # no side has the other corners on one side
+                star,
+                # Two parallel vectors
+                [1.0, 0.0, 9.0, 2.0, 0.0, 18.0, 0.0, 1.0, 9.0],
+                # Not in one half space
+                [1.0, 0.0, 0.1, -1.0, 0.0, 0.1, 0.0, 1.0, -0.1, 0.0, -1.0, -0.1],
+                # In a plane
+                [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 0.0, -1.0, 0.0],
+                # A corner in the plane of a side
+                [1.0, 0.0, 0.01, -1.0, 0.0, 0.01, 0.3, 1.5e-12, 1.0],
+                # No side has the other corners on one side
+                [1.0, 1.0, 1.0, 1.0, -1.0, -1.0, -1.0, 1.0, -1.0, -1.0, -1.0, 0.9],
                 [1.0, 0.0, 0.02, 0.0, 1.0, 0.02, -1.0, 0.0, 0.02, 0.0, -1.0, 0.02],
             )        # wide, but valid
             fov_define!(ctx, F, "FOV_SHAPE" => "POLYGON", B, "FOV_BOUNDARY" => bnd)

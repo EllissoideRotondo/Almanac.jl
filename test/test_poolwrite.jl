@@ -161,7 +161,7 @@ group(
     end
 
     @apart @testset "furnsh and the meta-kernel variables of direct edits" begin
-        # Regression: furnsh deletes KERNELS_TO_LOAD, PATH_SYMBOLS and PATH_VALUES only when
+        # Furnsh deletes KERNELS_TO_LOAD, PATH_SYMBOLS and PATH_VALUES only when
         # the kernel assigns one of them, and a meta-kernel reads the edited path symbols.
         oracle_load(String[])
         ctx = SpiceContext()
@@ -437,13 +437,13 @@ group(
         pw_both(() -> SPICE.kclear(), () -> kclear(ctx))
         compare()
         @test bodn2c(ctx, "PW_BODDEF_ONE") == 7654323
-        # Regression: a blank name is `:blanknameassigned` and an empty one `:emptystring`.
+        # A blank name is `:blanknameassigned` and an empty one `:emptystring`.
         for (name, kind) in (("   ", :blanknameassigned), ("", :emptystring))
             ccall((:boddef_c, SPICE.libcspice), Cvoid, (Cstring, Cint), name, 7654326)
             @test cspice_kind() === kind
             @test throws_kind(() -> boddef(ctx, name, 7654326), kind)
         end
-        # Regression: a name over 36 characters counts by its first 36, as in `zzbodtrn`;
+        # A name over 36 characters counts by its first 36, as in `zzbodtrn`;
         # the key is made from the compressed full name and cut, the name kept is the first
         # 36 characters as given.
         long = "PW  BODDEF  LONG  NAME  OF  MORE  THAN  36  CHARACTERS"
@@ -497,7 +497,8 @@ group(
         @test same("PW_AGENT_1") === true
         pw_both(() -> SPICE.dvpool("PW_WATCHED"), () -> dvpool(ctx, "PW_WATCHED"))
         @test same("PW_AGENT_1") === true
-        pw_both(() -> SPICE.dvpool("PW_WATCHED"), () -> dvpool(ctx, "PW_WATCHED"))    # absent now
+        # An absent variable
+        pw_both(() -> SPICE.dvpool("PW_WATCHED"), () -> dvpool(ctx, "PW_WATCHED"))
         same("PW_AGENT_1")
         pw_both(() -> SPICE.lmpool(["PW_OTHER = 'y'", "PW_Q = 1"]), () -> lmpool(ctx, ["PW_OTHER = 'y'", "PW_Q = 1"]))
         same("PW_AGENT_1")
@@ -506,15 +507,18 @@ group(
         pw_both(() -> SPICE.lmpool(["PW_OTHER = ( 'z'"]), () -> lmpool(ctx, ["PW_OTHER = ( 'z'"]))
         @test same("PW_AGENT_2") === false
         @test gcpool(ctx, "PW_OTHER") == SPICE.gcpool("PW_OTHER") == ["z"]
-        pw_both(() -> SPICE.furnsh(kb), () -> furnsh(ctx, kb))      # assigns PW_WATCHED and PW_SHARED
+        # Assigns PW_WATCHED and PW_SHARED
+        pw_both(() -> SPICE.furnsh(kb), () -> furnsh(ctx, kb))
         @test same("PW_AGENT_1") === true
         same("PW_AGENT_2")
-        pw_both(() -> SPICE.furnsh(kc), () -> furnsh(ctx, kc))      # assigns none of the watched names
+        # Assigns none of the watched names
+        pw_both(() -> SPICE.furnsh(kc), () -> furnsh(ctx, kc))
         same("PW_AGENT_1"); same("PW_AGENT_2")
         pw_both(() -> SPICE.ldpool(kb), () -> ldpool(ctx, kb))
         @test same("PW_AGENT_1") === true
         same("PW_AGENT_2")
-        pw_both(() -> SPICE.unload(kc), () -> unload(ctx, kc))      # a text kernel: the pool is built again
+        # A text kernel: the pool is built again
+        pw_both(() -> SPICE.unload(kc), () -> unload(ctx, kc))
         same("PW_AGENT_1"); same("PW_AGENT_2")
         pw_both(() -> SPICE.clpool(), () -> clpool(ctx))
         same("PW_AGENT_1"); same("PW_AGENT_2")
@@ -563,8 +567,9 @@ group(
         furnsh(c1, Kernels.DE440S); v5 = poolversion(c1)
         unload(c1, Kernels.DE440S); v6 = poolversion(c1)
         kclear(c1); v7 = poolversion(c1)
-        lmpool(c1, ["W = ( 1"]); v8 = poolversion(c1)      # a change that notifies no watcher
-        # Regression: an edit that leaves the pool as it was counted.
+        # A change that notifies no watcher
+        lmpool(c1, ["W = ( 1"]); v8 = poolversion(c1)
+        # An edit that leaves the pool as it was counted.
         lmpool(c1, ["W_ABSENT = ("]); pdpool(c1, "W", [1.0]); v9 = poolversion(c1)
         @test v0 < v1 == v2 < v3 < v4 == v5 == v6 < v7 < v8 == v9
         @test (@inferred poolversion(c1)) isa Int
@@ -572,7 +577,7 @@ group(
     end
 
     @apart @testset "furnsh notifies the watchers of the meta-kernel variables it deletes" begin
-        # Regression: `dvpool` of the meta-kernel variables notifies their watchers, and
+        # `dvpool` of the meta-kernel variables notifies their watchers, and
         # the deletion is a change of the pool version.
         oracle_load(String[])
         ctx = SpiceContext()
@@ -592,7 +597,7 @@ group(
     end
 
     @apart @testset "an empty vector left open at the end deletes the variable" begin
-        # Regression: `zzrvar` deletes the values of `A = (` before it reaches the end of
+        # `zzrvar` deletes the values of `A = (` before it reaches the end of
         # the file and notifies no watcher. CSPICE is not called: it leaves a damaged
         # name entry, and its next `kclear` signals an error (cspice_defects.md).
         for load! in ((ctx, lines) -> furnsh(ctx, pw_kernel("open_empty.tpc", lines)), lmpool)
@@ -615,7 +620,7 @@ group(
     @apart @testset "errors" begin
         ctx = SpiceContext()
         @test throws_kind(() -> pdpool(ctx, "   ", [1.0]), :badvarname)
-        # Regression: an empty name is SPICE(EMPTYSTRING) of the C wrapper, and an empty
+        # An empty name is SPICE(EMPTYSTRING) of the C wrapper, and an empty
         # list of values returns before the name check of pdpool_ and pcpool_.
         ccall((:pdpool_c, SPICE.libcspice), Cvoid, (Cstring, Cint, Ptr{Cdouble}), "", 1, [1.0])
         @test throws_kind(() -> pdpool(ctx, "", [1.0]), cspice_kind())
@@ -640,7 +645,7 @@ group(
         lmpool(ctx, ["PW_LONGSTR = ( '" * "a"^100 * "', 'b' )", "PW_NEXT = 'c'"])
         @test gcpool(ctx, "PW_LONGSTR") == ["a"^80, "b"]
         @test gcpool(ctx, "PW_NEXT") == ["c"]
-        # Regression: `lmpool` has no markers and keeps a tab inside a string, as `zzrvbf`
+        # `lmpool` has no markers and keeps a tab inside a string, as `zzrvbf`
         # does; `\begintext` and `\begindata` are not markers.
         function lmpool_c(lines)
             len = maximum(ncodeunits, lines) + 1
@@ -674,9 +679,9 @@ group(
             ["PW_BAD = @JUNK"], ["PW_BAD = @2000 JAN 1 PST"],
             ["NAIF_BODY_NAME = 'PW_SPUD'", "NAIF_BODY_CODE = ( 1009, 1010 )"],
             ["NAIF_BODY_NAME = 'PW_SPUD'"], ["NAIF_BODY_NAME = ' '", "NAIF_BODY_CODE = 1009"],
-            # Regression: a name that ends in a nonprinting character is NONPRINTINGCHAR.
+            # A name that ends in a nonprinting character is NONPRINTINGCHAR.
             ["PW_BAD\x7f = 1"],
-            # Regression: a `+=` of a string to a numeric variable of an earlier line is
+            # A `+=` of a string to a numeric variable of an earlier line is
             # TYPEMISMATCH on its own line, before the error of a later line.
             ["PW_BAD = 1", "PW_BAD += 'x'", "PW_BAD = ( ABC )"],
         ]
@@ -699,7 +704,7 @@ group(
         end
     end
 
-    # Regression: NAIF_BODY_NAME and NAIF_BODY_CODE of the wrong types: `zzbodker` reads
+    # NAIF_BODY_NAME and NAIF_BODY_CODE of the wrong types: `zzbodker` reads
     # them with `gcpool` and `gipool`, which find neither, so it defines no names and
     # signals nothing.
     @apart @testset "body name variables of the wrong type" begin

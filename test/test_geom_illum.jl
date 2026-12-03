@@ -227,7 +227,8 @@ ill_alloc_sep(ks, et, c) = @allocated trgsep(ks, et, 301, "SPHERE", 10020, 10, "
             check!(fails, warm(ill_alloc_min, ks, et, c, sp) == 0, "ilumin allocates", c)
             check!(fails, warm(ill_alloc_g, ks, et, c, sp) == 0, "illumg allocates", c)
             check!(fails, warm(ill_alloc_f, ks, et, c, sp) == 0, "illumf allocates", c)
-            startswith(c, "X") && continue          # phaseq takes reception corrections only
+            # Phaseq takes reception corrections only
+            startswith(c, "X") && continue
             check!(fails, warm(ill_alloc_ph, ks, et, c) == 0, "phaseq allocates", c)
             check!(fails, warm(ill_alloc_sep, ks, et, c) == 0, "trgsep allocates", c)
         end

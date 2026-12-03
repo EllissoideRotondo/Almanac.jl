@@ -7,18 +7,18 @@
 
 const _EKQ_MAXQRY = 2000    # Largest number of characters of a query (`MAXQRY`)
 const _EKQ_MAXTOK = 500     # Largest number of tokens of a query (`MAXTOK`)
-const _EKQ_MAXNUM = 100     # Largest number of numeric tokens of a query (`MAXNUM`), and the size of the double buffer
+const _EKQ_MAXNUM = 100     # Most numeric tokens (`MAXNUM`), size of the double buffer
 const _EKQ_MAXTAB = 10      # Largest number of tables in a FROM clause (`MAXTAB`)
 const _EKQ_MAXORD = 10      # Largest number of order-by columns (`MAXORD`)
 const _EKQ_MAXSEL = 50      # Largest number of SELECT columns (`MAXSEL`)
 const _EKQ_ISIZE = 27869    # Size of the integer cell of an encoded query (`EQIMIN`)
 const _EKQ_CSIZE = 2000     # Size of the character buffer of an encoded query (`MAXCLN`)
-const _EKQ_TIMLEN = 32      # Length of the time string that time resolution converts (`TIMLEN` of `zzektres`)
-const _EKQ_NPOOL = 5000     # Size of the relation, conjunction and disjunction tables of the normalizer
-const _EKQ_MAXCNJ = 1000    # Largest number of conjunctions that the normalizer can count (`MAXCNJ`)
+const _EKQ_TIMLEN = 32      # Length of a time string to resolve (`TIMLEN` of `zzektres`)
+const _EKQ_NPOOL = 5000     # Size of the relation, conjunction and disjunction tables
+const _EKQ_MAXCNJ = 1000    # Largest number of conjunctions of the normalizer (`MAXCNJ`)
 
 # Token codes of `ektokn.inc`.
-const _EKQ_TKKEY = 1        # keyword, or a comparison operator written with special characters
+const _EKQ_TKKEY = 1        # keyword, or a comparison operator of special characters
 const _EKQ_TKID = 2         # identifier
 const _EKQ_TKINT = 3        # integer
 const _EKQ_TKDP = 4         # double
@@ -899,7 +899,7 @@ function _ek_qnrml!(q::_EKQEnc, qb::AbstractVector{UInt8}, tk::_EKQTokens)
     nmeta = 0
     tail = 0
     i = whrbeg
-    while i <= whrend       # invariant: the meta-tokens of tokens whrbeg:i-1 are in the list
+    while i <= whrend  # invariant: the meta-tokens of tokens whrbeg:i-1 are in the list
         node = _ek_qlnkan!(mtpool)
         _ek_qlnkila!(tail, node, mtpool)
         tail = node

@@ -509,7 +509,7 @@ function ckcov!(
         needav::Bool, level::AbstractString, tol::Real, timsys::AbstractString
     )
     id = _int32_arg(idcode)
-    ck isa AbstractString && _chkfstr("ckcov", "string `ckfnm`", ck)       # CHKFSTR of ckcov_c
+    ck isa AbstractString && _chkfstr("ckcov", "string `ckfnm`", ck)  # CHKFSTR of ckcov_c
     _chkfstr("ckcov", "string `level`", level)
     _chkfstr("ckcov", "string `timsys`", timsys)
     tolf = _ck_check_tol(tol)

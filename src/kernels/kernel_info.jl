@@ -217,7 +217,7 @@ _kernel_ids!(ids::AbstractVector{<:Integer}, src, who::AbstractString, kind::Sym
 "`spkcov!` and `pckcov!`: add the spans of the segments of `idcode`, in file order, to `cover`."
 function _kernel_cover!(cover::Window, src, idcode::Integer, who::AbstractString, kind::Symbol)
     return _open_kernel(src, who, kind) do daf
-        for s in daf.segments    # invariant: `cover` holds the spans of the segments before s
+        for s in daf.segments  # invariant: `cover` holds the spans of the segments before s
             s.target == idcode && wninsd!(cover, s.t0, s.t1)
         end
         cover
