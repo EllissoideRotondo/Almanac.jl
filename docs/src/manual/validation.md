@@ -15,7 +15,7 @@ both sides; a user cannot select these functions. The measured agreement was:
 | States and light times, `de440s.bsp`, all nine aberration corrections, inertial frames | Julia and C library | bit for bit |
 | The same, body-fixed frames | Julia and C library | 4e-15 relative |
 | Kernels written from the same input | none | word for word |
-| tspice replay | CORE-MATH on both sides | last bit, except the differences from CSPICE that docstrings state and the differences of CSPICE from SPICELIB |
+| tspice replay | CORE-MATH on both sides | last bit, except the differences from CSPICE that docstrings state and the calls where Almanac.jl follows CSPICE where it differs from SPICELIB |
 | tspice replay | Julia and C library | 2.5e-3 km at most, at a limb point (next section) |
 
 ## Known limits of accuracy
