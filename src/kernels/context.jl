@@ -283,7 +283,9 @@ CSPICE.
 
 !!! warning "Difference from CSPICE"
     A file that is open for write can be loaded. CSPICE refuses it with
-    `SPICE(RWCONFLICT)`. `ctx` sees only the segments written before the load.
+    `SPICE(RWCONFLICT)`. `ctx` sees only the segments written before the load: the
+    first segment whose data lie past the end of the file at the load is left out, with
+    the segments after it.
 
     A load that fails leaves `ctx` unchanged. When a file of a meta-kernel fails,
     CSPICE keeps the meta-kernel, the files loaded before that one, and the meta-kernel

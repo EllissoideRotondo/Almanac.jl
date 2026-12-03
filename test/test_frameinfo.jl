@@ -464,6 +464,60 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         end
     end
 
+    # Regression: `sxform` follows the chains only to their first common frame, so a frame
+    # that cannot be evaluated past it (class 0, no center, a TK frame without data) is not
+    # an error. The PCK makes `sxform` take the path of the state transformation.
+    @apart @testset "sxform: a frame past the common frame is not evaluated" begin
+        oracle_sxform(a, b) = begin
+            m = zeros(36)
+            ccall(
+                (:sxform_c, SPICE.libcspice), Cvoid, (Cstring, Cstring, Cdouble, Ptr{Float64}),
+                a, b, 0.0, m
+            )
+            kind = cspice_kind()
+            kind === :none ? permutedims(reshape(m, 6, 6)) : kind
+        end
+        outcome(f) = try
+            f()
+        catch e
+            e isa Almanac.SpiceError ? e.kind : rethrow()
+        end
+        tk(id, name, rel) = [
+            "FRAME_$name = $id", "FRAME_$(id)_NAME = '$name'", "FRAME_$(id)_CLASS = 4",
+            "FRAME_$(id)_CLASS_ID = $id", "FRAME_$(id)_CENTER = 399",
+            "TKFRAME_$(id)_RELATIVE = '$rel'", "TKFRAME_$(id)_SPEC = 'ANGLES'",
+            "TKFRAME_$(id)_UNITS = 'DEGREES'", "TKFRAME_$(id)_AXES = ( 3, 2, 1 )",
+            "TKFRAME_$(id)_ANGLES = ( 10, 20, 30 )",
+        ]
+        for xf in (
+                ["FRAME_1400011_CLASS = 0", "FRAME_1400011_CLASS_ID = 5", "FRAME_1400011_CENTER = 399"],
+                ["FRAME_1400011_CLASS = 4", "FRAME_1400011_CLASS_ID = 5"],
+                ["FRAME_1400011_CLASS = 4", "FRAME_1400011_CLASS_ID = 1400011", "FRAME_1400011_CENTER = 399"],
+            )
+            lines = [
+                "FRAME_XF = 1400011"; "FRAME_1400011_NAME = 'XF'"; xf;
+                tk(1400012, "TKX", "XF"); tk(1400013, "TKA", "TKX")
+            ]
+            c2 = SpiceContext()
+            furnsh(c2, Kernels.PCK11)
+            lmpool(c2, lines)
+            try
+                SPICE.lmpool(lines)
+                for (a, b) in (("XF", "XF"), ("TKX", "TKX"), ("TKA", "TKX"), ("TKA", "XF"), ("TKX", "TKA"))
+                    c = oracle_sxform(a, b)
+                    @test c isa Symbol ? throws_kind(() -> sxform(c2, a, b, 0.0), c) :
+                        sxform(c2, a, b, 0.0) == c
+                    # the plan of a query takes the same path (a query refuses XF without center)
+                    q = outcome(() -> rotation_query(c2, a, b))
+                    q isa Symbol ||
+                        @test isequal(outcome(() -> sxform(q, 0.0)), outcome(() -> sxform(c2, a, b, 0.0)))
+                end
+            finally
+                foreach(l -> SPICE.dvpool(first(split(l, " = "))), lines)
+            end
+        end
+    end
+
     # Regression: an integer of the pool is read by `gipool_`, which rounds a tie away from
     # zero (`i_dnnt`), not to even (class 2, center 398, frame 10014 here).
     @apart @testset "integer pool values with a fraction of one half" begin

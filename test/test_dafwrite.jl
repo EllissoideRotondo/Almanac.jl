@@ -2252,11 +2252,21 @@ group("9. DAF access, SPK and CK writers") do
             for (p, (rneo, rc), (wneo, wc)) in ((pdaf, openers[1], openers[2]), (pdas, openers[3], openers[4]))
                 chmod(p, 0o000)
                 @test neo_kind(() -> rneo(p)) === c_kind(() -> rc(p)) === :fileopenfailed
+                # furnsh and getfat (openers 10 and last)
+                for (neo, c) in (openers[10], openers[end])
+                    @test neo_kind(() -> neo(p)) === c_kind(() -> c(p)) === :fileopenfailed
+                end
                 chmod(p, 0o444)
                 @test neo_kind(() -> wneo(p)) === :fileopenfail
                 @test c_kind(() -> wc(p)) === :none
                 # Closes CSPICE's handle
                 ccall((:kclear_c, SPICE.libcspice), Cvoid, ())
+            end
+            ptxt = joinpath(dir, "perm.tls")
+            write(ptxt, "KPL/LSK\n\\begindata\nPERM_X = 1\n\\begintext\n")
+            chmod(ptxt, 0o000)
+            for (neo, c) in (openers[10], openers[11])           # furnsh, ldpool
+                @test neo_kind(() -> neo(ptxt)) === c_kind(() -> c(ptxt)) === :fileopenfailed
             end
         end
         # Shorter than one record

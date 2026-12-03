@@ -273,14 +273,14 @@ function _error_text(@nospecialize(e))
     return string(nameof(typeof(e)))
 end
 
-# `open(path, "r")` of a DAF or DAS file, with a failure of the system open (a file that
-# the process may not read) as SPICE(FILEOPENFAILED), the message of `dafopr_c` and
-# `dasopr_c`.
+# `open(path, "r")` of a kernel, with a failure of the system open as SPICE(FILEOPENFAILED)
+# (a file that the process may not read) or SPICE(FILENOTFOUND) (a file that is gone).
 function _open_read(path::AbstractString, who::AbstractString)
     try
         return open(path, "r")
     catch e
         _io_failure(e) || rethrow()
+        _isfile(path) || throw(SpiceError(:filenotfound, "$who: no such file: $path"))
         throw(SpiceError(:fileopenfailed, "$who: cannot open $path: $(_error_text(e))"))
     end
 end

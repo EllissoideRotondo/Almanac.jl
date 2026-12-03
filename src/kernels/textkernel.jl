@@ -607,7 +607,7 @@ function parse_text_kernel(
     )::TextKernel
     _isfile(path) || throw(SpiceError(:filenotfound, "kernel file '$path' does not exist"))
     is_json_kernel(path) && return parse_json_kernel(path, yearbound, check)
-    text = read(path, String)
+    text = _open_read(io -> read(io, String), path, "ldpool")
     return parse_text_lines(path, _physical_lines(text), yearbound, check)
 end
 

@@ -353,26 +353,17 @@ a fixed-interval Chebyshev segment has its directory values checked (`_daf_direc
 The ID words `DAF/SPK`, `DAF/PCK`, `DAF/CK` and the old `NAIF/DAF` are accepted.
 `names` holds the array names in file order.
 
-Throws `SpiceError(:filenotfound)` for a missing file, `SpiceError(:baddaf)` for a file
+Throws `SpiceError(:filenotfound)` for a missing file, `SpiceError(:fileopenfailed)` for
+a file that the process may not read, `SpiceError(:baddaf)` for a file
 that fails a check, and the kinds of `_daf_little` for an unknown byte order.
 """
 function open_daf(path::AbstractString)
     _isfile(path) || throw(SpiceError(:filenotfound, "no such file: $path"))
-    io = try
-        open(path, "r")
-    catch e
-        (e isa SystemError && !_isfile(path)) || rethrow()
-        throw(SpiceError(:filenotfound, "no such file: $path"))
-    end
-    try
-        return _open_daf(io, path)
-    finally
-        close(io)
-    end
+    return _open_read(io -> _open_daf(io, path), path, "dafopr")
 end
 
-# Maps of a file whose size changes while it is read; the last one keeps the segments
-# whose summaries fit in it.
+# Maps of a file whose size changes while it is read; the last one drops the segments
+# whose data lie past it.
 const _DAF_OPEN_TRIES = 4
 
 """
@@ -380,9 +371,10 @@ const _DAF_OPEN_TRIES = 4
 
 Return the `DAF` of the file open as `io`, mapped with its first `nbytes` bytes. When a
 check fails and the size of the file is no longer `nbytes`, maps the file again with its
-present size, at most `tries` maps in all. The last map ends the list of segments at the
-first summary past its end if the file has grown meanwhile. A file that another task
-appends to thus loads with the segments whose summaries were written before the map.
+present size, at most `tries` maps in all. If the file has grown since the last map, the
+first segment whose data or summary record lie past that map ends the list of segments,
+and is dropped with the later ones. A writer puts the data of a segment before its
+summary, so these are the segments added after the map.
 """
 function _open_daf(
         io::IOStream, path::AbstractString, nbytes::Integer = filesize(io);
@@ -442,8 +434,9 @@ end
 Return the `DAF` of the bytes `raw`, with the checks of [`open_daf`](@ref). `io` reads
 the same bytes, and `native()` returns the words of `raw` as a `Vector{Float64}` when they
 have the native byte order. `raw` is unmapped on return; the result does not refer to it.
-A summary, or a link to a summary record, past the end of `raw` ends the list of
-segments if `grown()` is true, and is refused otherwise.
+If `grown()` is true, a link to a summary record past the end of `raw`, or the first
+segment whose data lie past it, ends the list of segments: that segment and the later
+ones are dropped. Otherwise such an address is refused.
 """
 function _daf_parse(
         io::IO, raw::Vector{UInt8}, path::AbstractString, native; grown = () -> false
@@ -516,7 +509,7 @@ function _daf_parse(
             names = String[]
             rec = fward
             visited = 0
-            cut = false                              # a summary past the map ends the chain
+            cut = false                              # data past the map end the chain
             while rec != 0 && !cut
                 # invariant: `visited` summary records were read, and none twice while
                 # `visited <= nrecords`
@@ -529,7 +522,7 @@ function _daf_parse(
                 )
                 base = (rec - 1) * _DAF_RECLEN       # 0-based byte offset of the record
                 link = data[(rec - 1) * _DAF_RECWORDS + 1]
-                # A summary record written after the map ends the chain if `grown()`.
+                # A summary record past the map ends the chain if `grown()`.
                 next = isinteger(link) && link > nrecords && grown() ? 0 :
                     _daf_int(link, 0, nrecords, "next summary record", path)
                 nsum = _daf_int(

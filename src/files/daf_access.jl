@@ -564,6 +564,7 @@ segment, else `"?"`.
 Throws `SpiceError`:
 - `:emptystring` if `path` is empty, `:blankfilename` if it holds only blanks;
 - `:filenotfound` if the file does not exist;
+- `:fileopenfailed` if the process may not read the file;
 - `:filereadfailed` if the file has fewer than 12 bytes and no complete line;
 - for an old DAF file, the errors of [`dafopr`](@ref), and `:dafnegaddr` if an address
   of the first summary is not positive.
@@ -575,7 +576,7 @@ Throws `SpiceError`:
 function getfat(path::AbstractString)
     _chk_filename("getfat", path)
     _isfile(path) || throw(SpiceError(:filenotfound, "getfat: the kernel file $path does not exist"))
-    head = open(io -> read(io, 12), path, "r")
+    head = _open_read(io -> read(io, 12), path, "getfat")
     # A file of fewer than 12 bytes that has no complete line cannot be read by CSPICE.
     (length(head) < 12 && !(UInt8('\n') in head)) && throw(
         SpiceError(

@@ -1029,25 +1029,47 @@ function _chain_rotation(mode, ks::KernelSet, from::Int32, to::Int32, et::T) whe
 end
 
 """
-    _ck_in_chain(ks, id) -> Bool
+    _ck_in_chain(ks, from, to) -> Bool
 
-True if the chain of frame `id` towards J2000 holds a frame of class 3, 5 or 6 (the
+True if the chains from frame `from` to frame `to` hold a frame of class 3, 5 or 6 (the
 classes whose CSPICE state transformation is not the time derivative of the rotation)
 or of class 2 (whose derivative `tisbod_` computes with other arithmetic), before any
-other link needs an evaluation. Throws as `_frame_parent` does.
+other link needs an evaluation. The chains are followed as `_chain_rotation` follows
+them, to their first common frame, so a frame past it is not read. Throws as
+`_frame_parent` does.
 """
-function _ck_in_chain(ks::KernelSet, id::Int32)
-    cur = id
+function _ck_in_chain(ks::KernelSet, from::Int32, to::Int32)
+    from == to && return false
+    nodes = ntuple(_ -> Int32(0), Val(MAX_FRAME_CHAIN))
+    nodes = Base.setindex(nodes, from, 1)
+    len = 1
+    cur = from
     n = 0
-    while cur != _J2000_FRAME       # invariant: no frame from id to before cur is class 2, 3, 5 or 6
+    # invariant: nodes[1:len] are the frames from `from` to cur that `_chain_rotation`
+    # keeps, and none before cur is of class 2, 3, 5 or 6
+    while cur != _J2000_FRAME && cur != to
         n += 1
-        n > _FRAME_CHAIN_LIMIT && _chain_too_long(id)
-        class = frame_def(ks, cur).class
-        (class == 2 || class == 3 || class == 5 || class == 6) && return true
+        n > _FRAME_CHAIN_LIMIT && _chain_too_long(from)
+        _ck_rate_class(frame_def(ks, cur).class) && return true
+        cur = _frame_parent(ks, cur)
+        len < MAX_FRAME_CHAIN && (len += 1)
+        nodes = Base.setindex(nodes, cur, len)
+    end
+    cur == to && return false
+    cur = to
+    n = 0
+    # invariant: no frame of the chain of `to` before cur is on the chain of `from`, or
+    # of class 2, 3, 5 or 6
+    while first(_chain_find(nodes, nodes, len, cur)) == 0
+        n += 1
+        n > _FRAME_CHAIN_LIMIT && _chain_too_long(to)
+        _ck_rate_class(frame_def(ks, cur).class) && return true
         cur = _frame_parent(ks, cur)
     end
     return false
 end
+
+@inline _ck_rate_class(class) = class == 2 || class == 3 || class == 5 || class == 6
 
 """
     _ck_state_rotation(ks, from, to, et::Float64) -> Mat3{Taylor{1,Float64}}

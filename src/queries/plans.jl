@@ -263,7 +263,7 @@ function _frame_plan(ks::KernelSet, from::Int32, to::Int32)
         meet = k
     end
     state = try
-        !_exact_rates(ks) && (_ck_in_chain(ks, from) || _ck_in_chain(ks, to))
+        !_exact_rates(ks) && _ck_in_chain(ks, from, to)
     catch e
         e isa SpiceError || rethrow()
         return nothing
