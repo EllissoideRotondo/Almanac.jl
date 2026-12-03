@@ -203,19 +203,26 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
         @test sctype(other, -90) == 2
         @test throws_kind(() -> sct2e(other, -90, 0.0), :notsupported)
         # A clock of type 1 whose partition start and end lists have different lengths
-        # (`zzscup01` signals NUMPARTSUNEQUAL), and one that has its type only. Both are set
-        # in the pool of the two engines and removed from that of CSPICE afterwards.
+        # (`zzscup01` signals NUMPARTSUNEQUAL), one that has its type only, and one with a
+        # zero modulus (`scld01` signals VALUEOUTOFRANGE). All are set in the pool of the two
+        # engines and removed from that of CSPICE afterwards.
         lines = [
             "SCLK_DATA_TYPE_91 = ( 1 )", "SCLK01_TIME_SYSTEM_91 = ( 1 )",
             "SCLK01_N_FIELDS_91 = ( 2 )", "SCLK01_MODULI_91 = ( 4294967296 256 )",
             "SCLK01_OFFSETS_91 = ( 0 0 )", "SCLK01_OUTPUT_DELIM_91 = ( 1 )",
             "SCLK_PARTITION_START_91 = ( 0.0 512000.0 )", "SCLK_PARTITION_END_91 = ( 2560000.0 )",
             "SCLK01_COEFFICIENTS_91 = ( 0.0 0.0 1.0 )", "SCLK_DATA_TYPE_92 = ( 1 )",
+            "SCLK_DATA_TYPE_95 = ( 1 )", "SCLK01_TIME_SYSTEM_95 = ( 1 )",
+            "SCLK01_N_FIELDS_95 = ( 2 )", "SCLK01_MODULI_95 = ( 1000000 0 )",
+            "SCLK01_OFFSETS_95 = ( 0 0 )", "SCLK01_OUTPUT_DELIM_95 = ( 1 )",
+            "SCLK_PARTITION_START_95 = ( 0.0 )", "SCLK_PARTITION_END_95 = ( 4.0E7 )",
+            "SCLK01_COEFFICIENTS_95 = ( 0.0 0.0 1.0 )",
         ]
         lmpool(other, lines)
         SPICE.lmpool(lines)
         try
-            for (id, kind) in ((-91, :numpartsunequal), (-92, :kernelvarnotfound))
+            @test throws_kind(() -> scdecd(other, -95, 1.0e3), :valueoutofrange)
+            for (id, kind) in ((-91, :numpartsunequal), (-92, :kernelvarnotfound), (-95, :valueoutofrange))
                 @test throws_kind(() -> sct2e(other, id, 0.0), kind)
                 ccall((:sct2e_c, SPICE.libcspice), Cvoid, (Cint, Cdouble, Ref{Cdouble}), id, 0.0, Ref(0.0))
                 @test cspice_kind() === kind
@@ -276,6 +283,33 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
             @test length(cases) == 20
             @test all(x -> scfmt(nano, -91, x) == SPICE.scfmt(-91, x), cases)
             @test scfmt(nano, -91, 8.723322218999999e18) == "08723322219:000001024"
+        finally
+            foreach(SPICE.dvpool, names)
+        end
+    end
+
+    @apart @testset "scdecd with partition bounds that have a fraction" begin
+        # `scdecd_` rounds the ticks and the running totals of the partition lengths, not
+        # the bounds (Almanac wrote "3/03508:21:03" where CSPICE writes "3/03508:21:02").
+        lines = [
+            "SCLK_KERNEL_ID = ( @2000-01-01 )", "SCLK_DATA_TYPE_96 = ( 1 )",
+            "SCLK01_TIME_SYSTEM_96 = ( 1 )", "SCLK01_N_FIELDS_96 = ( 3 )",
+            "SCLK01_MODULI_96 = ( 100000 60 10 )", "SCLK01_OFFSETS_96 = ( 0 1 2 )",
+            "SCLK01_OUTPUT_DELIM_96 = ( 2 )", "SCLK_PARTITION_START_96 = ( 0.0 5000.5 7.0E5 )",
+            "SCLK_PARTITION_END_96 = ( 3.0E5 8.0E5 2.5E6 )",
+            "SCLK01_COEFFICIENTS_96 = ( 0.0 -1.0E8 1.0 900000.0 -9.90E7 2.0 )",
+        ]
+        names = [String(strip(first(split(l, '=')))) for l in lines[2:end]]
+        frac = neo_context(String[])
+        lmpool(frac, lines)
+        try
+            SPICE.lmpool(lines)
+            for t in (1000.0, 3.0e5, 600000.4, 1.0948e6, 1486548.6, 2.5e6)
+                @test scdecd(frac, -96, t) == SPICE.scdecd(-96, t)
+            end
+            @test scdecd(frac, -96, 2.5e6) == "3/03508:21:02"
+            et = sct2e(frac, -96, 1486548.6)
+            @test sce2s(frac, -96, et) == SPICE.sce2s(-96, et)
         finally
             foreach(SPICE.dvpool, names)
         end
