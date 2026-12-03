@@ -11,9 +11,9 @@ const _SCLK_OUTPUT_DELIM = ('.', ':', '-', ',', ' ')
 const _SCLK_MXNFLD = 10
 
 """
-    _sclk_fault(pool, sc) -> Union{Tuple{Symbol,String},Nothing}
+    _sclk_fault(pool, sc) -> Union{SpiceError,Nothing}
 
-Error kind and message of the first fault of the type 1 data of the clock `sc` in the
+The error of the first fault of the type 1 data of the clock `sc` in the
 pool, or `nothing` if the data are complete and valid. The checks are those of
 `zzscad01`, `scli01` and `scld01`, in their order: the field count (1 to 10), the output
 delimiter code (1 to 5) and the time system code (1 or 2, optional) are single integers;
@@ -23,11 +23,11 @@ counts of the offsets and of the moduli equal the field count; each modulus is a
 """
 function _sclk_fault(pool::AbstractDict, sc::Integer)
     suffix = "_$(-Int(sc))"
-    notfound(name) = (
+    notfound(name) = SpiceError(
         :kernelvarnotfound, "the kernel variable $name$suffix of the spacecraft clock " *
             "$sc is absent or malformed",
     )
-    outofrange(name, v) = (
+    outofrange(name, v) = SpiceError(
         :valueoutofrange,
         "the value $v of the kernel variable $name$suffix is out of range",
     )
@@ -55,22 +55,22 @@ function _sclk_fault(pool::AbstractDict, sc::Integer)
         _pool_numbers(pool, name * suffix) === nothing && return notfound(name)
     end
     coef, pstart, pstop, offsets, moduli = map(n -> _pool_numbers(pool, n * suffix), names)
-    length(pstart) == length(pstop) || return (
+    length(pstart) == length(pstop) || return SpiceError(
         :numpartsunequal, "the clock $sc has $(length(pstart)) partition start " *
             "times and $(length(pstop)) partition end times",
     )
-    length(coef) % 3 == 0 || return (
+    length(coef) % 3 == 0 || return SpiceError(
         :invalidsize, "coefficient count for SCLK01_COEFFICIENTS$suffix must be a " *
             "multiple of 3 but was $(length(coef))",
     )
-    length(offsets) == nfield || return (
+    length(offsets) == nfield || return SpiceError(
         :invalidsize, "offset count $(length(offsets)) does not match field count " *
             "$nfield for SCLK $sc",
     )
     for m in moduli
         m < 1.0 && return outofrange("SCLK01_MODULI", m)
     end
-    length(moduli) == nfield || return (
+    length(moduli) == nfield || return SpiceError(
         :invalidsize, "modulus count $(length(moduli)) does not match field count " *
             "$nfield for SCLK $sc",
     )
@@ -178,7 +178,7 @@ end
     t == 1 || throw(SpiceError(:notsupported, "clock type $t of the clock $sc is not supported"))
     fault = _sclk_fault(ks.pool, sc)
     fault === nothing && throw(SpiceError(:bug, "the clock $sc has valid data but was not built"))
-    throw(SpiceError(fault...))
+    throw(fault)
 end
 
 """
