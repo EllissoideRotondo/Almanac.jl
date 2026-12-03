@@ -41,7 +41,7 @@ that is too long misses events without warning. The step must be shorter than:
 
 ## Find perigees
 
-[`gfdist`](@ref) searches on the distance between two bodies. The relation `"LOCMIN"` finds its local minima, here the perigees of the Moon. The reference value and the adjustment after the relation are not used for `"LOCMIN"`, and the step follows them. The distance of the Moon is monotone for about two weeks at a time, so a step of one day is enough:
+[`gfdist`](@ref) searches on the distance between two bodies. The relation `"LOCMIN"` finds its local minima, here the perigees of the Moon. The reference value and the adjustment after the relation (for `"ABSMIN"` and `"ABSMAX"`, the distance from the extremum within which the quantity counts as extreme, `adjust` in CSPICE) are not used for `"LOCMIN"`, and the step follows them. The distance of the Moon is monotone for about two weeks at a time, so a step of one day is enough:
 
 ```@example gf
 perigees = gfdist("MOON", "NONE", "EARTH", "LOCMIN", 0.0, 0.0, 86400.0, search)
@@ -62,8 +62,8 @@ shadow = gfoclt("ANY", "EARTH", "ELLIPSOID", "IAU_EARTH",
     "SUN", "ELLIPSOID", "IAU_SUN", "LT", "MOON", 600.0, search)
 umbra = gfoclt("FULL", "EARTH", "ELLIPSOID", "IAU_EARTH",
     "SUN", "ELLIPSOID", "IAU_SUN", "LT", "MOON", 600.0, search)
-(timout(wnfetd(umbra, 1)[1], "YYYY Mon DD HR:MN ::TDB"),
-    wnsumd(shadow)[1] / 3600, wnsumd(umbra)[1] / 3600)   # start in the umbra; hours in shadow and in the umbra
+(umbra_start = timout(wnfetd(umbra, 1)[1], "YYYY Mon DD HR:MN ::TDB"),
+    shadow_hours = wnsumd(shadow)[1] / 3600, umbra_hours = wnsumd(umbra)[1] / 3600)
 ```
 
 This is the total lunar eclipse of 14 March 2025.

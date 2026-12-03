@@ -4,14 +4,13 @@ A program compiled with
 [`juliac --trim=safe`](https://github.com/JuliaLang/JuliaC.jl) has no compiler at run
 time, so it can make only the calls that were compiled ahead of time; `juliac` refuses to
 build a program in which a call passes the function of a body or a frame an epoch type
-that the table below does not allow. A
-[dynamic frame](@ref "Differences from spkezr and sxform") also has limits, and some
+that the table below does not allow. A dynamic frame, which a frame kernel defines from the geometry of bodies, also has limits, and some
 calls throw a [`SpiceError`](@ref) when the program runs:
 
 | Call in a program compiled with `--trim` | Result |
 |---|---|
 | [`furnsh`](@ref) of a file path or of a kernel in memory | works |
-| [`add_ephemeris!`](@ref), with its function called at a `Float64` epoch or in [`spkder`](@ref) up to order 3 (order 1 with an aberration correction) | works |
+| [`add_ephemeris!`](@ref), with its function called at a `Float64` epoch or at the Taylor number of fixed order that [`spkder`](@ref) passes up to order 3 (order 1 with an aberration correction) | works |
 | [`add_frame!`](@ref), with its function called at a `Float64` epoch or in `sxform`, a state in the frame and [`pxder`](@ref) up to order 3 | works |
 | A higher order of `spkder` or `pxder`, or a `ForwardDiff.Dual` epoch, that reaches one of these functions | `juliac` refuses to build the program |
 | `pxform`, `sxform`, `spkezr` and `spkpos` in a dynamic frame whose definition takes a velocity in another dynamic frame | works |

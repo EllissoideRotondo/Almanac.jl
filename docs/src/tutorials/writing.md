@@ -10,7 +10,7 @@ The writers are on the pages [SPK, CK and binary PCK writers](@ref), [DAS and DS
 
 ## Write an SPK
 
-[`spkopn`](@ref) creates a file, which must not exist, and returns the handle that the writers take. A file open for write can be loaded, which CSPICE refuses, and a context sees only the segments written before it loaded the file.
+[`spkopn`](@ref) creates a file, which must not exist, and returns the handle that the writers take. A file open for write can be loaded, which CSPICE refuses, and a context sees only the segments written before it loaded the file; a later [`furnsh`](@ref) of the file loads it again as a second entry, with all its segments.
 
 Type 5 interpolates states with two-body motion, so a few states per revolution are enough. [`conics`](@ref) computes them from orbital elements.
 

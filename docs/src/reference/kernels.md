@@ -4,7 +4,7 @@ A call that reads kernels takes an optional [`SpiceContext`](@ref) or
 [`KernelSet`](@ref), written `[ctx,]`, as its first argument. Two kinds of call put it
 later. A call that fills a container takes the container first, as
 `ckcov!(cover, [ctx,] ck, ...)` and [`dskxv!`](@ref). [`add_ephemeris!`](@ref) and
-[`add_frame!`](@ref) take their function first. A call that reads no kernel, such as
+[`add_frame!`](@ref) take their function first, as `add_frame!(f, [ctx,] name, ...)`. A call that reads no kernel, such as
 `vnorm`, takes no context. [Contexts and threads](@ref) shows contexts in use.
 
 These calls take a `SpiceContext` and refuse a `KernelSet`:
@@ -69,7 +69,7 @@ format of [jsonspice](https://github.com/jacobwilliams/jsonspice), which
 [`ldpool`](@ref), [`unload`](@ref), [`kinfo`](@ref) and meta-kernels (text kernels
 that list other kernels to load) accept it;
 CSPICE does not. The extension decides the format: a JSON file with another extension
-is read as a classic text kernel, and loads nothing, because it has no `\begindata`.
+is read as a classic text kernel, and loads no variable and throws no error, because it has no `\begindata`.
 
 ```json
 // lander.json

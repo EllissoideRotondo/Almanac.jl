@@ -29,7 +29,7 @@ rotation, rate = pxder("J2000", "IAU_EARTH", et, Val(1))
 rate[1, 1]                                  # 1/s
 ```
 
-Every order is the exact derivative of the evaluation of the kernel data, computed without finite differences, except for the SPK types that give the velocity separately ([listed below](@ref "Differences from spkezr and sxform")), where the orders from 1 on are derivatives of that velocity.
+Every order is the exact derivative of the evaluation of a *record* of the kernel, the block of data that covers one time interval, computed without finite differences, except for the SPK types whose velocity is not the derivative of their position ([listed below](@ref "Differences from spkezr and sxform")), where order 1 is that velocity and the higher orders are its derivatives.
 
 ## Differentiate with ForwardDiff
 
@@ -38,7 +38,7 @@ With ForwardDiff.jl loaded, the epoch can be a `ForwardDiff.Dual` in these calls
 - states: `spkezr`, `spkpos`, `spkgeo`, `spkssb`, `spkez`, `spkezp`, `spkgps`, `spkltc`, `spkaps`, `spkapo`, `spkacs`, `spkcpo`, `spkcpt`, `spkcvo`, `spkcvt`;
 - rotations: `pxform`, `sxform`, `pxfrm2`;
 - `spkder`, `pxder`, and the evaluation of an [`EphemerisTable`](@ref) or a [`RotationTable`](@ref);
-- prepared queries: `q(t)` and `spkpos(q, t)` for a [`StateQuery`](@ref), `rq(t)` and `sxform(rq, t)` for a [`RotationQuery`](@ref);
+- prepared queries: `q(t)` and `spkpos(q, t)` for a [`StateQuery`](@ref), `rq(t)` (the matrix of `pxform`) and `sxform(rq, t)` for a [`RotationQuery`](@ref);
 - surface calls: `subpnt`, `subslr`, `sincpt`, `ilumin`, `illumg`, `illumf`, `phaseq`, `azlcpo`;
 - time conversions: `unitim`, whose derivative includes the rate of the periodic term of TDB − TT, and `deltet`, whose derivative is 0, because, as in CSPICE, it evaluates the periodic term at the epoch rounded to the nearest second;
 - ellipsoid and conic calls: `nearpt` with a dual point or semi-axes, `prop2b` and `conics` with a dual time.
@@ -74,7 +74,7 @@ DI.second_derivative(range_km, DI.SecondOrder(AutoForwardDiff(), AutoZygote()), 
 Reverse mode is faster when one number depends on many epochs, as in the gradient above. For a second derivative, as in the last line, ForwardDiff differentiates the first derivative that another package computes, and that package must accept dual numbers: Zygote, ReverseDiff or Enzyme in forward mode, but not Mooncake, Tracker or Enzyme in reverse mode.
 
 !!! warning "Compiled tapes of ReverseDiff"
-    A tape compiled with `AutoReverseDiff(compile = true)` repeats the operations of the first epoch, with its record of the kernel (the block of data that covers one time interval), and gives wrong values at an epoch in another record. Use `AutoReverseDiff()`, which records the operations again at each call.
+    A tape compiled with `AutoReverseDiff(compile = true)` repeats the operations of the first epoch, with its record of the kernel, and gives wrong values at an epoch in another record. Use `AutoReverseDiff()`, which records the operations again at each call.
 
 ## Differences from `spkezr` and `sxform`
 
@@ -90,7 +90,7 @@ The docstring of [`spkder`](@ref) gives the function that is differentiated for 
 | `LT` corrections | rate of the light time as if the light time had converged | 8e-9 in inertial frames, 7e-8 in body-fixed frames |
 | `+S` | acceleration of the observer from velocities 1 s apart | below 1e-13 |
 
-For CK frames, some dynamic frames and switch frames, which the docstring of [`pxder`](@ref) lists, the derivative block of `sxform` follows the rates of CSPICE and is not the derivative of the rotation. Automatic differentiation of `sxform` differentiates the exact rotation in these frames, so the derivative of the rate block is order 2 of `pxder`, not the derivative of the block that `sxform` returns. A *dynamic frame* is a frame that a frame kernel defines from the geometry of bodies, such as a frame aligned with the direction to the Sun; a *switch frame* is aligned, at each epoch, with the first frame of a list that has data at that epoch.
+For CK frames, some dynamic frames and switch frames, which the docstring of [`pxder`](@ref) lists, the lower-left 3×3 block of the 6×6 matrix of `sxform`, the rate of the rotation, follows the rates of CSPICE and is not the derivative of the rotation. In these frames, automatic differentiation of `sxform` returns that block as its value and order 2 of `pxder` as its derivative. A *dynamic frame* is a frame that a frame kernel defines from the geometry of bodies, such as a frame aligned with the direction to the Sun; a *switch frame* is aligned, at each epoch, with the first frame of a list that has data at that epoch.
 
 ### Smoothness at record boundaries
 

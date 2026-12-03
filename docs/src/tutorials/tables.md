@@ -38,7 +38,7 @@ An epoch outside the table throws a [`SpiceError`](@ref) of kind `:spkinsuffdata
 
 ## Exact and interpolated tables
 
-For a geometric position in an inertial frame from SPK type 2 data, as in the planetary ephemerides, the table copies the records of the kernel and agrees with `spkpos` to rounding, about 1e-15 relative; the keywords `tol`, `ncoef` and `maxintervals` then have no effect. For a chain of segments, such as the Moon relative to the Earth in the example above, the table adds their records when every record boundary of the chain falls on a boundary of the shortest record, as in the DE ephemerides.
+For a geometric position in an inertial frame from SPK type 2 data, as in the planetary ephemerides, the table takes the time intervals of the [records](@ref "Differentiate with spkder and pxder") of the kernel and interpolates on each a polynomial of their degree, which reproduces the record and agrees with `spkpos` to rounding, about 1e-15 relative; the keywords `tol`, `ncoef` and `maxintervals` then have no effect. Where the position is the sum of several segments, such as the Moon relative to the Earth through the Earth-Moon barycenter in the example above, the table does the same on the intervals of the shortest record, provided that every record boundary of the segments falls on one of them, as in the DE ephemerides.
 
 In the other cases (a rotating frame, an aberration correction, other SPK types), the table interpolates, and `maxerr` is its measured error in km. With `tol` (km), the result has `maxerr <= tol` or the call throws a [`SpiceError`](@ref) of kind `:noconvergence`; without `tol`, `maxerr` can be above the default goal where the kernels limit the accuracy. The docstring of [`ephemeris_table`](@ref) gives the goal and the stopping rule.
 
@@ -68,7 +68,7 @@ The table below gives the largest difference from the kernels over 400 days of `
 | Sun relative to Earth, IAU_EARTH, `NONE` | 1024 | 3.3e-3 |
 | Earth relative to Sun, J2000, `Float32` coefficients | 101 | 16 |
 
-The first two rows copy the records, and their error is the rounding of a distance of up to 1.5e8 km. The `IAU_EARTH` and `LT+S` rows stop at the limits in [Known limits of accuracy](@ref), and the `Float32` row at the precision of the coefficients. On one CPU thread, a table was 4 to 15 times faster than `spkezr` for the same state.
+The first two rows reproduce the records, and their error is the rounding of a distance of up to 1.5e8 km. The `IAU_EARTH` and `LT+S` rows stop at the limits in [Known limits of accuracy](@ref), and the `Float32` row at the precision of the coefficients.
 
 ## Save a table as a kernel
 
