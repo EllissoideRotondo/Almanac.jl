@@ -1174,13 +1174,15 @@ function dsk_part_12(env)
             (spxisz = 1000,), (corscl = 7,), (corscl = 100,), (finscl = 1.0e-3,), (voxpsz = 100,),
             (worksz = length(s.plates) + 1, voxpsz = 10), (voxlsz = length(s.plates) + 1,),
             (finscl = 0.3, corscl = 1),
-            # Regression: a voxel grid made from a NaN is :valueoutofrange, not a BoundsError.
+            # A grid made from a NaN or Inf is :valueoutofrange, not a BoundsError. The cast of
+            # Inf matches the oracle only on x86-64.
             (finscl = Inf,), (finscl = NaN,),
         )
+        kw == (finscl = Inf,) && !ORACLE_CAST_X86 && continue
         @test isequal((kw, nmi2(; kw...)), (kw, cmi2(; kw...)))
     end
-    # Regression: a NaN vertex coordinate gives the extents of the `min` and `max` of f2c,
-    # so the index equals that of CSPICE.
+    # A NaN vertex coordinate gives the extents of the `min` and `max` of f2c, so the index
+    # equals that of CSPICE.
     let v = copy(s.verts)
         v[1] = setindex(v[1], NaN, 1)
         sn = DskSpec(s.center, s.surfid, s.dclass, s.frame, s.corsys, s.corpar, s.bounds, s.first, s.last, s.finscl, s.corscl, v, s.plates)
