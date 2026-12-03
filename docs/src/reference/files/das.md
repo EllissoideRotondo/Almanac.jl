@@ -44,11 +44,8 @@ dlafps
 
 ## DSK files
 
-The spatial index of a type 2 segment divides a box around the plates into cubes of
-equal size, the fine voxels, which form larger cubes, the coarse voxels. The coarse
-voxel scale `corscl` is the number of fine voxels along one edge of a coarse voxel, so
-a coarse voxel holds `corscl^3` fine voxels. The voxel-plate list gives the plates that meet each fine voxel, and the
-vertex-plate list the plates that share each vertex. The DSK Required Reading of NAIF
+The coarse voxel scale `corscl` of a type 2 segment is the number of fine voxels along
+one edge of a coarse voxel of its spatial index. The DSK Required Reading of NAIF
 ([https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/dsk.html](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/dsk.html))
 describes the index.
 

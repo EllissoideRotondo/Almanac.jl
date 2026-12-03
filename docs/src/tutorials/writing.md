@@ -1,15 +1,12 @@
 # Writing kernels
 
-Almanac.jl writes SPK, CK, binary PCK, DSK and EK files, with the data that CSPICE writes from the same input ([Validation](@ref)). A binary kernel holds segments, each of which gives the data of one body or frame over one time span; a writer adds one segment. Every writer follows the pattern open, write, close, with calls named after the kernel:
+Almanac.jl writes SPK, CK, binary PCK, DSK and EK files, with the data that CSPICE writes from the same input ([Validation](@ref)). A binary kernel holds segments, each of which gives the data of one body or frame over one time span. Every kernel is written in three steps, with calls named after the kernel:
 
-- **SPK:** [`spkopn`](@ref) creates a file and [`spkopa`](@ref) opens one to append. The writer `spkwNN` writes data type `NN`, for the types 1, 2, 3, 5, 8, 9, 10, 12, 13, 15, 17, 18, 19, 20 and 21; [`spkw10`](@ref) writes two-line elements read by [`getelm`](@ref). Type 14 is written with [`spk14b`](@ref), [`spk14a`](@ref) and [`spk14e`](@ref). [`spkcls`](@ref) closes the file.
-- **CK:** [`ckopn`](@ref), then `ckw01`, `ckw02`, `ckw03`, `ckw05` or `ckw06`, or [`ckw04b`](@ref), [`ckw04a`](@ref) and [`ckw04e`](@ref) for type 4, and [`ckcls`](@ref). The epochs of a CK are encoded spacecraft clock ticks: [`ckgp`](@ref) reads the CK at a number of ticks, and a query by ET, such as [`pxform`](@ref) to the frame of the instrument, needs the SCLK kernel of the spacecraft, which [`sce2c`](@ref) uses to convert ET to ticks.
-- **Binary PCK:** [`pckopn`](@ref), then [`pckw02`](@ref) or [`pckw20`](@ref), or [`pck03b`](@ref), [`pck03a`](@ref) and [`pck03e`](@ref) for type 3, and [`pckcls`](@ref).
-- **DSK:** [`dskopn`](@ref), then [`dskmi2`](@ref), which builds the spatial index of a plate model, and [`dskw02`](@ref), which writes the type 2 segment; [`dskcls`](@ref) closes the file.
-- **EK:** [`ekopn`](@ref) for a file or [`ekops`](@ref) in memory, then [`ekbseg`](@ref) to start a segment. Rows go in one at a time with [`ekappr`](@ref) and [`ekacec`](@ref), [`ekaced`](@ref) or [`ekacei`](@ref), or whole columns at once with [`ekifld`](@ref), [`ekacld`](@ref) and [`ekffld`](@ref). [`ekcls`](@ref) closes the file.
-- **DAF and DAS**, the containers of all these files: [`dafonw`](@ref) and [`dasonw`](@ref) create one, [`dafada`](@ref) and [`dasadd`](@ref) add data, and [`dafcls`](@ref) and [`dascls`](@ref) close it.
+1. Open the file, for example with [`spkopn`](@ref), [`ckopn`](@ref), [`pckopn`](@ref), [`dskopn`](@ref) or [`ekopn`](@ref).
+2. Add segments with the writers of the data type, for example [`spkw05`](@ref).
+3. Close the file, for example with [`spkcls`](@ref).
 
-As in CSPICE, an SPK, CK or binary PCK writer puts its segment on disk when it returns, except for SPK type 14, CK type 4 and binary PCK type 3: their calls ending in `b` begin a segment, those ending in `a` add data, and the call ending in `e` writes the segment. A DSK or EK file changes on disk when it is closed.
+The writers are on the pages [SPK, CK and binary PCK writers](@ref), [DAS and DSK files](@ref), [Event kernels](@ref) and [DAF files and SPK segments](@ref). Most SPK, CK and binary PCK writers put their segment on disk when they return. SPK type 14, CK type 4 and binary PCK type 3 are written in three calls: the call ending in `b` begins a segment, the calls ending in `a` add data, and the call ending in `e` writes the segment. A DSK or EK file changes on disk when it is closed. The epochs of a CK are encoded spacecraft clock ticks, so a query of a CK frame by ET needs the SCLK kernel of the spacecraft.
 
 ## Write an SPK
 
@@ -54,7 +51,7 @@ state[1:3]                                   # km
 
 ## Build a kernel in memory
 
-A kernel can also live in memory, with no file. This suits states that a program computes (a numerical propagator) or that exist as samples: unlike [`add_ephemeris!`](@ref), which defines a body by a Julia function that runs at every query, a kernel in memory costs at each query what an SPK file costs. The examples use a circular orbit of radius 8000 km around the Earth:
+A kernel can also live in memory, with no file, for states that a program computes or that exist as samples. A query of it costs what a query of an SPK file costs, whereas [`add_ephemeris!`](@ref) calls its Julia function at every query. The examples use a circular orbit of radius 8000 km around the Earth:
 
 ```@example write
 circular = let mu = 3.986004418e5, r = 8000.0  # km³/s², km
@@ -65,7 +62,7 @@ end
 nothing # hide
 ```
 
-[`load_samples!`](@ref) and [`load_function!`](@ref) take the name of the kernel first, unlike `add_ephemeris!`, which takes the function first and the name as a keyword: `load_samples!(name, body, center, frame, ets, states)` and `load_function!(name, f, body, center, frame, t0, t1)`. [`load_samples!`](@ref) loads states at epochs, which queries interpolate with SPK type 13 (Hermite, which uses the velocities; `method = :hermite`, the default) or type 9 (Lagrange; `method = :lagrange`), with polynomials of degree `degree` (7 by default):
+[`load_samples!`](@ref) loads states at epochs, which queries interpolate with SPK type 13 (Hermite, which uses the velocities; `method = :hermite`, the default) or type 9 (Lagrange; `method = :lagrange`), with polynomials of degree `degree` (7 by default):
 
 ```@example write
 ets = collect(0.0:60.0:3600.0)

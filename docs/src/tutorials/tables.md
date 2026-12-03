@@ -1,6 +1,6 @@
 # Ephemeris and rotation tables
 
-An inner loop or a GPU kernel that needs the position of a body many times over a known interval does not have to touch the kernels. A kernel stores the data of a body or a frame in segments, each of which covers one time span, and a segment holds records, each of which holds the coefficients or states of one interval of the time grid of the segment. [`ephemeris_table`](@ref) extracts the position into an [`EphemerisTable`](@ref): one flat array of Chebyshev coefficients on equal intervals, evaluated without loaded kernels, without a search for the segment and the record that cover the epoch, and without the sum over the intermediate centers (from the Moon to the Earth-Moon barycenter to the Earth) that `spkezr` makes.
+An inner loop that needs the position of a body many times over a known interval can read it from a table instead of the kernels. [`ephemeris_table`](@ref) stores the position in an [`EphemerisTable`](@ref), an array of Chebyshev coefficients on equal intervals, whose evaluation needs no loaded kernels and no search for a segment, and which can be copied to a GPU.
 
 ## Build and evaluate an ephemeris table
 
@@ -31,16 +31,16 @@ acceleration                                # km/s²
 
 Epochs can be `ForwardDiff.Dual` numbers, also on the GPU.
 
-An epoch outside the table throws a [`SpiceError`](@ref) of kind `:spkinsuffdata`, as `spkezr` does for an epoch outside the kernels, so one `catch` with a test of `err.kind` serves both.
+An epoch outside the table throws a [`SpiceError`](@ref) of kind `:spkinsuffdata`, as `spkezr` does for an epoch outside the kernels.
 
 !!! warning "Bounds check"
     The test of the epoch is a bounds check, and `@inbounds` removes it, as GPU code requires. `table_position`, `table_state` and `table_jet` propagate `@inbounds` to it, so under `@inbounds` an epoch outside the table gives a wrong value, the extrapolation of the nearest interval, without an error.
 
 ## Exact and interpolated tables
 
-For a geometric position in an inertial frame from SPK type 2 data, as in the planetary ephemerides, the table copies the records of the kernel and agrees with `spkpos` to rounding, about 1e-15 relative; the keywords `tol`, `ncoef` and `maxintervals` then have no effect. For a chain of several segments, such as the Moon relative to the Earth (the Moon and the Earth relative to the Earth-Moon barycenter), the table adds their records in this way when every record boundary of the chain falls on a boundary of the shortest record, as in the DE ephemerides, which is the case of the example above.
+For a geometric position in an inertial frame from SPK type 2 data, as in the planetary ephemerides, the table copies the records of the kernel and agrees with `spkpos` to rounding, about 1e-15 relative; the keywords `tol`, `ncoef` and `maxintervals` then have no effect. For a chain of segments, such as the Moon relative to the Earth in the example above, the table adds their records when every record boundary of the chain falls on a boundary of the shortest record, as in the DE ephemerides.
 
-In the other cases (a rotating frame, an aberration correction, other SPK types), the table interpolates, doubling the number of intervals until the measured error is below `tol` (km), and `maxerr` records that error. With `tol` given, the call throws when `maxintervals` intervals do not bring the error below `tol`. Without `tol`, the goal is 1e-12 times the largest distance in the table, and the call also stops when one more doubling no longer divides the error by four, because the source limits the accuracy; `maxerr` can then be above that goal. [`ephemeris_table`](@ref) gives the exact conditions.
+In the other cases (a rotating frame, an aberration correction, other SPK types), the table interpolates, and `maxerr` is its measured error in km. With `tol` (km), the result has `maxerr <= tol` or the call throws a [`SpiceError`](@ref) of kind `:noconvergence`; without `tol`, `maxerr` can be above the default goal where the kernels limit the accuracy. The docstring of [`ephemeris_table`](@ref) gives the goal and the stopping rule.
 
 The velocity of a table is always the derivative of its position, so it can differ from the velocity of `spkezr` with an `LT` correction, or for the SPK types whose velocity is not the derivative of their position ([Differences from `spkezr` and `sxform`](@ref "Differences from spkezr and sxform")).
 
@@ -53,7 +53,7 @@ rtab = rotation_table("J2000", "IAU_EARTH", t0, t1)
 maximum(abs, table_rotation(rtab, et) - pxform("J2000", "IAU_EARTH", et))
 ```
 
-The matrix is not orthogonalized again, so its distance from orthogonality is of the order of the error of the table. Over 400 days with the default arguments, the error, the Frobenius norm of the difference of the matrices, was about 2e-12 for `IAU_MOON` relative to J2000 and about 4e-11 for `IAU_EARTH` ([Known limits of accuracy](@ref)).
+The matrix is not orthogonalized again, so its distance from orthogonality is of the order of the error of the table. Over 400 days with the default arguments, the Frobenius norm of the error was about 2e-12 for `IAU_MOON` and 4e-11 for `IAU_EARTH`, both relative to J2000 ([Known limits of accuracy](@ref)).
 
 ## Measured accuracy
 
@@ -84,12 +84,13 @@ spkobj(path)
 
 ## Evaluate on a GPU
 
-The type of the coefficient array is a parameter of the table type, so Adapt.jl can replace a `Vector` with a device array, and its evaluation is plain arithmetic that compiles in a GPU kernel. The stored bounds stay `Float64` even with `Float32` coefficients, and the offset of a `Float64` epoch from its interval is computed in `Float64`, because a `Float32` count of seconds past J2000 resolves only about a minute. `adapt` keeps the element type of the coefficients, whereas `CUDA.cu` converts them to `Float32`, with the error of the last row of the table above. Below, `epochs` is a vector of `Float64`.
+Adapt.jl copies a table to a device array, and its evaluation compiles in a GPU kernel. `adapt` keeps the element type of the coefficients, whereas `CUDA.cu` converts them to `Float32`, with the error of the last row of the table above. Pass the epochs as `Float64` even with `Float32` coefficients: a `Float32` count of seconds past J2000 resolves only about a minute, so the table keeps its bounds and computes the offset of an epoch in `Float64`.
 
 ```julia
 using CUDA, Adapt
 
 gpu = adapt(CuArray, tab)                   # Float64 coefficients
 gpu32 = cu(tab)                             # Float32 coefficients
-states = map(et -> @inbounds(table_state(gpu, et)), CuArray(epochs))
+epochs = CuArray(collect(range(t0, t1; length = 10_000)))   # Float64, inside the table
+states = map(et -> @inbounds(table_state(gpu, et)), epochs)
 ```

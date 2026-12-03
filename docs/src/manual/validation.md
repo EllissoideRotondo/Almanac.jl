@@ -1,22 +1,22 @@
 # Validation
 
 Almanac.jl follows the arithmetic of CSPICE N0067 operation by operation, in the same
-order of summation, and its tests call each routine and its CSPICE counterpart, through
-SPICE.jl, on the same input. The inputs include NAIF kernels and kernels written by the
-CSPICE writers, so that every data type is tested. With `de440s.bsp` and all nine
-aberration corrections, states and light times agreed bit for bit in inertial frames and
-to 4e-15 relative in body-fixed frames, whose rotation angles go through `sin` and `cos`
-(see the next section); a kernel written by Almanac.jl holds the same data, word for
-word, as the one that CSPICE writes from the same input. NAIF's test suite of N0067,
-tspice, also checks Almanac.jl: the calls that its tests make to SPICELIB, the Fortran
-library from which CSPICE is translated, are recorded and replayed on Almanac.jl, and
-each result is compared with that of SPICELIB, and each difference is checked against
-CSPICE.
-For that test only, both sides take their elementary functions from
-[CORE-MATH](https://core-math.gitlabpages.inria.fr/), which rounds them correctly; a
-user cannot select these functions. The results of the replayed calls are then those of
-SPICELIB to the last bit, except where a docstring states a difference from CSPICE and
-where Almanac.jl follows CSPICE in a difference from SPICELIB.
+order of summation, and two comparisons check it. The tests call each routine and its
+CSPICE counterpart, through SPICE.jl, on the same input, with NAIF kernels and with
+kernels that the CSPICE writers wrote, so that every data type is tested. NAIF's test
+suite of N0067, tspice, records the calls that its tests make to SPICELIB, the Fortran
+library from which CSPICE is translated, replays them on Almanac.jl, and checks each
+difference against CSPICE. The replay also runs with the elementary functions of
+[CORE-MATH](https://core-math.gitlabpages.inria.fr/), which rounds them correctly, on
+both sides; a user cannot select these functions. The measured agreement was:
+
+| Comparison | Elementary functions | Agreement |
+|:---|:---|:---|
+| States and light times, `de440s.bsp`, all nine aberration corrections, inertial frames | Julia and C library | bit for bit |
+| The same, body-fixed frames | Julia and C library | 4e-15 relative |
+| Kernels written from the same input | none | word for word |
+| tspice replay | CORE-MATH on both sides | last bit, except the differences from CSPICE that docstrings state and the differences of CSPICE from SPICELIB |
+| tspice replay | Julia and C library | 2.5e-3 km at most, at a limb point (next section) |
 
 ## Known limits of accuracy
 
@@ -25,9 +25,9 @@ calls the C library of the platform; for about 3 % of arguments, `sin` and `cos`
 in the last bit, and so can a result. The difference grows where a computation carries
 it over a long span, as in a type 5 SPK segment propagated over six years (3e-8 km at
 2e8 km from the Sun), and where the geometry amplifies it, as at a limb point or a
-grazing intercept on a DSK shape. In NAIF's test suite run with the functions of Julia,
-the largest difference was 2.5e-3 km, at a limb point that a change of the epoch by one
-unit in the last place moves by 3e-3 km in CSPICE itself.
+grazing intercept on a DSK shape: the limb point of the largest difference in the
+tspice replay moves by 3e-3 km in CSPICE when the epoch changes by one unit in the last
+place.
 
 Two limits come from the size of a number or from the method, and hold in CSPICE as
 well:
@@ -57,12 +57,10 @@ each case.
 - **Threads:** queries from many threads, while kernels are loaded and unloaded, give the
   answers of one thread.
 - **Allocation:** AllocCheck.jl proves that the vector, matrix, coordinate and table calls
-  do not allocate on `Float64` static-array inputs, apart from their error paths, and the
-  tests measured 0 bytes for [`spkezr`](@ref), [`spkpos`](@ref), `spkgeo`, `spkgps`,
-  [`pxform`](@ref), [`sxform`](@ref), [`spkder`](@ref) and [`pxder`](@ref) of orders 0
-  to 3, and the evaluation of state and rotation queries, at a `Float64` epoch with
-  integer IDs; `spkezr`, `spkpos` and `spkder` measured 0 bytes with every aberration
-  correction.
+  do not allocate on `Float64` static-array inputs, apart from their error paths. The
+  state and rotation calls, [`spkder`](@ref) and [`pxder`](@ref) of orders 0 to 3, and
+  prepared queries measured 0 bytes at a `Float64` epoch with integer IDs, with every
+  aberration correction; the docstring of [`spkezr`](@ref) gives the condition.
 - **Compilation:** a library built with
   [`juliac --trim=safe`](https://github.com/JuliaLang/JuliaC.jl) calls every area of the
   package from C and gives the results of Julia to the last bit, within the limits that

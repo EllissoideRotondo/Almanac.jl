@@ -1,6 +1,6 @@
 # Contexts and threads
 
-Every call that reads kernels takes an optional [`SpiceContext`](@ref) and uses [`default_context`](@ref) without one; it also accepts in its place a [`KernelSet`](@ref), the immutable snapshot of a context that `KernelSet(ctx)` returns. The calls that change a context or set or read one of its settings refuse a snapshot: [Kernels, contexts and the kernel pool](@ref) lists them. A program with one set of kernels never needs to name a context, so this page is for programs with several sets of kernels or with several threads.
+Every call that reads kernels takes an optional [`SpiceContext`](@ref), and uses [`default_context`](@ref) without one; in its place it also accepts a [`KernelSet`](@ref), the immutable snapshot that `KernelSet(ctx)` returns, except for the calls that change a context or its settings, which [Kernels, contexts and the kernel pool](@ref) lists. A program with one set of kernels and one thread never needs to name a context.
 
 ## Create a context
 
@@ -34,11 +34,11 @@ end
 extrema(distance)                           # km
 ```
 
-[`furnsh`](@ref), [`unload`](@ref) and the calls that change the pool ([`pdpool`](@ref), [`ldpool`](@ref), ...) may run while other threads make calls. Each of them builds a new snapshot and replaces the old one in one step, so a call sees the kernels before or after the change, never a mixture, and two changes run one at a time. Two consecutive calls can see different kernels, so to make several calls see the same kernels, take `ks = KernelSet(ctx)` once and pass `ks` to each of them. A snapshot holds the kernels and the pool but not the settings of the context, such as those of [`timdef`](@ref), [`gfstol`](@ref) and [`dskstl`](@ref), so a call on `ks` uses the default settings.
+[`furnsh`](@ref), [`unload`](@ref) and the calls that change the pool ([`pdpool`](@ref), [`ldpool`](@ref), ...) may run while other threads make calls. Each of them replaces the snapshot in one step, so a call sees the kernels before or after the change, never a mixture. Two consecutive calls can therefore see different kernels; to make several calls see the same kernels, take `ks = KernelSet(ctx)` once and pass `ks` to each of them. A snapshot holds the kernels and the pool but not the settings of the context, such as those of [`timdef`](@ref), [`gfstol`](@ref) and [`dskstl`](@ref), so a call on `ks` uses the default settings.
 
 ## Prepare a query for many epochs
 
-[`state_query`](@ref) and [`rotation_query`](@ref) resolve the names, the frame and the correction once, on the current snapshot. Evaluating the query, as `q(t)` for the state or `spkpos(q, t)` for the position, gives the result of [`spkezr`](@ref) or [`spkpos`](@ref) bit for bit, a tuple `(state, lt)` or `(position, lt)` with the light time `lt` (s); a rotation query `rq` gives that of [`pxform`](@ref) as `rq(t)` and that of [`sxform`](@ref) as `sxform(rq, t)`. The query keeps its snapshot even if another thread loads a kernel. [`spkder`](@ref)`(q, t, Val(N))` gives the position of a query and its derivatives, and does not return the light time.
+[`state_query`](@ref) and [`rotation_query`](@ref) resolve the names, the frame and the correction once, on the current snapshot. A state query `q` gives the result of [`spkezr`](@ref) as `q(t)` and that of [`spkpos`](@ref) as `spkpos(q, t)`, bit for bit, as a tuple `(state, lt)` or `(position, lt)` with the light time `lt` (s); the docstrings of the two queries give the other calls that take them. The query keeps its snapshot even if another thread loads a kernel.
 
 ```@example ctx
 q = state_query(mission, "MOON", "J2000", "LT+S", "EARTH")
