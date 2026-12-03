@@ -147,6 +147,19 @@ function Base.show(io::IO, q::RotationQuery)
     return print(io, ")")
 end
 
+# A frame whose definition `frinfo` refuses is known: the plain calls throw its error when
+# they evaluate it, and the query then takes the general path.
+function _check_frame_known(ks::KernelSet, id::Int32)
+    f = try
+        _frame_def_or_nothing(ks, id)
+    catch e
+        e isa SpiceError || rethrow()
+        return nothing
+    end
+    f === nothing && frame_def(ks, id)      # throws :unknownframe
+    return nothing
+end
+
 """
     rotation_query([ctx,] from, to) -> RotationQuery
 
@@ -162,7 +175,9 @@ As a [`state_query`](@ref), the query holds the kernels of `ctx` as they are at 
 call, does not change, and can be used from any number of threads. This call has no
 CSPICE counterpart.
 
-Throws `SpiceError(:unknownframe)` if a frame is not known.
+Throws `SpiceError(:unknownframe)` if a frame is not known. A frame whose definition is
+refused (a missing `CENTER`, for example) does not throw here: the query holds no chain
+plan, and an evaluation gives what `pxform` and `sxform` give, a result or their error.
 
 # Examples
 ```jldoctest
@@ -176,8 +191,8 @@ See also [`state_query`](@ref).
 """
 function rotation_query(ks::KernelSet, from::NameOrID, to::NameOrID)
     f, t = frame_id(ks, from), frame_id(ks, to)
-    frame_def(ks, f)
-    frame_def(ks, t)
+    _check_frame_known(ks, f)
+    _check_frame_known(ks, t)
     return RotationQuery(ks, f, t)
 end
 @_context_forms rotation_query(from::NameOrID, to::NameOrID)

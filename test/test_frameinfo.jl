@@ -507,10 +507,10 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
                     c = oracle_sxform(a, b)
                     @test c isa Symbol ? throws_kind(() -> sxform(c2, a, b, 0.0), c) :
                         sxform(c2, a, b, 0.0) == c
-                    # the plan of a query takes the same path (a query refuses XF without center)
-                    q = outcome(() -> rotation_query(c2, a, b))
-                    q isa Symbol ||
-                        @test isequal(outcome(() -> sxform(q, 0.0)), outcome(() -> sxform(c2, a, b, 0.0)))
+                    # the query takes the general path and gives what sxform and pxform give
+                    q = rotation_query(c2, a, b)
+                    @test isequal(outcome(() -> sxform(q, 0.0)), outcome(() -> sxform(c2, a, b, 0.0)))
+                    @test isequal(outcome(() -> pxform(q, 0.0)), outcome(() -> pxform(c2, a, b, 0.0)))
                 end
             finally
                 foreach(l -> SPICE.dvpool(first(split(l, " = "))), lines)

@@ -226,13 +226,17 @@ end
     _frame_plan(ks, from::Int32, to::Int32) -> Union{Nothing,_FramePlan}
 
 Plan of the chains between the frames `from` and `to`, which `rotation_query` has
-checked, or `nothing`. It exists when every frame on them is a built-in inertial frame, a PCK frame or
-a fixed-offset frame, the chain of `from` has fewer than `MAX_FRAME_CHAIN` frames, and
-the two frames are not equal or both built-in inertial frames (whose rotation is cheap
-without a plan). The parents of those frames do not depend on the epoch.
+checked, or `nothing`. It exists when every frame on them is a built-in inertial frame,
+a PCK frame or a fixed-offset frame, the definition of `to` is one that `frinfo` accepts,
+the chain of `from` has fewer than `MAX_FRAME_CHAIN` frames, and the two frames are not
+equal or both built-in inertial frames (whose rotation is cheap without a plan). The
+parents of those frames do not depend on the epoch.
 """
 function _frame_plan(ks::KernelSet, from::Int32, to::Int32)
     (from == to || _both_inertial(from, to)) && return nothing
+    # `to` is not linked when a chain ends at it, but a definition that `frinfo` refuses
+    # makes the plain call throw.
+    _frame_def_complete(ks, to) === nothing && return nothing
     nodes = Int32[from]
     up = _FrameLink[]
     cur = from
