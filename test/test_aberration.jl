@@ -76,12 +76,6 @@ ab_alloc_apo(ctx, et, ab, st) = @allocated spkapo(ctx, 301, et, 1, st, ab)
 ab_alloc_ltime(ctx, et) = @allocated ltime(ctx, et, 399, "->", 5)
 ab_alloc_stelab(p, v) = @allocated stelab(p, v)
 
-"Allocation of the second call of `f(args...)` (the first call compiles)."
-function ab_warm(f, args...)
-    f(args...)
-    return f(args...)
-end
-
 group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
     rng = MersenneTwister(SEED + 9)
     set = Kernels.full_set()
@@ -111,8 +105,8 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
             @test Aberration(SubString(s * "!", 1, length(s))) == c
             @test Aberration(c) === c
             @test Aberration(; uselt, converged = conv, stellar = stel, transmit = xmit) == c
-            @test ab_warm(ab_alloc_parse, s) == 0
-            @test ab_warm(ab_alloc_parse, spaced) == 0
+            @test warm(ab_alloc_parse, s) == 0
+            @test warm(ab_alloc_parse, spaced) == 0
         end
         @test (@inferred Aberration("cn + s")) == Aberration("CN+S")
         # `propertynames` lists the documented properties only
@@ -534,24 +528,24 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
         )
         fails = Failures()
         for ref in refs, ab in ("NONE", AB_CORRECTIONS...)
-            check!(fails, ab_warm(ab_alloc_ezr, ctx, et, ref, ab) == 0, "spkezr", ref, ab)
-            check!(fails, ab_warm(ab_alloc_pos, ctx, et, ref, ab) == 0, "spkpos", ref, ab)
-            check!(fails, ab_warm(ab_alloc_ezr, ctx, et, ref, Aberration(ab)) == 0, "spkezr Aberration", ref, ab)
+            check!(fails, warm(ab_alloc_ezr, ctx, et, ref, ab) == 0, "spkezr", ref, ab)
+            check!(fails, warm(ab_alloc_pos, ctx, et, ref, ab) == 0, "spkpos", ref, ab)
+            check!(fails, warm(ab_alloc_ezr, ctx, et, ref, Aberration(ab)) == 0, "spkezr Aberration", ref, ab)
             for N in 0:3
-                check!(fails, ab_warm(ab_alloc_der, ctx, et, ref, ab, Val(N)) == 0, "spkder", ref, ab, N)
+                check!(fails, warm(ab_alloc_der, ctx, et, ref, ab, Val(N)) == 0, "spkder", ref, ab, N)
             end
         end
         @test isempty(fails)
         st = spkssb(ctx, 399, et, 1)
         acc = SVector(1.0e-6, 2.0e-6, 3.0e-6)
-        @test ab_warm(ab_alloc_ssb, ctx, et) == 0
-        @test ab_warm(ab_alloc_ltime, ctx, et) == 0
-        @test ab_warm(ab_alloc_stelab, st[SOneTo(3)], st[SVector(4, 5, 6)]) == 0
+        @test warm(ab_alloc_ssb, ctx, et) == 0
+        @test warm(ab_alloc_ltime, ctx, et) == 0
+        @test warm(ab_alloc_stelab, st[SOneTo(3)], st[SVector(4, 5, 6)]) == 0
         for ab in ("LT", "CN+S", "XLT+S")
-            @test ab_warm(ab_alloc_ltc, ctx, et, ab, st) == 0
-            @test ab_warm(ab_alloc_aps, ctx, et, ab, st, acc) == 0
-            @test ab_warm(ab_alloc_acs, ctx, et, ab) == 0
-            @test ab_warm(ab_alloc_apo, ctx, et, ab, st) == 0
+            @test warm(ab_alloc_ltc, ctx, et, ab, st) == 0
+            @test warm(ab_alloc_aps, ctx, et, ab, st, acc) == 0
+            @test warm(ab_alloc_acs, ctx, et, ab) == 0
+            @test warm(ab_alloc_apo, ctx, et, ab, st) == 0
         end
         ks = KernelSet(ctx)
         for ref in (1, refs[3]), ab in ("LT", "XCN+S")

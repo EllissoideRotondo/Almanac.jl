@@ -28,12 +28,6 @@ nalloc_normalize(s) = @allocations Almanac.normalize_name(s)
 nalloc_str2et(ctx, s) = @allocations str2et(ctx, s)
 nalloc_timout(ctx, et, pictur) = @allocations timout(ctx, et, pictur)
 
-"Allocation of the second call of `f(args...)` (the first call compiles)."
-function warm(f, args...)
-    f(args...)
-    return f(args...)
-end
-
 group("8. quality gates", Kernels.FULL_SET_FILES...) do
     ctx = neo_context(Kernels.full_set())
     et = 1.2345e8

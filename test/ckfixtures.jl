@@ -9,6 +9,7 @@ module CKFix
 
 import SPICE
 using Almanac: taylor_var, derivatives
+import ..fixture_dir, ..warm
 
 const LIB = SPICE.libcspice
 
@@ -38,13 +39,6 @@ const TDB_COEF = [
 const TDT_COEF = [0.0 -5000.0 60.0; 1500000.0 25000.0 60.001; 3000000.0 55000.5 59.999]
 
 const PATHS = Dict{Symbol, String}()
-const DIR = Ref("")
-
-"Directory of the generated kernels (made once per process)."
-function dir()
-    isdir(DIR[]) || (DIR[] = mktempdir())
-    return DIR[]
-end
 
 fmt(v) = join((repr(x) for x in v), "\n      ")
 
@@ -56,7 +50,7 @@ its path.
 """
 function sclk_kernel()
     haskey(PATHS, :sclk) && return PATHS[:sclk]
-    path = joinpath(dir(), "test_clocks.tsc")
+    path = joinpath(fixture_dir(), "test_clocks.tsc")
     write(
         path, """
         KPL/SCLK
@@ -117,7 +111,7 @@ const TK_FRAME = "TESTSC_CAM"
 "Write (once per process) the frame kernel of the CK frames and return its path."
 function frame_kernel()
     haskey(PATHS, :fk) && return PATHS[:fk]
-    path = joinpath(dir(), "test_ck_frames.tf")
+    path = joinpath(fixture_dir(), "test_ck_frames.tf")
     io = IOBuffer()
     println(io, "KPL/FK\n\nCK frames for the tests (written by test/ckfixtures.jl).\n")
     println(io, "\\begindata\n")
@@ -334,7 +328,7 @@ end
 
 "Open a new CK file `name` in the fixture directory, call `body(handle)`, and close it."
 function write_ck(body, name::AbstractString)
-    path = joinpath(dir(), name)
+    path = joinpath(fixture_dir(), name)
     isfile(path) && rm(path)
     h = SPICE.ckopn(path, name, 0)
     try
@@ -479,12 +473,6 @@ function ck_files()
         )
     end
     return [PATHS[:ck1], PATHS[:ck2], PATHS[:ck3]]
-end
-
-"Allocation that `f(args...)` reports on its second call (the first call compiles)."
-function warm(f, args...)
-    f(args...)
-    return f(args...)
 end
 
 "All generated kernels in load order: SCLK kernel, frame kernel, CK files."

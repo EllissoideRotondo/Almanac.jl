@@ -404,8 +404,8 @@ end
         dv = SVector{3, Float64}(spkpos(ctx, 301, et, 1, "LT+S", 399)[1]) + SVector(3000.0, -2000.0, 1000.0)
         fails = Failures()
         for c in GEO_CORRS, loc in ("TANGENT POINT", "SURFACE POINT")
-            check!(fails, gwarm(lt_alloc_tang, ks, et, c, loc, dv) == 0, "tangpt allocates", c, loc)
-            check!(fails, gwarm(lt_alloc_tang, ks, et, c, loc, -dv) == 0, "tangpt allocates, reversed ray", c, loc)
+            check!(fails, warm(lt_alloc_tang, ks, et, c, loc, dv) == 0, "tangpt allocates", c, loc)
+            check!(fails, warm(lt_alloc_tang, ks, et, c, loc, -dv) == 0, "tangpt allocates, reversed ray", c, loc)
         end
         @test isempty(fails)
         @test (@inferred tangpt(ks, "ELLIPSOID", 301, et, 10020, "CN+S", "TANGENT POINT", 399, 1, dv)) isa

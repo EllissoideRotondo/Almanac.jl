@@ -323,15 +323,15 @@ sub_alloc_rec(ks) = @allocated srfrec(ks, 301, 0.1, 0.2)
         dv = SVector{3, Float64}(spkpos(ctx, 301, et, 1, "LT+S", 399)[1])
         fails = Failures()
         for c in ("NONE", "LT", "LT+S", "CN", "CN+S", "XLT+S", "XCN")
-            check!(fails, gwarm(sub_alloc_pnt, ks, "NEAR POINT/ELLIPSOID", et, c) == 0, "subpnt near point allocates", c)
-            check!(fails, gwarm(sub_alloc_pnt, ks, "INTERCEPT/ELLIPSOID", et, c) == 0, "subpnt intercept allocates", c)
-            check!(fails, gwarm(sub_alloc_int, ks, et, c, dv) == 0, "sincpt allocates", c)
+            check!(fails, warm(sub_alloc_pnt, ks, "NEAR POINT/ELLIPSOID", et, c) == 0, "subpnt near point allocates", c)
+            check!(fails, warm(sub_alloc_pnt, ks, "INTERCEPT/ELLIPSOID", et, c) == 0, "subpnt intercept allocates", c)
+            check!(fails, warm(sub_alloc_int, ks, et, c, dv) == 0, "sincpt allocates", c)
             startswith(c, "X") && continue
-            check!(fails, gwarm(sub_alloc_slr, ks, "NEAR POINT/ELLIPSOID", et, c) == 0, "subslr near point allocates", c)
-            check!(fails, gwarm(sub_alloc_slr, ks, "INTERCEPT/ELLIPSOID", et, c) == 0, "subslr intercept allocates", c)
+            check!(fails, warm(sub_alloc_slr, ks, "NEAR POINT/ELLIPSOID", et, c) == 0, "subslr near point allocates", c)
+            check!(fails, warm(sub_alloc_slr, ks, "INTERCEPT/ELLIPSOID", et, c) == 0, "subslr intercept allocates", c)
         end
         @test isempty(fails)
-        @test gwarm(sub_alloc_rec, ks) == 0
+        @test warm(sub_alloc_rec, ks) == 0
         T3 = Tuple{SVector{3, Float64}, Float64, SVector{3, Float64}}
         @test (@inferred subpnt(ks, "NEAR POINT/ELLIPSOID", 301, et, 10020, "CN+S", 399)) isa T3
         @test (@inferred subslr(ks, "INTERCEPT/ELLIPSOID", 301, et, 10020, "LT+S", 399)) isa T3

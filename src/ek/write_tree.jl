@@ -1272,6 +1272,22 @@ end
 # --- Tree: one-shot load and release ---
 
 """
+    _ekw_tr1s_restore!(page, h, stack, level) -> (node, nkeys, bigsiz, nbig, next, basidx)
+
+Return the state of `level` that `_ekw_tr1s` keeps in `stack`, and read the page of its
+node into `page`.
+"""
+@inline function _ekw_tr1s_restore!(
+        page::_ekw_Page, h::DASHandle, stack::NTuple{6, Vector{Int}}, level::Int
+    )
+    stnode, stnkey, stlsiz, stnbig, stnext, stnbas = stack
+    node = stnode[level]
+    state = (node, stnkey[level], stlsiz[level], stnbig[level], stnext[level], stnbas[level])
+    _ekw_pgri!(page, h, node)
+    return state
+end
+
+"""
     _ekw_tr1s(h, tree, values) -> Nothing
 
 Load the empty tree `tree` with `values` in one step (`zzektr1s`): the keys 1 to
@@ -1314,6 +1330,7 @@ function _ekw_tr1s(h::DASHandle, tree::Integer, values::AbstractVector{<:Integer
     stnbig = zeros(Int, _EK_TRMXDP)
     stnext = zeros(Int, _EK_TRMXDP)
     stnbas = zeros(Int, _EK_TRMXDP)
+    stack = (stnode, stnkey, stlsiz, stnbig, stnext, stnbas)
     page = _ekw_Page()
     node = Int(tree)
     subsiz = size
@@ -1425,14 +1442,9 @@ function _ekw_tr1s(h::DASHandle, tree::Integer, values::AbstractVector{<:Integer
                 page[0] = nkeys
                 _ekw_pgwi(h, node, page)
                 level -= 1
-                node = stnode[level]
-                nkeys = stnkey[level]
-                bigsiz = stlsiz[level]
-                nbig = stnbig[level]
-                next = stnext[level]
-                basidx = stnbas[level]
+                node, nkeys, bigsiz, nbig, next, basidx =
+                    _ekw_tr1s_restore!(page, h, stack, level)
                 nkids = nkeys + 1
-                _ekw_pgri!(page, h, node)
             else
                 level = 0
             end
@@ -1452,14 +1464,9 @@ function _ekw_tr1s(h::DASHandle, tree::Integer, values::AbstractVector{<:Integer
         else
             level -= 1
             if level >= 1
-                node = stnode[level]
-                nkeys = stnkey[level]
-                bigsiz = stlsiz[level]
-                nbig = stnbig[level]
-                next = stnext[level]
-                basidx = stnbas[level]
+                node, nkeys, bigsiz, nbig, next, basidx =
+                    _ekw_tr1s_restore!(page, h, stack, level)
                 nkids = nkeys + 1
-                _ekw_pgri!(page, h, node)
             end
         end
     end

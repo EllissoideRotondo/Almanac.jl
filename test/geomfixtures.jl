@@ -641,9 +641,6 @@ function same_kind(cf, nf; expect = nothing)
     return ok
 end
 
-"The second value of two calls of `f(args...)`: the allocation of a compiled call."
-gwarm(f, args...) = (f(args...); f(args...))
-
 "A random unit vector at the angle `ang` from the vector `r`."
 function geo_offset_dir(rng, r, ang)
     u = normalize(collect(Float64, r))

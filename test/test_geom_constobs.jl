@@ -124,10 +124,10 @@ co_alloc_cvt(ks, et, c, s) = @allocated spkcvt(ks, s, 1.0e8, 399, 1, et, 10013, 
         s = SVector(p..., 0.0, 0.01, 0.0)
         fails = Failures()
         for c in GEO_CORRS
-            check!(fails, gwarm(co_alloc_cpo, ks, et, c, p) == 0, "spkcpo allocates", c)
-            check!(fails, gwarm(co_alloc_cpt, ks, et, c, p) == 0, "spkcpt allocates", c)
-            check!(fails, gwarm(co_alloc_cvo, ks, et, c, s) == 0, "spkcvo allocates", c)
-            check!(fails, gwarm(co_alloc_cvt, ks, et, c, s) == 0, "spkcvt allocates", c)
+            check!(fails, warm(co_alloc_cpo, ks, et, c, p) == 0, "spkcpo allocates", c)
+            check!(fails, warm(co_alloc_cpt, ks, et, c, p) == 0, "spkcpt allocates", c)
+            check!(fails, warm(co_alloc_cvo, ks, et, c, s) == 0, "spkcvo allocates", c)
+            check!(fails, warm(co_alloc_cvt, ks, et, c, s) == 0, "spkcvt allocates", c)
         end
         @test isempty(fails)
         T = Tuple{SVector{6, Float64}, Float64}

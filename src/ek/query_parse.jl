@@ -156,18 +156,16 @@ _EKQConstraint(cnstyp, lhs, opcode, rhs, dtype, cval, dval, ival) =
 """
     _EKQuery
 
-A parsed, resolved and checked query. `tables` and `aliases` are those of the FROM
-clause (upper case, cut to 64 characters, alias `""` if none) and `tabcat[i]` is the
-index of table `i` in the catalog of loaded tables. The WHERE clause is the
-disjunction of `length(conjsizes)` conjunctions; conjunction `k` holds `conjsizes[k]`
-constraints, and `constraints` lists them conjunction after conjunction. Invariant:
-`sum(conjsizes) == length(constraints)`. A query without a WHERE clause has no
-conjunction and no constraint, and it selects all rows. `orderby` holds each order-by
-column with its sense (0 ascending, 1 descending).
+A parsed, resolved and checked query. `tables` are those of the FROM clause (upper
+case, cut to 64 characters) and `tabcat[i]` is the index of table `i` in the catalog of
+loaded tables. The WHERE clause is the disjunction of `length(conjsizes)` conjunctions;
+conjunction `k` holds `conjsizes[k]` constraints, and `constraints` lists them
+conjunction after conjunction. Invariant: `sum(conjsizes) == length(constraints)`. A
+query without a WHERE clause has no conjunction and no constraint, and it selects all
+rows. `orderby` holds each order-by column with its sense (0 ascending, 1 descending).
 """
 struct _EKQuery
     tables::Vector{String}
-    aliases::Vector{String}
     tabcat::Vector{Int}
     conjsizes::Vector{Int}
     constraints::Vector{_EKQConstraint}
@@ -2132,7 +2130,7 @@ function _ek_qdecode(q::_EKQEnc, tabcat::Vector{Int})
     sbase = obase + nord * 13
     select = [_ek_qcol(q, sbase + (n - 1) * 12) for n in 1:nsel]
     return _EKQuery(
-        first.(names), last.(names), copy(tabcat), conjsizes, constraints,
+        first.(names), copy(tabcat), conjsizes, constraints,
         orderby, select
     )
 end

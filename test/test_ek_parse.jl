@@ -229,7 +229,6 @@ function ekq_c_decode(e)
     ntab, ncns, ncnj, nord, nsel = (Int(e.i[k]) for k in (8, 9, 10, 11, 12))
     fs() = fill(UInt8(' '), 64)
     tables = String[]
-    aliases = String[]
     for n in 1:ntab
         t, a = fs(), fs()
         ccall(
@@ -240,7 +239,6 @@ function ekq_c_decode(e)
         )
         c_check()
         push!(tables, ekq_fstr(t))
-        push!(aliases, ekq_fstr(a))
     end
     conjsizes = Int[]
     for n in 1:ncnj
@@ -306,7 +304,7 @@ function ekq_c_decode(e)
         c_check()
         push!(select, Q._EKQCol(ekq_fstr(t), tabidx[], ekq_fstr(c), colidx[], lxb[], lxe[]))
     end
-    return Q._EKQuery(tables, aliases, Int[], conjsizes, constraints, orderby, select)
+    return Q._EKQuery(tables, Int[], conjsizes, constraints, orderby, select)
 end
 
 "True if the column references are equal; the lexeme bounds count only if `lex`."
@@ -316,7 +314,7 @@ ekq_samecol(a, b, lex) = a.table == b.table && a.tabidx == b.tabidx && a.name ==
 "True if the query `q` of Almanac equals the decoded query `c` of CSPICE. `zzekqcon_` gives the double of types 2 and 4 and the integer of type 3."
 function ekq_samequery(q, c)
     (
-        q.tables == c.tables && q.aliases == c.aliases && q.conjsizes == c.conjsizes &&
+        q.tables == c.tables && q.conjsizes == c.conjsizes &&
             length(q.constraints) == length(c.constraints) && length(q.orderby) == length(c.orderby) &&
             length(q.select) == length(c.select)
     ) || return false
@@ -1343,7 +1341,7 @@ group("ek_parse: EK query parser against CSPICE", Kernels.LSK) do
                 "a.tcol > '2000 JAN 1 12:00:00 TDB' order by b.icol desc, ccol"
             q, error, errmsg = Q._ek_encode_query(fx.tables, fx.ks, fx.td, query)
             @test !error && errmsg == ""
-            @test q.tables == ["ALPHA", "BETA"] && q.aliases == ["A", "B"] && q.tabcat == [1, 2]
+            @test q.tables == ["ALPHA", "BETA"] && q.tabcat == [1, 2]
             @test q.conjsizes == [3, 4, 4]
             @test [(c.lhs.name, c.opcode) for c in q.constraints] == [
                 ("ICOL", Q._EKQ_GE), ("CCOL", Q._EKQ_LIKE), ("TCOL", Q._EKQ_GT),

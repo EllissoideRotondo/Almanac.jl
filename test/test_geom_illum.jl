@@ -224,12 +224,12 @@ ill_alloc_sep(ks, et, c) = @allocated trgsep(ks, et, 301, "SPHERE", 10020, 10, "
         sp = srfrec(ks, 301, 0.3, 0.2)
         fails = Failures()
         for c in ("NONE", "LT", "LT+S", "CN", "CN+S", "XLT+S", "XCN")
-            check!(fails, gwarm(ill_alloc_min, ks, et, c, sp) == 0, "ilumin allocates", c)
-            check!(fails, gwarm(ill_alloc_g, ks, et, c, sp) == 0, "illumg allocates", c)
-            check!(fails, gwarm(ill_alloc_f, ks, et, c, sp) == 0, "illumf allocates", c)
+            check!(fails, warm(ill_alloc_min, ks, et, c, sp) == 0, "ilumin allocates", c)
+            check!(fails, warm(ill_alloc_g, ks, et, c, sp) == 0, "illumg allocates", c)
+            check!(fails, warm(ill_alloc_f, ks, et, c, sp) == 0, "illumf allocates", c)
             startswith(c, "X") && continue          # phaseq takes reception corrections only
-            check!(fails, gwarm(ill_alloc_ph, ks, et, c) == 0, "phaseq allocates", c)
-            check!(fails, gwarm(ill_alloc_sep, ks, et, c) == 0, "trgsep allocates", c)
+            check!(fails, warm(ill_alloc_ph, ks, et, c) == 0, "phaseq allocates", c)
+            check!(fails, warm(ill_alloc_sep, ks, et, c) == 0, "trgsep allocates", c)
         end
         @test isempty(fails)
         T5 = Tuple{Float64, SVector{3, Float64}, Float64, Float64, Float64}

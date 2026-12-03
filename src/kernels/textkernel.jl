@@ -683,20 +683,35 @@ joins them: an element that ends in the marker `contin` is joined with the next 
 function pool_strings_joined(values::Vector{String}, contin::AbstractString)::Vector{String}
     out = String[]
     buf = IOBuffer()
-    open_string = false
-    for v in values
-        part = rstrip(v, ' ')
+    i = 1
+    while i <= length(values)       # invariant: `out` holds the strings of values[1:i-1]
+        str, i = _joined_from(buf, values, i, contin)
+        push!(out, str)
+        i += 1
+    end
+    return out
+end
+
+"""
+    _joined_from(buf, values, first, contin) -> (String, Int)
+
+Return the logical string of `values` that starts at element `first`, with the elements
+that end in `contin` joined to the next, and the index of its last element; the index is
+one past the end when the last element ends in `contin`. Uses and empties `buf`.
+"""
+function _joined_from(
+        buf::IOBuffer, values::Vector{String}, first::Int, contin::AbstractString
+    )
+    for comp in first:length(values)    # invariant: values[first:comp-1] end in `contin`
+        part = rstrip(values[comp], ' ')
         if endswith(part, contin)
             print(buf, chop(part; tail = length(contin)))
-            open_string = true
         else
             print(buf, part)
-            push!(out, String(take!(buf)))
-            open_string = false
+            return String(take!(buf)), comp
         end
     end
-    open_string && push!(out, String(take!(buf)))
-    return out
+    return String(take!(buf)), length(values) + 1
 end
 
 """
@@ -777,17 +792,7 @@ the elements that end in `+` joined to the next, and the index of its last eleme
 function _sepool(pool::Dict{String, PoolValue}, name::String, fidx::Int)
     v = get(pool, name, nothing)
     (v isa Vector{String} && 1 <= fidx <= length(v)) || return nothing
-    buf = IOBuffer()
-    for comp in fidx:length(v)      # invariant: the elements fidx:comp-1 end in `+`
-        part = rstrip(v[comp], ' ')
-        if endswith(part, '+')
-            print(buf, chop(part))
-        else
-            print(buf, part)
-            return String(take!(buf)), comp
-        end
-    end
-    return String(take!(buf)), length(v) + 1
+    return _joined_from(IOBuffer(), v, fidx, "+")
 end
 
 """

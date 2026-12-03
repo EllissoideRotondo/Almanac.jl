@@ -368,6 +368,20 @@ function c_kind(f)
     return cspice_kind()
 end
 
+"Allocation that `f(args...)` reports on its second call (the first call compiles)."
+function warm(f, args...)
+    f(args...)
+    return f(args...)
+end
+
+const FIXTURE_DIR = Ref("")
+
+"Directory of the kernels that the fixtures write (made once per process)."
+function fixture_dir()
+    isdir(FIXTURE_DIR[]) || (FIXTURE_DIR[] = mktempdir())
+    return FIXTURE_DIR[]
+end
+
 "The kind of the `Almanac.SpiceError` that `f()` throws, `:none` without one."
 function neo_kind(f)
     try

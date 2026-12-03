@@ -43,17 +43,6 @@ function _seg_begin(
 end
 
 """
-    _seg_int32(x => what, ...) -> Nothing
-
-Throws `SpiceError(:badarg)` for the first integer `x` that is not a 32-bit integer, as
-every call that passes a `SpiceInt` to CSPICE does. A name in place of an ID is skipped.
-"""
-@inline function _seg_int32(args::Pair...)
-    foreach(p -> p.first isa Integer && _int32_arg(p.first, p.second), args)
-    return nothing
-end
-
-"""
     _seg_descr_times(who, first, last, strict) -> Nothing
 
 Throws `SpiceError(:baddescrtimes)` if the segment start time `first` is greater than

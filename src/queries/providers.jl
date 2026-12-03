@@ -144,13 +144,18 @@ _tvalue(x) = x
 _tderivs(::Type{T}, x::Taylor, ::Val{M}) where {T, M} = map(y -> _tc(T, y), derivatives(x))::NTuple{M + 1, T}
 _tderivs(::Type{T}, x, ::Val{M}) where {T, M} = ntuple(k -> k == 1 ? _tc(T, x) : zero(T), Val(M + 1))
 
-_provider_shape(s) = applicable(length, s) ? "$(length(s)) numbers" : "a value without a length"
+"Describe the value `x` of a provider for a message, by its `length` or its `size`."
+function _provider_shape(x, measure::Union{typeof(length), typeof(size)})
+    name = measure === length ? "length" : "size"
+    applicable(measure, x) || return "a value without a $name"
+    return measure === length ? "$(length(x)) numbers" : "an array of size $(join(size(x), " x "))"
+end
 
 @noinline function _provider_check(p::EphemerisProvider, s, et)
     (applicable(length, s) && length(s) == 6) || throw(
         SpiceError(
             :badarraysize,
-            "the provider '$(p.name)' of body $(p.body) returned $(_provider_shape(s)) at ET " *
+            "the provider '$(p.name)' of body $(p.body) returned $(_provider_shape(s, length)) at ET " *
                 "$(primal(et)) s; it must return the six numbers of a state"
         )
     )
@@ -266,9 +271,7 @@ function add_ephemeris!(
             "add_ephemeris!: the interval [$t0, $t1] ends before it starts"
         )
     )
-    _int32_arg_or(body, "body")
-    _int32_arg_or(center, "center")
-    _int32_arg_or(frame, "frame")
+    _seg_int32(body => "body", center => "center", frame => "frame")
     kb = _kernel_bodies("add_ephemeris!", bodies)
     lock(ctx.lock) do
         ks = KernelSet(ctx)
@@ -322,8 +325,6 @@ end
 Return the matrix from frame `p.id` to frame `p.relative` that `p.f(et)` gives. Throws
 `SpiceError(:badarraysize)` if it does not have 3 x 3 elements.
 """
-_frame_shape(m) = applicable(size, m) ? "an array of size $(join(size(m), " x "))" : "a value without a size"
-
 @inline function provider_rotation(p::FrameProvider, et::T) where {T <: Real}
     m = _provider_rotation_ccall(p, et)
     m === nothing || return m
@@ -335,7 +336,7 @@ function _provider_rotation(p::FrameProvider, f::F, et::T) where {F, T <: Real}
     (applicable(size, m) && size(m) == (3, 3)) || throw(
         SpiceError(
             :badarraysize,
-            "the provider of frame '$(p.name)' returned $(_frame_shape(m)) at ET $(primal(et)) s; " *
+            "the provider of frame '$(p.name)' returned $(_provider_shape(m, size)) at ET $(primal(et)) s; " *
                 "it must return a 3 x 3 rotation matrix"
         )
     )
@@ -412,8 +413,7 @@ function add_frame!(
     nn = normalize_name(name)
     _chkfstr("add_frame!", "frame name", nn)
     _int32_arg(id, "frame ID")
-    _int32_arg_or(center, "center")
-    _int32_arg_or(relative, "relative frame")
+    _seg_int32(center => "center", relative => "relative frame")
     (haskey(BUILTIN_FRAMENAME2ID, nn) || haskey(BUILTIN_FRAMES, Int32(id))) &&
         throw(SpiceError(:badframe, "add_frame!: '$name' or ID $id is a built-in frame"))
     lock(ctx.lock) do

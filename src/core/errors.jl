@@ -311,14 +311,25 @@ end
     SpiceError(:badarg, "the $what $x is outside the range of 32-bit integers")
 )
 
-"`_int32_arg` of each integer of the collection `xs`."
+"`_int32_arg(x, what)` for an integer `x`; any other argument (a name) as it is."
+@inline _int32_arg_or(x::Integer, what::String = "ID") = _int32_arg(x, what)
+@inline _int32_arg_or(x, ::String = "ID") = x
+
+"`_int32_arg_or` of each element of the collection `xs`."
 @inline function _int32_args(xs, what::String = "ID")
     for x in xs                          # invariant: the integers before `x` are 32-bit
-        x isa Integer && _int32_arg(x, what)
+        _int32_arg_or(x, what)
     end
     return nothing
 end
 
-"`_int32_arg(x, what)` for an integer `x`; any other argument (a name) as it is."
-@inline _int32_arg_or(x::Integer, what::String = "ID") = _int32_arg(x, what)
-@inline _int32_arg_or(x, ::String = "ID") = x
+"""
+    _seg_int32(x => what, ...) -> Nothing
+
+`_int32_arg_or(x, what)` of each pair, in order: throws `SpiceError(:badarg)` for the
+first integer `x` that is not a 32-bit integer, and skips a name in place of an ID.
+"""
+@inline function _seg_int32(args::Pair...)
+    foreach(p -> _int32_arg_or(p.first, p.second), args)
+    return nothing
+end

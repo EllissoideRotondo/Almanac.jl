@@ -355,7 +355,7 @@ function _m_vdistg(v1::AbstractVector, v2::AbstractVector)
     scale = 0.0
     @inbounds for i in eachindex(v1, v2)       # invariant: scale bounds the differences seen
         d = abs(primal(_m_f(v1[i]) - _m_f(v2[i])))
-        scale = scale >= d ? scale : d
+        scale = _f2c_max(scale, d)
     end
     dist = zero(_m_f(zero(eltype(v1))) - _m_f(zero(eltype(v2)))) / 1.0
     scale == 0.0 && return dist

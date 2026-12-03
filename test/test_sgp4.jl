@@ -334,12 +334,6 @@ alloc_sgp4_pos(ctx, body, et) = @allocated spkpos(ctx, body, et, 1, "NONE", 399)
 alloc_sgp4_der(ctx, body, et, ::Val{N}) where {N} = @allocated spkder(ctx, body, et, 1, 399, Val(N))
 alloc_sgp4_ev(ctx, et, g, el) = @allocated evsgp4(ctx, et, g, el)
 
-"Allocation of the second call of `f(args...)` (the first call compiles)."
-function sgp4_warm(f, args...)
-    f(args...)
-    return f(args...)
-end
-
 group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
     dir = mktempdir()
     rng = MersenneTwister(SEED + 17)
@@ -832,17 +826,17 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
             body = -100000 - id
             s = segs[id]
             for et in (s.epochs[1] + 5000.0, s.epochs[2], s.t0, s.epochs[3] + 100.0)
-                check!(fails, sgp4_warm(alloc_sgp4_geo, ctx, body, et) == 0, "spkgeo", id, et)
-                check!(fails, sgp4_warm(alloc_sgp4_pos, ctx, body, et) == 0, "spkpos", id, et)
-                check!(fails, sgp4_warm(alloc_sgp4_ezr, ctx, body, et, iau_earth) == 0, "spkezr", id, et)
+                check!(fails, warm(alloc_sgp4_geo, ctx, body, et) == 0, "spkgeo", id, et)
+                check!(fails, warm(alloc_sgp4_pos, ctx, body, et) == 0, "spkpos", id, et)
+                check!(fails, warm(alloc_sgp4_ezr, ctx, body, et, iau_earth) == 0, "spkezr", id, et)
                 for N in 0:3
-                    check!(fails, sgp4_warm(alloc_sgp4_der, ctx, body, et, Val(N)) == 0, "spkder", id, et, N)
+                    check!(fails, warm(alloc_sgp4_der, ctx, body, et, Val(N)) == 0, "spkder", id, et, N)
                 end
             end
             ep, el = parsed[id]
-            check!(fails, sgp4_warm(alloc_sgp4_ev, ctx0, ep + 100.0, geophs, el) == 0, "evsgp4 vectors", id)
-            check!(fails, sgp4_warm(alloc_sgp4_ev, ctx0, ep + 100.0, Tuple(geophs), Tuple(el)) == 0, "evsgp4 tuples", id)
-            check!(fails, sgp4_warm(alloc_sgp4_ev, ctx0, ep + 100.0, SVector{8}(geophs), SVector{10}(el)) == 0, "evsgp4 SVectors", id)
+            check!(fails, warm(alloc_sgp4_ev, ctx0, ep + 100.0, geophs, el) == 0, "evsgp4 vectors", id)
+            check!(fails, warm(alloc_sgp4_ev, ctx0, ep + 100.0, Tuple(geophs), Tuple(el)) == 0, "evsgp4 tuples", id)
+            check!(fails, warm(alloc_sgp4_ev, ctx0, ep + 100.0, SVector{8}(geophs), SVector{10}(el)) == 0, "evsgp4 SVectors", id)
         end
         @test isempty(fails)
         body = -100005

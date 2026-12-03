@@ -145,14 +145,14 @@ az_alloc_rd(a, b, c) = @allocated drdazl(a, b, c, true, false)
         p = SVector(6378.0 * cos(0.5), 0.0, 6378.0 * sin(0.5))
         fails = Failures()
         for c in GEO_CORRS, ccw in (true, false)
-            check!(fails, gwarm(az_alloc_cpo, ks, et, c, p, ccw, !ccw) == 0, "azlcpo allocates", c, ccw)
+            check!(fails, warm(az_alloc_cpo, ks, et, c, p, ccw, !ccw) == 0, "azlcpo allocates", c, ccw)
         end
         @test isempty(fails)
-        @test gwarm(az_alloc_cpo, ks, et, "LT+S", SVector(0.0, 0.0, 6356.0), true, true) == 0
-        @test gwarm(az_alloc_rec, 2.0, 0.3, 0.4) == 0
-        @test gwarm(az_alloc_azl, p) == 0
-        @test gwarm(az_alloc_dr, 1.0, 2.0, 3.0) == 0
-        @test gwarm(az_alloc_rd, 2.0, 0.3, 0.4) == 0
+        @test warm(az_alloc_cpo, ks, et, "LT+S", SVector(0.0, 0.0, 6356.0), true, true) == 0
+        @test warm(az_alloc_rec, 2.0, 0.3, 0.4) == 0
+        @test warm(az_alloc_azl, p) == 0
+        @test warm(az_alloc_dr, 1.0, 2.0, 3.0) == 0
+        @test warm(az_alloc_rd, 2.0, 0.3, 0.4) == 0
         @test (@inferred azlcpo(ks, "ELLIPSOID", 301, et, "CN+S", true, false, p, 399, 10013)) isa Tuple{SVector{6, Float64}, Float64}
         @test (@inferred azlrec(2.0, 0.3, 0.4, true, false)) isa SVector{3, Float64}
         @test (@inferred recazl(p, true, false)) isa NTuple{3, Float64}

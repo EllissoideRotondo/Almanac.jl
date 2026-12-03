@@ -479,13 +479,13 @@ function _gf_relx(
                         empty!(result)
                         wninsd!(result, t, t)
                     end
-                    extrem = extrem <= v ? extrem : v
+                    extrem = _f2c_min(extrem, v)
                 else
                     if adjust == 0 && v >= extrem
                         empty!(result)
                         wninsd!(result, t, t)
                     end
-                    extrem = extrem >= v ? extrem : v
+                    extrem = _f2c_max(extrem, v)
                 end
             end
             minat, maxat = maxat, minat
