@@ -1,31 +1,10 @@
-# Group 12: DSK type 2 (triangular plates).
-#
-# CSPICE is the oracle. No DSK file is needed on the machine: the group makes plate
-# models (a tessellated ellipsoid, rough random surfaces, cubes, patches of a surface),
-# writes them with the CSPICE writer and with the Almanac writer, and compares:
-#
-#   (a) the spatial index, the bounds of the third coordinate and the files of the two
-#       writers (every integer and every double; the bytes outside of record padding);
-#   (b) every access call on the files, with both engines;
-#   (c) `dskx02` on single segments for random rays;
-#   (d) `dskxsi` and `dskxv` on several loaded files: surface lists, coverage in time,
-#       three body-fixed frames, a frame whose centre is not the body, rays that hit, miss,
-#       graze plate edges and vertices, and start inside;
-#   (e) the plate utilities, the surface name calls, `latsrf` and `srfnrm`;
-#   (f) the tolerances, kernel management, and every input check;
-#   (g) allocation, inference, time per intercept, and use from many threads;
-#   (h) `dskxsi` on segments bounded in longitude and latitude, in latitudinal and in
-#       planetodetic coordinates, and the volume element routines on inputs that
-#       random rays do not give.
-#
-# Kernels (frames, body constants, surface names, one SPK segment) are written by the
-# group. CSPICE is called from the main task only.
+# Group 12: DSK type 2 (triangular plates), against CSPICE. The group generates plate
+# models, writes them with the CSPICE and Almanac writers, and compares the files, every
+# access call, the intercept routines on single and several segments, and every input check.
+# CSPICE is called from the main task only.
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# The default run compiles the test code at `@optlevel 0` (until the end of the file),
+# because compilation is most of its run time.
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -188,12 +167,9 @@ function compare_xsi(ctx, ks, target, srf, et, fixref, v, d)
     fixfid = Almanac.namfrm(ctx, fixref)
     inframe = seg.dskdsc.frmcde == fixfid
     if same && plid != cp
-        # CSPICE returns the plate of the last searched segment that has an intercept,
-        # which is not always the segment with the closest one. The plate of
-        # Almanac must be the one that `dskx02` of CSPICE finds in the segment that
-        # both engines return, for the ray in the frame of that segment.
-        # CSPICE searches a segment in the frame of the ray from the vertex moved onto
-        # the outer bounding sphere, unless a segment in another frame takes part.
+        # CSPICE returns the plate of the last searched segment with an intercept, not
+        # always the closest one; Almanac must match the plate of `dskx02` in the segment
+        # that both engines return.
         sv, sd = v, d
         body = Int32(seg.dskdsc.center)
         segs = ks.dsk[body]
@@ -216,10 +192,8 @@ function dsk_part_1(env)
     (; rng, dir, tk, spk, specs_a, specs_b, specs_c, files, wctx, comments) = env
     nident = 0
     for (name, specs) in ((:a, specs_a), (:b, specs_b), (:c, specs_c))
-        # The file comparison below holds the spatial index of every segment (with the
-        # vertex-plate list). The direct comparison of `dskmi2`, with and without that
-        # list and in the matrix form, runs on the first segment of each file in the
-        # default run and on every segment in the exhaustive run.
+        # The file comparison holds the spatial index of every segment; `dskmi2` is compared
+        # directly on the first segment of each file (every segment in the exhaustive run).
         for s in (FULL ? specs : specs[1:1]), makvtl in (true, false)
             z = index_sizes(s)
             cd, ci = c_dskmi2(s; makvtl)
@@ -236,8 +210,8 @@ function dsk_part_1(env)
             )
             @test bits_equal(md, nd) && mi == ni
         end
-        # The coordinate system is the branch of `dskrb2`; the shapes of file `a` (ellipsoid,
-        # rough surface, cube) are the default sample.
+        # The coordinate system is the branch of `dskrb2`; the shapes of file `a` are the
+        # default sample.
         for s in (FULL || name === :a ? specs : specs[1:1]), (corsys, corpar) in (
                     (1, zeros(10)), (3, zeros(10)),
                     (4, [3.0, 1 / 3, 0, 0, 0, 0, 0, 0, 0, 0]), (4, [2.0, -0.4, 0, 0, 0, 0, 0, 0, 0, 0]),
@@ -397,11 +371,9 @@ function dsk_part_3(env)
     @test nbad == 0
     @test maxerr == 0.0
     @test nhit > nsample(250, 8_000)
-    # (fault fixed: `xdda` lists every voxel of the ray before `dskx02` tests a plate,
-    # and signals ARRAYTOOSMALL from 50000 voxels in the grid on; Almanac threw only for
-    # a ray that met no plate, and from 50001 voxels on.) A plate 60000 km long sets a
-    # grid of about 60006 x 6 x 6 voxels of 1 km; a small plate at x = 1 faces the rays
-    # along +x, which run beside the long plate.
+    # Regression: `xdda` signals ARRAYTOOSMALL from 50000 voxels even for a ray that meets a
+    # plate, and Almanac does the same. A plate 60000 km long makes a grid of about 60006 x
+    # 6 x 6 voxels.
     lv = [
         V3(0.0, 0.5, 0.5), V3(60000.0, 0.5, 0.5), V3(0.0, 0.501, 0.5),
         V3(1.0, 0.5, 0.5), V3(1.0, 0.5, 0.501), V3(1.0, 0.501, 0.5),
@@ -428,7 +400,7 @@ function dsk_part_3(env)
         dirx = V3(1.0, 0.0, 0.0)
         # the vertex in the voxel from which `count` voxels of the ray are in the grid
         from(count) = V3(voxori[1] + (n1 - count + 0.5) * voxsiz, 0.5002, 0.5002)
-        for (vtx, kind) in ((V3(-5.0, 0.5002, 0.5002), :arraytoosmall), (from(50_000), :arraytoosmall), (from(49_999), nothing))
+        for (vtx, kind) in ((V3(-5.0, 0.5002, 0.5002), :arraytoosmall), (from(50_000), :arraytoosmall), (from(49_999), :none))
             @test (vtx, neo_kind(() -> dskx02(lh, ld, vtx, dirx))) ==
                 (vtx, kind) == (vtx, c_kind(() -> c_dskx02(lch, lcd, vtx, dirx)))
         end
@@ -487,13 +459,13 @@ function dsk_plate_buffer(dir)
         from(k) = V3(voxori[1] + (k - 0.5) * voxsiz, 1.5, 0.5)
         cases = [
             (from(1), px, :arraytoosmall),                    # the first group
-            (V3(len + 1.0, 1.5, 0.5), mx_, nothing),          # a hit in the first group
+            (V3(len + 1.0, 1.5, 0.5), mx_, :none),            # a hit in the first group
             (V3(len + 1.0, 1.5, 1.5), mx_, :arraytoosmall),   # the second group
-            [(from(k), px, nothing) for k in 8:16]...,        # about the limit
+            [(from(k), px, :none) for k in 8:16]...,          # about the limit
         ]
         kinds = [c_kind(() -> c_dskx02(ch, cd, v, r)) for (v, r) in cases]
-        @test (kinds[1], kinds[3]) == (:arraytoosmall, :arraytoosmall) && kinds[2] === nothing
-        @test any(isnothing, kinds[4:end]) && any(==(:arraytoosmall), kinds[4:end])
+        @test (kinds[1], kinds[3]) == (:arraytoosmall, :arraytoosmall) && kinds[2] === :none
+        @test any(==(:none), kinds[4:end]) && any(==(:arraytoosmall), kinds[4:end])
         @test [neo_kind(() -> dskx02(h, d, v, r)) for (v, r) in cases] == kinds
         @test dskx02(h, d, cases[2][1], mx_) == c_dskx02(ch, cd, cases[2][1], mx_)[2:3]
         # A loaded segment bounds the plates of the rest of the ray by its largest lists.
@@ -546,11 +518,10 @@ function dsk_part_4(env)
         @test nfound == 0
         @test nplate == 0
         @test maxerr == 0.0          # the segment that wins has the frame of the ray
-        # The ray is rotated into the frame of the segment, so the two rays differ by
-        # rounding. Across the ray the intercepts then agree to `tol`. Along the ray
-        # the difference grows with the reciprocal of the angle between the ray and
-        # the plate, which has no lower bound for a grazing ray.
-        # Measured on 65,000 rays: 9e-15 km across the ray, 8e-12 km along it.
+        # The ray is rotated into the segment frame, so the rays differ by rounding: the
+        # intercepts agree to `tol` across the ray, and along it the difference grows with
+        # the reciprocal of the angle to the plate (measured 9e-15 km across, 8e-12 km
+        # along, on 65,000 rays).
         @test maxacr <= tol / 100
         @test maxrot <= 100 * tol
         return @test nhit > n ÷ 50          # CSPICE finds no intercept from a vertex below the inner radius bound
@@ -568,7 +539,7 @@ function dsk_part_4(env)
     for r in rows
         measured(@sprintf("    %-32s %6d  %6d  %18d  %10d  %18d  %.3e  %.3e", r...))
     end
-    @test sum(r -> r[6], rows) > 0   # the defect of CSPICE is seen; see the report
+    @test sum(r -> r[6], rows) > 0   # the CSPICE defect shows
 
     # The other body, and the longitude seam of the two halves of surface 5.
     nbad = 0
@@ -788,8 +759,8 @@ function dsk_part_7(env)
         )
         @test bad_map(text) == (kind, kind, kind)
     end
-    # Regression: the codes and bodies of the map are read by `gipool_`, which rounds a
-    # tie away from zero; they were rounded to even (body 498, both codes 2).
+    # Regression: the codes and bodies of the map are read by `gipool_`, which rounds a tie
+    # away from zero (body 498, both codes 2).
     let p = joinpath(dir, "halfmap.tk")
         write(
             p, "KPL/FK\n\\begindata\nNAIF_SURFACE_NAME = ( 'HALF A', 'HALF B' )\n" *
@@ -884,7 +855,7 @@ function dsk_part_8(env)
         ck = c_latsrf_kind(method, target, fixref)
         @test (method, nk) == (method, ck)
     end
-    # (regression: a pair with three components threw `ArgumentError`, not a `SpiceError`)
+    # Regression: a pair with three components is a `SpiceError` of kind `badarg`.
     @test neo_kind(() -> latsrf(ctx, "ELLIPSOID", "MARS", 0.0, "IAU_MARS", [[0.1, 0.2, 0.3]])) === :badarg
     on = c_latsrf("ELLIPSOID", "MARS", 0.0, "IAU_MARS", [[0.3, 0.4]])[1]
     for (method, p) in (
@@ -896,9 +867,9 @@ function dsk_part_8(env)
         nk = neo_kind(() -> srfnrm(ctx, method, "MARS", 0.0, "IAU_MARS", [p]))
         @test (method, nk) == (method, c_srfnrm_kind(method, "MARS", "IAU_MARS", p))
     end
-    @test neo_kind(() -> latsrf(ctx, "ELLIPSOID", "EARTH", 0.0, "IAU_EARTH", [[0.1, 0.2]])) !== nothing
-    # (fault fixed: four radii gave `badaxislength`; `zzbodvcd` has room for 3 values,
-    # so `bodvcd` signals ARRAYTOOSMALL)
+    @test neo_kind(() -> latsrf(ctx, "ELLIPSOID", "EARTH", 0.0, "IAU_EARTH", [[0.1, 0.2]])) !== :none
+    # Regression: four radii give ARRAYTOOSMALL, as `bodvcd` does (`zzbodvcd` has room for 3
+    # values).
     four = SpiceContext()
     pdpool(four, "BODY402_RADII", [1.0, 1.0, 1.0, 1.0])
     p402 = V3(1.0, 0.0, 0.0)
@@ -911,9 +882,8 @@ function dsk_part_8(env)
     finally
         SPICE.dvpool("BODY402_RADII")
     end
-    # (fault fixed: `latsrf` gave `noframeinfo` for a segment frame that is not known;
-    # it calls `zzdsksph` first, which signals NOFRAMEDATA, while `dskxsi` and `srfnrm`
-    # meet the check of `zzdsksba`, NOFRAMEINFO)
+    # Regression: `latsrf` gives NOFRAMEDATA for an unknown segment frame, because it calls
+    # `zzdsksph` first (`dskxsi` and `srfnrm` give NOFRAMEINFO).
     tv = [V3(0.0, 0.0, 1.0), V3(1.0, 0.0, -0.5), V3(-0.5, 0.8, -0.5), V3(-0.5, -0.8, -0.5)]
     tp = [P3(1, 2, 3), P3(1, 3, 4), P3(1, 4, 2), P3(2, 4, 3)]
     fpath = joinpath(dir, "noframe.bds")
@@ -957,8 +927,8 @@ function dsk_part_9(env)
     @test neo_kind(() -> dskstl(ctx, 0, 1.0)) === :indexoutofrange
     @test neo_kind(() -> dskstl(ctx, 5, 1.0)) === :immutablevalue === c_kind(() -> ccall((:dskstl_c, DSKLIB), Cvoid, (Cint, Float64), 5, 1.0))
     @test neo_kind(() -> dskstl(ctx, 6, 1.0)) === :immutablevalue
-    # A large plate expansion and a large segment margin change the intercepts in the
-    # same way in both engines; another context keeps the default values.
+    # A large plate expansion and segment margin change the intercepts alike in both
+    # engines.
     other = neo_context(loadlist)
     vtx = V3[]; dirs = V3[]
     for k in 1:nsample(1000, 3000)
@@ -1022,11 +992,10 @@ function dsk_part_10(env)
     @test neo_kind(() -> dskxsi(c2, false, 499, (), 0.0, "IAU_MARS", v, -v)) === :nodsksegments
     kclear(c2)
     @test ktotal(c2, "DSK") == 0
-    # (fault fixed: segments with equal entry distances were searched in list order;
-    # `zzdskbux` searches them in the order of `orderd`, a Shell sort that is not stable.)
-    # Four boxes hold the same square at x = 5; in the search order the ray enters them
-    # at the distances (b, a, a, c), a < b < c, which `orderd` orders as 3, 2, 1, 4. All
-    # four intercepts are equal, so the first segment searched wins: surface 13.
+    # Regression: segments with equal entry distances are searched in the order of
+    # `zzdskbux`, which uses `orderd`, a Shell sort that is not stable. Four boxes hold the
+    # same square at x = 5 and the ray enters them at (b, a, a, c), ordered 3, 2, 1, 4; the
+    # first segment searched wins: surface 13.
     sq = [V3(5.0, -0.5, -0.5), V3(5.0, 0.5, -0.5), V3(5.0, 0.5, 0.5), V3(5.0, -0.5, 0.5)]
     sqp = [P3(1, 2, 3), P3(1, 3, 4)]
     box(srf, xmax) = DskSpec(
@@ -1072,10 +1041,9 @@ function dsk_part_11(env)
         nk = neo_kind(() -> dskxsi(ctx, pri, target, srf, 0.0, fixref, vtx, d))
         @test (target, fixref, nk) == (target, fixref, c_xsi_kind(target, srf, fixref, vtx, d; pri))
     end
-    # dskxsi_ and dskxv_ keep the frame ID of a call that fails the check of the frame
-    # centre, and the next call with the frame of the last call that passed and the same
-    # target uses it: here IAU_EARTH, whose constants the kernel of the group lacks, so
-    # that CSPICE fails. Almanac keeps no state (docs/porting/cspice_defects.md).
+    # dskxsi_ and dskxv_ keep the frame ID of a call that fails the frame centre check, and
+    # the next call with the same target uses it (here IAU_EARTH, whose constants this
+    # kernel lacks). Almanac keeps no state (docs/porting/cspice_defects.md).
     try
         _, cx0 = c_dskxsi("MARS", (), 0.0, "IAU_MARS", v, -v)
         vx0 = c_dskxv("MARS", (), 0.0, "IAU_MARS", [v], [-v])[1][1]
@@ -1130,11 +1098,9 @@ function dsk_part_11(env)
         )
         @test (item, start, neo_kind(() -> dski02(h, d, item, start, room))) == (item, start, c_i02_kind(item, start, room))
     end
-    # Item 1 (the number of vertices) has one element. For a start index above 1 the
-    # answer of CSPICE is not stable: the same call gives SPICE(INDEXOUTOFRANGE),
-    # SPICE(DASNOSUCHADDRESS) or no error, and which one depends on the calls before it
-    # (three equal calls in a row gave two of them). Almanac always gives the first one,
-    # and CSPICE is not asked: it is no oracle here.
+    # Item 1 (the number of vertices) has one element. For a start index above 1 CSPICE
+    # gives INDEXOUTOFRANGE, DASNOSUCHADDRESS or no error, depending on earlier calls;
+    # Almanac always gives the first, and CSPICE is not asked.
     @test neo_kind(() -> dski02(h, d, 1, 2, 1)) === :indexoutofrange
     for (item, start, room) in (
             (19, 1, 0), (14, 1, 1), (20, 1, 1), (19, 0, 1), (19, 3 * nv + 1, 1),
@@ -1173,7 +1139,7 @@ function dsk_part_11(env)
     @test neo_kind(() -> dsksrf(gen, 499)) === :invalidfiletype
     @test neo_kind(() -> dskobj(joinpath(dir, "missing.bds"))) === :filenotfound
     c = SpiceContext()
-    @test neo_kind(() -> furnsh(c, gen)) !== nothing && ktotal(c) == 0
+    @test neo_kind(() -> furnsh(c, gen)) !== :none && ktotal(c) == 0
     return nothing
 end
 
@@ -1208,8 +1174,24 @@ function dsk_part_12(env)
             (spxisz = 1000,), (corscl = 7,), (corscl = 100,), (finscl = 1.0e-3,), (voxpsz = 100,),
             (worksz = length(s.plates) + 1, voxpsz = 10), (voxlsz = length(s.plates) + 1,),
             (finscl = 0.3, corscl = 1),
+            # A grid made from a NaN or Inf is :valueoutofrange, not a BoundsError. The cast of
+            # Inf matches the oracle only on x86-64.
+            (finscl = Inf,), (finscl = NaN,),
         )
-        @test (kw, nmi2(; kw...)) == (kw, cmi2(; kw...))
+        kw == (finscl = Inf,) && !ORACLE_CAST_X86 && continue
+        @test isequal((kw, nmi2(; kw...)), (kw, cmi2(; kw...)))
+    end
+    # A NaN vertex coordinate gives the extents of the `min` and `max` of f2c, so the index
+    # equals that of CSPICE.
+    let v = copy(s.verts)
+        v[1] = setindex(v[1], NaN, 1)
+        sn = DskSpec(s.center, s.surfid, s.dclass, s.frame, s.corsys, s.corpar, s.bounds, s.first, s.last, s.finscl, s.corscl, v, s.plates)
+        cd, ci = c_dskmi2(sn)
+        nd, ni = dskmi2(v, s.plates, s.finscl, s.corscl, z.worksz, z.voxpsz, z.voxlsz, true, index_spxisz(s))
+        @test isequal(nd, cd) && ni == ci
+        # At this pole vertex `nearpt` of both stops on a zero denominator.
+        @test neo_kind(() -> dskrb2(v, s.plates, 4, [3.0, 0.1])) ===
+            c_kind(() -> c_dskrb2(v, s.plates, 4, [3.0, 0.1, zeros(8)...])) === :bug
     end
     @test nmi2(verts = s.verts[1:2], plates = [P3(1, 2, 1)]) === :badvertexcount
     @test nmi2(plates = P3[]) === :badplatecount
@@ -1276,7 +1258,7 @@ function dsk_part_12(env)
         nk, ck, same = w02_kinds(; kw...)
         @test (kw, nk) == (kw, ck)
         @test same
-        nerr += nk !== nothing
+        nerr += nk !== :none
     end
     @test nerr >= 30
     h = dasopr(files[:a][1])
@@ -1287,8 +1269,8 @@ function dsk_part_12(env)
         )
     ) === :dasinvalidaccess
     dascls(h)
-    # (fault fixed: the handle was checked before the inputs; `dskw02` checks it in
-    # `dlabns`, after the inputs)
+    # Regression: the inputs are checked before the handle; `dskw02` checks the handle in
+    # `dlabns`, after them.
     ro = joinpath(dir, "readonly.bds")
     cp(files[:a][1], ro; force = true)
     h = dasopr(ro)
@@ -1302,12 +1284,19 @@ function dsk_part_12(env)
             ) === :frameidnotfound === c_kind(
                 () -> c_dskw02(ch, s, mn3, mx3, spaixd, Cint.(spaixi); frame = "NO_SUCH_FRAME")
             )
+        # Regression: an ID outside 32 bits is :badarg, as in the other segment writers.
+        @test neo_kind(
+            () -> dskw02(
+                wctx, h, s.center, 2^31, s.dclass, s.frame, s.corsys, zeros(10),
+                s.bounds..., mn3, mx3, s.first, s.last, s.verts, s.plates, spaixd, spaixi
+            )
+        ) === :badarg
     finally
         c_dascls(ch)
         dascls(h)
     end
-    # (fault fixed: a vertex number or an index value beyond 32 bits threw `InexactError`,
-    # the second one after `dlabns`, which left a partial segment in the file)
+    # Regression: a vertex number or index value beyond 32 bits is a `SpiceError`, the
+    # second after `dlabns`, and the segment is not left partial.
     wide = joinpath(dir, "wide.bds")
     rm(wide; force = true)
     wh = dskopn(wide, "x", 0)
@@ -1322,8 +1311,8 @@ function dsk_part_12(env)
     big[Almanac._DSK_IXIFIX + 1] = 2^40
     @test w02(s.plates, big) === :valueoutofrange
     @test w02(vcat(s.plates[1:(end - 1)], [P3(1, 2, 2^40)]), spaixi) === :badvertexindex
-    # (a defect of CSPICE that Almanac fixes: the fine voxel count is a 32-bit product
-    # there, and 1000 x 1000 x 4295 voxels pass as 32704)
+    # CSPICE defect that Almanac fixes: the fine voxel count is a 32-bit product there, so
+    # 1000 x 1000 x 4295 voxels pass as 32704.
     @test w02(s.plates, (x = Int.(spaixi); x[1:3] .= (1000, 1000, 4295); x)) === :valueoutofrange
     @test daslla(wh) == before
     dskcls(wh)
@@ -1429,7 +1418,7 @@ function dsk_part_14(env)
         tn = n_time(srf, Int(Almanac.namfrm(ctx, fixref)))
         tc = c_time(srf, fixref)
         measured(@sprintf("    %-40s %9.0f %9.0f %7.2f", label, tn, tc, tn / tc))
-        @test tn < 20 * tc           # a coarse bound; the measured values are in the report
+        @test tn < 20 * tc           # a coarse bound
     end
     return nothing
 end
@@ -1455,46 +1444,36 @@ function dsk_part_15(env)
         refB = [key(q(ctxB, i)) for i in 1:n]
         @test count(refA .!= refB) > n ÷ 2      # the two snapshots give different answers
         shared = neo_context(base)
-        stop = Threads.Atomic{Bool}(false)
         bad = Threads.Atomic{Int}(0)
         seenA = Threads.Atomic{Int}(0)
         seenB = Threads.Atomic{Int}(0)
         total = Threads.Atomic{Int}(0)
-        writer = Threads.@spawn begin
-            cycles = 0
-            while !stop[]
-                furnsh(shared, extra)
-                yield()
-                unload(shared, extra)
-                cycles += 1
-            end
-            cycles
+        nreaders = max(2, Threads.nthreads() - 1)
+        cycles = with_furnsh_cycles(shared, extra) do
+            readers = [
+                Threads.@spawn begin
+                    for rep in 1:nsample(8, 40), i in 1:n
+                        r = try
+                            key(q(shared, i))
+                        catch
+                            Threads.atomic_add!(bad, 1)
+                            continue
+                        end
+                        if r == refA[i]
+                            Threads.atomic_add!(seenA, 1)
+                        elseif r == refB[i]
+                            Threads.atomic_add!(seenB, 1)
+                        else
+                            Threads.atomic_add!(bad, 1)
+                        end
+                        Threads.atomic_add!(total, 1)
+                    end
+                end for _ in 1:nreaders
+            ]
+            foreach(wait, readers)
         end
-        readers = [
-            Threads.@spawn begin
-                for rep in 1:nsample(8, 40), i in 1:n
-                    r = try
-                        key(q(shared, i))
-                    catch
-                        Threads.atomic_add!(bad, 1)
-                        continue
-                    end
-                    if r == refA[i]
-                        Threads.atomic_add!(seenA, 1)
-                    elseif r == refB[i]
-                        Threads.atomic_add!(seenB, 1)
-                    else
-                        Threads.atomic_add!(bad, 1)
-                    end
-                    Threads.atomic_add!(total, 1)
-                end
-            end for _ in 1:max(2, Threads.nthreads() - 1)
-        ]
-        foreach(wait, readers)
-        stop[] = true
-        cycles = fetch(writer)
         measured(
-            "  DSK threads: $(total[]) intercepts on $(length(readers)) tasks during " *
+            "  DSK threads: $(total[]) intercepts on $nreaders tasks during " *
                 "$cycles load/unload cycles; $(seenA[]) saw the set without the file, " *
                 "$(seenB[]) the set with it, $(bad[]) saw neither"
         )
@@ -1668,9 +1647,9 @@ function dsk_part_17()
         @test Almanac._dsk_inpdt0(p, lon, bpd, 3.0, 0.1, 0) == want == c_inpdt0(p, lon, bpd, 3.0, 0.1)
     end
 
-    # From below the element (latitude 0.17 < 0.3), the ray crosses the cone of the
-    # upper latitude 0.5 twice, both times inside the element without the latitude;
-    # the sphere of the upper radius is entered below the element.
+    # From below the element (latitude 0.17 < 0.3), the ray crosses the cone of the upper
+    # latitude 0.5 twice inside the element, and enters the sphere of the upper radius below
+    # it.
     function c_rytlat(v, d, b, margin)
         n = Ref{Cint}(0)
         x = zeros(3)

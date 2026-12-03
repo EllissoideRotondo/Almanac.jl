@@ -1,21 +1,46 @@
-# Group 53: prepared queries (`state_query`, `rotation_query`, src/queries/queries.jl).
-#
-# Invariant layer: a query gives what `spkezr`, `spkpos`, `pxform` and `sxform` give for
-# the same arguments, to the last bit, for every aberration correction, an inertial and
-# a rotating frame, names and codes. Then: the query keeps its kernels, dual-number
-# epochs, threads, errors. Bodies and frames come from functions (`add_ephemeris!`) and
-# from pool constants, so no kernel file of NAIF is needed.
-#
-# The chain plans (`src/queries/plans.jl`): chains of SPK segments and of frames whose
-# links the query finds once give the same results and the same errors as the general
-# path, for the shapes of chain that the plans distinguish (the observer or the target
-# at the common body, chains on both sides, frames that differ from link to link, a
-# list of segments with two centers, gaps in the coverage of a link, exact segment
-# bounds; frame chains that reach the other frame, meet it at its first frame or at a
-# later one, with and without a PCK frame). A last part repeats the comparison on
-# de440s and the binary PCK of the Moon, also outside their coverage.
+# Group: prepared queries (`state_query`, `rotation_query`, src/queries/queries.jl). A query
+# gives what `spkezr`, `spkpos`, `pxform` and `sxform` give for the same arguments, to the
+# last bit; the chain plans (src/queries/plans.jl) give the same results and errors as the
+# general path.
 
 using ForwardDiff
+
+"The value of `f()`, or the type, kind and message of the `SpiceError` it throws."
+query_outcome(f) = try
+    f()
+catch e
+    e isa SpiceError ? (typeof(e), e.kind, e.msg) : rethrow()
+end
+
+"Check that the state query `q` and the calls on `ctx` give the same value or error: state, position and jet."
+function check_state_query!(fails, q, ctx, targ, ref, obs, et)
+    check!(
+        fails, isequal(query_outcome(() -> q(et)), query_outcome(() -> spkezr(ctx, targ, et, ref, "NONE", obs))),
+        "state", targ, obs, ref, et
+    )
+    check!(
+        fails, isequal(query_outcome(() -> spkpos(q, et)), query_outcome(() -> spkpos(ctx, targ, et, ref, "NONE", obs))),
+        "position", targ, obs, ref, et
+    )
+    check!(
+        fails, isequal(query_outcome(() -> spkder(q, et, Val(2))), query_outcome(() -> spkder(ctx, targ, et, ref, obs, Val(2)))),
+        "jet", targ, obs, ref, et
+    )
+    return nothing
+end
+
+"Check that the rotation query `q` and the calls on `ctx` give the same value or error: `pxform` and `sxform`."
+function check_rotation_query!(fails, q, ctx, from, to, et)
+    check!(
+        fails, isequal(query_outcome(() -> q(et)), query_outcome(() -> pxform(ctx, from, to, et))),
+        "pxform", from, to, et
+    )
+    check!(
+        fails, isequal(query_outcome(() -> sxform(q, et)), query_outcome(() -> sxform(ctx, from, to, et))),
+        "sxform", from, to, et
+    )
+    return nothing
+end
 
 @testset "prepared queries" begin
     earth(et) = [1.5e8 + 1.0e-3 * et, -2.0e7 + 29.0 * et, 3.0e6 - 0.5 * et, 1.0e-3, 29.0, -0.5]
@@ -62,13 +87,6 @@ using ForwardDiff
         @test isempty(fails)
     end
 
-    "The value of `f()`, or the type, kind and message of the `SpiceError` it throws."
-    outcome(f) = try
-        f()
-    catch e
-        e isa SpiceError ? (typeof(e), e.kind, e.msg) : rethrow()
-    end
-
     @testset "chain plans: the results and errors of the general path" begin
         moonlet(et) = [3.8e5, 1.0e3 * sin(1.0e-5 * et), -0.0, 0.0, 1.0e-2 * cos(1.0e-5 * et), 0.0]
         add_ephemeris!(moonlet, ctx, -2000, 399, "ECLIPJ2000", t0, t1)
@@ -96,6 +114,13 @@ using ForwardDiff
                 "FRAME_-100003_CENTER = 399", "TKFRAME_-100003_RELATIVE = 'ECLIPJ2000'",
                 "TKFRAME_-100003_SPEC = 'ANGLES'", "TKFRAME_-100003_UNITS = 'DEGREES'",
                 "TKFRAME_-100003_AXES = ( 3, 2, 1 )", "TKFRAME_-100003_ANGLES = ( 40.0, -25.0, 5.0 )",
+                # TKD is relative to BADF, a definition without a center that `frinfo` refuses.
+                "FRAME_TKD = -100004", "FRAME_-100004_NAME = 'TKD'",
+                "FRAME_-100004_CLASS = 4", "FRAME_-100004_CLASS_ID = -100004",
+                "FRAME_-100004_CENTER = 399", "TKFRAME_-100004_RELATIVE = 'BADF'",
+                "TKFRAME_-100004_SPEC = 'MATRIX'", "TKFRAME_-100004_MATRIX = ( 1 0 0 0 1 0 0 0 1 )",
+                "FRAME_BADF = -100005", "FRAME_-100005_NAME = 'BADF'",
+                "FRAME_-100005_CLASS = 4", "FRAME_-100005_CLASS_ID = -100005",
             ]
         )
         epochs = [ets; -1000.0; 1000.0; 0.0; t0; t1; t1 + 10.0; -0.0]
@@ -106,35 +131,18 @@ using ForwardDiff
                 ), ref in ("J2000", "ECLIPJ2000", "IAU_EARTH", "TKB")
             q = state_query(ctx, targ, ref, "NONE", obs)
             for et in epochs
-                check!(
-                    fails, isequal(outcome(() -> q(et)), outcome(() -> spkezr(ctx, targ, et, ref, "NONE", obs))),
-                    "state", targ, obs, ref, et
-                )
-                check!(
-                    fails, isequal(outcome(() -> spkpos(q, et)), outcome(() -> spkpos(ctx, targ, et, ref, "NONE", obs))),
-                    "position", targ, obs, ref, et
-                )
-                check!(
-                    fails, isequal(outcome(() -> spkder(q, et, Val(2))), outcome(() -> spkder(ctx, targ, et, ref, obs, Val(2)))),
-                    "jet", targ, obs, ref, et
-                )
+                check_state_query!(fails, q, ctx, targ, ref, obs, et)
             end
         end
-        # IAU_MARS has no constants in the pool: its link throws at each epoch.
+        # IAU_MARS has no constants in the pool, and BADF no center: their links throw at
+        # each epoch.
         for (from, to) in (
                     ("TKB", "IAU_EARTH"), ("TKB", "TKA"), ("TKA", "TKB"), ("IAU_EARTH", "TKB"),
                     ("TKB", "ECLIPJ2000"), ("TKC", "J2000"), ("TKC", "TKB"), ("J2000", "TKC"),
-                    ("J2000", "IAU_MARS"), ("TKB", "IAU_MARS"),
+                    ("J2000", "IAU_MARS"), ("TKB", "IAU_MARS"), ("TKD", "J2000"),
                 ), et in epochs
             q = rotation_query(ctx, from, to)
-            check!(
-                fails, isequal(outcome(() -> q(et)), outcome(() -> pxform(ctx, from, to, et))),
-                "pxform", from, to, et
-            )
-            check!(
-                fails, isequal(outcome(() -> sxform(q, et)), outcome(() -> sxform(ctx, from, to, et))),
-                "sxform", from, to, et
-            )
+            check_rotation_query!(fails, q, ctx, from, to, et)
         end
         @test isempty(fails)
     end
@@ -146,7 +154,8 @@ using ForwardDiff
         add_ephemeris!(et -> probe(et) .+ 1, other, -1000, 399, "J2000", t0, t1)
         @test q(0.0) === before                       # another context: no effect
         add_ephemeris!(et -> probe(et) .+ 1, ctx, -1000, 399, "J2000", -10.0, 10.0; name = "later")
-        @test q(0.0) === before                       # a later load: the query keeps its kernels
+        # A later load: the query keeps its kernels
+        @test q(0.0) === before
         @test state_query(ctx, "PROBE", "J2000", "NONE", "EARTH")(0.0)[1][1] == before[1][1] + 1
         unload(ctx, "later")
     end
@@ -166,12 +175,7 @@ using ForwardDiff
     end
 
     @testset "errors" begin
-        kind(f) = try
-            f()
-            nothing
-        catch e
-            e isa SpiceError ? e.kind : rethrow()
-        end
+        kind = neo_kind
         @test kind(() -> state_query(ctx, "NO SUCH BODY", "J2000", "NONE", 399)) === :idcodenotfound
         @test kind(() -> state_query(ctx, -1000, "NO_FRAME", "NONE", 399)) === :unknownframe
         @test kind(() -> state_query(ctx, -1000, 1_234_567, "NONE", 399)) === :unknownframe
@@ -181,8 +185,8 @@ using ForwardDiff
         @test kind(() -> q(t1 + 10)) === kind(() -> spkezr(ctx, -1000, t1 + 10, "J2000", "NONE", 399))
     end
 
-    # Regression: the default `show` printed the whole snapshot of the kernels, hundreds
-    # of megabytes for a few kernels.
+    # The default `show` prints one short line, not the whole snapshot of the
+    # kernels.
     @testset "show: one short line" begin
         q = state_query(ctx, "PROBE", "J2000", "LT+S", "EARTH")
         r = rotation_query(ctx, "IAU_EARTH", "J2000")
@@ -204,34 +208,17 @@ group("53. prepared queries on de440s and the binary PCK of the Moon", Kernels.F
         rand(rng, nsample(20, 200)) .* (DE440S_COVERAGE[2] - DE440S_COVERAGE[1]) .+ DE440S_COVERAGE[1];
         DE440S_COVERAGE[1] - 1.0e7; DE440S_COVERAGE[2] + 1.0e7; 0.0
     ]
-    outcome(f) = try
-        f()
-    catch e
-        e isa SpiceError ? (typeof(e), e.kind, e.msg) : rethrow()
-    end
     fails = Failures()
     for (targ, obs) in ((399, 3), (301, 399), (399, 301), (4, 301), (0, 399), (10, 5)),
             ref in ("J2000", "ECLIPJ2000", "IAU_EARTH", "MOON_ME")
         q = state_query(ctx, targ, ref, "NONE", obs)
         for et in epochs
-            check!(
-                fails, isequal(outcome(() -> q(et)), outcome(() -> spkezr(ctx, targ, et, ref, "NONE", obs))),
-                "state", targ, obs, ref, et
-            )
-            check!(
-                fails, isequal(outcome(() -> spkpos(q, et)), outcome(() -> spkpos(ctx, targ, et, ref, "NONE", obs))),
-                "position", targ, obs, ref, et
-            )
-            check!(
-                fails, isequal(outcome(() -> spkder(q, et, Val(2))), outcome(() -> spkder(ctx, targ, et, ref, obs, Val(2)))),
-                "jet", targ, obs, ref, et
-            )
+            check_state_query!(fails, q, ctx, targ, ref, obs, et)
         end
     end
     for (from, to) in (("J2000", "MOON_PA"), ("MOON_ME", "IAU_EARTH"), ("MOON_PA", "MOON_ME")), et in epochs
         q = rotation_query(ctx, from, to)
-        check!(fails, isequal(outcome(() -> q(et)), outcome(() -> pxform(ctx, from, to, et))), "pxform", from, to, et)
-        check!(fails, isequal(outcome(() -> sxform(q, et)), outcome(() -> sxform(ctx, from, to, et))), "sxform", from, to, et)
+        check_rotation_query!(fails, q, ctx, from, to, et)
     end
     @test isempty(fails)
 end

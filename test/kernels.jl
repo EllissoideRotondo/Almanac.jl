@@ -1,17 +1,7 @@
-# Kernel paths for the tests and the benchmarks, in one place.
-#
-# The kernels are NAIF generic kernels. `fetch_kernels` downloads
-# the missing ones into `test/data/` (not under version control) and checks the SHA-256
-# of every kernel, downloaded now or before. Environment variables:
-#   ALMANAC_KERNEL_DIR        directory of the text kernels and the binary PCK
-#   ALMANAC_DE440S            path of de440s.bsp
-#   ALMANAC_DE430             path of de430.bsp
-#   ALMANAC_DOWNLOAD_KERNELS  0: do not download
-#   ALMANAC_REQUIRE_KERNELS   1: a group whose kernels are missing fails instead of
-#                              being skipped
-#
-# A test group names the kernels that it needs; `missing_kernels` gives the ones that
-# are not on disk, and the group is skipped with a visible message if there is one.
+# Kernel paths for the tests and the benchmarks. `fetch_kernels` downloads missing NAIF
+# generic kernels into `test/data/` and checks their SHA-256. A group that lacks a kernel is
+# skipped (a failure with `ALMANAC_REQUIRE_KERNELS=1`); see AGENTS.md for the environment
+# variables.
 
 module Kernels
 
@@ -119,7 +109,8 @@ kernel missing; a file with the wrong SHA-256 is deleted and throws an error.
 function fetch_kernels(io::IO = stdout)
     verify_kernels()
     get(ENV, "ALMANAC_DOWNLOAD_KERNELS", "1") == "0" && return missing_kernels(all_kernels()...)
-    for path in all_kernels()     # invariant: the kernels before `path` were fetched or reported
+    # invariant: the kernels before `path` were fetched or reported
+    for path in all_kernels()
         (isfile(path) || !haskey(SOURCES, basename(path))) && continue
         urls, sha = SOURCES[basename(path)]
         mkpath(dirname(path))

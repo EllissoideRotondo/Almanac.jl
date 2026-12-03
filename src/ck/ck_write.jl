@@ -1,16 +1,6 @@
-# CK writers: `ckopn`, `ckcls` and the segment writers `ckw01`, `ckw02`, `ckw03`,
-# `ckw04b`/`ckw04a`/`ckw04e`, `ckw05`, `ckw06`. Each writer makes the input checks of the
-# SPICELIB routine in the same order and writes the descriptor, the pointing data, the
-# directories and the trailer in the layout of CSPICE, so the data area is equal bit for
-# bit to the one that CSPICE writes from the same input.
-#
-# Argument lists follow CSPICE without the counts and flags that follow from the input:
-# the record count is the length of the input, and `avflag` of `ckw01` and `ckw03` is
-# `avvs !== nothing`. Quaternions are SPICE quaternions (scalar first). A table of
-# quaternions, angular velocities or packets is a vector of vectors, a matrix with one
-# row of the table in each column, or a flat vector. Times are encoded spacecraft clock
-# ticks. See `spk_write.jl` for the frame argument, the optional first argument `ctx`
-# and the error kinds.
+# CK writers: `ckopn`, `ckcls` and `ckw01` to `ckw06`, with the input checks of the SPICELIB
+# routine in the same order and data equal bit for bit to those of CSPICE. Quaternions are
+# scalar first; `spk_write.jl` has the frame argument, `ctx` and the error kinds.
 
 """
     ckopn(path, ifname, ncomch=0) -> DAFHandle
@@ -213,6 +203,7 @@ Every `ckwNN` writer puts its segment on disk when the call returns, with the da
 CSPICE writes from the same input. A call that throws writes nothing.
 
 Throws `SpiceError`. Every `ckwNN` writer throws:
+- `:badarg` if `inst` or a frame ID is not a 32-bit integer;
 - `:emptystring` if `ref` or `segid` is empty, except `ckw06`, which has no C function in
   CSPICE N0067;
 - `:dafnosuchhandle` if the handle is closed, `:dafinvalidaccess` if it is open for
@@ -238,6 +229,7 @@ function ckw01(
         ctx::SegContext, h::DAFHandle, begtim::Real, endtim::Real, inst::Integer,
         ref::NameOrID, segid::AbstractString, sclkdp, quats, avvs
     )
+    _seg_int32(inst => "instrument", ref => "frame")
     who = "ckw01"
     _seg_begin(who, h, ref, segid, "string `ref`")
     t = _seg_vec(who, "sclkdp", sclkdp, -1)
@@ -265,7 +257,7 @@ function ckw01(
     _ck_nonzero_quats(who, q, nrec, 4)
     data = _ck_pointing(q, av, nrec, avflag)
     append!(data, t)
-    for i in 1:((nrec - 1) ÷ 100)              # directory: midpoints between records 100i and 100i+1
+    for i in 1:((nrec - 1) ÷ 100)  # directory: midpoints between records 100i and 100i+1
         push!(data, (t[100i] + t[100i + 1]) / 2.0)
     end
     push!(data, Float64(nrec))
@@ -306,6 +298,7 @@ function ckw02(
         ctx::SegContext, h::DAFHandle, begtim::Real, endtim::Real, inst::Integer,
         ref::NameOrID, segid::AbstractString, start, stop, quats, avvs, rates
     )
+    _seg_int32(inst => "instrument", ref => "frame")
     who = "ckw02"
     _seg_begin(who, h, ref, segid, "string `ref`")
     t0 = _seg_vec(who, "start", start, -1)
@@ -342,7 +335,7 @@ function ckw02(
     _seg_idchars(who, segid)
     _seg_idlen(who, segid)
     t0[1] < 0.0 && throw(SpiceError(:invalidsclktime, "$who: the first START time $(t0[1]) is negative"))
-    for i in 1:nrec                      # invariant: intervals 1 .. i-1 are valid and ordered
+    for i in 1:nrec  # invariant: intervals 1 .. i-1 are valid and ordered
         t1[i] <= t0[i] && throw(
             SpiceError(
                 :degenerateinterval, "$who: the STOP time is " *
@@ -415,6 +408,7 @@ function ckw03(
         ctx::SegContext, h::DAFHandle, begtim::Real, endtim::Real, inst::Integer,
         ref::NameOrID, segid::AbstractString, sclkdp, quats, avvs, starts
     )
+    _seg_int32(inst => "instrument", ref => "frame")
     who = "ckw03"
     _seg_begin(who, h, ref, segid, "string `ref`")
     t = _seg_vec(who, "sclkdp", sclkdp, -1)
@@ -457,7 +451,7 @@ function ckw03(
     )
     _seg_increasing(who, st, "STARTS")
     index = 0
-    for i in 1:nints                     # invariant: starts 1 .. i-1 match records up to `index`
+    for i in 1:nints  # invariant: starts 1 .. i-1 match records up to `index`
         match = false
         while !match && index < nrec
             index += 1
@@ -501,7 +495,7 @@ mutable struct CKW04Writer
     const refcod::Int
     const avflag::Bool
     const segid::String
-    const packets::Vector{Float64}      # (reference, size, packet) triples, as `sgwvpk` writes them
+    const packets::Vector{Float64}      # (reference, size, packet) triples of `sgwvpk`
     const sizes::Vector{Int}            # the stored packet sizes
     const refs::Vector{Float64}
     open::Bool
@@ -563,6 +557,7 @@ function ckw04b(
         ctx::SegContext, h::DAFHandle, begtim::Real, inst::Integer, ref::NameOrID,
         avflag::Bool, segid::AbstractString
     )
+    _seg_int32(inst => "instrument", ref => "frame")
     who = "ckw04b"
     refcod = _seg_refcode(who, ctx, ref)
     _seg_idchars(who, segid)
@@ -717,9 +712,7 @@ function ckw04e(w::CKW04Writer, endtim::Real)
     total = sum(w.sizes; init = 0)
     pdrbas = total + 2npkt
     refbas = pdrbas + npkt + 1
-    # Meta data of `sgwes` for packets of variable size with explicit reference values:
-    # CONBAS, NCON, RDRBAS, NRDR, RDRTYP, REFBAS, NREF, PDRBAS, NPDR, PDRTYP, PKTBAS,
-    # NPKT, RSVBAS, NRSV, PKTSZ, PKTOFF, NMETA.
+    # Meta data of `sgwes` for variable-size packets with explicit reference values.
     append!(
         data, Float64[
             0, 0, refbas + npkt, (npkt - 1) ÷ 100, 3, refbas, npkt, pdrbas, npkt + 1, 1,
@@ -783,6 +776,7 @@ function ckw05(
         begtim::Real, endtim::Real, inst::Integer, ref::NameOrID, avflag::Bool,
         segid::AbstractString, sclkdp, packts, rate::Real, nints::Integer, starts
     )
+    _seg_int32(inst => "instrument", ref => "frame")
     who = "ckw05"
     _seg_begin(who, h, ref, segid, "string `ref`")
     t = _seg_vec(who, "sclkdp", sclkdp, -1)
@@ -870,9 +864,9 @@ end
     rate::Real, nints::Integer, starts
 )
 
-# The mini-segments of CK type 6 for `_seg_minis` (see `_SPK19_MINI`). As in SPICELIB,
-# the last epoch of a mini-segment is compared with the start of its interval: a CK
-# type 6 mini-segment may end before its interval, which leaves a coverage gap.
+# The mini-segments of CK type 6 for `_seg_minis` (see `_SPK19_MINI`). As in SPICELIB, the
+# last epoch of a mini-segment is compared with the start of its interval, so a mini-segment
+# may end before its interval and leave a coverage gap.
 const _CK06_MINI = (
     pktszs = _CK5_PACKSZ, maxsub = 3, maxdeg = 23, endbound = false,
     kname = "CK type 6", count = "mini-segment", bounds = "mini-segment interval",
@@ -964,6 +958,7 @@ function ckw06(
         subtps::AbstractVector{<:Integer}, degres::AbstractVector{<:Integer}, packts, rates,
         sclkdp, ivlbds, sellst::Bool
     )
+    _seg_int32(inst => "instrument", ref => "frame")
     who = "ckw06"
     _daf_check_write(h, who)
     nmini = _seg_mini_count(who, npkts, subtps, degres)

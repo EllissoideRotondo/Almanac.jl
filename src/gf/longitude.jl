@@ -1,13 +1,7 @@
-# Geometry finder, coordinate searches: the solver for a coordinate of a vector
-# (`zzgfcslv`) and the special treatment of longitude and right ascension (`zzgflong` of
-# CSPICE N0067), whose values jump at a branch cut (at pi for longitude, at 0 and 2 pi
-# for right ascension and for the longitudes that run from 0 to 2 pi).
-#
-# The jump is avoided with proxy functions. An equality is solved for the sine or the
-# cosine of the coordinate, whichever changes faster at the reference value, and the
-# roots of the wrong half of the circle are removed. An inequality or an extremum is
-# solved region by region of the unit circle, with longitude as the function on the
-# right half (where it has no jump) and right ascension on the left half.
+# Geometry finder, coordinate searches: the solver for a coordinate of a vector (`zzgfcslv`)
+# and the azimuthal coordinates (`zzgflong`), whose values jump at a branch cut. Proxy
+# functions avoid the jump: an equality is solved for the sine or cosine, an inequality or
+# extremum region by region of the unit circle.
 
 "A coordinate with the vector of `q`, in the system `sys`, at the place `idx`; for the systems without radii."
 _gf_proxy(q::GFCoordinate, sys::Int, idx::Int) =
@@ -35,7 +29,10 @@ _gf_relx_sin(q::GFCoordinate, relate, refval, cnfine::Window, run::_GFRun, prefi
     0.0, cnfine, run, prefix, "done."
 )
 
-"The first checks of `zzgfcslv`: `SpiceError(:valueoutofrange)` if `adjust < 0` or `tol <= 0`."
+"""
+The first checks of `zzgfcslv`: `SpiceError(:valueoutofrange)` if `adjust < 0` or `tol <= 0`
+or NaN.
+"""
 function _gf_cslv_checks(adjust::Real, tol::Real)
     adjust < 0 && throw(
         SpiceError(
@@ -43,7 +40,7 @@ function _gf_cslv_checks(adjust::Real, tol::Real)
             "ADJUST was $adjust; must be non-negative."
         )
     )
-    tol <= 0 && throw(SpiceError(:valueoutofrange, "TOL was $tol; must be positive."))
+    !(tol > 0) && throw(SpiceError(:valueoutofrange, "TOL was $tol; must be positive."))
     return nothing
 end
 
@@ -243,11 +240,10 @@ function _gf_long(
         while i <= 3 && !found
             region, uselon = regions[i]
             qp = uselon ? qlon : qra
-            # CSPICE passes the cosine of the coordinate as the value here, with the
-            # test "is decreasing" of the coordinate itself (`zzgfcocg` with
-            # `zzgfcodc`). The candidate epochs are the local extrema of the
-            # coordinate, and among them the one with the most extreme cosine is
-            # taken. This is kept, so that the window is the window of CSPICE.
+            # CSPICE passes the cosine of the coordinate as the value, with the test "is
+            # decreasing" of the coordinate itself (`zzgfcocg` with `zzgfcodc`): the
+            # candidate epochs are the local extrema of the coordinate, and the one with the
+            # most extreme cosine is taken. Kept, so that the window is that of CSPICE.
             result = _gf_relx(
                 et -> _gf_cosvalue(qp, et), et -> _gf_decreasing(qp, et),
                 op, 0.0, 0.0, region, run, (_gf_pass(tmplat, total + 1), " "), "done."

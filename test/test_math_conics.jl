@@ -1,16 +1,7 @@
-# Group 16: two-body calls (Stumpff functions, propagation, conic elements) against
-# CSPICE.
-#
-# The random orbits are ellipses, parabolas and hyperbolas about masses from 1e-3 to
-# 1e11 km^3/s^2, with perifocal distances from 1e-2 to 1e8 km. The degenerate inputs
-# are the circular and the equatorial orbits (prograde and retrograde), eccentricities
-# next to 1, a zero or a parallel position and velocity, and a mass that is not positive.
+# Group: two-body calls (Stumpff functions, propagation, conic elements) against CSPICE.
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# Compile time: in the default run the test code is compiled without optimization
+# (`@optlevel 0` until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -41,7 +32,8 @@ function prop2b_scale(mu, s, dt)
     y = outcome(() -> prop2b(mu, s, dt))
     y isa Symbol && return 1.0
     change = 0.0
-    for i in 1:7, step in (nextfloat, prevfloat)    # invariant: `change` covers the inputs before i
+    # invariant: `change` covers the inputs before i
+    for i in 1:7, step in (nextfloat, prevfloat)
         s2 = i <= 6 ? setindex(SVector{6, Float64}(s), step(s[i]), i) : s
         dt2 = i == 7 ? step(dt) : dt
         z = outcome(() -> prop2b(mu, s2, dt2))
@@ -85,7 +77,8 @@ group("16. math: conics") do
         vc = sqrt(abs(mu) / r)
         u = rand(rng)
         vel = u < 0.1 ? vc * normalize(vcrss(pos, r3())) :                 # circular
-            u < 0.15 ? sqrt(2.0) * vc * normalize(vcrss(pos, r3())) :     # parabolic at periapsis
+            # Parabolic at periapsis
+            u < 0.15 ? sqrt(2.0) * vc * normalize(vcrss(pos, r3())) :
             vc * (0.1 + 2.9 * rand(rng)) * normalize(r3())
         w = rand(rng)
         w < 0.08 && (pos = SVector(pos[1], pos[2], 0.0); vel = SVector(vel[1], vel[2], 0.0))
@@ -143,10 +136,9 @@ group("16. math: conics") do
             end
         end
         @test isempty(fails)
-        # Fixed cases of the bracket search: for this circular orbit the first value of the
-        # Kepler function is on the wrong side of the time interval by rounding, so the
-        # bound of the bracket is doubled (forward and backward in time). A random state
-        # reaches these loops about once in a hundred.
+        # Fixed cases of the bracket search: for this circular orbit the first Kepler value
+        # is on the wrong side by rounding, so the bound is doubled (forward and backward);
+        # a random state reaches these loops about once in a hundred.
         sc = SVector(1.0e5, 0.0, 0.0, 0.0, sqrt(1.0e-5), 0.0)
         for dt in (7.0, -7.0)
             versus!(t, :prop2b, () -> prop2b(1.0, sc, dt), () -> CS.prop2b(1.0, sc, dt))
@@ -189,16 +181,16 @@ group("16. math: conics") do
             el = relts()
             u = rand(rng)
             et = el[7] + (u < 0.1 ? 0.0 : u < 0.7 ? 3 * randn(rng) : 1.0e-3 * randn(rng)) * scale_of(el)
-            # The sine and the cosine of Julia and of the C library differ in the last
-            # place for some angles. The energy of an orbit next to a parabola is the
-            # small difference of two terms, so that rounding of the periapsis state
-            # changes the period by a relative 1e-16 / |1 - ecc|.
+            # Sine and cosine of Julia and of the C library differ in the last place for
+            # some angles; near a parabola the energy is a small difference, so the period
+            # changes by a relative 1e-16 / |1 - ecc|.
             name = abs(el[2] - 1.0) < 1.0e-6 && el[2] != 1.0 ? :conics_nearparabola : :conics
             versus!(t, name, () -> conics(el, et), () -> CS.conics(el, et))
         end
         el = SVector(7000.0, 0.1, 0.5, 1.0, 2.0, 0.0, 100.0, 398600.4418)
         s = conics(el, 100.0)
-        @test vnorm(s[SVector(1, 2, 3)]) ≈ 7000.0 rtol = 1.0e-14                    # at periapsis
+        # At periapsis
+        @test vnorm(s[SVector(1, 2, 3)]) ≈ 7000.0 rtol = 1.0e-14
         @test abs(s[SVector(1, 2, 3)] ⋅ s[SVector(4, 5, 6)]) <= 1.0e-9
         period = 2pi * sqrt((7000.0 / 0.9)^3 / 398600.4418)
         @test conics(el, 100.0 + period) ≈ s rtol = 1.0e-11

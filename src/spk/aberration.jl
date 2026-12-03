@@ -1,12 +1,7 @@
-# Aberration corrections: one-way light time and stellar aberration, for reception and
-# transmission, as CSPICE N0067 applies them (`spkez`, `spkezp`, `spkacs`, `spkaps`,
-# `spkltc`, `spkapo`, `zzstelab`, `stelab`), and the time derivatives of any order of
-# the corrected position.
-#
-# Every function is a pure function of the `KernelSet` snapshot and of its arguments,
-# works on `StaticArrays` values and plain bits, and does not allocate. The numeric
-# functions are generic over the epoch type (`Float64`, a dual number); all discrete
-# decisions use `primal`.
+# Aberration corrections: one-way light time and stellar aberration for reception and
+# transmission, as CSPICE applies them (`spkez`, `spkacs`, `spkaps`, `spkltc`, `spkapo`,
+# `stelab`), and the time derivatives of any order of the corrected position. Pure functions
+# of the `KernelSet`, without allocation; discrete decisions use `primal`.
 
 # --- the correction as a plain-bits value -------------------------------------------
 
@@ -214,7 +209,7 @@ end
 @inline _is_inertial(ks::KernelSet, ref::Int32) =
     ref == Int32(1) || frame_def(ks, ref).class == Int32(1)
 
-@noinline _throw_not_inertial(ks, ref) = throw(
+@noinline _throw_not_inertial(ref) = throw(
     SpiceError(
         :badframe,
         "the frame with ID $ref is not an inertial frame; this call needs one"
@@ -222,7 +217,7 @@ end
 )
 
 @inline function _need_inertial(ks::KernelSet, ref::Int32)
-    _is_inertial(ks, ref) || _throw_not_inertial(ks, ref)
+    _is_inertial(ks, ref) || _throw_not_inertial(ref)
     return ref
 end
 
@@ -701,8 +696,7 @@ spkezp(
 )
 
 """
-    spkder([ctx,] targ, et, ref, obs, Val(N)) -> NTuple{N+1,SVector{3}}
-    spkder([ctx,] targ, et, ref, abcorr, obs, Val(N)) -> NTuple{N+1,SVector{3}}
+    spkder([ctx,] targ, et, ref, [abcorr,] obs, Val(N)) -> NTuple{N+1,SVector{3}}
     spkder(q::StateQuery, et, Val(N)) -> NTuple{N+1,SVector{3}}
 
 Return the position of `targ` relative to `obs` in frame `ref` at `et` and its time
@@ -713,20 +707,23 @@ seconds past J2000 TDB. `targ`, `obs` and `ref` are names or integer IDs. The fo
 without `abcorr` is geometric, as is `abcorr = "NONE"`; `abcorr` is a string or an
 [`Aberration`](@ref), as for [`spkezr`](@ref). The form with a [`StateQuery`](@ref)
 evaluates a query of [`state_query`](@ref). With ForwardDiff loaded, `et` can be a
-dual number. The call does not allocate under the condition that [`spkezr`](@ref)
-states.
+dual number. The call allocates as [`spkezr`](@ref) does: its docstring gives the
+condition.
 
-Order 0 is the position of [`spkezr`](@ref) and of [`spkpos`](@ref), to rounding.
-Every higher order is the exact derivative of that position as a function of `et`, and
-agrees with a finite difference of `spkpos`. The exception is an SPK segment that stores
-the velocity apart from the position (for example types 3 and 9): there order 1 is the
-stored velocity and the higher orders are its derivatives. A dual-number epoch gives
-the same derivatives as this call.
+Order 0 is the position of [`spkezr`](@ref), to rounding. With `CN` or `CN+S` it can
+differ from the position of [`spkpos`](@ref) by up to 2e-11 relative, as that of
+`spkezr` does (see [Known limits of accuracy](@ref)). Every higher order is the exact
+derivative of that position as a function of `et`. The exceptions are the SPK types
+whose velocity is not the derivative of their position: types 3, 8, 9, 10, 14 and 15,
+and the subtypes 0 and 1 of types 18 and 19. For these types, order 1 of a geometric
+position is the velocity that the segment stores or computes, as in `spkezr`, and the
+higher orders are its derivatives. A dual-number epoch gives the same derivatives as
+this call.
 
 Order 1 is the velocity of `spkezr` for a geometric state. With an `LT` correction it
-differs from that velocity, by about 1e-8 relative for the Moon seen from the Earth,
-because CSPICE approximates the rate of the light time; see
-[Differences from `spkezr` and `sxform`](@ref "Differences from spkezr and sxform").
+differs from that velocity, because CSPICE approximates the rate of the light time;
+[Differences from `spkezr` and `sxform`](@ref "Differences from spkezr and sxform")
+gives the size of the difference.
 
 With a correction, the function differentiated is, in the inertial frame centered at
 the solar system barycenter,
@@ -755,6 +752,8 @@ Throws `SpiceError(:badarg)` if `N` is not an integer `>= 0`,
 
 # Examples
 ```julia
+furnsh("naif0012.tls")
+furnsh("de440s.bsp")
 et = str2et("2025-03-01T12:00:00")
 r, v, a = spkder("MOON", et, "J2000", "EARTH", Val(2))          # km, km/s, km/s^2
 r, v, a, j = spkder("MOON", et, "J2000", "LT+S", "EARTH", Val(3))

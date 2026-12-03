@@ -1,23 +1,7 @@
-# Writing an EK file, part 1: pages and trees.
-#
-# This file ports the page allocator of CSPICE (`zzekpage.c`) and the insert and delete
-# operations of the EK B*-tree (`zzektr*.c`). The layouts are those that `file.jl`
-# describes. A write handle holds the three DAS address spaces in memory, so a "page
-# read" of CSPICE is a copy of 256 integers and a "page write" copies them back.
-#
-# The port follows the C source statement by statement, because the words that a file
-# holds after a sequence of calls must be the words that CSPICE writes: the order of
-# the page allocations, the splits and the rotations, and also the words that CSPICE
-# leaves in the unused part of a page. For that reason a tree page is handled through
-# `_ekw_Page`, whose indexes are the 0-based offsets of the f2c source (`page[4]` is the
-# fifth integer of the page), and a statement here can be compared with its C statement
-# one to one.
-#
-# A function `_ekw_<name>` ports the routine `zzek<name>` of CSPICE (`_ekw_pgal` is
-# `zzekpgal`, `_ekw_trin` is `zzektrin`); `_ek_base` is `zzekpgbs`. A tree is known
-# by the number of its root page.
-#
-# Nothing here keeps state outside the handle.
+# Writing an EK file, part 1: pages and trees, as the page allocator (`zzekpage.c`) and the
+# B*-tree operations (`zzektr*.c`) of CSPICE, with the layouts of `file.jl`. It follows the
+# C source statement by statement, so the words of a file equal those of CSPICE; a tree page
+# uses `_ekw_Page` with 0-based offsets.
 
 "Data words of a page of type 1 (character), 2 (double), 3 (integer)."
 const _ekw_DSIZE = (_EK_CPSIZE, _EK_DPSIZE, _EK_IPSIZE)
@@ -67,9 +51,7 @@ function _ekw_sei(h::DASHandle, addr::Integer, val::Integer)
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Page allocation
-# ---------------------------------------------------------------------------------------
+# --- Page allocation ---
 
 """
     _ekw_pgin(h) -> Nothing
@@ -205,9 +187,7 @@ const _ekw_FWDW = (1015, 127, 255)
 @inline _ekw_sfwd(h::DASHandle, t::Int, p::Integer, fwd::Integer) =
     _ekw_setw(h, t, _ek_base(t, p), _ekw_FWDW, fwd)
 
-# ---------------------------------------------------------------------------------------
-# Integer page buffers with the 0-based offsets of the C source
-# ---------------------------------------------------------------------------------------
+# --- Integer page buffers with the 0-based offsets of the C source ---
 
 """
     _ekw_Page
@@ -255,9 +235,7 @@ end
 
 @inline _ekw_w(ints::Vector{Int32}, b::Int, k::Int) = Int(ints[b + k + 1])
 
-# ---------------------------------------------------------------------------------------
-# Tree: lookups that the writers need
-# ---------------------------------------------------------------------------------------
+# --- Tree: lookups that the writers need ---
 
 "Number of keys of the node `node` of the tree `tree` (`zzektrnk`)."
 @inline _ekw_trnk(h::DASHandle, tree::Integer, node::Integer) =
@@ -396,7 +374,7 @@ end
 
 function _ekw_trls(h::DASHandle, tree::Integer, ival::Integer)
     vals = _ek_tree_values(h.ints, tree)
-    for i in eachindex(vals)             # invariant: the entries before i have another value
+    for i in eachindex(vals)  # invariant: the entries before i have another value
         vals[i] == ival && return i
     end
     return 0
@@ -404,9 +382,7 @@ end
 
 @noinline _ekw_bug(msg::AbstractString) = throw(SpiceError(:bug, msg))
 
-# ---------------------------------------------------------------------------------------
-# Tree: creation and insertion
-# ---------------------------------------------------------------------------------------
+# --- Tree: creation and insertion ---
 
 function _ekw_trit(h::DASHandle)
     p, base = _ekw_pgal(h, 3)
@@ -905,9 +881,7 @@ function _ekw_trap(h::DASHandle, tree::Integer, value::Integer)
     return key
 end
 
-# ---------------------------------------------------------------------------------------
-# Tree: deletion
-# ---------------------------------------------------------------------------------------
+# --- Tree: deletion ---
 
 """
     _ekw_trud(h, tree, key) -> (trgkey, underflow)
@@ -1295,9 +1269,23 @@ function _ekw_trdl(h::DASHandle, tree::Integer, key::Integer)
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Tree: one-shot load and release
-# ---------------------------------------------------------------------------------------
+# --- Tree: one-shot load and release ---
+
+"""
+    _ekw_tr1s_restore!(page, h, stack, level) -> (node, nkeys, bigsiz, nbig, next, basidx)
+
+Return the state of `level` that `_ekw_tr1s` keeps in `stack`, and read the page of its
+node into `page`.
+"""
+@inline function _ekw_tr1s_restore!(
+        page::_ekw_Page, h::DASHandle, stack::NTuple{6, Vector{Int}}, level::Int
+    )
+    stnode, stnkey, stlsiz, stnbig, stnext, stnbas = stack
+    node = stnode[level]
+    state = (node, stnkey[level], stlsiz[level], stnbig[level], stnext[level], stnbas[level])
+    _ekw_pgri!(page, h, node)
+    return state
+end
 
 """
     _ekw_tr1s(h, tree, values) -> Nothing
@@ -1325,7 +1313,7 @@ function _ekw_tr1s(h::DASHandle, tree::Integer, values::AbstractVector{<:Integer
     tsize = _EK_MXKEYR
     d = 1
     s = 1
-    while tsize < size                   # invariant: a tree of depth d holds up to tsize keys
+    while tsize < size  # invariant: a tree of depth d holds up to tsize keys
         d += 1
         s = d == 2 ? _EK_MXKEYR : s * _EK_MXKIDC + _EK_MXKIDR
         tsize = s * _EK_MXKEYC + _EK_MXKEYR
@@ -1342,6 +1330,7 @@ function _ekw_tr1s(h::DASHandle, tree::Integer, values::AbstractVector{<:Integer
     stnbig = zeros(Int, _EK_TRMXDP)
     stnext = zeros(Int, _EK_TRMXDP)
     stnbas = zeros(Int, _EK_TRMXDP)
+    stack = (stnode, stnkey, stlsiz, stnbig, stnext, stnbas)
     page = _ekw_Page()
     node = Int(tree)
     subsiz = size
@@ -1453,14 +1442,9 @@ function _ekw_tr1s(h::DASHandle, tree::Integer, values::AbstractVector{<:Integer
                 page[0] = nkeys
                 _ekw_pgwi(h, node, page)
                 level -= 1
-                node = stnode[level]
-                nkeys = stnkey[level]
-                bigsiz = stlsiz[level]
-                nbig = stnbig[level]
-                next = stnext[level]
-                basidx = stnbas[level]
+                node, nkeys, bigsiz, nbig, next, basidx =
+                    _ekw_tr1s_restore!(page, h, stack, level)
                 nkids = nkeys + 1
-                _ekw_pgri!(page, h, node)
             else
                 level = 0
             end
@@ -1480,14 +1464,9 @@ function _ekw_tr1s(h::DASHandle, tree::Integer, values::AbstractVector{<:Integer
         else
             level -= 1
             if level >= 1
-                node = stnode[level]
-                nkeys = stnkey[level]
-                bigsiz = stlsiz[level]
-                nbig = stnbig[level]
-                next = stnext[level]
-                basidx = stnbas[level]
+                node, nkeys, bigsiz, nbig, next, basidx =
+                    _ekw_tr1s_restore!(page, h, stack, level)
                 nkids = nkeys + 1
-                _ekw_pgri!(page, h, node)
             end
         end
     end

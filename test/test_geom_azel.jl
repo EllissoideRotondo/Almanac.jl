@@ -1,16 +1,9 @@
-# Geometry group: azimuth and elevation (`azlrec`, `recazl`, `dazldr`, `drdazl`,
-# `azlcpo`) against CSPICE.
-#
-# Error measures: for the coordinate calls, the absolute difference of each output over
-# the size of the largest output of the call; for `azlcpo`, the difference of the range
-# over the range, of the angles in radians, and of each rate over the size of the rates
-# (range rate over the speed, angle rates over the largest angle rate).
+# Group: azimuth and elevation calls against CSPICE.
 
 isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
 import ForwardDiff
 
-# Measured: 2e-16 (coordinates and Jacobians), 3e-16 (azlcpo range), 2e-15 rad (angles),
-# 4e-14 (rates).
+# Tolerances sit above the measured errors: 2e-16 (coordinates), 4e-14 (rates).
 const AZ_TOL = (coord = 5.0e-15, range = 5.0e-12, angle = 5.0e-11, rate = 5.0e-10)
 
 az_alloc_cpo(ks, et, c, p, ccw, plsz) = @allocated azlcpo(ks, "ELLIPSOID", 301, et, c, ccw, plsz, p, 399, 10013)
@@ -53,16 +46,14 @@ az_alloc_rd(a, b, c) = @allocated drdazl(a, b, c, true, false)
                 check!(fails, recazl(v; azccw = ccw, elplsz = plsz) == recazl(v, ccw, plsz), "recazl keywords", k)
                 check!(fails, dazldr(v...; azccw = ccw, elplsz = plsz) == dazldr(v..., ccw, plsz), "dazldr keywords", k)
                 check!(fails, drdazl(range, az, el; azccw = ccw, elplsz = plsz) == drdazl(range, az, el, ccw, plsz), "drdazl keywords", k)
-                # The two Jacobians are inverses, and they are the derivatives.
                 p = azlrec(range, az, el, ccw, plsz)
                 check!(fails, isapprox(dazldr(p..., ccw, plsz) * drdazl(range, az, el, ccw, plsz), I; atol = 1.0e-9), "dazldr * drdazl = I", k, range, az, el, ccw, plsz)
                 jf = ForwardDiff.jacobian(x -> azlrec(x[1], x[2], x[3], ccw, plsz), SVector(range, az, el))
                 check!(fails, isapprox(jf, drdazl(range, az, el, ccw, plsz); rtol = 1.0e-12), "drdazl = ForwardDiff", k, range, az, el, ccw, plsz)
             end
         end
-        # Special points: the axes, zero angles with each sense, the origin. Regression
-        # (the last one): `reclat_` tests the components themselves, not the scaled ones
-        # that underflow to 0, for a point on the z axis, so the azimuth is not 0.
+        # Special points. `reclat_` tests the unscaled components, so a point on
+        # the z axis keeps its azimuth.
         for v in (
                     [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, -2.0], [-1.0, 0.0, 0.0],
                     [0.0, -1.0, 0.0], [0.0, 0.0, 0.0], [1.0, -0.0, 0.0], [1.0, 1.0e-300, 0.0],
@@ -72,10 +63,10 @@ az_alloc_rd(a, b, c) = @allocated drdazl(a, b, c, true, false)
 
             a = recazl(v, ccw, plsz)
             b = g_recazl(v, ccw, plsz)
-            # Exact: at these points `atan2` returns 0, ±π/2, π or `y/x` of a tiny `y`,
-            # which every C library rounds correctly, and the range is a `sqrt`.
+            # Exact: `atan2` and `sqrt` are correctly rounded in every C library.
             check!(fails, a[1] == b[1] && a[2] == b[2] && a[3] == b[3], "recazl special point", v, ccw, plsz)
-            # `sin` and `cos` of the angles: within units in the last place (`oracle_equal`).
+            # `sin` and `cos` of the angles: within units in the last place
+            # (`oracle_equal`).
             check!(fails, oracle_equal(azlrec(a..., ccw, plsz), g_azlrec(b..., ccw, plsz), a[1]), "azlrec special point", v, ccw, plsz)
         end
         @test isempty(fails)
@@ -100,7 +91,8 @@ az_alloc_rd(a, b, c) = @allocated drdazl(a, b, c, true, false)
             lon = 2pi * rand(rng)
             lat = pi * (rand(rng) - 0.5)
             pos = (1 + 0.1 * rand(rng)) .* [rad[1] * cos(lon) * cos(lat), rad[2] * sin(lon) * cos(lat), rad[3] * sin(lat)]
-            k % 50 == 0 && (pos = [0.0, 0.0, rand(rng, (-1, 1)) * rad[3]])     # on the polar axis
+            # On the polar axis
+            k % 50 == 0 && (pos = [0.0, 0.0, rand(rng, (-1, 1)) * rad[3]])
             ccw = rand(rng, Bool)
             plsz = rand(rng, Bool)
             a = azlcpo(ctx, "ELLIPSOID", t, et, cor, ccw, plsz, pos, ctr, cref)
@@ -154,14 +146,14 @@ az_alloc_rd(a, b, c) = @allocated drdazl(a, b, c, true, false)
         p = SVector(6378.0 * cos(0.5), 0.0, 6378.0 * sin(0.5))
         fails = Failures()
         for c in GEO_CORRS, ccw in (true, false)
-            check!(fails, gwarm(az_alloc_cpo, ks, et, c, p, ccw, !ccw) == 0, "azlcpo allocates", c, ccw)
+            check!(fails, warm(az_alloc_cpo, ks, et, c, p, ccw, !ccw) == 0, "azlcpo allocates", c, ccw)
         end
         @test isempty(fails)
-        @test gwarm(az_alloc_cpo, ks, et, "LT+S", SVector(0.0, 0.0, 6356.0), true, true) == 0
-        @test gwarm(az_alloc_rec, 2.0, 0.3, 0.4) == 0
-        @test gwarm(az_alloc_azl, p) == 0
-        @test gwarm(az_alloc_dr, 1.0, 2.0, 3.0) == 0
-        @test gwarm(az_alloc_rd, 2.0, 0.3, 0.4) == 0
+        @test warm(az_alloc_cpo, ks, et, "LT+S", SVector(0.0, 0.0, 6356.0), true, true) == 0
+        @test warm(az_alloc_rec, 2.0, 0.3, 0.4) == 0
+        @test warm(az_alloc_azl, p) == 0
+        @test warm(az_alloc_dr, 1.0, 2.0, 3.0) == 0
+        @test warm(az_alloc_rd, 2.0, 0.3, 0.4) == 0
         @test (@inferred azlcpo(ks, "ELLIPSOID", 301, et, "CN+S", true, false, p, 399, 10013)) isa Tuple{SVector{6, Float64}, Float64}
         @test (@inferred azlrec(2.0, 0.3, 0.4, true, false)) isa SVector{3, Float64}
         @test (@inferred recazl(p, true, false)) isa NTuple{3, Float64}
@@ -180,7 +172,8 @@ az_alloc_rd(a, b, c) = @allocated drdazl(a, b, c, true, false)
             check!(fails, isapprox(ForwardDiff.value.(d), v; rtol = 1.0e-12), "dual value", et, cor)
             dp = ForwardDiff.partials.(d, 1)[SOneTo(3)]
             fd = geo_fd(t -> f(t)[SOneTo(3)], et, 20.0)
-            w = SVector(1.0 / v[1], 1.0, 1.0)          # range in units of itself, angles in radians
+            # Range in units of itself, angles in radians
+            w = SVector(1.0 / v[1], 1.0, 1.0)
             gput!(st, "d(range, az, el)/dt against central difference", norm(w .* (dp .- fd)) / norm(w .* fd))
             gput!(st, "d(range, az, el)/dt against the returned rates", norm(w .* (dp .- v[SVector(4, 5, 6)])) / norm(w .* v[SVector(4, 5, 6)]))
         end
@@ -190,11 +183,8 @@ az_alloc_rd(a, b, c) = @allocated drdazl(a, b, c, true, false)
         @test gget(st, "d(range, az, el)/dt against the returned rates") < 1.0e-3
     end
 
-    # Regression: `recazl_` (and so `recazl_c` and `azlcpo_`) calls the Fortran `recrad_`
-    # and `reclat_`, whose longitude is the arc tangent of the coordinates as they are;
-    # `reclat_c` and `recrad_c` divide them by the largest one first, which gave another
-    # last bit of the azimuth in about one call in sixteen (measured with the C
-    # library's `atan2`, 183 of 3000). Own random stream.
+    # `recazl_` calls the Fortran `recrad_` and `reclat_`, which differ in the
+    # last bit of the azimuth from `reclat_c` and `recrad_c` (they scale first).
     @testset "recazl: the azimuth of recazl_" begin
         r2 = MersenneTwister(SEED + 1041)
         fails = Failures()

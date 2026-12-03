@@ -1,11 +1,7 @@
-# Group: empty string arguments. Each C function of CSPICE N0067 checks its string
-# arguments first, with the macro CHKFSTR, and signals SPICE(EMPTYSTRING) for an empty
-# one, whatever its other arguments are. Each entry of `EMPTYSTRING_CALLS` calls a port
-# with the strings that its C function checks as the arguments of a closure, in the order
-# of the Almanac signature; the test empties each in turn and gives "X" to the others.
-# The other arguments are invalid where they can be (NaN, -1, `true`, empty arrays,
-# closed handles), so that a check made before the strings gives another kind. The lists
-# of checked strings come from the `_c.c` files of CSPICE N0067.
+# Group: empty string arguments. Each C function of CSPICE N0067 checks its strings first
+# (macro CHKFSTR) and signals SPICE(EMPTYSTRING). Each entry of `EMPTYSTRING_CALLS` empties
+# each checked string in turn and gives "X" to the others; the other arguments are invalid
+# where they can be, so that a check made before the strings would give another kind.
 
 FULL || @eval Base.Experimental.@optlevel 0
 
@@ -23,16 +19,6 @@ function emptystring_das()
     h = ekopn(joinpath(EMPTYSTRING_DIR, "f$(time_ns()).bes"), "test", 0)
     ekcls(h)
     return h
-end
-
-"The kind of the error of `f(args...)`, its type if it is not a `SpiceError`, or `nothing`."
-function emptystring_kind(f, args)
-    try
-        f(args...)
-    catch err
-        return err isa SpiceError ? err.kind : typeof(err)
-    end
-    return nothing
 end
 
 "Fast-load pointers of an EK file that was created in `EMPTYSTRING_DIR` and closed."
@@ -218,7 +204,8 @@ const EMPTYSTRING_CALLS = let KS = KernelSet(SpiceContext()), CTX = SpiceContext
         "tangpt" => (method, target, fixref, abcorr, corloc, obsrvr, dref) -> tangpt(KS, method, target, NaN, fixref, abcorr, corloc, obsrvr, dref, Float64[]),
         "termpt" => (method, ilusrc, target, fixref, abcorr, corloc, obsrvr) -> termpt(KS, method, ilusrc, target, NaN, fixref, abcorr, corloc, obsrvr, Float64[], NaN, -1, NaN, NaN, -1),
         "timdef" => (action, item) -> timdef(CTX, action, item),
-        "timdef" => (value) -> timdef(CTX, "SET", "CALENDAR", value),   # `value` for SET only
+        # `value` for SET only
+        "timdef" => (value) -> timdef(CTX, "SET", "CALENDAR", value),
         "timout" => (pictur) -> timout(KS, NaN, pictur),
         "tipbod" => (ref) -> tipbod(KS, ref, -1, NaN),
         "tisbod" => (ref) -> tisbod(KS, ref, -1, NaN),
@@ -242,7 +229,7 @@ group("empty string arguments") do
                 n = only(methods(f)).nargs - 1
                 for i in 1:n
                     args = ntuple(j -> j == i ? "" : "X", n)
-                    @test (name, i, emptystring_kind(f, args)) == (name, i, :emptystring)
+                    @test (name, i, neo_kind(() -> f(args...))) == (name, i, :emptystring)
                 end
             end
         end
@@ -254,7 +241,7 @@ group("empty string arguments") do
                 ks, "EARTH", "IAU_EARTH", "ELLIPSOID", "NONE", "", "J2000", [1.0, 0.0, 0.0],
                 "LATITUDINAL", "LATITUDE", "=", 0.0, 0.0, 3600.0, Window([0.0, 1.0])
             )
-            @test emptystring_kind(f, ()) === :idcodenotfound
+            @test neo_kind(f) === :idcodenotfound
         end
         # `gfevnt_c` checks the number of parameters before its strings.
         @testset "gfevnt: too many parameters before an empty quantity" begin
@@ -263,17 +250,17 @@ group("empty string arguments") do
                 ks, NaN, NaN, "", fill("X", 11), String[], Float64[], Int[], Bool[], "X",
                 NaN, NaN, NaN, Window([0.0, 1.0])
             )
-            @test emptystring_kind(f, ()) === :invalidcount
+            @test neo_kind(f) === :invalidcount
         end
-        # Regressions: `timdef_c` compares the action with `eqstr_c`, which ignores
+        # `timdef_c` compares the action with `eqstr_c`, which ignores
         # every blank; a blank shape is a shape that is not recognized, not an empty
         # string; an empty unit in a kernel is a unit that is not recognized.
         @testset "blank and kernel strings are not empty arguments" begin
             ctx = SpiceContext()
-            @test emptystring_kind(() -> timdef(ctx, "S ET", "CALENDAR", ""), ()) === :emptystring
+            @test neo_kind(() -> timdef(ctx, "S ET", "CALENDAR", "")) === :emptystring
             ks = KernelSet(ctx)
             f = () -> occult(ks, "MOON", "   ", "IAU_MOON", "SUN", "ELLIPSOID", "IAU_SUN", "LT", "EARTH", 1.0e8)
-            @test emptystring_kind(f, ()) === :badmethodsyntax
+            @test neo_kind(f) === :badmethodsyntax
             for (nm, v) in (
                     ("INS-999_FOV_SHAPE", "CIRCLE"), ("INS-999_FOV_FRAME", "J2000"),
                     ("INS-999_FOV_CLASS_SPEC", "ANGLES"), ("INS-999_FOV_ANGLE_UNITS", ""),
@@ -286,7 +273,7 @@ group("empty string arguments") do
                 )
                 pdpool(ctx, nm, v)
             end
-            @test emptystring_kind(() -> getfov(ctx, -999), ()) === :unitsnotrec
+            @test neo_kind(() -> getfov(ctx, -999)) === :unitsnotrec
         end
     end
 end

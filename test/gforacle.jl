@@ -1,14 +1,7 @@
-# CSPICE oracle of the geometry-finder groups (`test_gf_*.jl`).
-#
-# The functions call the `_c` routines of the C library directly, as `mathoracle.jl`
-# does, for two reasons: the wrappers of SPICE.jl give the long error message only, and
-# the tests need the short one (the `kind` of the `SpiceError` of Almanac); and the
-# wrappers of `gfuds` and `gfudb` pass the scalar function to the callbacks, a form that
-# Almanac does not use. A CSPICE error becomes a `GFO.CError` with the short message as
-# a lower-case symbol.
-#
-# Every search returns the result window as a `Vector{Float64}` of end points. CSPICE is
-# not thread safe, so these functions are called from the main task only.
+# CSPICE oracle of the geometry-finder groups, called from the main task only. It calls
+# the `_c` routines directly: the SPICE.jl wrappers give only the long error message and
+# pass the scalar function to the callbacks of `gfuds` and `gfudb`. A CSPICE error becomes
+# a `GFO.CError`.
 
 module GFO
 
@@ -16,22 +9,12 @@ module GFO
     import Libdl
     using SPICE: SpiceDoubleCell, SpiceDouble, SpiceInt, SpiceBoolean, Cell
 
-    struct CError <: Exception
-        kind::Symbol
-    end
+    const CError = parentmodule(@__MODULE__).CSpiceError
 
     const HANDLE = Libdl.dlopen(SPICE.libcspice)
 
     "Throw `CError` if CSPICE has signalled an error, and reset the error state."
-    function check()
-        ccall(Libdl.dlsym(HANDLE, :failed_c), Cint, ()) == 0 && return nothing
-        buf = zeros(UInt8, 64)
-        ccall(Libdl.dlsym(HANDLE, :getmsg_c), Cvoid, (Cstring, Cint, Ptr{UInt8}), "SHORT", 64, buf)
-        ccall(Libdl.dlsym(HANDLE, :reset_c), Cvoid, ())
-        msg = unsafe_string(pointer(buf))
-        m = match(r"SPICE\((.*)\)", msg)
-        throw(CError(Symbol(lowercase(m === nothing ? msg : m.captures[1]))))
-    end
+    const check = parentmodule(@__MODULE__).cspice_throw
 
     "Number of intervals of the workspace and of the result cell."
     const NINTVLS = 20000
@@ -199,8 +182,8 @@ module GFO
         )
     end
 
-    # The user functions of the two calls below. A C callback cannot be a closure on every
-    # platform, so the Julia functions are kept in global references for the time of a call.
+    # A C callback cannot be a closure on every platform, so the Julia functions are kept in
+    # global references during a call.
     const UDFUNS = Ref{Any}(nothing)
     const UDQDEC = Ref{Any}(nothing)
     const UDFUNB = Ref{Any}(nothing)
@@ -306,9 +289,7 @@ module GFO
 
 end # module GFO
 
-# ---------------------------------------------------------------------------------------
 # Run time of the groups: light evaluation of a test body, and the cases of the default run
-# ---------------------------------------------------------------------------------------
 
 """
 Module in which `@gf_light` evaluates the body of a group. Its compiler options ask for
@@ -328,8 +309,7 @@ end
     gf_light_eval(ex)
 
 Evaluate the expression `ex` in `GFLight`, after every global name of the test module
-is imported there. Postcondition: each name that is defined in the test module is
-defined in `GFLight`.
+is imported there.
 """
 function gf_light_eval(ex)
     host = parentmodule(GFLight)
@@ -376,7 +356,7 @@ Rounding noise of the quantity `value` at the epoch `et`: the largest change of 
 quantity over the 16 nearest epochs after `et`. These epochs span about 6e-8 s at 1e8 s
 from the reference epoch, so the real change of a geometric quantity is below the
 rounding of its inputs, and a root cannot be found more exactly than this noise divided
-by the rate of the quantity. Postcondition: the result is not negative.
+by the rate of the quantity.
 """
 function gf_noise(value, et::Float64)
     v0 = value(et)
@@ -405,8 +385,7 @@ also agree if they differ by no more than 4 times the rounding noise of the quan
 at the end point (`gf_noise`), which is above `vtol` for a corrected quantity far from
 the reference epoch. For an absolute extremum give `wide=Inf`: each epoch at which the
 quantity has the extreme value to rounding is a correct answer. Records the
-largest difference under `label`. Postcondition: `GF_COUNT[label]` is one more than
-before.
+largest difference under `label` and counts the call in `GF_COUNT[label]`.
 """
 function gf_compare(
         label::AbstractString, neo::Window, ref::Vector{Float64};
@@ -472,6 +451,22 @@ function gf_random_window(rng::AbstractRNG, n::Integer, a::Real, b::Real)
     return w
 end
 
+"Random epoch (ET) in the `spread` seconds that start in 1990."
+gf_start_epoch(rng::AbstractRNG, spread::Real = 9.0e8) = -3.0e8 + spread * rand(rng)
+
+"""
+    gf_confinement(rng, span; spread=9.0e8, n=nothing) -> Window
+
+Random confinement window of length `span` seconds from `gf_start_epoch(rng, spread)`: `n`
+intervals if given, else one interval with probability 0.7 and three otherwise.
+"""
+function gf_confinement(rng::AbstractRNG, span::Real; spread::Real = 9.0e8, n = nothing)
+    t0 = gf_start_epoch(rng, spread)
+    n == 1 && return Window([t0, t0 + span])
+    n === nothing && rand(rng) < 0.7 && return Window([t0, t0 + span])
+    return gf_random_window(rng, something(n, 3), t0, t0 + span)
+end
+
 "The seven relations of the geometry finder."
 const GF_RELATIONS = ("<", "=", ">", "LOCMIN", "LOCMAX", "ABSMIN", "ABSMAX")
 
@@ -521,11 +516,8 @@ function gf_reference(rng::AbstractRNG, q, cn::Window, rel::AbstractString, with
     return refval, adjust
 end
 
-# User functions and callbacks of the tests behind fixed types. Almanac compiles a search
-# anew for each type of the user function, of the step function and of each callback
-# (0.2 s to 1.2 s for each), and an anonymous function has a type of its own. With the
-# types below the tests compile each search once; the values are those of the wrapped
-# function, so the results are not changed.
+# Fixed types for the user functions and callbacks: Almanac compiles a search per type of
+# each function (0.2 s to 1.2 s), and an anonymous function has a type of its own.
 
 "A scalar user function of `gfuds` and `uddf`; `f(et)` gives a `Float64`."
 struct GFScalar <: Function
@@ -571,17 +563,6 @@ function gf_reference_skip(rng::AbstractRNG, rel::AbstractString, withadjust::Bo
     rel in ("<", "=", ">") && rand(rng)
     withadjust && rand(rng)
     return nothing
-end
-
-"Kind of the `SpiceError` that `f()` throws, or `:none`."
-function gf_kind(f)
-    try
-        f()
-    catch e
-        e isa Almanac.SpiceError || rethrow()
-        return e.kind
-    end
-    return :none
 end
 
 "Shortest of three run times of `f()` in seconds (after one warm-up call)."

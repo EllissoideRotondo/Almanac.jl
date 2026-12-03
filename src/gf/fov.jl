@@ -1,11 +1,7 @@
-# Geometry finder, visibility in a field of view: `gftfov`, `gfrfov` and `gffove` of
-# CSPICE N0067, with the initializer `zzgffvin` and the state `zzgffvst` of `zzgffvu`.
-#
-# A visibility search has no scalar quantity: it is the search for the intervals on
-# which a binary state is true, as `gfoclt` is. The two parts of `zzgffvu` are in
-# `geometry/fov.jl`, shared with `fovtrg` and `fovray`: `_geo_fov_setup` reads the field
-# of view and makes every check, once for a search, and `_geo_fov_visible` is the test
-# at an epoch.
+# Geometry finder, visibility in a field of view: `gftfov`, `gfrfov` and `gffove`, with
+# `zzgffvin` and `zzgffvst`; a search for the intervals on which a binary state is true.
+# `geometry/fov.jl` holds the two parts of `zzgffvu`: `_geo_fov_setup` (checks, once per
+# search) and `_geo_fov_visible` (the test at an epoch).
 
 """
     _gf_fove(ks, inst, tshape, raydir, target, tframe, abcorr, obsrvr, cnfine, run) -> Window
@@ -65,9 +61,9 @@ The result is a new `Window` that is a subset of the confinement window `cnfine`
 
 The keywords are those of [`gfdist`](@ref).
 
-Throws `SpiceError(:invalidstep)` if `step <= 0` or a step does not advance the time
+Throws `SpiceError(:invalidstep)` if `step <= 0`, NaN, or does not advance the time
 (CSPICE then loops for ever), `SpiceError(:invalidtolerance)` if
-`tol <= 0`, and
+`tol <= 0` or NaN, and
 - `SpiceError(:invalidoption)` if `tshape` is `"RAY"` (use [`gfrfov`](@ref)) or `abcorr`
   is not a correction;
 - `SpiceError(:invalidshape)` if `tshape` is not known;
@@ -84,6 +80,9 @@ Also throws the kinds of [`srfrec`](@ref) if the radii of an ellipsoid are missi
 not valid, the errors of [`getfov`](@ref), and the kinds of [`fovtrg`](@ref) for the
 shape of the field of view and for an observer inside the target. The errors of
 [`spkpos`](@ref) come from the epochs that the search samples.
+
+!!! warning "Difference from CSPICE"
+    A NaN `step` or `tol` throws, as described in [`gfdist`](@ref). CSPICE accepts it.
 
 See also [`gfrfov`](@ref), [`gffove`](@ref), [`fovtrg`](@ref).
 
@@ -132,6 +131,9 @@ and its field of view, and `SpiceError` with the kind
 - `:invalidoption` if `abcorr` is not one of the three, such as a correction with light
   time.
 
+!!! warning "Difference from CSPICE"
+    A NaN `step` or `tol` throws, as described in [`gfdist`](@ref). CSPICE accepts it.
+
 See also [`gftfov`](@ref), [`gffove`](@ref), [`fovray`](@ref).
 
 # References
@@ -170,6 +172,9 @@ The other arguments, the keywords `bail`, `report` and `threads`, the result and
 errors are those of [`gftfov`](@ref) and [`gfrfov`](@ref).
 `gffove(inst, tshape, raydir, target, tframe, abcorr, obsrvr, tol, step, gfrefn, cnfine)`
 gives the window of `gftfov` or `gfrfov` with the step `step` and the tolerance `tol`.
+
+!!! warning "Difference from CSPICE"
+    A NaN `tol` throws, as described in [`gfdist`](@ref). CSPICE accepts it.
 
 See also [`gftfov`](@ref), [`gfrfov`](@ref), [`gfevnt`](@ref).
 

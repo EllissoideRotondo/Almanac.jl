@@ -1,11 +1,7 @@
-# Geometry finder, occultations and transits: `gfoclt` and `gfocce` of CSPICE N0067,
-# with the initializer `zzgfocin` and the state `zzgfocst` of `zzgfocu`.
-#
-# An occultation search has no scalar quantity: it is the search for the intervals on
-# which a binary state is true, so it is one call of the step-and-bracket search
-# (`zzgfsolv`) for each interval of the confinement window, as `gfudb` is. The state at
-# an epoch is the classification of `occult` for the roles "front" and "back"
-# (`_geo_occ_state` of `geometry/occultation.jl`).
+# Geometry finder, occultations and transits: `gfoclt` and `gfocce`, with `zzgfocin` and
+# `zzgfocst` of `zzgfocu`. As for `gfudb`, there is one call of the step-and-bracket search
+# (`zzgfsolv`) for each interval of the confinement window, with the classification of
+# `occult` for "front" and "back" (`_geo_occ_state`) as the binary state.
 
 "Names of the occultation types, and the code of `_geo_occ_state` that each one accepts (0: any code but 0)."
 const _GF_OCCTYPES = ("ANNULAR" => 2, "ANY" => 0, "PARTIAL" => 1, "FULL" => 3)
@@ -181,15 +177,17 @@ The result is a new `Window` that is a subset of the confinement window `cnfine`
     Surface names in `bshape` are surfaces of `back`. `gfoclt_c` of CSPICE N0067 looks
     them up as surfaces of `front`. Surfaces given by number are not affected.
 
+    A NaN `step` or `tol` throws, as described in [`gfdist`](@ref). CSPICE accepts it.
+
 The keywords are those of [`gfdist`](@ref). A DSK shape uses the tolerances that
 [`dskstl`](@ref) set on the context. An observer on the surface of a target, such as a
 ground station under `front = "EARTH"`, gives `:notdisjoint` or a wrong window; for the
 rising and setting of a body, search the elevation of [`azlcpo`](@ref) with
 [`gfuds`](@ref).
 
-Throws `SpiceError(:invalidstep)` if `step <= 0` or a step does not advance the time
+Throws `SpiceError(:invalidstep)` if `step <= 0`, NaN, or does not advance the time
 (CSPICE then loops for ever), `SpiceError(:invalidtolerance)` if
-`tol <= 0`, and
+`tol <= 0` or NaN, and
 - `SpiceError(:invalidshapecombo)` if both shapes are `"POINT"`, or if one shape is DSK
   and the other is not a point;
 - `SpiceError(:idcodenotfound)` if a body name is not known, and
@@ -270,6 +268,9 @@ function that the caller supplies, as
 keywords `bail`, `report` and `threads`, the result and the errors are those of
 [`gfoclt`](@ref). `gfocce(..., tol, step, gfrefn, cnfine)` gives the window of
 `gfoclt(..., step, cnfine; tol)`.
+
+!!! warning "Difference from CSPICE"
+    A NaN `tol` throws, as described in [`gfdist`](@ref). CSPICE accepts it.
 
 See also [`gfoclt`](@ref), [`gfevnt`](@ref), [`gffove`](@ref).
 

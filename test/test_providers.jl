@@ -1,13 +1,7 @@
-# Group 52: bodies and frames that come from functions (`add_ephemeris!`, `add_frame!`,
-# src/queries/providers.jl).
-#
-# Invariant layer: each provider describes linear motion, which an SPK of type 9 of
-# degree 1 holds exactly, so a context with the providers and a context with the same
-# motion written to an SPK file must give the same states, to rounding, for every
-# correction, in an inertial and a rotating frame, and for the derivatives that the
-# corrections need. Then the rules of a file: priority, coverage, unload, kclear, the
-# listings; the errors; dual-number epochs; an event search; queries from threads.
-# No kernel file of NAIF is needed.
+# Group: bodies and frames that come from functions (`add_ephemeris!`, `add_frame!`,
+# src/queries/providers.jl). Each provider describes linear motion, which an SPK of type 9
+# and degree 1 holds exactly, so providers and an SPK file of the same motion give the same
+# states to rounding.
 
 using ForwardDiff, LinearAlgebra, StaticArrays
 import Random
@@ -39,9 +33,9 @@ import Random
     add_ephemeris!(probe, prov, -1000, "EARTH", "J2000", t0, t1)
 
     @testset "the same states as the SPK" begin
-        # A corrected state is a difference of states relative to the barycenter, at
-        # 1.6e8 km: the two contexts differ by rounding at that size, 2 ulps of 1.6e8 km
-        # in position and 4e-12 km/s in velocity measured; the bounds are twice that.
+        # A corrected state is a difference of states relative to the barycenter at 1.6e8
+        # km: the contexts differ by 2 ulps of that in position and 4e-12 km/s in velocity;
+        # the bounds are twice that.
         ap, av, al = 4 * eps(1.6e8), 1.0e-11, 4 * eps(1.6e8) / Almanac.CLIGHT
         ets = range(t0 + 1000, t1 - 1000; length = 7)
         fails = Failures()
@@ -60,8 +54,7 @@ import Random
         @test spkgeo(prov, -1000, 10.0, "J2000", 0)[1] ≈ probe(10.0) + earth(10.0) rtol = 1.0e-15
         # order 2 and 3 through Taylor numbers: the velocity is constant
         @test all(iszero, spkder(prov, -1000, 5.0, "J2000", 399, Val(3))[3])
-        # the result types do not depend on the function (a regression: an untyped
-        # provider made `spkgeo` of every SPK type type-unstable)
+        # the result types do not depend on the function, so `spkgeo` stays type-stable
         @test (@inferred spkgeo(prov, -1000, 5.0, 1, 399)) isa Tuple{SVector{6, Float64}, Float64}
         @test (@inferred spkder(prov, -1000, 5.0, 1, 399, Val(3))) isa NTuple{4, SVector{3, Float64}}
     end
@@ -78,13 +71,16 @@ import Random
         @test spkezr(ctx, -1000, 0.0, "J2000", "NONE", 399)[1] == probe(0.0)
         shifted(et) = probe(et) .+ [1.0, 0, 0, 0, 0, 0]
         add_ephemeris!(shifted, ctx, -1000, 399, "J2000", -10.0, 10.0; name = "shift")
-        @test spkezr(ctx, -1000, 0.0, "J2000", "NONE", 399)[1][1] == probe(0.0)[1] + 1    # later wins
-        @test spkezr(ctx, -1000, 20.0, "J2000", "NONE", 399)[1] == probe(20.0)            # outside: the file
+        # Later wins
+        @test spkezr(ctx, -1000, 0.0, "J2000", "NONE", 399)[1][1] == probe(0.0)[1] + 1
+        # Outside: the file
+        @test spkezr(ctx, -1000, 20.0, "J2000", "NONE", 399)[1] == probe(20.0)
         @test kinfo(ctx, "shift")[1] == "SPK" && ktotal(ctx, "SPK") == 2
         file2, descr, ident = spksfs(ctx, -1000, 0.0)
         @test (file2, ident) == ("shift", "shift")
         @test spkpvn(ctx, file2, descr, 0.0) == (1, shifted(0.0), 399)
-        furnsh(ctx, spk)                                                                  # a later file wins
+        # A later file wins
+        furnsh(ctx, spk)
         @test spkezr(ctx, -1000, 0.0, "J2000", "NONE", 399)[1] == probe(0.0)
         unload(ctx, spk)
         @test spkezr(ctx, -1000, 0.0, "J2000", "NONE", 399)[1][1] == probe(0.0)[1] + 1
@@ -99,18 +95,15 @@ import Random
 
     @testset "errors" begin
         ctx = SpiceContext()
-        kind(f) = try
-            f()
-            nothing
-        catch e
-            e isa SpiceError ? e.kind : rethrow()
-        end
+        kind = neo_kind
         ok(et) = probe(et)
         @test kind(() -> add_ephemeris!(ok, ctx, "NO SUCH BODY", 399, "J2000", 0, 1)) === :idcodenotfound
         @test kind(() -> add_ephemeris!(ok, ctx, -1000, 399, "NO_FRAME", 0, 1)) === :unknownframe
         @test kind(() -> add_ephemeris!(ok, ctx, -1000, 399, "J2000", 1, 0)) === :baddescrtimes
-        @test kind(() -> add_ephemeris!(ok, ctx, 399, "EARTH", "J2000", 0, 1)) === :barycenterephem
-        # Regression: a code outside 32 bits threw an `InexactError`.
+        # The kinds of `spkpds`, for body 0 and for a body that is its own center.
+        @test kind(() -> add_ephemeris!(ok, ctx, 399, "EARTH", "J2000", 0, 1)) === :bodyandcentersame
+        @test kind(() -> add_ephemeris!(ok, ctx, "SSB", 399, "J2000", 0, 1)) === :barycenterephem
+        # A code outside 32 bits is `:badarg`.
         @test kind(() -> add_ephemeris!(ok, ctx, 2^40, 399, "J2000", 0, 1)) === :badarg
         @test ktotal(ctx) == 0
         add_ephemeris!(et -> [1.0, 2.0], ctx, -1000, 399, "J2000", 0, 1)
@@ -137,14 +130,15 @@ import Random
 
     @testset "many segments of one body: the later one that covers the epoch" begin
         # A body with many segments is searched through an index of the segment bounds
-        # (`SegmentList`). Reference: the first covering segment in priority order. The
-        # bounds come from a small set, so that segments share bounds, nest and overlap.
+        # (`SegmentList`), against the first covering segment in priority order. The bounds
+        # come from a small set, so segments share bounds, nest and overlap.
         rng = Random.Xoshiro(SEED)
         grid = [-Inf, -3.0, -1.0, -0.0, 0.0, 0.5, 1.0, 2.0, 2.0e9, Inf, NaN]
         seg(t0, t1) = Almanac.Segment(Int32(5), Int32(0), Int32(1), Int32(2), t0, t1, Int32(1), 0, 0, 0.0, 1.0, Int32(0), Int32(0))
         for m in (0, 1, 2, 15, 16, 17, 40, 400)
             segs = [seg(sort(rand(rng, grid, 2))...) for _ in 1:m]
-            m > 3 && (segs[3] = seg(1.0, -1.0); segs[4] = seg(NaN, 1.0))   # empty, never covers
+            # Empty, never covers
+            m > 3 && (segs[3] = seg(1.0, -1.0); segs[4] = seg(NaN, 1.0))
             list = Almanac.SegmentList(segs)
             @test list == segs
             ets = [grid; prevfloat.(grid); nextfloat.(grid); 4 .* rand(rng, 200) .- 2]
@@ -221,9 +215,8 @@ import Random
         @test_throws SpiceError pxform(ctx, "SPIN", "J2000", et)
     end
 
-    # Regression: a provider function that called `exp`, `log` or `atan` threw a
-    # `MethodError` for the Taylor epoch of `sxform`, because `Taylor` defined only
-    # arithmetic, `sin`, `cos` and `sqrt`.
+    # A provider function that calls `exp`, `log` or `atan` works for the Taylor
+    # epoch of `sxform`.
     @testset "elementary functions of Base on a Taylor epoch" begin
         ctx = SpiceContext()
         ang(t) = 1.0e-5 * t * exp(-1.0e-6 * t) + atan(1.0e-4 * t) + log(1 + 1.0e-6 * t)
@@ -236,11 +229,9 @@ import Random
         @test sxform(ctx, "ROT", "J2000", et)[5, 1] ≈
             ForwardDiff.derivative(t -> pxform(ctx, "ROT", "J2000", t)[2, 1], et) rtol = 1.0e-14
 
-        # Every function against nested ForwardDiff to order 3, on an inner series that
-        # has all orders. Order 0 must be the plain value bit for bit. The recurrences
-        # and nested ForwardDiff round differently; the functions are well conditioned at
-        # these points: 1e-14 is a margin of about 40 over the largest measured difference
-        # (2.4e-16).
+        # Every function against nested ForwardDiff to order 3; order 0 must be the plain
+        # value bit for bit. The recurrences and nested ForwardDiff round differently: 1e-14
+        # is a margin of about 40 over the largest measured difference (2.4e-16).
         u(t, x0) = x0 + 0.3 * sin(t) + 0.1 * t * t
         v(t) = 0.8 + 0.2 * cos(t)
         cases = [
@@ -248,8 +239,7 @@ import Random
             "exp10" => (exp10, 0.3), "log" => (log, 0.7), "log1p" => (log1p, 0.7),
             "log2" => (log2, 0.7), "log10" => (log10, 0.7), "x^1.5" => (x -> x^1.5, 0.7),
             "x^(1//3)" => (x -> x^(1 // 3), 0.7), "x^-2" => (x -> x^-2, 0.7),
-            # Regression: a literal power below -2 went through `inv(x)^-p` and its
-            # order 0 differed from the plain power by one ulp.
+            # A literal power below -2 has an order 0 equal to the plain power.
             "x^-3" => (x -> x^-3, 1.3), "x^-4" => (x -> x^-4, 1.3),
             "cbrt" => (cbrt, -0.7), "abs" => (abs, -0.7), "deg2rad" => (x -> sin(deg2rad(x)), 30.0), "float" => (x -> sin(float(x)), 0.3),
             "tan" => (tan, 0.3), "sinpi" => (sinpi, 0.3), "cospi" => (cospi, 0.3),
@@ -275,12 +265,7 @@ import Random
 
     @testset "frame errors" begin
         ctx = SpiceContext()
-        kind(f) = try
-            f()
-            nothing
-        catch e
-            e isa SpiceError ? e.kind : rethrow()
-        end
+        kind = neo_kind
         id3(et) = [1.0 0 0; 0 1 0; 0 0 1]
         @test kind(() -> add_frame!(id3, ctx, "IAU_EARTH", 1_400_001, 399, "J2000")) === :badframe
         @test kind(() -> add_frame!(id3, ctx, "X", 1, 399, "J2000")) === :badframe
@@ -288,22 +273,23 @@ import Random
         @test kind(() -> add_frame!(id3, ctx, "X", 1_400_001, 399, "NO_FRAME")) === :unknownframe
         @test kind(() -> add_frame!(id3, ctx, "X", 1_400_001, "NO BODY", "J2000")) === :idcodenotfound
         @test kind(() -> add_frame!(id3, ctx, " ", 1_400_001, 399, "J2000")) === :emptystring
-        # Regression: an ID outside 32 bits threw an `InexactError`.
+        # An ID outside 32 bits is `:badarg`.
         @test kind(() -> add_frame!(id3, ctx, "X", 2^40, 399, "J2000")) === :badarg
         @test ktotal(ctx) == 0
         add_frame!(et -> [1.0 0; 0 1], ctx, "BAD", 1_400_001, 399, "J2000")
         @test kind(() -> pxform(ctx, "BAD", "J2000", 0.0)) === :badarraysize
     end
 
-    # Regression: a provider held the C pointers of its function, which are valid in one
-    # process only. A package that adds providers to a context at its top level is saved
-    # in a package image, and its first query in another process called a stale pointer
-    # (segmentation fault). The fixture package is precompiled in a new process.
+    # A provider holds no C pointers of its function, which are valid in one
+    # process only; a package that adds providers at its top level is saved in a package
+    # image, and its first query in another process works. The fixture package is
+    # precompiled in a new process.
     @testset "providers saved in a package image" begin
         root = mktempdir()
         name = "AlmanacProviderImage"
         mkpath(joinpath(root, name, "src"))
-        # Without a project file, the package loads Almanac from the environment of the tests.
+        # Without a project file, the package loads Almanac from the environment of the
+        # tests.
         write(
             joinpath(root, name, "src", "$name.jl"), """
             module $name

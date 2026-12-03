@@ -1,55 +1,6 @@
-# Running an encoded EK query on a `KernelSet`: the search of `eksrch` (`ekqmgr.c`).
-#
-# The WHERE clause of an encoded query is a disjunction of conjunctions of constraints.
-# For one conjunction the search does this, as CSPICE:
-#
-#   1. For each table of the FROM clause and each loaded segment of the table (load
-#      order), find the rows that satisfy the constraints on that table alone. If a
-#      constraint compares an indexed column with a value, the index of one such column
-#      (the "key") gives a range of candidate rows, which are then visited in index
-#      order; otherwise all rows are visited in row order (`zzekkey`).
-#   2. Join the tables from left to right (`zzekjoin`): the rows of tables 1 to t-1 with
-#      the rows of table t, under the constraints that compare columns of two of these
-#      tables. An equality constraint gives a sort-merge join, an inequality a join over
-#      two sorted lists, else a nested loop.
-#
-# The results of the conjunctions are put together; a row combination that an earlier
-# conjunction gave is removed (`zzekweed`). Then the ORDER BY clause sorts the result
-# with the Shell sort of `zzekjsrt`, so equal keys come out in the order of CSPICE.
-#
-# CSPICE keeps these row sets in a global scratch file. Here they are local arrays, and
-# the search is a pure function of the snapshot and the query: it runs on many threads.
-#
-# Four defects of CSPICE N0067 change results; the search has a switch `compat` that
-# reproduces them, and the tests use it to show that every difference from CSPICE comes
-# from these defects. With `compat = false` (the public calls) the results are correct.
-#
-#   (a) `zzekweed` compares each candidate row with the rows of every segment vector of
-#       an earlier conjunction (it reads the candidate's segment vector twice), and the
-#       comparison includes the position of the segment vector in its row set. So a row
-#       that two conjunctions give can stay twice in the result (the positions differ),
-#       and two different rows with the same record pointer in two segments can be taken
-#       for one (the positions agree).
-#   (b) `zzekillt`/`zzekille` round a double precision value to the nearest integer when
-#       the key column has integer type, so `ID < 17.4` on an indexed column loses the
-#       rows with `ID = 17`; for a double precision key column and a value that is not of
-#       integer or double precision type they use an integer that is not set.
-#   (c) When `zzekweed` has deleted all rows of one segment vector of a conjunction,
-#       `zzekjsqz` removes that segment vector but keeps its row list, so each later
-#       segment vector of the conjunction gets the rows of the one before it: the rows
-#       of the next segment are lost, and the rows after it are read from a wrong
-#       segment.
-#   (d) `zzekqcon` converts an integer value of a query with `i_dnnt`, which gives the
-#       smallest 32-bit integer for a value outside the 32-bit range, and `zzekscmp`
-#       compares with that integer: `DCOL > 10000000000` holds for every row that is
-#       not null. The public search compares such a value as a double.
-#
-# A fifth difference is not a defect of the search. The scanner of CSPICE reads a number
-# of a query with `nparsd`, whose result can be one unit in the last place away from the
-# correctly rounded double ("2.756" gives the double after 2.756), so that a row with
-# the value 2.756 is not equal to the number 2.756 of a query. The public calls compare
-# with the correctly rounded double (`dexact` of a constraint); with `compat` the search
-# compares with the double of `nparsd` (`dval`).
+# Running an encoded EK query on a `KernelSet`: the search of `eksrch` (`ekqmgr.c`), made on
+# the row sets of the snapshot, so that it runs on many threads. The five CSPICE differences
+# that `compat` reproduces are in docs/porting/cspice_defects.md, "EK queries".
 
 # The operator codes `_EKQ_*` of `query_parse.jl` are also the codes of a comparison result.
 const _EK_MAXSTR = 1024           # characters of a string that take part in a comparison
@@ -61,9 +12,7 @@ struct _EKQSeg
     cols::Vector{_EKColumn}
 end
 
-# ---------------------------------------------------------------------------------------
-# Comparisons
-# ---------------------------------------------------------------------------------------
+# --- Comparisons ---
 
 """
     _ek_bcmp(a, b, na, nb) -> Int
@@ -277,9 +226,7 @@ function _ek_colmatch(
     return op == _EKQ_LIKE ? m : !m
 end
 
-# ---------------------------------------------------------------------------------------
-# Indexes
-# ---------------------------------------------------------------------------------------
+# --- Indexes ---
 
 """
     _ek_ixlk(f, col, key, ix = _EK_NOIX) -> Int
@@ -334,7 +281,7 @@ function _ek_ixlast(
     cmp(below, nrows) && return nrows
     b = 1
     e = nrows
-    while e > b + 1                      # invariant: entry b is below the value, entry e is not
+    while e > b + 1  # invariant: entry b is below the value, entry e is not
         m = (b + e) ÷ 2
         if cmp(below, m)
             b = m
@@ -401,7 +348,8 @@ function _ek_key(qs::_EKQSeg, cons::Vector, active::Vector{Bool}, compat::Bool)
         ix = _ek_ixvals(qs, kc)
         minptr = 1
         maxptr = nrows
-        for (i, c) in enumerate(cons)    # invariant: minptr:maxptr satisfies constraints before i
+        # invariant: minptr:maxptr satisfies constraints before i
+        for (i, c) in enumerate(cons)
             (c.lhs.colidx == col && active[i]) || continue
             op = c.opcode
             if op == _EKQ_LT
@@ -452,9 +400,7 @@ function _ek_key(qs::_EKQSeg, cons::Vector, active::Vector{Bool}, compat::Bool)
     return true, qs.cols[key], begidx, endidx
 end
 
-# ---------------------------------------------------------------------------------------
-# Row sets
-# ---------------------------------------------------------------------------------------
+# --- Row sets ---
 
 """
     _EKRowSet
@@ -482,34 +428,6 @@ function _ek_squeeze!(rs::_EKRowSet)
     resize!(rs.segvecs, length(keep)) .= kept_sv
     resize!(rs.rows, length(keep)) .= kept_rows
     return rs
-end
-
-"""
-    _ek_shellsort!(ord, jle) -> ord
-
-The Shell sort of `zzekjsrt` on the order vector `ord`: `jle(a, b)` tells that item `a`
-can stay before item `b`. The sequence of comparisons and swaps is that of CSPICE, so
-items with equal keys end in the same order.
-"""
-function _ek_shellsort!(ord::AbstractVector{<:Integer}, jle)
-    n = length(ord)
-    gap = n ÷ 2
-    while gap > 0
-        for i in (gap + 1):n
-            j = i - gap
-            while j > 0
-                jg = j + gap
-                if jle(ord[j], ord[jg])
-                    j = 0
-                else
-                    ord[j], ord[jg] = ord[jg], ord[j]
-                end
-                j -= gap
-            end
-        end
-        gap ÷= 2
-    end
-    return ord
 end
 
 """
@@ -571,9 +489,7 @@ function _ek_keycmp(a::_EKKeys, i::Int, b::_EKKeys, j::Int)
     return _ek_ncmp(x, y)
 end
 
-# ---------------------------------------------------------------------------------------
-# One table
-# ---------------------------------------------------------------------------------------
+# --- One table ---
 
 """
     _ek_table_rows(segs, segids, t, cons, compat) -> _EKRowSet
@@ -600,7 +516,7 @@ function _ek_table_rows(
         keyfnd, keycol, begidx, endidx = _ek_key(qs, cons, activv, compat)
         ix = keyfnd ? _ek_ixvals(qs, keycol) : _EK_NOIX
         rows = Int32[]
-        for r in begidx:endidx           # invariant: `rows` holds the matches before position r
+        for r in begidx:endidx  # invariant: `rows` holds the matches before position r
             recptr = keyfnd ? _ek_ixlk(f, keycol, r, ix) : Int(qs.seg.recptrs[r])
             ok = true
             for (i, c) in enumerate(cons)
@@ -628,9 +544,7 @@ function _ek_table_rows(
     return _ek_squeeze!(rs)
 end
 
-# ---------------------------------------------------------------------------------------
-# Join
-# ---------------------------------------------------------------------------------------
+# --- Join ---
 
 "Keys of the column `colidx` of table `tab` for the `nr` row vectors `rows` (`nt` pointers each) of one segment vector."
 function _ek_join_keys(
@@ -719,8 +633,8 @@ function _ek_join(
                 _ek_join_keys(segs, segvec, c.rhs.tabidx, c.rhs.colidx, rows2, nt2, nt1)
             nl = length(lkeys.null)
             nr = length(rkeys.null)
-            lov = _ek_shellsort!(collect(1:nl), (a, b) -> _ek_keycmp(lkeys, a, lkeys, b) != _EKQ_GT)
-            rov = _ek_shellsort!(collect(1:nr), (a, b) -> _ek_keycmp(rkeys, a, rkeys, b) != _EKQ_GT)
+            lov = _shellsort!(collect(1:nl), nl, (a, b) -> _ek_keycmp(lkeys, a, lkeys, b) != _EKQ_GT)
+            rov = _shellsort!(collect(1:nr), nr, (a, b) -> _ek_keycmp(rkeys, a, rkeys, b) != _EKQ_GT)
             emit(li, ri) = lfirst ? candidate(li, ri, cnstr) : candidate(ri, li, cnstr)
             lptr = 1
             lcur = 1
@@ -797,9 +711,7 @@ function _ek_join(
     return _ek_squeeze!(out)
 end
 
-# ---------------------------------------------------------------------------------------
-# Union of the conjunctions
-# ---------------------------------------------------------------------------------------
+# --- Union of the conjunctions ---
 
 """
     _ek_squeeze_compat!(rs, counts) -> rs
@@ -847,7 +759,8 @@ function _ek_weed!(sets::Vector{_EKRowSet}, compat::Bool)
             tags[pos] = tag
             c > 1 || continue
             w = 0
-            for i in 1:counts[pos]       # invariant: rows[1:w*nt] holds the kept row vectors before i
+            # invariant: rows[1:w*nt] holds the kept row vectors before i
+            for i in 1:counts[pos]
                 off = (i - 1) * nt
                 _ek_rowindex_has(seen, tag, rows, off) && continue
                 w != i - 1 && copyto!(rows, w * nt + 1, rows, off + 1, nt)
@@ -886,7 +799,7 @@ _EKRowIndex(nt::Int) = _EKRowIndex(nt, Int[], Int32[], Dict{UInt64, Int}(), Int[
 
 @inline function _ek_rowhash(tag::Int, rows::Vector{Int32}, off::Int, nt::Int)
     h = hash(tag)
-    for j in 1:nt                        # invariant: h hashes the tag and rows[off+1:off+j-1]
+    for j in 1:nt  # invariant: h hashes the tag and rows[off+1:off+j-1]
         h = hash(rows[off + j], h)
     end
     return UInt64(h)
@@ -896,7 +809,7 @@ end
 function _ek_rowindex_has(ix::_EKRowIndex, tag::Int, rows::Vector{Int32}, off::Int)
     nt = ix.nt
     k = get(ix.last, _ek_rowhash(tag, rows, off, nt), 0)
-    while k > 0                          # invariant: the entries after k with this hash differ
+    while k > 0  # invariant: the entries after k with this hash differ
         if ix.tags[k] == tag
             same = true
             for j in 1:nt                # invariant: the first j-1 pointers of both agree
@@ -919,9 +832,7 @@ function _ek_rowindex_add!(ix::_EKRowIndex, tag::Int, rows::Vector{Int32}, off::
     return ix
 end
 
-# ---------------------------------------------------------------------------------------
-# The search
-# ---------------------------------------------------------------------------------------
+# --- The search ---
 
 """
     EKResult
@@ -953,7 +864,6 @@ end
 """
 struct EKResult
     nmrows::Int
-    ntab::Int
     segs::Vector{_EKQSeg}
     rowseg::Matrix{Int32}
     rowptr::Matrix{Int32}
@@ -970,7 +880,7 @@ Base.show(io::IO, r::EKResult) = print(
 )
 
 _ek_empty_result() = EKResult(
-    0, 0, _EKQSeg[], Matrix{Int32}(undef, 0, 0),
+    0, _EKQSeg[], Matrix{Int32}(undef, 0, 0),
     Matrix{Int32}(undef, 0, 0), Int[], Int[], Symbol[], String[]
 )
 
@@ -1064,7 +974,7 @@ function _ek_search(ks::KernelSet, q; compat::Bool = false)
     selcol = Int[c.colidx for c in q.select]
     seltype = Symbol[ks.ektables[q.tabcat[c.tabidx]].attrs[c.colidx].dtype for c in q.select]
     selname = String[string(q.tables[c.tabidx], ".", c.name) for c in q.select]
-    return EKResult(n, ntab, segs, rowseg, rowptr, seltab, selcol, seltype, selname)
+    return EKResult(n, segs, rowseg, rowptr, seltab, selcol, seltype, selname)
 end
 
 """
@@ -1093,7 +1003,7 @@ function _ek_order(
         push!(senses, sense)
     end
     function jle(a::Int, b::Int)
-        for (k, sense) in zip(keys, senses)   # invariant: the keys before this one are equal
+        for (k, sense) in zip(keys, senses)  # invariant: the keys before this one are equal
             rel = _ek_keycmp(k, a, k, b)
             rel == _EKQ_EQ && continue
             sense == 1 && (rel = rel == _EKQ_LT ? _EKQ_GT : _EKQ_LT)
@@ -1101,5 +1011,5 @@ function _ek_order(
         end
         return true
     end
-    return _ek_shellsort!(collect(1:n), jle)
+    return _shellsort!(collect(1:n), n, jle)
 end

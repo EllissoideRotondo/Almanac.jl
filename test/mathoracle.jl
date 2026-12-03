@@ -1,24 +1,7 @@
-# CSPICE oracle of the mathematics groups (`test_math_*.jl`).
-#
-# SPICE.jl replaces many of the vector and matrix calls by `LinearAlgebra` code and does
-# not wrap some others, so the oracle calls the C library itself: `CS.name(args...)` is
-# the function `name_c` of CSPICE and `CS.name_(args...)` the f2c routine `name_`. A
-# CSPICE error becomes a `CS.CError` with the short message as a lower-case symbol,
-# which is the `kind` of the `SpiceError` that Almanac throws for the same input.
-#
-# A wrapper is described by the return type and one code for each C argument:
-#
-#   d, i, b    input double, integer, boolean by value      s    input string
-#   rd, ri     input double, integer by reference (f2c)
-#   vN         input vector of N doubles                     mN   input N by N matrix
-#   fN         input N by N matrix in Fortran order (f2c)
-#   od, oi, ob output double, integer, boolean
-#   oN         output vector of N doubles                    omN  output N by N matrix
-#   ofN        output N by N matrix in Fortran order (f2c)
-#   pl, el     input plane (4 doubles), ellipse (9 doubles); opl, oel the outputs
-#
-# The Julia function takes the inputs in order and returns the C return value (if any)
-# followed by the outputs in order, as one value or a tuple.
+# CSPICE oracle of the `test_math_*` groups, calling the C library directly: `CS.name` is
+# `name_c`, `CS.name_` the f2c `name_`; a CSPICE error becomes a `CS.CError`. Argument
+# codes: d i b s by value; rd ri by reference; vN vector; mN matrix; fN Fortran-order
+# matrix; o-prefix outputs (od oi ob oN omN ofN); pl el plane and ellipse (opl oel outputs).
 
 module CS
 
@@ -26,22 +9,12 @@ module CS
     import SPICE
     import Libdl
 
-    struct CError <: Exception
-        kind::Symbol
-    end
+    const CError = parentmodule(@__MODULE__).CSpiceError
 
     const HANDLE = Libdl.dlopen(SPICE.libcspice)
 
     "Throw `CError` if CSPICE has signalled an error, and reset the error state."
-    function check()
-        ccall(Libdl.dlsym(HANDLE, :failed_c), Cint, ()) == 0 && return nothing
-        buf = zeros(UInt8, 64)
-        ccall(Libdl.dlsym(HANDLE, :getmsg_c), Cvoid, (Cstring, Cint, Ptr{UInt8}), "SHORT", 64, buf)
-        ccall(Libdl.dlsym(HANDLE, :reset_c), Cvoid, ())
-        msg = unsafe_string(pointer(buf))
-        m = match(r"SPICE\((.*)\)", msg)
-        throw(CError(Symbol(lowercase(m === nothing ? msg : m.captures[1]))))
-    end
+    const check = parentmodule(@__MODULE__).cspice_throw
 
     rowmajor(m) = collect(Float64, permutedims(m))
     unrow(buf, n) = SMatrix{n, n, Float64}(permutedims(reshape(buf, n, n)))
@@ -332,7 +305,8 @@ module CS
     c(:pl2nvc, V, :pl, :o3, :od); c(:pl2nvp, V, :pl, :o3, :o3); c(:pl2psv, V, :pl, :o3, :o3, :o3)
     c(:pjelpl, V, :el, :pl, :oel); c(:ednmpt, V, :d, :d, :d, :v3, :o3); c(:edpnt, V, :v3, :d, :d, :d, :o3)
     c(:vprjp, V, :v3, :pl, :o3); c(:vprjpi, V, :v3, :pl, :pl, :o3, :ob)
-    # the Fortran routines that the SPICELIB routines call (`tangpt_`, `zzraynp_`, `zzsfxcor_`)
+    # the Fortran routines that the SPICELIB routines call (`tangpt_`, `zzraynp_`,
+    # `zzsfxcor_`)
     f(:npedln, I, :rd, :rd, :rd, :v3, :v3, :o3, :od); f(:nplnpt, I, :v3, :v3, :v3, :o3, :od)
     # SPICELIB routines without a C wrapper
     f(:npsgpt, I, :v3, :v3, :v3, :o3, :od); f(:incnsg, I, :v3, :v3, :rd, :v3, :v3, :oi, :o3, :o3)
@@ -462,7 +436,7 @@ module CS
 
 end # module CS
 
-# --- comparison helpers ----------------------------------------------------------------
+# Comparison helpers
 
 "All numbers of a result (number, Bool, array, tuple, `nothing`) as one `Float64` vector."
 flat(x::Real) = Float64[x]
@@ -601,7 +575,7 @@ function report!(t::Tally, family::AbstractString; tol::Float64 = 0.0, tols = Di
     return worst
 end
 
-# --- random inputs ---------------------------------------------------------------------
+# Random inputs
 
 "Random magnitude, log-uniform in [1e-10, 1e10]."
 rmag(rng) = 10.0^(20 * rand(rng) - 10)

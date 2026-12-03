@@ -1,9 +1,6 @@
-# Double precision numbers as strings in the base 16 "scientific notation" of SPICELIB
-# (`dp2hx.c`, `hx2dp.c`, with `int2hx.c` and `hx2int.c` for the exponent). A string is
-# a sign, hexadecimal digits of a mantissa in [1/16, 1), a caret and a hexadecimal
-# exponent of 16: "2A^3" is (2/16 + 10/16²)·16³ = 672. The arithmetic follows the f2c
-# source step by step, so a number and its string are those of CSPICE. Every private
-# helper has the prefix `_hx_`.
+# Double precision numbers as strings in the base 16 notation of SPICELIB (`dp2hx.c`,
+# `hx2dp.c`, `int2hx.c`, `hx2int.c`): "2A^3" is (2/16 + 10/16²)·16³ = 672. The arithmetic
+# follows the f2c source step by step. Private helpers have the prefix `_hx_`.
 
 const _HX_DIGITS = "0123456789ABCDEF"
 
@@ -176,7 +173,7 @@ function hx2dp(str::AbstractString)
     (neg || b[pos] == UInt8('+')) && (pos += 1)
     digits = Int[]
     fndexp = false
-    while pos <= hi && !fndexp              # invariant: digits holds the mantissa before pos
+    while pos <= hi && !fndexp  # invariant: digits holds the mantissa before pos
         d = _hx_digit(b[pos])
         if d >= 0
             push!(digits, d)

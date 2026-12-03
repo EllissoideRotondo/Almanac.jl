@@ -1,7 +1,5 @@
-# Group: automatic differentiation with Mooncake, forward and reverse mode. See
-# `adfixtures.jl` for the behaviours and the tolerances. Mooncake takes no `Dual`
-# argument, so ForwardDiff does not run over it. Run time of the group (default tier,
-# `test/parallel.jl` with 8 threads): 76 s.
+# Group: automatic differentiation with Mooncake, forward and reverse mode (see
+# `adfixtures.jl`). Mooncake takes no `Dual` argument, so ForwardDiff does not run over it.
 isdefined(@__MODULE__, :ad_check) || include("adfixtures.jl")
 
 import Mooncake

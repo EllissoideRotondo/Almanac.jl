@@ -6,58 +6,45 @@ const _TK_LINLEN = 132      # LINLEN of pool.c: longer lines are cut
 const _TK_MAXNAME = 32      # MAXLEN: longest variable name
 const _TK_MAXSTR = 80       # MAXCHR: longest string value
 
-# ---------------------------------------------------------------------------------
-# Architecture
-# ---------------------------------------------------------------------------------
+# --- Architecture ---
 
 """
     kernel_arch(path) -> Symbol
 
-Return `:SPK`, `:PCK` or `:CK` for a binary DAF of that type (the old `NAIF/DAF` too, as
-`open_daf` reads it), `:DSK` or `:EK` for a DAS file of that type, and `:TEXT` for any
-other file. Throws `SpiceError(:filenotfound)` for a missing file and
-`SpiceError(:notsupported)` for another binary kernel type.
+Return `:SPK`, `:PCK` or `:CK` for a binary DAF of that type, `:DSK` or `:EK` for a DAS
+file of that type, and `:TEXT` for any other file, with the checks of `zzldker` on the
+result of [`getfat`](@ref). An old `NAIF/DAF` file is an SPK or a CK only with ND = 2,
+NI = 6 and a first segment, as `zzckspk` decides.
+
+Throws `SpiceError(:filenotfound)` for a missing file, `:filereadfailed` for a file of
+fewer than 12 bytes and no complete line, `:transferfile` for a transfer format file,
+`:unknownkerneltype` for another DAF or DAS type, and the kinds of [`dafopr`](@ref) for
+an old `NAIF/DAF` file that cannot be read.
 """
 function kernel_arch(path::AbstractString)::Symbol
     _isfile(path) || throw(SpiceError(:filenotfound, "kernel file '$path' does not exist"))
-    head = open(io -> read(io, 16), path)
-    n = length(head)
-    idword = String(head[1:min(n, 8)])
-    if startswith(idword, "DAF/")
-        typ = strip(idword[5:end])
+    is_json_kernel(path) && return :TEXT
+    arch, typ = getfat(path)
+    (arch == "XFR" || arch == "DEC") && throw(
+        SpiceError(
+            :transferfile,
+            "'$path' is a transfer format file. Transfer format files cannot be loaded."
+        )
+    )
+    if arch == "DAF"
         typ == "SPK" && return :SPK
         typ == "PCK" && return :PCK
         typ == "CK" && return :CK
-        throw(SpiceError(:notsupported, "DAF kernel type '$typ' of '$path' is not supported"))
-    elseif idword == "NAIF/DAF"
-        n >= 16 || throw(SpiceError(:badfile, "DAF file '$path' is truncated"))
-        nd = reinterpret(Int32, head[9:12])[1]
-        ni = reinterpret(Int32, head[13:16])[1]
-        for (d, i) in ((nd, ni), (bswap(nd), bswap(ni)))
-            if d == 2 && i == 6
-                daf = open_daf(path)
-                _unmap!(daf.data)            # only the kind is needed; see `_unmap!`
-                return daf.kind
-            end
-            d == 2 && i == 5 && return :PCK
-        end
-        throw(
-            SpiceError(
-                :notsupported,
-                "old-style DAF '$path' has a summary format that is neither SPK nor PCK"
-            )
-        )
-    elseif startswith(idword, "DAS/")
-        strip(idword[5:end]) == "DSK" && return :DSK
-        strip(idword[5:end]) == "EK" && return :EK
-        throw(SpiceError(:notsupported, "DAS kernel '$path' is not supported"))
+    elseif arch == "DAS"
+        typ == "DSK" && return :DSK
+        typ == "EK" && return :EK
+    else
+        return :TEXT
     end
-    return :TEXT
+    throw(SpiceError(:unknownkerneltype, "'$path' is a \"$typ\" $arch file, which is not a kernel type"))
 end
 
-# ---------------------------------------------------------------------------------
-# Numbers: port of NPARSD
-# ---------------------------------------------------------------------------------
+# --- Numbers: port of NPARSD ---
 
 const _NPARSD_LOOKUP = (1.0, 10.0, 100.0, 1.0e3, 1.0e4, 1.0e5, 1.0e6, 1.0e7, 1.0e8, 1.0e9, 1.0e10)
 
@@ -209,9 +196,7 @@ function _nparsd(s::Union{AbstractString, AbstractVector{UInt8}})::Float64
     return sgn1 * value
 end
 
-# ---------------------------------------------------------------------------------
-# Integers: NPARSI, and the rounding of GIPOOL
-# ---------------------------------------------------------------------------------
+# --- Integers: NPARSI, and the rounding of GIPOOL ---
 
 const _NPARSI_RANGE = "NPARSI: Value entered is beyond the bounds of representable integers."
 
@@ -292,9 +277,7 @@ function _pool_numbers(pool::AbstractDict, name::AbstractString)
     return v isa Vector{Float64} ? v : nothing
 end
 
-# ---------------------------------------------------------------------------------
-# Dates: the `@` forms, as TPARSE converts them
-# ---------------------------------------------------------------------------------
+# --- Dates: the `@` forms, as TPARSE converts them ---
 
 const _MONTH_ABBR = (
     "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT",
@@ -320,9 +303,7 @@ function _tparse(s::AbstractString, yearbound::Int = 1969, check::Bool = false):
     end
 end
 
-# ---------------------------------------------------------------------------------
-# Grammar: port of the scanner of ZZRVAR
-# ---------------------------------------------------------------------------------
+# --- Grammar: port of the scanner of ZZRVAR ---
 
 # Token types of ZZRVAR.
 const _TOK_QUOTED = 1
@@ -602,8 +583,15 @@ function parse_text_lines(
             kind == 0 || (kinds[name] = kind)
         end
     end
-    invec && _tk_finish!(out, kind, name, append, strs, nums)
-    return TextKernel(String(path), out)
+    # `zzrvar_` stores the values of a vector that is open at the end of the file, and
+    # returns before its caller notifies the watchers of the variable. `A = (` with no
+    # value has deleted A: an empty value deletes the variable (`apply_assignments!`).
+    n = length(out)
+    if invec
+        kind == 0 && !append ? push!(out, Assignment(name, false, Float64[])) :
+            _tk_finish!(out, kind, name, append, strs, nums)
+    end
+    return TextKernel(String(path), out, length(out) > n)
 end
 
 """
@@ -619,7 +607,7 @@ function parse_text_kernel(
     )::TextKernel
     _isfile(path) || throw(SpiceError(:filenotfound, "kernel file '$path' does not exist"))
     is_json_kernel(path) && return parse_json_kernel(path, yearbound, check)
-    text = read(path, String)
+    text = _open_read(io -> read(io, String), path, "ldpool")
     return parse_text_lines(path, _physical_lines(text), yearbound, check)
 end
 
@@ -649,34 +637,40 @@ function _physical_lines(text::String)
     return out
 end
 
-# ---------------------------------------------------------------------------------
-# Pool updates and meta-kernels
-# ---------------------------------------------------------------------------------
+# --- Pool updates and meta-kernels ---
 
 """
     apply_assignments!(pool, tk) -> pool
 
-Apply the assignments of `tk` to `pool` in order: `=` replaces a variable and `+=`
-appends to it. A stored vector is never mutated, because older snapshots share it.
-Throws `SpiceError(:typemismatch)` when `+=` mixes numeric and string values.
+Apply the assignments of `tk` to `pool` in order: `=` replaces a variable and `+=` appends
+to it; `=` of an empty value (a vector left open with no value) deletes it. A stored vector
+is never mutated, because older snapshots share it. Throws `SpiceError(:typemismatch)` when
+`+=` mixes numeric and string values.
 """
 function apply_assignments!(pool::Dict{String, PoolValue}, tk::TextKernel)
     for a in tk.assignments
-        old = a.append ? get(pool, a.name, nothing) : nothing
-        if old === nothing
-            pool[a.name] = a.value
-        elseif old isa Vector{Float64} && a.value isa Vector{Float64}
-            pool[a.name] = vcat(old, a.value)
-        elseif old isa Vector{String} && a.value isa Vector{String}
-            pool[a.name] = vcat(old, a.value)
-        else
-            throw(
-                SpiceError(
-                    :typemismatch, "'+=' on kernel variable '$(a.name)' in " *
-                        "'$(tk.path)' mixes numeric and string values"
-                )
+        _apply_assignment!(pool, a, tk.path)
+    end
+    return pool
+end
+
+function _apply_assignment!(pool::Dict{String, PoolValue}, a::Assignment, path::AbstractString)
+    old = a.append ? get(pool, a.name, nothing) : nothing
+    if !a.append && isempty(a.value)
+        delete!(pool, a.name)
+    elseif old === nothing
+        pool[a.name] = a.value
+    elseif old isa Vector{Float64} && a.value isa Vector{Float64}
+        pool[a.name] = vcat(old, a.value)
+    elseif old isa Vector{String} && a.value isa Vector{String}
+        pool[a.name] = vcat(old, a.value)
+    else
+        throw(
+            SpiceError(
+                :typemismatch, "'+=' on kernel variable '$(a.name)' in " *
+                    "'$path' mixes numeric and string values"
             )
-        end
+        )
     end
     return pool
 end
@@ -690,20 +684,35 @@ joins them: an element that ends in the marker `contin` is joined with the next 
 function pool_strings_joined(values::Vector{String}, contin::AbstractString)::Vector{String}
     out = String[]
     buf = IOBuffer()
-    open_string = false
-    for v in values
-        part = rstrip(v, ' ')
+    i = 1
+    while i <= length(values)       # invariant: `out` holds the strings of values[1:i-1]
+        str, i = _joined_from(buf, values, i, contin)
+        push!(out, str)
+        i += 1
+    end
+    return out
+end
+
+"""
+    _joined_from(buf, values, first, contin) -> (String, Int)
+
+Return the logical string of `values` that starts at element `first`, with the elements
+that end in `contin` joined to the next, and the index of its last element; the index is
+one past the end when the last element ends in `contin`. Uses and empties `buf`.
+"""
+function _joined_from(
+        buf::IOBuffer, values::Vector{String}, first::Int, contin::AbstractString
+    )
+    for comp in first:length(values)    # invariant: values[first:comp-1] end in `contin`
+        part = rstrip(values[comp], ' ')
         if endswith(part, contin)
             print(buf, chop(part; tail = length(contin)))
-            open_string = true
         else
             print(buf, part)
-            push!(out, String(take!(buf)))
-            open_string = false
+            return String(take!(buf)), comp
         end
     end
-    open_string && push!(out, String(take!(buf)))
-    return out
+    return String(take!(buf)), length(values) + 1
 end
 
 """
@@ -717,59 +726,150 @@ function pool_string_joined(values::Vector{String}, nth::Integer, contin::Abstra
     return 1 <= nth <= length(all) ? all[nth] : nothing
 end
 
-"""
-    metakernel_files(tk) -> Vector{String}
+"Pool variables that `furnsh` uses for a meta-kernel and then deletes, as CSPICE does."
+const METAKERNEL_VARIABLES = ("KERNELS_TO_LOAD", "PATH_SYMBOLS", "PATH_VALUES")
 
-Return the files of `KERNELS_TO_LOAD` of `tk` in load order, with every `\$SYMBOL` of
-`PATH_SYMBOLS` replaced by its `PATH_VALUES` entry; empty if `tk` is not a meta-kernel.
-A relative path is relative to the current directory, as in CSPICE.
+# Past this length a name is no file on any system; it ends the path symbol substitution.
+const _MAX_KERNEL_NAME = 1 << 15
+
 """
-function metakernel_files(tk::TextKernel)::Vector{String}
-    pool = apply_assignments!(Dict{String, PoolValue}(), tk)
-    ktl = get(pool, "KERNELS_TO_LOAD", nothing)
-    ktl isa Vector{String} || return String[]
-    files = pool_strings_joined(ktl, "+")
-    syms = get(pool, "PATH_SYMBOLS", nothing)
-    syms isa Vector{String} || return files
-    vals = get(pool, "PATH_VALUES", nothing)
-    vals isa Vector{String} || throw(
-        SpiceError(
-            :badkernel,
-            "meta-kernel '$(tk.path)' has PATH_SYMBOLS but no PATH_VALUES"
-        )
-    )
-    values = pool_strings_joined(vals, "+")
-    length(values) == length(syms) || throw(
-        SpiceError(
-            :badkernel,
-            "meta-kernel '$(tk.path)' has $(length(syms)) path symbols and " *
-                "$(length(values)) path values"
-        )
-    )
-    return [_substitute_symbols(f, syms, values) for f in files]
+Return the assignments of `tk` that notify the watchers of their variables: all but a vector
+left open at the end.
+"""
+notified_assignments(tk::TextKernel) = view(tk.assignments, 1:(length(tk.assignments) - tk.open))
+
+"""
+Return whether `tk` assigns a variable of `METAKERNEL_VARIABLES`, which makes it a
+meta-kernel in `furnsh`.
+"""
+is_metakernel(tk::TextKernel) = any(a -> a.name in METAKERNEL_VARIABLES, notified_assignments(tk))
+
+# Past this number of files a meta-kernel throws `:nomoreroom`, as `furnsh_c` past the
+# 5300 files of KEEPER; a list that each of its files extends would not end.
+const _MAX_METAKERNEL_FILES = 5300
+
+"""
+    _metakernel_pool!(pool, tk) -> pool
+
+Apply the assignments of `tk` to the meta-kernel variables in `pool` and return `pool`.
+"""
+function _metakernel_pool!(pool::Dict{String, PoolValue}, tk::TextKernel)
+    for a in tk.assignments
+        a.name in METAKERNEL_VARIABLES && _apply_assignment!(pool, a, tk.path)
+    end
+    return pool
 end
 
-"Return `file` with each `\$SYMBOL` replaced by its value; the longest matching symbol wins, and inserted text is not scanned again."
+"""
+Return the logical strings of the string variable `name` of `pool`, empty if there is none.
+"""
+function _pool_logical_strings(pool::Dict{String, PoolValue}, name::String)
+    v = get(pool, name, nothing)
+    return v isa Vector{String} ? pool_strings_joined(v, "+") : String[]
+end
+
+"""
+    _metakernel_npaths(tk, pool) -> Int
+
+Return the number of path symbols of the meta-kernel `tk`, from its meta-kernel
+variables `pool`, as `furnsh` counts them once before it loads the files: 0 if
+`PATH_SYMBOLS` holds no strings. Throws `SpiceError(:pathmismatch)` if the numbers of
+symbols and of logical strings of `PATH_VALUES` differ.
+"""
+function _metakernel_npaths(tk::TextKernel, pool::Dict{String, PoolValue})
+    syms = get(pool, "PATH_SYMBOLS", nothing)
+    syms isa Vector{String} || return 0
+    nvalues = length(_pool_logical_strings(pool, "PATH_VALUES"))
+    nvalues == length(syms) || throw(
+        SpiceError(
+            :pathmismatch,
+            "meta-kernel '$(tk.path)': number of path symbols is $(length(syms)); " *
+                "number of path values is $nvalues; counts must match"
+        )
+    )
+    return length(syms)
+end
+
+"""
+    _sepool(pool, name, fidx) -> Union{Nothing, Tuple{String, Int}}
+
+Return the string of the variable `name` of `pool` that starts at element `fidx`, with
+the elements that end in `+` joined to the next, and the index of its last element, as
+`sepool_`. The index is one past the end when the last element ends in `+`. The result is
+`nothing` if there is no such element of a string variable.
+"""
+function _sepool(pool::Dict{String, PoolValue}, name::String, fidx::Int)
+    v = get(pool, name, nothing)
+    (v isa Vector{String} && 1 <= fidx <= length(v)) || return nothing
+    return _joined_from(IOBuffer(), v, fidx, "+")
+end
+
+"""
+    _metakernel_substitute(file, pool, npaths, last) -> (String, Union{Nothing, String})
+
+Return `file` with its path symbols replaced as `furnsh` replaces them: from the first
+`npaths` elements of `PATH_SYMBOLS` and the logical strings of `PATH_VALUES` that `pool`
+holds at that time, and the last symbol read. `gcpool_` leaves its buffer as it was for an
+element it does not find, so with no symbol in `pool` the symbol `last` read before takes
+their place (`nothing` for none); a missing value is empty, as `stpool_` gives it.
+"""
+function _metakernel_substitute(
+        file::String, pool::Dict{String, PoolValue}, npaths::Int, last::Union{Nothing, String}
+    )
+    (npaths > 0 && '$' in file) || return file, last
+    live = get(pool, "PATH_SYMBOLS", nothing)
+    syms = live isa Vector{String} ? live[1:min(npaths, length(live))] : String[]
+    isempty(syms) && last !== nothing && push!(syms, last)
+    isempty(syms) && return file, last
+    live_values = _pool_logical_strings(pool, "PATH_VALUES")
+    values = String[i <= length(live_values) ? live_values[i] : "" for i in eachindex(syms)]
+    return _substitute_symbols(file, syms, values), syms[end]
+end
+
+# True when `sym` follows the byte `buf[dollar]`, with `buf` padded by blanks as a
+# Fortran string (RTRIM keeps one blank of a blank symbol).
+function _symbol_at(buf::Vector{UInt8}, dollar::Int, sym::Base.CodeUnits{UInt8, String})
+    for j in 1:length(sym)
+        i = dollar + j
+        c = i <= length(buf) ? buf[i] : UInt8(' ')
+        c == sym[j] || return false
+    end
+    return true
+end
+
+"""
+    _substitute_symbols(file, syms, values) -> String
+
+Return `file` with each `\$SYMBOL` replaced by its value, as `furnsh` does: the longest
+matching symbol wins, and the search for the next `\$` starts one character after the
+last one, so a symbol in an inserted value is replaced too unless the value starts with
+the `\$`. Throws `SpiceError(:nosuchfile)` once the name exceeds `_MAX_KERNEL_NAME`
+bytes, which is where a value that holds its own symbol leads.
+"""
 function _substitute_symbols(file::String, syms::Vector{String}, values::Vector{String})
-    out = IOBuffer()
-    i = firstindex(file)
-    while i <= lastindex(file)
-        c = file[i]
-        if c == '$'
-            rest = SubString(file, nextind(file, i))
-            use = 0
-            for (k, s) in enumerate(syms)
-                !isempty(s) && startswith(rest, s) &&
-                    (use == 0 || length(s) > length(syms[use])) && (use = k)
-            end
-            if use > 0
-                print(out, values[use])
-                i = nextind(file, i, length(syms[use]) + 1)
-                continue
+    buf = Vector{UInt8}(codeunits(file))
+    dollar = findfirst(==(UInt8('$')), buf)
+    while dollar !== nothing
+        use, size = 0, 0
+        for k in eachindex(syms)
+            t = rstrip(syms[k], ' ')
+            sym = codeunits(isempty(t) ? " " : String(t))
+            r = length(sym)
+            if r > size && _symbol_at(buf, dollar::Int, sym)
+                use, size = k, r
             end
         end
-        print(out, c)
-        i = nextind(file, i)
+        if use > 0
+            splice!(buf, dollar:min(dollar + size, length(buf)), codeunits(values[use]))
+            length(buf) > _MAX_KERNEL_NAME && throw(
+                SpiceError(
+                    :nosuchfile,
+                    "the path symbols of '$file' expand to a name of more than " *
+                        "$_MAX_KERNEL_NAME bytes"
+                )
+            )
+        end
+        dollar = findnext(==(UInt8('$')), buf, dollar + 1)
     end
-    return String(take!(out))
+    return String(buf)
 end

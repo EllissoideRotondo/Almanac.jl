@@ -1,9 +1,6 @@
-# Surface names and codes (`srfc2s`, `srfs2c`, `srfcss`, `srfscc`), the computation
-# method strings, and the surface point calls `latsrf` and `srfnrm`.
-#
-# The surface name map is defined by the kernel variables NAIF_SURFACE_NAME,
-# NAIF_SURFACE_CODE and NAIF_SURFACE_BODY. It is read from the `KernelSet` snapshot at
-# each query, so there is no hidden state and no cache.
+# Surface names and codes (`srfc2s`, `srfs2c`, `srfcss`, `srfscc`), computation method
+# strings, and `latsrf` and `srfnrm`. The name map comes from NAIF_SURFACE_NAME,
+# NAIF_SURFACE_CODE and NAIF_SURFACE_BODY in the `KernelSet` at each query, with no cache.
 
 const _DSK_SRF_VARS = ("NAIF_SURFACE_NAME", "NAIF_SURFACE_CODE", "NAIF_SURFACE_BODY")
 const _DSK_MXNSRF = 2000                  # largest number of surface name assignments
@@ -110,7 +107,7 @@ function _dsk_surface_c2n(ks::KernelSet, code::Integer, bodyid::Integer)
 end
 
 """
-    srfc2s([ctx | ks,] code, bodyid) -> (srfstr, isname)
+    srfc2s([ctx,] code, bodyid) -> (srfstr, isname)
 
 Return the name of the surface `code` of the body `bodyid`, as
 `srfc2s_c`.
@@ -139,7 +136,7 @@ function srfc2s(ks::KernelSet, code::Integer, bodyid::Integer)
 end
 
 """
-    srfcss([ctx | ks,] code, bodstr) -> (srfstr, isname)
+    srfcss([ctx,] code, bodstr) -> (srfstr, isname)
 
 Return the name of the surface `code` of the body `bodstr`, as
 `srfcss_c`. `bodstr` is a
@@ -163,7 +160,7 @@ function srfcss(ks::KernelSet, code::Integer, bodstr::AbstractString)
 end
 
 """
-    srfscc([ctx | ks,] srfstr, bodyid) -> Union{Int,Nothing}
+    srfscc([ctx,] srfstr, bodyid) -> Union{Int,Nothing}
 
 Return the code of the surface `srfstr` of the body `bodyid`, as
 `srfscc_c`, or `nothing`
@@ -188,7 +185,7 @@ function srfscc(ks::KernelSet, srfstr::AbstractString, bodyid::Integer)
 end
 
 """
-    srfs2c([ctx | ks,] srfstr, bodstr) -> Union{Int,Nothing}
+    srfs2c([ctx,] srfstr, bodstr) -> Union{Int,Nothing}
 
 Return the code of the surface `srfstr` of the body `bodstr`, as
 `srfs2c_c`. `bodstr` is
@@ -216,9 +213,7 @@ end
 @_context_forms srfscc(srfstr::AbstractString, bodyid::Integer)
 @_context_forms srfs2c(srfstr::AbstractString, bodstr::AbstractString)
 
-# ---------------------------------------------------------------------------------------
-# Computation method strings
-# ---------------------------------------------------------------------------------------
+# --- Computation method strings ---
 
 """
     _dsk_lex_method(method) -> Vector{String}
@@ -414,9 +409,7 @@ function _dsk_parse_method(ks::KernelSet, bodyid::Integer, method::AbstractStrin
     return :ellipsoid, subtyp, true, srflst
 end
 
-# ---------------------------------------------------------------------------------------
-# Surface points from longitude and latitude; normals at surface points
-# ---------------------------------------------------------------------------------------
+# --- Surface points from longitude and latitude; normals at surface points ---
 
 "Target code, frame ID, shape and surface list for `latsrf` and `srfnrm`, after their common checks."
 function _dsk_surface_setup(
@@ -464,11 +457,6 @@ end
     length(e) == 2 || throw(SpiceError(:badarg, "element $i does not have 2 components"))
     return Float64(e[begin]), Float64(e[begin + 1])
 end
-function _dsk_count2(a::AbstractMatrix)
-    size(a, 1) == 2 || throw(SpiceError(:badarg, "a 2 x n matrix is required, got $(size(a))"))
-    return size(a, 2)
-end
-_dsk_count2(a::AbstractVector) = length(a)
 
 """
     latsrf([ctx,] method, target, et, fixref, lonlat) -> Vector{SVector{3,Float64}}
@@ -530,7 +518,7 @@ function _dsk_latsrf(
         fixref, lonlat
     )
     trgcde, fixfid, shape, srflst = _dsk_surface_setup(ks, method, target, fixref)
-    npts = _dsk_count2(lonlat)
+    npts = _dsk_count(lonlat, 2)
     out = Vector{Vec3{Float64}}(undef, npts)
     if shape === :ellipsoid
         a, b, c = _dsk_radii(ks, trgcde)
@@ -613,7 +601,7 @@ function _dsk_srfnrm(
         fixref, srfpts
     )
     trgcde, fixfid, shape, srflst = _dsk_surface_setup(ks, method, target, fixref)
-    npts = _dsk_count3(srfpts)
+    npts = _dsk_count(srfpts, 3)
     out = Vector{Vec3{Float64}}(undef, npts)
     if shape === :ellipsoid
         a, b, c = _dsk_radii(ks, trgcde)

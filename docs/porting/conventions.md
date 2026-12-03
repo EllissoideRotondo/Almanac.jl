@@ -54,10 +54,10 @@ Loaded kernels, the kernel pool and settings such as [`timdef`](@ref) belong to 
 [`SpiceContext`](@ref), not to the process. A call that needs them takes a context as
 an optional first argument, written `[ctx,]` in the reference, and uses
 [`default_context`](@ref) without one. A call that fills a container takes the context
-after it, as in `dskxv!(xptarr, fndarr, [ctx | ks,] ...)`; [`add_ephemeris!`](@ref)
+after it, as in `dskxv!(xptarr, fndarr, [ctx,] ...)`; [`add_ephemeris!`](@ref)
 and [`add_frame!`](@ref) take their function first. Every call that reads kernel data
 also accepts a [`KernelSet`](@ref), the immutable snapshot of a context that
-`KernelSet(ctx)` returns, whether the reference writes `[ctx,]` or `[ctx | ks,]`; the
+`KernelSet(ctx)` returns, in place of the context; the
 calls that change a context or set or read one of its settings take only a context.
 [Contexts and threads](@ref) shows contexts in use.
 
@@ -73,10 +73,26 @@ calls that change a context or set or read one of its settings take only a conte
 - An epoch that is NaN or infinite throws `SpiceError(:badarg)` in the state, rotation
   and geometry calls ([`spkezr`](@ref), [`pxform`](@ref), [`spkcvo`](@ref), ...), where
   CSPICE has no check.
+- A semi-axis of an ellipsoid that is NaN throws `SpiceError(:badaxislength)` in the
+  ellipsoid calls ([`nearpt`](@ref), [`surfpt`](@ref), ...) and in [`dskrb2`](@ref) for
+  the planetodetic system, where CSPICE tests only `<= 0` and returns NaN results.
 - An integer argument that CSPICE takes as a 32-bit `SpiceInt` (a body, frame,
   instrument, clock or surface ID, a frame class, the count of comment characters or
   reserved records of a new file) throws `SpiceError(:badarg)` outside the range of
   `Int32`, which no call of CSPICE can receive.
+- A [`furnsh`](@ref) that fails leaves the context unchanged. When a file of a
+  meta-kernel fails, CSPICE keeps the meta-kernel, the files loaded before that one,
+  and the variables `KERNELS_TO_LOAD`, `PATH_SYMBOLS` and `PATH_VALUES` in the pool.
+- A malformed assignment in [`ldpool`](@ref) or [`lmpool`](@ref) leaves the pool
+  unchanged. CSPICE keeps the assignments of the lines before the malformed one.
+- CSPICE loads at most 5300 files in all (`SPICE(NOMOREROOM)`). Almanac has no such
+  limit; only a meta-kernel that would load more than 5300 files with itself throws
+  `SpiceError(:nomoreroom)`, which ends a list that its own files extend.
+- [`furnsh`](@ref) checks the segment addresses of an SPK, PCK or CK file at the load
+  and throws `SpiceError(:baddaf)` for addresses that are reversed or outside the file.
+  CSPICE loads such a file and reads the addresses only at a query. For an old
+  `NAIF/DAF` file, the type is first decided as CSPICE decides it, with the words
+  that the file does not hold read as zeros, so the kind is `:baddaf` there too.
 - Because each kind is that of the routine a call ports, two calls can report one
   failure with different kinds, as in CSPICE; [`SpiceError`](@ref) gives examples.
 - Missing SPK data throw the subtype [`SpkInsufficientDataError`](@ref), whose fields
@@ -133,7 +149,8 @@ arguments only, with three consequences.
   set by `gfstol` is the default of the `tol` keyword of every search.
 - **Repeatable answers.** Some CSPICE results depend on an earlier call: `ckgp` right
   after `ckgpav` on overlapping segments, the dates of a text kernel loaded after
-  certain `str2et` calls, or the four padding bytes of a binary PCK segment summary,
+  certain `str2et` calls, a frame name known only from `FRAME_<id>_NAME` (which
+  `namfrm` finds after `frinfo` has read the frame), or the four padding bytes of a binary PCK segment summary,
   which CSPICE fills from the last SPK or CK summary it handled. Almanac.jl always
   returns what CSPICE returns in a new process.
 

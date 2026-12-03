@@ -1,20 +1,9 @@
-# Orientation kernels (CK): evaluation of segments of data types 1 to 6, the segment
-# search, and the CK-based reference frames (frame class 3).
-#
-# A CK segment gives the C-matrix of an instrument or structure: the matrix that rotates
-# vectors from the reference frame of the segment to the instrument frame, as a function
-# of the encoded spacecraft clock (ticks). The functions here follow the readers
-# `ckrNN` and the evaluators `ckeNN` of CSPICE, but read the memory-mapped data array
-# directly and keep no state, so every result is a pure function of the `KernelSet`.
-#
-# Everything that depends on the clock value is generic over its number type: the
-# record, the interval and every other discrete choice is made with `primal`, and the
-# interpolation is carried out in the given type, so a `Taylor` clock value gives the
-# derivatives of the interpolated rotation.
+# Orientation kernels (CK): segments of data types 1 to 6, the segment search, and the
+# CK-based frames (class 3), as `ckrNN` and `ckeNN` of CSPICE on the memory-mapped data,
+# with no state. Discrete choices use `primal`; a `Taylor` clock value gives the derivatives
+# of the rotation.
 
 # --- searches in a sorted part of the data array ----------------------------------------
-
-# `_lstled` and `_lstltd` are in `spk_more.jl`.
 
 """
     _lstcld(data, base, n, x) -> Int
@@ -235,20 +224,6 @@ end
 
 # --- type 4: Chebyshev polynomials over intervals of variable length ---------------------
 
-"Value at `x` of the Chebyshev expansion with the `ncf >= 1` coefficients `data[cb+1:cb+ncf]` on the interval `mid ± rad`, as `chbval_`."
-@inline function _ck_chbval(
-        data::Vector{Float64}, cb::Int, ncf::Int, mid::Float64,
-        rad::Float64, x::T
-    ) where {T <: Real}
-    s = (x - mid) / rad
-    s2 = 2.0 * s
-    b1 = b2 = (zero(T),)
-    for j in ncf:-1:2       # invariant: b1, b2 are the Clenshaw terms of the coefficients j+1:ncf
-        b1, b2 = _clenshaw_step(@inbounds(data[cb + j]), s2, b1, b2), b1
-    end
-    return _clenshaw_end(@inbounds(data[cb + 1]), s, b1, b2)[1]
-end
-
 """
     _ck_meta04(data, seg) -> (refbas, nref, pdrbas, pdrtyp, pktbas, npkt, pktsz, pktoff)
 
@@ -356,18 +331,20 @@ function _ck_eval04(
     @inbounds mid, rad, packed = data[a], data[a + 1], data[a + 2]
     ncf = _ck04_counts(packed, x -> trunc(Int, x))
     cb = a + 2                                  # coefficient j of a set is data[cb+j]
-    q0 = _ck_chbval(data, cb, ncf[1], mid, rad, clkout); cb += ncf[1]
-    q1 = _ck_chbval(data, cb, ncf[2], mid, rad, clkout); cb += ncf[2]
-    q2 = _ck_chbval(data, cb, ncf[3], mid, rad, clkout); cb += ncf[3]
-    q3 = _ck_chbval(data, cb, ncf[4], mid, rad, clkout); cb += ncf[4]
-    mag = sqrt(q0 * q0 + q1 * q1 + q2 * q2 + q3 * q3)
+    s = (clkout - mid) / rad
+    chb(cb, n) = _m_cheb(view(data, (cb + 1):(cb + n)), s, Val(0))[1]   # `chbval_`
+    q0 = chb(cb, ncf[1]); cb += ncf[1]
+    q1 = chb(cb, ncf[2]); cb += ncf[2]
+    q2 = chb(cb, ncf[3]); cb += ncf[3]
+    q3 = chb(cb, ncf[4]); cb += ncf[4]
+    mag = _m_vnormg4(q0, q1, q2, q3)            # `vhatg_`, then `q2m_`
     cmat = primal(mag) > 0.0 ? _m_q2m(q0 / mag, q1 / mag, q2 / mag, q3 / mag, true) :
         one(Mat3{T})
     av = zero(Vec3{T})
     if seg.avflag && needav
-        a1 = _ck_chbval(data, cb, ncf[5], mid, rad, clkout); cb += ncf[5]
-        a2 = _ck_chbval(data, cb, ncf[6], mid, rad, clkout); cb += ncf[6]
-        a3 = _ck_chbval(data, cb, ncf[7], mid, rad, clkout)
+        a1 = chb(cb, ncf[5]); cb += ncf[5]
+        a2 = chb(cb, ncf[6]); cb += ncf[6]
+        a3 = chb(cb, ncf[7])
         av = Vec3{T}(a1, a2, a3)
     end
     return true, cmat, av, primal(clkout)
@@ -1010,12 +987,11 @@ function _chain_rotation(mode, ks::KernelSet, from::Int32, to::Int32, et::T) whe
     rot = one(Mat3{S})
     tail = rot
     found = true
-    # invariant: nodes[1:len] is the chain of `from` to cur, with the frames after
-    # nodes[MAX_FRAME_CHAIN - 1] but the last folded away; rots[k] is the matrix from
-    # `from` to nodes[k], rot = rots[len], and once len == MAX_FRAME_CHAIN, tail is the
-    # matrix from nodes[len - 1] to cur, which `zzrefch0_` folds into its last link and
-    # multiplies last. The chain ends at a CK frame without a segment for `et` (found
-    # false), as in `zzrefch0_`.
+    # invariant: nodes[1:len] is the chain from `from` to cur (frames after
+    # nodes[MAX_FRAME_CHAIN - 1] but the last are folded away); rots[k] is the matrix from
+    # `from` to nodes[k]; once len == MAX_FRAME_CHAIN, tail is the matrix that `zzrefch0_`
+    # folds into its last link and multiplies last. The chain ends at a CK frame without a
+    # segment for `et`, as in `zzrefch0_`.
     while cur != _J2000_FRAME && cur != to
         links += 1
         links > _FRAME_CHAIN_LIMIT && _chain_too_long(from)
@@ -1053,25 +1029,47 @@ function _chain_rotation(mode, ks::KernelSet, from::Int32, to::Int32, et::T) whe
 end
 
 """
-    _ck_in_chain(ks, id) -> Bool
+    _ck_in_chain(ks, from, to) -> Bool
 
-True if the chain of frame `id` towards J2000 holds a frame of class 3, 5 or 6 (the
+True if the chains from frame `from` to frame `to` hold a frame of class 3, 5 or 6 (the
 classes whose CSPICE state transformation is not the time derivative of the rotation)
 or of class 2 (whose derivative `tisbod_` computes with other arithmetic), before any
-other link needs an evaluation. Throws as `_frame_parent` does.
+other link needs an evaluation. The chains are followed as `_chain_rotation` follows
+them, to their first common frame, so a frame past it is not read. Throws as
+`_frame_parent` does.
 """
-function _ck_in_chain(ks::KernelSet, id::Int32)
-    cur = id
+function _ck_in_chain(ks::KernelSet, from::Int32, to::Int32)
+    from == to && return false
+    nodes = ntuple(_ -> Int32(0), Val(MAX_FRAME_CHAIN))
+    nodes = Base.setindex(nodes, from, 1)
+    len = 1
+    cur = from
     n = 0
-    while cur != _J2000_FRAME       # invariant: no frame from id to before cur is class 2, 3, 5 or 6
+    # invariant: nodes[1:len] are the frames from `from` to cur that `_chain_rotation`
+    # keeps, and none before cur is of class 2, 3, 5 or 6
+    while cur != _J2000_FRAME && cur != to
         n += 1
-        n > _FRAME_CHAIN_LIMIT && _chain_too_long(id)
-        class = frame_def(ks, cur).class
-        (class == 2 || class == 3 || class == 5 || class == 6) && return true
+        n > _FRAME_CHAIN_LIMIT && _chain_too_long(from)
+        _ck_rate_class(frame_def(ks, cur).class) && return true
+        cur = _frame_parent(ks, cur)
+        len < MAX_FRAME_CHAIN && (len += 1)
+        nodes = Base.setindex(nodes, cur, len)
+    end
+    cur == to && return false
+    cur = to
+    n = 0
+    # invariant: no frame of the chain of `to` before cur is on the chain of `from`, or
+    # of class 2, 3, 5 or 6
+    while first(_chain_find(nodes, nodes, len, cur)) == 0
+        n += 1
+        n > _FRAME_CHAIN_LIMIT && _chain_too_long(to)
+        _ck_rate_class(frame_def(ks, cur).class) && return true
         cur = _frame_parent(ks, cur)
     end
     return false
 end
+
+@inline _ck_rate_class(class) = class == 2 || class == 3 || class == 5 || class == 6
 
 """
     _ck_state_rotation(ks, from, to, et::Float64) -> Mat3{Taylor{1,Float64}}

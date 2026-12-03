@@ -1,10 +1,7 @@
-# Instrument fields of view: `getfov`, `getfvn`, `fovray` and `fovtrg` of CSPICE N0067,
-# with `zzgffvu` (the visibility test), `zzfovaxi` and `zzhullax` (the axis of a polygonal
-# field of view), `zzelvupy` (ellipse against pyramid), `zzwind` and `zzwind2d` (winding
-# numbers).
-#
-# The calls build the list of the boundary vectors, so they allocate. The epoch is a
-# plain number.
+# Instrument fields of view: `getfov`, `getfvn`, `fovray` and `fovtrg`, with `zzgffvu`
+# (visibility), `zzfovaxi` and `zzhullax` (axis of a polygonal field of view), `zzelvupy`
+# (ellipse against pyramid), `zzwind` and `zzwind2d` (winding numbers). The calls build the
+# list of boundary vectors, so they allocate. The epoch is a plain number.
 
 "Largest number of boundary vectors that `fovray` and `fovtrg` accept (`MAXVRT` of CSPICE)."
 const _GEO_MAXVRT = 10000
@@ -77,10 +74,12 @@ function _geo_getfov(ks::KernelSet, instid::Integer, room::Integer)
     if _eqstr(spec, "CORNERS")
         v = _geo_fov_var(ks, instid, "_FOV_BOUNDARY")
         v === nothing && (v = _geo_fov_var(ks, instid, "_FOV_BOUNDARY_CORNERS"))
-        v isa Vector{Float64} || _throw_spice(
+        v === nothing && _throw_spice(
             :boundarymissing,
             "the variable INS$(instid)_FOV_BOUNDARY is not in the kernel pool"
         )
+        # A variable of strings passes the checks of its count (`dtpool`), and `gdpool`
+        # then returns no vectors.
         n = length(v)
         n > 3 * room && _throw_spice(
             :boundarytoobig,
@@ -90,7 +89,7 @@ function _geo_getfov(ks::KernelSet, instid::Integer, room::Integer)
             :badboundary,
             "the boundary of the instrument $instid has $n components, which is not a multiple of 3"
         )
-        n = n ÷ 3
+        n = v isa Vector{Float64} ? n ÷ 3 : 0
         (
             (shape == "CIRCLE" && n != 1) || (shape == "ELLIPSE" && n != 2) ||
                 (shape == "RECTANGLE" && n != 4) || (shape == "POLYGON" && n < 3)
@@ -99,8 +98,9 @@ function _geo_getfov(ks::KernelSet, instid::Integer, room::Integer)
             :badboundary,
             "the boundary of the instrument $instid has $n vectors, which is not valid for the shape $shape"
         )
+        x = v::Vector{Float64}
         for i in 1:n                     # invariant: bounds holds the vectors 1 .. i-1
-            @inbounds push!(bounds, Vec3{Float64}(v[3i - 2], v[3i - 1], v[3i]))
+            @inbounds push!(bounds, Vec3{Float64}(x[3i - 2], x[3i - 1], x[3i]))
         end
     elseif _eqstr(spec, "ANGLES")
         shape == "POLYGON" && _throw_spice(
@@ -181,9 +181,9 @@ Throws `SpiceError` with the kind
   angles; `:unsupportedspec` if the specification is not `CORNERS` or `ANGLES`;
 - `:badboresightspec` if the boresight does not hold 3 numbers, `:zeroboresight` if it
   is zero;
-- `:badboundary` if the boundary does not hold a multiple of 3 numbers, if the number
-  of vectors does not fit the shape, or if a half angle of a rectangle is 90 degrees
-  or more;
+- `:badboundary` if the boundary does not hold a multiple of 3 values, if the number
+  of vectors does not fit the shape (a boundary of strings has none), or if a half angle
+  of a rectangle is 90 degrees or more;
 - `:boundarytoobig` if there are more than `room` boundary vectors;
 - `:refvectormissing`, `:refanglemissing`, `:crossanglemissing` or `:unitsmissing` if a
   variable of the `ANGLES` form is absent, `:badrefvectorspec` if the reference vector
@@ -336,7 +336,7 @@ function _geo_fovaxi(bounds::Vector{Vec3{Float64}})
         )
     end
     axis = zero(Vec3{Float64})
-    for i in 1:n                         # invariant: axis is the sum of the unit vectors 1 .. i-1
+    for i in 1:n  # invariant: axis is the sum of the unit vectors 1 .. i-1
         axis = _m_hat(bounds[i]) + axis
     end
     axis = (1.0 / n) * axis
@@ -358,7 +358,7 @@ function _geo_wind2d(poly::Vector{SVector{2, Float64}}, point::SVector{2, Float6
     n < 3 && _throw_spice(:degeneratecase, "a polygon needs 3 vertices; it has $n")
     atotal = 0.0
     rvec = poly[1] - point
-    for i in 2:(n + 1)                       # invariant: atotal is the angle swept by the sides 1 .. i-2
+    for i in 2:(n + 1)  # invariant: atotal is the angle swept by the sides 1 .. i-2
         rnext = poly[i <= n ? i : 1] - point
         sep = vsepg(rnext, rvec)
         atotal += (rnext[1] * -rvec[2] + rnext[2] * rvec[1]) >= 0.0 ? sep : -sep
@@ -394,7 +394,7 @@ function _geo_wind_rays(plane::SpicePlane, bounds::Vector{Vec3{Float64}}, point:
     _m_dot(normal, v1) < 0.0 && (normal = -normal)
     rvec = _m_perp(v1 - point, normal, true)
     atotal = 0.0
-    for i in 2:(n + 1)                       # invariant: atotal is the angle swept by the sides 1 .. i-2
+    for i in 2:(n + 1)  # invariant: atotal is the angle swept by the sides 1 .. i-2
         rnext = _m_perp(vertex(i <= n ? i : 1) - point, normal, true)
         sep = vsep(rnext, rvec)
         atotal += _m_dot(rnext, _m_ucrss(normal, rvec)) >= 0.0 ? sep : -sep
@@ -438,7 +438,7 @@ function _geo_elvupy(
     )
     ctrvec = center - apex
     pasize = 0.0
-    for i in 1:n                         # invariant: pasize is the largest angle of 1 .. i-1
+    for i in 1:n  # invariant: pasize is the largest angle of 1 .. i-1
         asep = vsep(axis, bounds[i])
         asep >= Float64(pi) / 2 && _throw_spice(
             :invalidfov,
@@ -473,7 +473,7 @@ function _geo_elvupy(
         (x / a)^2 + (y / b)^2 <= 1.0 && return true
     end
     # The ellipse through a side of the pyramid.
-    for i in 1:n                         # invariant: the ellipse does not meet the sides 1 .. i-1
+    for i in 1:n  # invariant: the ellipse does not meet the sides 1 .. i-1
         j = i < n ? i + 1 : 1
         nx, xpt1, xpt2 = inelpl(ellscl, psv2pl(apex, bounds[i], bounds[j]))
         nx > 0 || continue
@@ -589,7 +589,7 @@ function _geo_fov_polygon(
         fx::Vec3{Float64}, fy::Vec3{Float64}
     )
     fpol = Vector{SVector{2, Float64}}(undef, length(bounds))
-    for i in eachindex(bounds)           # invariant: fpol[1:i-1] are the vertices in the plane
+    for i in eachindex(bounds)  # invariant: fpol[1:i-1] are the vertices in the plane
         nx, p = inrypl(zero(Vec3{Float64}), bounds[i], plane)
         nx == 1 || _throw_spice(
             :degeneratecase,

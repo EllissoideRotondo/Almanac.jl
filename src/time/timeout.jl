@@ -2,9 +2,7 @@
 # number formats of CSPICE, with their two-step rounding), `scanit.c` (the picture
 # scanner), `timout.c`, `et2utc.c` and `etcal.c`.
 
-# ---------------------------------------------------------------------------------
-# Numbers to strings
-# ---------------------------------------------------------------------------------
+# --- Numbers to strings ---
 
 const _POW10 = (
     1.0, 10.0, 100.0, 1.0e3, 1.0e4, 1.0e5, 1.0e6, 1.0e7, 1.0e8, 1.0e9, 1.0e10, 1.0e11, 1.0e12, 1.0e13,
@@ -215,7 +213,8 @@ to the first digit, the exponent form of `dpstr` when the integer part does not 
         return _puts(buf, _dpfmt_exp(x, sign, sgnlen, lastch, expont))
     end
     if shift
-        # The first character that is neither a blank nor the sign moves the sign next to it.
+        # The first character that is neither a blank nor the sign moves the sign next to
+        # it.
         frstch = 0
         for k in (s0 + 1):_blen(buf)
             c = _bget(buf, k)
@@ -241,9 +240,7 @@ end
     return String(ncodeunits(e) >= lastch ? first(e, lastch) : lpad(e, lastch))
 end
 
-# ---------------------------------------------------------------------------------
-# TIMOUT
-# ---------------------------------------------------------------------------------
+# --- TIMOUT ---
 
 # Marks of a `timout` picture. The number of a mark is its slot in the `ID` array of
 # `timout.c`; slot 1 is text that is not a mark.
@@ -416,6 +413,10 @@ blanks are written up to `hw` only; the result is the new bound.
     return max(last, appnd - 1)
 end
 
+@noinline _timout_nonfinite(x) = throw(
+    SpiceError(:valueoutofrange, "timout: the epoch $x or a component of it is not finite")
+)
+
 """
     timout([ctx,] et, pictur) -> String
 
@@ -457,8 +458,21 @@ A picture without a system or zone mark is UTC, and one without a calendar mark 
 Gregorian, unless [`timdef`](@ref) changed the default of the context. The result has
 no trailing blanks. [`tpictr`](@ref) makes a picture from a sample string.
 
-Throws `SpiceError(:emptystring)` if `pictur` is the empty string and
-`SpiceError(:missingtimeinfo)` if no leap-second kernel is loaded.
+CSPICE counts days in 32-bit integers. For `abs(et)` above about 1.855e14 s (about
+±5.8 million years), every component, `JULIAND`, `SP2000` and `SP1950` included, is
+that of a wrapped day number, as in CSPICE.
+
+Throws `SpiceError`:
+- `:emptystring` if `pictur` is the empty string;
+- `:missingtimeinfo` if no leap-second kernel is loaded;
+- `:valueoutofrange` if `et` is infinite or NaN;
+- `:valueoutofrange` if `et = ±floatmax()` and the picture writes an hour, a minute, a
+  second, `JULIAND`, `SP2000` or `SP1950`. These components overflow there.
+
+!!! warning "Difference from CSPICE"
+    For an infinite or NaN `et`, CSPICE returns the string of an arbitrary epoch, such
+    as `1971` for the picture `YYYY`. For a component that overflows, it writes 0.
+    Almanac throws `SpiceError(:valueoutofrange)` in both cases.
 
 # Examples
 ```julia
@@ -486,6 +500,7 @@ function timout(
         )
     )
     l = _lsk(ks, :missingtimeinfo)
+    isfinite(primal(et)) || _timout_nonfinite(primal(et))
     # The picture, left justified, with one blank after it: the blank closes the last
     # numeric component.
     # The buffers are on the stack: every function that takes one is inlined.
@@ -647,6 +662,8 @@ function timout(
             # The component is complete: truncate it to its decimals and write it. The
             # value is moved one eighth of the last place below the cut so that the
             # rounding of `dpfmt` gives the truncated digits.
+            # At et = ±floatmax() the arithmetic of CSPICE overflows to NaN.
+            isfinite(value) || _timout_nonfinite(primal(et))
             trncat = clamp(width - _to_format(numtyp)[2] - 1, 0, 14)
             frac = value - trunc(value)
             if frac < 0.0
@@ -686,8 +703,8 @@ function timout(
                 if timfmt != 2
                     # Fraction of the unit: where the epoch lies between the start of
                     # this unit and the start of the next one.
-                    pt = _ttrans(l, intyp, bastyp, Tuple(ptvec))
-                    nt = _ttrans(l, intyp, bastyp, Tuple(ntvec))
+                    pt = _ttrans(l, intyp, bastyp, Tuple(ptvec), Val(true))
+                    nt = _ttrans(l, intyp, bastyp, Tuple(ntvec), Val(true))
                     delta = max(1.0, nt[1] - pt[1])
                     value += clamp((myet - pt[1]) / delta, 0.0, 1.0)
                 end
@@ -700,29 +717,31 @@ function timout(
             numtyp = type
             if !have[type]
                 if type == _TC_WKDAY
-                    tv = _ttrans(l, bastyp, ywfmt, _tvec(myet))
+                    tv = _ttrans(l, bastyp, ywfmt, _tvec(myet), Val(true))
                     if timtyp == _ID_UTCP
                         tv = _ttrans(
                             l, _TT_YMWDF, _TT_YMWDF,
-                            (tv[1], tv[2], tv[3], tv[4], tv[5] + hoff, tv[6] + moff, 0.0)
+                            (tv[1], tv[2], tv[3], tv[4], tv[5] + hoff, tv[6] + moff, 0.0),
+                            Val(true),
                         )
                     end
                     values[_TC_WKDAY] = tv[4]
                     have[_TC_WKDAY] = true
                 elseif type == _TC_SP2000 || type == _TC_SP1950
-                    values[_TC_SP2000] = _ttrans(l, bastyp, _TT_FORMAL, _tvec(myet))[1]
+                    values[_TC_SP2000] = _ttrans(l, bastyp, _TT_FORMAL, _tvec(myet), Val(true))[1]
                     values[_TC_SP1950] = values[_TC_SP2000] + sp1950
                     have[_TC_SP2000] = have[_TC_SP1950] = true
                 elseif type == _TC_JD
-                    values[_TC_JD] = _ttrans(l, bastyp, _TT_JDUTC, _tvec(myet))[1]
+                    values[_TC_JD] = _ttrans(l, bastyp, _TT_JDUTC, _tvec(myet), Val(true))[1]
                     have[_TC_JD] = true
                 else
-                    tv = _ttrans(l, bastyp, ymdfmt, _tvec(myet))
+                    tv = _ttrans(l, bastyp, ymdfmt, _tvec(myet), Val(true))
                     values[_TC_SC] = tv[6]
                     if timtyp == _ID_UTCP
                         tv = _ttrans(
                             l, _TT_YMDF, _TT_YMDF,
-                            (tv[1], tv[2], tv[3], tv[4] + hoff, tv[5] + moff, 0.0, tv[7])
+                            (tv[1], tv[2], tv[3], tv[4] + hoff, tv[5] + moff, 0.0, tv[7]),
+                            Val(true),
                         )
                     end
                     values[_TC_HR] = tv[4]
@@ -768,7 +787,8 @@ function timout(
             if type == _TC_MONTH || type == _TC_WKDAY
                 name = type == _TC_MONTH ? _MONTH_NAMES[clamp(_nint(values[_TC_MM]), 1, 12)] :
                     _WEEKDAY_NAMES[clamp(_nint(values[_TC_WKDAY]), 1, 7)]
-                style = (ident[i] - (type == _TC_MONTH ? 4 : 12))   # 0..5, as the marks are listed
+                # 0..5, as the marks are listed
+                style = (ident[i] - (type == _TC_MONTH ? 4 : 12))
                 nc = style < 3 ? 3 : ncodeunits(name)
                 # The name in the letter case of the mark: upper, as listed, or lower.
                 _bresize(num, 0)
@@ -878,7 +898,8 @@ end
     end
     k > hw && return hw
     shift = k - appnd
-    # Loop invariant: `out[appnd:j-1]` holds the moved text; the bytes read are at or after `j`.
+    # Loop invariant: `out[appnd:j-1]` holds the moved text; the bytes read are at or after
+    # `j`.
     for j in appnd:hw
         src = j + shift
         out[j] = src <= hw ? out[src] : _BLANK
@@ -894,13 +915,11 @@ end
 
 "The time vector `v` of a zone `hoff:moff` moved to UTC without its seconds and normalized, with the seconds `sc` if `keep`."
 function _to_unzone(l, v::SVector{7, Float64}, hoff::Float64, moff::Float64, keep::Bool, sc::Float64)
-    w = _ttrans(l, _TT_YMDF, _TT_YMDF, (v[1], v[2], v[3], v[4] - hoff, v[5] - moff, 0.0, v[7]))
+    w = _ttrans(l, _TT_YMDF, _TT_YMDF, (v[1], v[2], v[3], v[4] - hoff, v[5] - moff, 0.0, v[7]), Val(true))
     return SVector(w[1], w[2], w[3], w[4], w[5], keep ? sc : w[6], w[7])
 end
 
-# ---------------------------------------------------------------------------------
-# ET2UTC, ETCAL
-# ---------------------------------------------------------------------------------
+# --- ET2UTC, ETCAL ---
 
 "The format of `et2utc`: the first 4 characters without trailing blanks, any case; 0 if it is not one of them."
 function _et2utc_format(format::AbstractString)
@@ -916,6 +935,10 @@ function _et2utc_format(format::AbstractString)
     end
     return 0
 end
+
+# A field of the time of day that is NaN (at et = ±floatmax()) is the smallest 32-bit
+# integer after `i_dnnt`; et2utc then writes no digit and leaves the 00 of its template.
+_et2utc_field(buf, n::Int) = n == typemin(Int32) ? _puts(buf, "00") : _putint(buf, n, 2)
 
 @noinline _et2utc_nonfinite(x) =
     throw(SpiceError(:valueoutofrange, "et2utc: the epoch $x is not finite"))
@@ -954,6 +977,11 @@ Throws `SpiceError`:
 - `:valueoutofrange` if `et` is infinite or NaN;
 - `:yearoutofrange` if the year is before 1 A.D. in an ISO format.
 
+For `abs(et)` above about 1.855e14 s, the string is that of a wrapped day number, as in
+CSPICE: `et2utc(1e15, "C", 0)` gives `"5877595 B.C. JUN 23 13:45:31"`. At
+`et = ±floatmax()` the time of day overflows and is written `00:00:00`, and the Julian
+date `JD 0.000000`, as in CSPICE on x86.
+
 !!! warning "Difference from CSPICE"
     CSPICE returns a string of an arbitrary epoch for an infinite or NaN `et`, such as
     `1971-12-31T00:00:00.000`; Almanac throws `SpiceError(:valueoutofrange)`.
@@ -988,6 +1016,9 @@ function et2utc(ks::KernelSet, et::Real, format::AbstractString, prec::Integer):
     buf = _ByteBuf()
     if fmt == 3                                            # J
         jd = _ttrans(l, _TT_TDB, _TT_JDUTC, _tvec(x))[1]
+        # At et = ±floatmax() the date overflows to NaN, which `dpstrf` writes as
+        # 0 with one decimal fewer than a zero.
+        isnan(jd) && return _inline(_putn(_puts(buf, "JD 0."), UInt8('0'), min(p + 7, 14) - 1))
         return _inline(_dpstrf(_puts(buf, "JD"), jd, p + 7))
     end
     tai = _unitim(l, x, _US_TDB, _US_TAI)
@@ -1044,11 +1075,9 @@ function et2utc(ks::KernelSet, et::Real, format::AbstractString, prec::Integer):
         buf = _putint(buf, day, 3)
         buf = _bpush(buf, UInt8('T'))
     end
-    buf = _putint(buf, hh, 2)
-    buf = _bpush(buf, UInt8(':'))
-    buf = _putint(buf, mi, 2)
-    buf = _bpush(buf, UInt8(':'))
-    buf = _putint(buf, sc, 2)
+    buf = _bpush(_et2utc_field(buf, hh), UInt8(':'))
+    buf = _bpush(_et2utc_field(buf, mi), UInt8(':'))
+    buf = _et2utc_field(buf, sc)
     if p > 0
         # CSPICE writes `1 + fraction` with `dpstrf` and keeps the decimal point and the
         # `p` digits after it, so at most 13 places exist.

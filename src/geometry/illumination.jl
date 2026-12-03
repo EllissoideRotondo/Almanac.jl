@@ -1,9 +1,6 @@
-# Illumination angles at a surface point, the phase angle between bodies and the angular
-# separation of two bodies: `ilumin`, `illumg`, `illumf`, `phaseq` and `trgsep` of CSPICE
-# N0067 (with `zzgfpaq`, and `zzspin` and `zzsepq` for `trgsep`).
-#
-# The functions are generic over the epoch number type (a dual number passes through;
-# the angles need the arcsine, which the `Taylor` type does not have).
+# Illumination angles, phase angle and angular separation: `ilumin`, `illumg`, `illumf`,
+# `phaseq` and `trgsep` (with `zzgfpaq`, `zzspin` and `zzsepq`). Generic over the epoch
+# number type, but the angles need the arcsine, which `Taylor` does not have.
 
 """
     _geo_illum_states(ks, corr, trgcde, obscde, srccde, fixfid, spoint, et)
@@ -65,7 +62,7 @@ function _geo_illumg(
         target::NameOrID, ilusrc::NameOrID, et::Real, fixref::NameOrID, abcorr::AbcorrArg,
         obsrvr::NameOrID, spoint::AbstractVector
     )
-    _chkfstr("illumg/ilumin", "string `method`", method)       # CHKFSTR of illumg_c and ilumin_c
+    _chkfstr("illumg/ilumin", "string `method`", method)  # CHKFSTR of illumg_c and ilumin_c
     _chkfstr("illumg/ilumin", "string `target`", target)
     _chkfstr("illumg/ilumin", "string `ilusrc`", ilusrc)
     _chkfstr("illumg/ilumin", "string `fixref`", fixref)

@@ -1,20 +1,10 @@
-# Group 18: kernel-pool edits, the read calls that go with them, and the watchers,
-# against CSPICE.
-#
-# The same sequence of operations runs on CSPICE and on a Almanac context; after each
-# step the whole pool is compared (names, types, values). This fixes the rule for
-# edits and the load list: an edit stays through `furnsh` and through the `unload` of a
-# binary kernel, and is lost with the `unload` of a text kernel and with `kclear`.
-#
-# Conventions that differ from SPICE.jl: `gnpool` returns the names in ascending order
-# (CSPICE: order of its hash table) and an empty vector if nothing matches; `stpool`
-# returns `nothing` for an absent string.
+# Group: kernel-pool edits, the read calls that go with them, and the watchers, against
+# CSPICE; the whole pool is compared after each step. Differences from SPICE.jl: `gnpool`
+# returns the names in ascending order (CSPICE: hash order) and an empty vector if nothing
+# matches; `stpool` returns `nothing` for an absent string.
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# Compile time: in the default run the test code is compiled without optimization
+# (`@optlevel 0` until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -24,25 +14,8 @@ function pw_oracle_badkpv(caller, name, comp, size, divby, type)
         (:badkpv_c, SPICE.libcspice), Cint, (Cstring, Cstring, Cstring, Cint, Cint, UInt8),
         caller, name, comp, size, divby, UInt8(type)
     )
-    ccall((:failed_c, SPICE.libcspice), Cint, ()) == 0 && return r != 0
-    buf = zeros(UInt8, 64)
-    ccall((:getmsg_c, SPICE.libcspice), Cvoid, (Cstring, Cint, Ptr{UInt8}), "SHORT", 64, buf)
-    ccall((:reset_c, SPICE.libcspice), Cvoid, ())
-    return Symbol(lowercase(replace(unsafe_string(pointer(buf)), "SPICE(" => "", ")" => "")))
-end
-
-"Pool variable names of CSPICE that match `template`, sorted."
-function pw_oracle_names(template::AbstractString)
-    out = String[]
-    start = 1
-    while true
-        part = SPICE.gnpool(template, start, 500)
-        part === nothing && break
-        append!(out, part)
-        length(part) < 500 && break
-        start += 500
-    end
-    return sort!(unique!(out))
+    kind = cspice_kind()
+    return kind === :none ? r != 0 : kind
 end
 
 """
@@ -52,7 +25,7 @@ Names of the pool variables that differ between CSPICE and the context `ctx`: pr
 on one side only, or with another type, count or value. Empty if the pools are equal.
 """
 function pw_pool_differences(ctx)
-    want = pw_oracle_names("*")
+    want = sort!(oracle_names("*"))
     got = gnpool(ctx, "*")
     bad = symdiff(want, got)
     for name in intersect(want, got)
@@ -187,6 +160,28 @@ group(
         println("  pool equal to CSPICE after each of ", steps, " steps")
     end
 
+    @apart @testset "furnsh and the meta-kernel variables of direct edits" begin
+        # Furnsh deletes KERNELS_TO_LOAD, PATH_SYMBOLS and PATH_VALUES only when
+        # the kernel assigns one of them, and a meta-kernel reads the edited path symbols.
+        oracle_load(String[])
+        ctx = SpiceContext()
+        mktempdir() do tmp
+            @assert length(tmp) <= 80 "PATH_VALUES entry longer than a pool string"
+            lsk = cp(Kernels.LSK, joinpath(tmp, "naif0012.tls"))
+            mk = joinpath(tmp, "q.tm")
+            write(mk, "KPL/MK\n\\begindata\nKERNELS_TO_LOAD = ( '\$Q/naif0012.tls' )\n\\begintext\n")
+            pw_both(() -> SPICE.pcpool("KERNELS_TO_LOAD", ["abc"]), () -> pcpool(ctx, "KERNELS_TO_LOAD", ["abc"]))
+            pw_both(() -> SPICE.furnsh(lsk), () -> furnsh(ctx, lsk))
+            @test dtpool(ctx, "KERNELS_TO_LOAD") == SPICE.dtpool("KERNELS_TO_LOAD") == (1, :C)
+            pw_both(() -> SPICE.pcpool("PATH_SYMBOLS", ["Q"]), () -> pcpool(ctx, "PATH_SYMBOLS", ["Q"]))
+            pw_both(() -> SPICE.pcpool("PATH_VALUES", [tmp]), () -> pcpool(ctx, "PATH_VALUES", [tmp]))
+            pw_both(() -> SPICE.furnsh(mk), () -> furnsh(ctx, mk))
+            @test isempty(pw_pool_differences(ctx))
+            @test [kdata(ctx, i)[1:3] for i in 1:ktotal(ctx)] ==
+                [SPICE.kdata(i, "ALL")[1:3] for i in 1:SPICE.ktotal("ALL")]
+        end
+    end
+
     @apart @testset "random sequence of operations" begin
         SPICE.kclear()
         ctx = SpiceContext()
@@ -290,7 +285,7 @@ group(
                 "PW_*", "BODY3*9_*A*", "%%%%", "*RADII", "BODY399_RADII", "NOTHING*", "*%",
                 "TKFRAME_31___*", "DELTET/*",
             )
-            want = pw_oracle_names(t)
+            want = sort!(oracle_names(t))
             got = gnpool(ctx, t)
             got == want || @info "gnpool" t length(got) length(want)
             @test got == want
@@ -442,15 +437,15 @@ group(
         pw_both(() -> SPICE.kclear(), () -> kclear(ctx))
         compare()
         @test bodn2c(ctx, "PW_BODDEF_ONE") == 7654323
-        # Regression: a blank name was `:badarg`, an empty one was accepted.
+        # A blank name is `:blanknameassigned` and an empty one `:emptystring`.
         for (name, kind) in (("   ", :blanknameassigned), ("", :emptystring))
             ccall((:boddef_c, SPICE.libcspice), Cvoid, (Cstring, Cint), name, 7654326)
             @test cspice_kind() === kind
             @test throws_kind(() -> boddef(ctx, name, 7654326), kind)
         end
-        # Regression: a name over 36 characters counts by its first 36, as in `zzbodtrn`;
-        # the key is made from the compressed full name and then cut, the name kept is
-        # the first 36 characters as given.
+        # A name over 36 characters counts by its first 36, as in `zzbodtrn`;
+        # the key is made from the compressed full name and cut, the name kept is the first
+        # 36 characters as given.
         long = "PW  BODDEF  LONG  NAME  OF  MORE  THAN  36  CHARACTERS"
         # `boddef_c` directly: `SPICE.boddef` refuses a name of more than 35 characters.
         pw_both(
@@ -502,20 +497,28 @@ group(
         @test same("PW_AGENT_1") === true
         pw_both(() -> SPICE.dvpool("PW_WATCHED"), () -> dvpool(ctx, "PW_WATCHED"))
         @test same("PW_AGENT_1") === true
-        pw_both(() -> SPICE.dvpool("PW_WATCHED"), () -> dvpool(ctx, "PW_WATCHED"))    # absent now
+        # An absent variable
+        pw_both(() -> SPICE.dvpool("PW_WATCHED"), () -> dvpool(ctx, "PW_WATCHED"))
         same("PW_AGENT_1")
         pw_both(() -> SPICE.lmpool(["PW_OTHER = 'y'", "PW_Q = 1"]), () -> lmpool(ctx, ["PW_OTHER = 'y'", "PW_Q = 1"]))
         same("PW_AGENT_1")
         @test same("PW_AGENT_2") === true
-        pw_both(() -> SPICE.furnsh(kb), () -> furnsh(ctx, kb))      # assigns PW_WATCHED and PW_SHARED
+        # A vector still open at the end of the lines is stored but notifies no watcher.
+        pw_both(() -> SPICE.lmpool(["PW_OTHER = ( 'z'"]), () -> lmpool(ctx, ["PW_OTHER = ( 'z'"]))
+        @test same("PW_AGENT_2") === false
+        @test gcpool(ctx, "PW_OTHER") == SPICE.gcpool("PW_OTHER") == ["z"]
+        # Assigns PW_WATCHED and PW_SHARED
+        pw_both(() -> SPICE.furnsh(kb), () -> furnsh(ctx, kb))
         @test same("PW_AGENT_1") === true
         same("PW_AGENT_2")
-        pw_both(() -> SPICE.furnsh(kc), () -> furnsh(ctx, kc))      # assigns none of the watched names
+        # Assigns none of the watched names
+        pw_both(() -> SPICE.furnsh(kc), () -> furnsh(ctx, kc))
         same("PW_AGENT_1"); same("PW_AGENT_2")
         pw_both(() -> SPICE.ldpool(kb), () -> ldpool(ctx, kb))
         @test same("PW_AGENT_1") === true
         same("PW_AGENT_2")
-        pw_both(() -> SPICE.unload(kc), () -> unload(ctx, kc))      # a text kernel: the pool is built again
+        # A text kernel: the pool is built again
+        pw_both(() -> SPICE.unload(kc), () -> unload(ctx, kc))
         same("PW_AGENT_1"); same("PW_AGENT_2")
         pw_both(() -> SPICE.clpool(), () -> clpool(ctx))
         same("PW_AGENT_1"); same("PW_AGENT_2")
@@ -564,15 +567,60 @@ group(
         furnsh(c1, Kernels.DE440S); v5 = poolversion(c1)
         unload(c1, Kernels.DE440S); v6 = poolversion(c1)
         kclear(c1); v7 = poolversion(c1)
-        @test v0 < v1 == v2 < v3 < v4 == v5 == v6 < v7
+        # A change that notifies no watcher
+        lmpool(c1, ["W = ( 1"]); v8 = poolversion(c1)
+        # An edit that leaves the pool as it was counted.
+        lmpool(c1, ["W_ABSENT = ("]); pdpool(c1, "W", [1.0]); v9 = poolversion(c1)
+        @test v0 < v1 == v2 < v3 < v4 == v5 == v6 < v7 < v8 == v9
         @test (@inferred poolversion(c1)) isa Int
         @test poolversion(c2) < v7
+    end
+
+    @apart @testset "furnsh notifies the watchers of the meta-kernel variables it deletes" begin
+        # `dvpool` of the meta-kernel variables notifies their watchers, and
+        # the deletion is a change of the pool version.
+        oracle_load(String[])
+        ctx = SpiceContext()
+        kt = pw_kernel("kt.tpc", ["PW_X = 1", "PATH_VALUES = ( 'q'"])
+        mk = pw_kernel("s.tm", ["KERNELS_TO_LOAD = ( '$(Kernels.LSK)' )"])
+        agents = ("PW_KTL" => "KERNELS_TO_LOAD", "PW_VAL" => "PATH_VALUES")
+        for (agent, name) in agents
+            pw_both(() -> SPICE.swpool(agent, [name]), () -> swpool(ctx, agent, [name]))
+        end
+        pw_both(() -> SPICE.furnsh(kt), () -> furnsh(ctx, kt))
+        @test all(((agent, _),) -> cvpool(ctx, agent) == SPICE.cvpool(agent), agents)
+        v = poolversion(ctx)
+        pw_both(() -> SPICE.furnsh(mk), () -> furnsh(ctx, mk))
+        @test [cvpool(ctx, a) for (a, _) in agents] == [SPICE.cvpool(a) for (a, _) in agents] == [true, true]
+        @test poolversion(ctx) > v
+        @test isempty(pw_pool_differences(ctx))
+    end
+
+    @apart @testset "an empty vector left open at the end deletes the variable" begin
+        # `zzrvar` deletes the values of `A = (` before it reaches the end of
+        # the file and notifies no watcher. CSPICE is not called: it leaves a damaged
+        # name entry, and its next `kclear` signals an error (cspice_defects.md).
+        for load! in ((ctx, lines) -> furnsh(ctx, pw_kernel("open_empty.tpc", lines)), lmpool)
+            ctx = SpiceContext()
+            pdpool(ctx, "PW_A", [5.0])
+            swpool(ctx, "PW_AGENT", ["PW_A"])
+            cvpool(ctx, "PW_AGENT")
+            v = poolversion(ctx)
+            load!(ctx, ["PW_A = ("])
+            @test (expool(ctx, "PW_A"), cvpool(ctx, "PW_AGENT"), poolversion(ctx) > v) == (false, false, true)
+            # `A += (` changes nothing; CSPICE leaves a damaged entry of an undefined `A`.
+            pdpool(ctx, "PW_B", [5.0])
+            v = poolversion(ctx)
+            load!(ctx, ["PW_A += ("])
+            load!(ctx, ["PW_B += ("])
+            @test (expool(ctx, "PW_A"), gdpool(ctx, "PW_B"), poolversion(ctx)) == (false, [5.0], v)
+        end
     end
 
     @apart @testset "errors" begin
         ctx = SpiceContext()
         @test throws_kind(() -> pdpool(ctx, "   ", [1.0]), :badvarname)
-        # Regression: an empty name is SPICE(EMPTYSTRING) of the C wrapper, and an empty
+        # An empty name is SPICE(EMPTYSTRING) of the C wrapper, and an empty
         # list of values returns before the name check of pdpool_ and pcpool_.
         ccall((:pdpool_c, SPICE.libcspice), Cvoid, (Cstring, Cint, Ptr{Cdouble}), "", 1, [1.0])
         @test throws_kind(() -> pdpool(ctx, "", [1.0]), cspice_kind())
@@ -597,8 +645,8 @@ group(
         lmpool(ctx, ["PW_LONGSTR = ( '" * "a"^100 * "', 'b' )", "PW_NEXT = 'c'"])
         @test gcpool(ctx, "PW_LONGSTR") == ["a"^80, "b"]
         @test gcpool(ctx, "PW_NEXT") == ["c"]
-        # Regression: `lmpool` took `\begintext` and `\begindata` as markers and replaced
-        # tabs by blanks. `zzrvbf` has no markers, and a tab is kept inside a string.
+        # `lmpool` has no markers and keeps a tab inside a string, as `zzrvbf`
+        # does; `\begintext` and `\begindata` are not markers.
         function lmpool_c(lines)
             len = maximum(ncodeunits, lines) + 1
             buf = zeros(UInt8, len, length(lines))
@@ -631,9 +679,9 @@ group(
             ["PW_BAD = @JUNK"], ["PW_BAD = @2000 JAN 1 PST"],
             ["NAIF_BODY_NAME = 'PW_SPUD'", "NAIF_BODY_CODE = ( 1009, 1010 )"],
             ["NAIF_BODY_NAME = 'PW_SPUD'"], ["NAIF_BODY_NAME = ' '", "NAIF_BODY_CODE = 1009"],
-            # Regression: a name that ends in a nonprinting character is NONPRINTINGCHAR.
+            # A name that ends in a nonprinting character is NONPRINTINGCHAR.
             ["PW_BAD\x7f = 1"],
-            # Regression: a `+=` of a string to a numeric variable of an earlier line is
+            # A `+=` of a string to a numeric variable of an earlier line is
             # TYPEMISMATCH on its own line, before the error of a later line.
             ["PW_BAD = 1", "PW_BAD += 'x'", "PW_BAD = ( ABC )"],
         ]
@@ -656,9 +704,9 @@ group(
         end
     end
 
-    # Regression: NAIF_BODY_NAME and NAIF_BODY_CODE of the wrong types were MISSINGKPV or
-    # BADDIMENSIONS. `zzbodker` reads them with `gcpool` and `gipool`, which find neither,
-    # and then defines no names and signals nothing.
+    # NAIF_BODY_NAME and NAIF_BODY_CODE of the wrong types: `zzbodker` reads
+    # them with `gcpool` and `gipool`, which find neither, so it defines no names and
+    # signals nothing.
     @apart @testset "body name variables of the wrong type" begin
         for (i, lines) in enumerate(
                 (["NAIF_BODY_NAME = 5", "NAIF_BODY_CODE = 'PW_X'"], ["NAIF_BODY_NAME = ( 5, 6 )"])

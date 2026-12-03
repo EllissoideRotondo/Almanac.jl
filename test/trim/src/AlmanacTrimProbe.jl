@@ -1,10 +1,7 @@
-# A library of C entry points that call the public functions of every area of Almanac,
-# for `juliac --trim=safe`: `test/trim/check.jl` builds it, calls each entry point from
-# a C driver and compares the results with the same functions run in Julia.
-#
-# `probe_init` takes the directory of the test kernels and an empty directory for the
-# files that the writers create. Every other entry point takes no argument and returns
-# a checksum of the results of its calls (`Float64`), or NaN if a call throws.
+# C entry points that call the public functions of every area of Almanac, for `juliac
+# --trim=safe`; `test/trim/check.jl` compares each with the same calls run in Julia.
+# `probe_init` takes the test kernel directory and an empty one for the writers; the others
+# take no argument and return a `Float64` checksum, or NaN if a call throws.
 module AlmanacTrimProbe
 
 using Almanac

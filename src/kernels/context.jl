@@ -1,18 +1,15 @@
 # Kernel management: the load list, the immutable `KernelSet` snapshot that is built
 # from it, and the `SpiceContext` that holds the current snapshot.
 
-"Pool variables that `furnsh` uses for a meta-kernel and then deletes, as CSPICE does."
-const METAKERNEL_VARIABLES = ("KERNELS_TO_LOAD", "PATH_SYMBOLS", "PATH_VALUES")
-
 empty_kernelset() = build_kernelset(Loaded[])
 
 """
     build_kernelset(loaded, edited=nothing, bodydefs=[]) -> KernelSet
 
 Build the snapshot of the load list `loaded` (load order) from the contents of its
-entries, without reading a file. `edited` is a pool with direct edits that takes the
-place of the pool of the text kernels (`nothing` for none), and `bodydefs` are the name
-and code pairs of `boddef`.
+entries, without reading a file. `edited` is a pool that takes the place of the pool of
+the text kernels (`nothing` for none): one with direct edits, or the reload of `unload`.
+`bodydefs` are the name and code pairs of `boddef`.
 """
 function build_kernelset(
         loaded::Vector{Loaded},
@@ -23,7 +20,6 @@ function build_kernelset(
     spk = Dict{Int32, Vector{Segment}}()
     pck = Dict{Int32, Vector{Segment}}()
     ck = Dict{Int32, Vector{CKSegment}}()
-    pool = Dict{String, PoolValue}()
     dskfiles = DSKFile[]
     ekfiles = EKFile[]
     filenumber = zeros(Int, length(loaded))
@@ -36,16 +32,9 @@ function build_kernelset(
             push!(dskfiles, content)
         elseif content isa EKFile
             any(f -> f.path == content.path, ekfiles) || push!(ekfiles, content)
-        elseif content isa EphemerisProvider || content isa FrameProvider
-            nothing                          # added to the tables below
-        elseif edited === nothing
-            apply_assignments!(pool, content)
         end
     end
-    for name in METAKERNEL_VARIABLES
-        delete!(pool, name)
-    end
-    edited === nothing || (pool = edited)
+    pool = edited === nothing ? _text_pool(loaded, false) : edited
     for i in length(loaded):-1:1
         content = loaded[i].content
         if content isa EphemerisProvider
@@ -88,19 +77,43 @@ function build_kernelset(
         frames[p.id] = FrameDef(p.id, p.name, FRAME_PROVIDER_CLASS, Int32(i), p.center)
         framename2id[normalize_name(p.name)] = p.id
     end
-    tk = build_tk(pool, frames)
+    frametable = NameTable(framename2id)
+    tk = build_tk(pool, frames, frametable)
     bodyrot = build_bodyrot(pool)
     lsk = build_lsk(pool)
     return _dyn_levels(
         KernelSet(
             copy(loaded), daf, _segment_lists(spk), _segment_lists(pck), pool, NameTable(name2code), code2name, frames,
-            NameTable(framename2id), tk, bodyrot, lsk, _segment_lists(ck), build_sclk(pool), build_ckmeta(pool),
+            frametable, tk, bodyrot, lsk, _segment_lists(ck), build_sclk(pool), build_ckmeta(pool),
             Dict{Int32, DynFrame}(), Dict{Int32, SwitchFrame}(), nothing, false,
             Tuple{String, Int32}[], dskfiles, _dsk_segment_table(dskfiles), ekfiles,
             _ek_build_tables(ekfiles)
         ),
         edited !== nothing, bodydefs
     )
+end
+
+"""
+    _text_pool(loaded, reload) -> Dict{String, PoolValue}
+
+Return the pool of the text kernels of `loaded`, applied in load order. The meta-kernel
+variables are deleted as `keeper.c` deletes them: `furnsh` after the files of a
+meta-kernel (`reload` false), the reload of `unload` right after each meta-kernel, so
+that a vector that a file of it leaves open stays (`reload` true).
+"""
+function _text_pool(loaded::Vector{Loaded}, reload::Bool)
+    pool = Dict{String, PoolValue}()
+    for entry in loaded
+        content = entry.content
+        content isa TextKernel || continue
+        apply_assignments!(pool, content)
+        if is_metakernel(content) || (!reload && !isempty(entry.source))
+            for name in METAKERNEL_VARIABLES
+                delete!(pool, name)
+            end
+        end
+    end
+    return pool
 end
 
 _segment_lists(t::Dict{Int32, Vector{S}}) where {S} =
@@ -159,33 +172,73 @@ function read_kernel(path::AbstractString, yearbound::Int = 1969, check::Bool = 
 end
 
 """
-    load_entries(path, yearbound=1969, check=false) -> Vector{Loaded}
+    load_entries(path, yearbound=1969, check=false, base=Dict()) -> Vector{Loaded}
 
 Read the kernel at `path` and return its load-list entries: one entry for the kernel
 and, for a meta-kernel, one entry for each listed file (in order, `source == path`).
+The meta-kernel variables of the pool `base` count as assigned before the kernel.
 """
-function load_entries(path::AbstractString, yearbound::Int = 1969, check::Bool = false)
+function load_entries(
+        path::AbstractString, yearbound::Int = 1969, check::Bool = false,
+        base::AbstractDict{String, PoolValue} = Dict{String, PoolValue}()
+    )
     p = String(path)
     content = read_kernel(p, yearbound, check)
     entries = Loaded[Loaded(p, "", content)]
-    if content isa TextKernel
+    if content isa TextKernel && is_metakernel(content)
         try
-            for file in metakernel_files(content)
-                sub = read_kernel(file, yearbound, check)
-                push!(entries, Loaded(String(file), p, sub))
-                if sub isa TextKernel && !isempty(metakernel_files(sub))
-                    throw(
-                        SpiceError(
-                            :recursiveloading,
-                            "meta-kernel $p lists the meta-kernel $file; CSPICE does not allow this"
-                        )
-                    )
-                end
-            end
+            _metakernel_entries!(entries, content, base, yearbound, check)
         catch
             _release_entries!(entries)
             rethrow()
         end
+    end
+    return entries
+end
+
+"""
+    _metakernel_entries!(entries, tk, base, yearbound, check) -> entries
+
+Read the files of the meta-kernel `tk` and push their entries to `entries`, as the loop
+of `furnsh` in `keeper.c`: the next name is read from `KERNELS_TO_LOAD` as it stands
+after the files before it, from the element after the last one read, and its path
+symbols are replaced with the values of that time. A file that leaves one of these
+variables open at its end changes them, since it notifies no watcher.
+"""
+function _metakernel_entries!(
+        entries::Vector{Loaded}, tk::TextKernel, base::AbstractDict{String, PoolValue},
+        yearbound::Int, check::Bool
+    )
+    pool = Dict{String, PoolValue}()
+    for name in METAKERNEL_VARIABLES
+        haskey(base, name) && (pool[name] = base[name])
+    end
+    _metakernel_pool!(pool, tk)
+    npaths = _metakernel_npaths(tk, pool)
+    last = nothing
+    next = _sepool(pool, "KERNELS_TO_LOAD", 1)
+    while next !== nothing      # invariant: `entries` holds tk and the files read
+        name, lidx = next
+        length(entries) >= _MAX_METAKERNEL_FILES && throw(
+            SpiceError(
+                :nomoreroom,
+                "meta-kernel $(tk.path) and its files are more than $_MAX_METAKERNEL_FILES files"
+            )
+        )
+        file, last = _metakernel_substitute(name, pool, npaths, last)
+        _chk_blankname("furnsh", file)                     # getfat in zzldker
+        sub = read_kernel(file, yearbound, check)
+        push!(entries, Loaded(file, tk.path, sub))
+        if sub isa TextKernel
+            is_metakernel(sub) && throw(
+                SpiceError(
+                    :recursiveloading,
+                    "meta-kernel $(tk.path) lists the meta-kernel $file; CSPICE does not allow this"
+                )
+            )
+            _metakernel_pool!(pool, sub)
+        end
+        next = _sepool(pool, "KERNELS_TO_LOAD", lidx + 1)
     end
     return entries
 end
@@ -217,23 +270,50 @@ meta-kernel. A file whose name ends in `.json` is a
 `KERNELS_TO_LOAD` list in order, with `PATH_SYMBOLS` and `PATH_VALUES` applied as in
 CSPICE.
 
-- A load that fails leaves `ctx` unchanged.
 - A later kernel has priority over an earlier one, as in CSPICE.
 - A path that is already loaded gets a second entry, as in CSPICE.
 - Direct edits of the kernel pool ([`pdpool`](@ref), [`lmpool`](@ref), ...) stay; the
   assignments of a text kernel are applied on top of them.
 - An SPK, PCK or CK file in the non-native byte order is read; it is converted in memory.
+- A line of a text kernel is cut at 132 characters, as in CSPICE. A vector left open at
+  the end of the file, for example by a closing parenthesis past the cut, keeps its
+  values but makes no meta-kernel: write one file name per line in `KERNELS_TO_LOAD`.
+  In a file of a meta-kernel, such a vector of `KERNELS_TO_LOAD`, `PATH_SYMBOLS` or
+  `PATH_VALUES` changes the files that the meta-kernel loads after it, as in CSPICE.
 
 !!! warning "Difference from CSPICE"
     A file that is open for write can be loaded. CSPICE refuses it with
-    `SPICE(RWCONFLICT)`. `ctx` sees only the segments written before the load.
+    `SPICE(RWCONFLICT)`. `ctx` sees only the segments written before the load: the
+    first segment whose data lie past the end of the file at the load is left out, with
+    the segments after it.
 
-Throws `SpiceError(:emptystring)` if `path` is empty, `SpiceError(:blankfilename)` if it
-holds only blanks, `SpiceError(:nosuchfile)` if the file (or a file that a meta-kernel
-lists) does not exist, and `SpiceError(:recursiveloading)` if a meta-kernel lists a
-meta-kernel. A damaged binary file throws `SpiceError(:baddaf)`, a malformed assignment
-in a text kernel throws the kinds that [`ldpool`](@ref) lists, and a meta-kernel that is
-not consistent throws `SpiceError(:badkernel)`.
+    A load that fails leaves `ctx` unchanged. When a file of a meta-kernel fails,
+    CSPICE keeps the meta-kernel, the files loaded before that one, and the meta-kernel
+    variables `KERNELS_TO_LOAD`, `PATH_SYMBOLS` and `PATH_VALUES` in the pool.
+
+    A vector left open at the end with no value, as in `A = (`, also differs; see
+    [`ldpool`](@ref).
+
+Throws `SpiceError`:
+- `:emptystring` if `path` is empty, `:blankfilename` if it, or a file name that a
+  meta-kernel lists, holds only blanks;
+- `:nosuchfile` if the file, or a file that a meta-kernel lists, does not exist;
+- `:recursiveloading` if a meta-kernel lists a meta-kernel;
+- `:filereadfailed` for a file of fewer than 12 bytes and no complete line;
+- `:transferfile` for a transfer format file (a binary kernel converted to text, to
+  move it to another computer);
+- `:unknownkerneltype` for a DAF or DAS file of another type;
+- `:baddaf` for a damaged binary file. Unlike CSPICE, this includes a segment whose
+  addresses are reversed or outside the file: CSPICE loads the file and reads the
+  addresses only at a query. This holds also for an old DAF file (see
+  [`getfat`](@ref)), whose type is decided first as in CSPICE;
+- `:dafnegaddr` for an old DAF file whose first summary has an address below 1, as in
+  CSPICE;
+- the kinds that [`ldpool`](@ref) lists, for a malformed assignment in a text kernel;
+- `:pathmismatch` for a meta-kernel whose numbers of `PATH_SYMBOLS` and `PATH_VALUES`
+  differ;
+- `:nomoreroom` for a meta-kernel that would load more than 5300 files with itself.
+  Unlike CSPICE, which loads at most 5300 files in all, this is the only limit.
 
 # Examples
 ```julia
@@ -256,8 +336,8 @@ function furnsh(ctx::SpiceContext, path::AbstractString)
     _chk_filename("furnsh", path)
     lock(ctx.lock) do
         defs = @atomic ctx.timedefs
-        entries = load_entries(path, defs.yearbound, defs.check)
         old = KernelSet(ctx)
+        entries = load_entries(path, defs.yearbound, defs.check, old.pool)
         list = copy(old.loaded)
         append!(list, entries)
         try
@@ -324,8 +404,8 @@ end
 Unload every kernel of `ctx` and empty its kernel pool, as
 `kclear_c`.
 
-Direct edits of the pool are removed and the pool watchers are told of the change.
-The names of [`boddef`](@ref) stay, as in CSPICE. The time defaults of
+Direct edits of the pool are removed, and [`cvpool`](@ref) returns `true` for every agent
+that has a watch. The names of [`boddef`](@ref) stay, as in CSPICE. The time defaults of
 [`timdef`](@ref) are not reset. A binary kernel stays memory-mapped until the garbage
 collector frees the snapshots that hold it, as after [`unload`](@ref).
 

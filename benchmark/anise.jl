@@ -1,9 +1,8 @@
-# Minimal binding of the C interface of ANISE (through `anise_jll`), for the benchmarks.
-# The header is `anise_jll.anise_h`.
+# Minimal binding of the C interface of ANISE (`anise_jll`), for the benchmarks.
 
-# `anise_jll` is not a dependency of the benchmarks: it is a local build. Add it to the
-# environment to get the ANISE rows (`Pkg.develop(path="<your anise_jll>")`); without it
-# `anise_almanac` throws and the benchmarks leave ANISE out.
+# `anise_jll` is a local build, not a dependency: add it with `Pkg.develop(path="<your
+# anise_jll>")` for the ANISE rows; without it `anise_almanac` throws and the benchmarks
+# leave ANISE out.
 const HAVE_ANISE = Base.find_package("anise_jll") !== nothing
 if HAVE_ANISE
     using anise_jll

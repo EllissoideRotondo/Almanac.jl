@@ -1,8 +1,7 @@
 # JSON text kernels: a text kernel written as one JSON object, in the format of
-# jsonspice (https://github.com/jacobwilliams/jsonspice), which PEPPER also reads.
-# The parser turns the file into the same `TextKernel` that `parse_text_lines` makes,
-# so that `furnsh`, `ldpool`, `unload`, meta-kernels and the pool watchers treat it
-# as any text kernel.
+# jsonspice (https://github.com/jacobwilliams/jsonspice), which PEPPER also reads. The
+# parser makes the same `TextKernel` as `parse_text_lines`, so `furnsh`, `ldpool`,
+# `unload`, meta-kernels and the pool watchers treat it as any text kernel.
 
 """
     is_json_kernel(path) -> Bool
@@ -226,7 +225,7 @@ function parse_json_kernel(
         check::Bool = false
     )::TextKernel
     _isfile(path) || throw(SpiceError(:filenotfound, "kernel file '$path' does not exist"))
-    r = _JSONReader(read(path), 1, String(path))
+    r = _JSONReader(_open_read(read, path, "ldpool"), 1, String(path))
     length(r.text) >= 3 && r.text[1:3] == [0xef, 0xbb, 0xbf] && (r.pos = 4)
     out = Assignment[]
     _json_expect!(r, UInt8('{'), "'{' at the start of a JSON kernel")

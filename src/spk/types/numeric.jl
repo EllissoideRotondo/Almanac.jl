@@ -1,15 +1,10 @@
 # Numeric helpers of the SPK evaluators: the functions that carry derivatives through an
 # iterative solution.
-# The vector routines are the `_m_` kernels of `math/kernels.jl`.
 
-# --- derivatives through an iterative solution ----------------------------------------
-#
-# CSPICE solves the two Kepler equations (`prop2b`, `kpsolv`) by bisection, which
-# carries no derivative. The evaluators here make the solution with plain `Float64`
-# numbers exactly as CSPICE does, and then make Newton steps in the epoch number type
-# on the residual with its plain value removed. Such a step does not change the plain
-# value of the unknown, and each step makes at least one more derivative order exact;
-# `_ad_order` steps are sufficient.
+# --- derivatives through an iterative solution --- CSPICE solves the two Kepler equations
+# (`prop2b`, `kpsolv`) by bisection, which carries no derivative. The evaluators solve with
+# plain `Float64` numbers, then make Newton steps in the epoch number type (`_ad_order`
+# suffice), which leave the plain value unchanged.
 
 """
     _ad_order(::Type{T}) -> Int

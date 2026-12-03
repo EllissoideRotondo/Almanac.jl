@@ -1,17 +1,9 @@
-# Write access to DAF files: create a file, open one for update, add arrays, change
-# summaries and names, and grow or delete the comment area. The routines follow
-# `dafah.f` (`dafonw`, `dafopw`), `dafana.f` (`dafbna`, `dafada`, `dafena`), `daffa.f`
-# (`dafws`, `dafrs`, `dafrn`), `dafac.f`, `dafarr.f`, `dafdc.f` and `dafrrr.f` of
-# SPICELIB, so a file that these routines write has the bytes that CSPICE writes.
-# The state of CSPICE that is global there is in the `DAFHandle` here.
-#
-# Files are written in the native byte order only. A file never shrinks: the bytes of
-# an array are in place before its summary is, so a reader that opens the file between
-# two calls sees a valid DAF without the array that is not yet ended.
+# Write access to DAF files: create, open for update, add arrays, change summaries and
+# names, and grow or delete the comment area, as `dafah.f` and the routines of SPICELIB, so
+# a file has the bytes of CSPICE. Files are native byte order and never shrink; an array is
+# in place before its summary, so a reader sees a valid DAF.
 
-# ---------------------------------------------------------------------------------------
-# Record output
-# ---------------------------------------------------------------------------------------
+# --- Record output ---
 
 """
     _daf_write_at!(h, bytes, offset) -> Nothing
@@ -74,14 +66,13 @@ function _daf_write_data!(h::DAFHandle, addr::Integer, data::Vector{Float64})
 end
 
 """
-    _daf_write_filerecord!(h; ifname=nothing, fward, bward, free) -> Nothing
+    _daf_write_filerecord!(h; fward, bward, free) -> Nothing
 
-Update the internal file name (if given) and the three pointers of the file record
-and leave all other bytes of the record as they are, as `dafwfr`.
+Update the three pointers of the file record and leave all other bytes of the record as
+they are, as `dafwfr`.
 """
 function _daf_write_filerecord!(
-        h::DAFHandle; ifname::Union{Nothing, AbstractString} = nothing,
-        fward::Integer, bward::Integer, free::Integer
+        h::DAFHandle; fward::Integer, bward::Integer, free::Integer
     )
     (1 <= free <= typemax(Int32)) || throw(
         SpiceError(
@@ -90,9 +81,6 @@ function _daf_write_filerecord!(
         )
     )
     raw, _, _, _ = _daf_filerecord(h, "dafwfr")
-    if ifname !== nothing
-        raw[17:76] = _daf_padded(ifname, 60)
-    end
     raw[77:88] = reinterpret(UInt8, Int32[fward, bward, free])
     _daf_write_at!(h, raw, 0)
     return nothing
@@ -116,9 +104,7 @@ function _daf_lastnb(s::AbstractString)
     return n
 end
 
-# ---------------------------------------------------------------------------------------
-# Open for write
-# ---------------------------------------------------------------------------------------
+# --- Open for write ---
 
 """
     dafonw(path, ftype, nd, ni, ifname, resv) -> DAFHandle
@@ -253,7 +239,7 @@ function _daf_init!(
     # holds the nulls (and, for one reserved record, the end-of-comments mark) of the
     # last comment record that was written. The same bytes are written here.
     crec = resv > 0 ? zeros(UInt8, _DAF_CRECLEN) : fill(UInt8(' '), _DAF_CRECLEN)
-    for recno in 2:(resv + 1)                # invariant: comment records 2 .. recno-1 are written
+    for recno in 2:(resv + 1)  # invariant: comment records 2 .. recno-1 are written
         crec[1] = recno == 2 ? _DAF_EOC : 0x00
         _daf_write_crec!(h, recno, crec)
     end
@@ -332,9 +318,7 @@ function dafopw(path::AbstractString)
     return h
 end
 
-# ---------------------------------------------------------------------------------------
-# Add a new array
-# ---------------------------------------------------------------------------------------
+# --- Add a new array ---
 
 """
     dafbna(handle, sum, name) -> Nothing
@@ -525,9 +509,7 @@ end
 _daf_add_array!(h::DAFHandle, dc, ic, name::AbstractString, data::Vector{Float64}) =
     _daf_add_descr!(h, dafps(dc, ic), name, data)
 
-# ---------------------------------------------------------------------------------------
-# Change summaries and names
-# ---------------------------------------------------------------------------------------
+# --- Change summaries and names ---
 
 """
     dafws(handle, sum) -> Nothing
@@ -614,14 +596,12 @@ function dafrn(h::DAFHandle, name::AbstractString)
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Reserved records and comments
-# ---------------------------------------------------------------------------------------
+# --- Reserved records and comments ---
 
 "Add `delta` to the two address components of every summary of `h`, as the end of `dafarr` and `dafrrr`."
 function _daf_shift_addresses!(h::DAFHandle, delta::Int)
     dafbfs(h)
-    while daffna(h)                      # invariant: every summary before the current one is shifted
+    while daffna(h)  # invariant: every summary before the current one is shifted
         dc, ic = dafus(dafgs(h), h.nd, h.ni)
         ic[h.ni - 1] += delta
         ic[h.ni] += delta

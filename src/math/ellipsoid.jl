@@ -1,10 +1,7 @@
-# Ellipsoid, plane and ellipse geometry of CSPICE.
-#
-# A triaxial ellipsoid is given by its semi-axis lengths `a`, `b`, `c` along x, y, z and
-# is centered at the origin. Planes and ellipses are the small immutable structs
-# `SpicePlane` and `SpiceEllipse`, which have the invariants of the CSPICE structures of
-# the same names. A call that has a "found" flag in CSPICE returns `nothing` when the
-# flag is false.
+# Ellipsoid, plane and ellipse geometry. A triaxial ellipsoid is given by its semi-axis
+# lengths `a`, `b`, `c` along x, y, z and is centered at the origin. Planes and ellipses
+# are the immutable structs `SpicePlane` and `SpiceEllipse`, with the invariants of the
+# CSPICE structures of the same names.
 
 """
     SpicePlane{T}
@@ -275,14 +272,14 @@ function _m_nearpt_plain(positn::SVector{3, Float64}, a::Float64, b::Float64, c:
         if q == 0.0
             # on the surface: lambda = 0
         elseif q > 0.0
-            lower = max(
-                max(
-                    max(0.0, (abs(point[1]) * 0.5 - axis[1]) * axis[1]),
+            lower = _f2c_max(
+                _f2c_max(
+                    _f2c_max(0.0, (abs(point[1]) * 0.5 - axis[1]) * axis[1]),
                     (abs(point[2]) * 0.5 - axis[2]) * axis[2]
                 ), (abs(point[3]) * 0.5 - axis[3]) * axis[3]
             )
-            upper = max(
-                max(abs(axis[1] * point[1]), abs(axis[2] * point[2])),
+            upper = _f2c_max(
+                _f2c_max(abs(axis[1] * point[1]), abs(axis[2] * point[2])),
                 abs(axis[3] * point[3])
             ) * 2.0
             lambda = upper
@@ -290,15 +287,15 @@ function _m_nearpt_plain(positn::SVector{3, Float64}, a::Float64, b::Float64, c:
             inside = true
             snglpt = point[1] != 0.0 ? 1 : point[2] != 0.0 ? 2 : point[3] != 0.0 ? 3 : 4
             if snglpt <= 3
-                lambda = max(
-                    max(
+                lambda = _f2c_max(
+                    _f2c_max(
                         _m_nearpt_low(point[1], axis[1], axisqr[3]),
                         _m_nearpt_low(point[2], axis[2], axisqr[3])
                     ),
                     _m_nearpt_low(point[3], axis[3], axisqr[3])
                 )
                 lower = lambda
-                upper = max(lower, 0.0)
+                upper = _f2c_max(lower, 0.0)
             else
                 # the center: the nearest point is on the shortest axis
                 s = copy[1] < 0.0 ? -axis[1] : axis[1]
@@ -316,8 +313,8 @@ function _m_nearpt_plain(positn::SVector{3, Float64}, a::Float64, b::Float64, c:
             qupper = q
             qlower = term[1] + term[2] + term[3] - 1.0
         end
-        qlower = max(0.0, qlower)
-        qupper = min(0.0, qupper)
+        qlower = _f2c_max(0.0, qlower)
+        qupper = _f2c_min(0.0, qupper)
         lambda = upper
         q = qupper
         itr = 0
@@ -325,9 +322,9 @@ function _m_nearpt_plain(positn::SVector{3, Float64}, a::Float64, b::Float64, c:
         while upper - lower > 0.0
             itr += 1
             itr > 2048 && _m_nearpt_bug("the bisection did not converge")
-            lower = min(lower, upper)
-            qlower = max(0.0, qlower)
-            qupper = min(0.0, qupper)
+            lower = _f2c_min(lower, upper)
+            qlower = _f2c_max(0.0, qlower)
+            qupper = _f2c_min(0.0, qupper)
             if q == 0.0
                 lower = lambda
                 upper = lambda
@@ -340,7 +337,7 @@ function _m_nearpt_plain(positn::SVector{3, Float64}, a::Float64, b::Float64, c:
                     qlower = q
                 end
                 lambda = lower * 0.5 + upper * 0.5
-                lambda = max(lower, min(upper, lambda))
+                lambda = _m_brcktd(lambda, lower, upper)
             end
             if abs(lambda - lower) <= 1.0e-16 || abs(lambda - upper) <= 1.0e-16
                 if abs(qlower) < abs(qupper)
@@ -376,7 +373,7 @@ function _m_nearpt_plain(positn::SVector{3, Float64}, a::Float64, b::Float64, c:
                         t2 = e3 / axis[3]
                         temp = 1.0 - t1 * t1 - t2 * t2
                         if temp > 0.0
-                            epoint = SVector(axis[1] * sqrt(max(0.0, temp)), e2, e3)
+                            epoint = SVector(axis[1] * sqrt(_f2c_max(0.0, temp)), e2, e3)
                             extra = true
                         end
                     end
@@ -1638,7 +1635,8 @@ function edterm(
     fixref isa AbstractString && _chkfstr("edterm", "string `fixref`", fixref)
     _chkfstr("edterm", "string `abcorr`", abcorr)
     obsrvr isa AbstractString && _chkfstr("edterm", "string `obsrvr`", obsrvr)
-    npts >= 1 && _int32_arg(npts, "number of terminator points")   # `npts < 1`: below, as CSPICE
+    # `npts < 1`: below, as CSPICE
+    npts >= 1 && _int32_arg(npts, "number of terminator points")
     frcode = fixref isa Integer ? Int(fixref) : _namfrm(ks, fixref)
     frcode == 0 && throw(SpiceError(:notranslation, "the frame $fixref has no frame ID code"))
     fd = frame_def(ks, frcode)

@@ -3,23 +3,10 @@
 # `PROVIDER_DTYPE`, so every call that finds SPK segments (states, corrections, the
 # event searches, tables) uses it, with the priority of a file loaded at that moment.
 
-# The function of a provider is stored with the type `Any`, so a call of it from a
-# query is dynamic. `add_ephemeris!` and `add_frame!` know its type `F`, and make C
-# function pointers of the evaluation, compiled for `F`, for the epochs of the queries
-# with `Float64` epochs: the jets of `_PROVIDER_JETS` (epoch type, order) and the
-# rotations at the epoch types of `_PROVIDER_ROTATIONS`. A query with such an epoch calls
-# the pointer with the types of the C call known (`ccall`), and any other epoch (a
-# `Dual`, a jet of higher order) calls the function dynamically. Both paths run the same
-# code, so the results are equal. A program compiled with `juliac --trim=safe`
-# verifies with providers as long as the epochs of its queries are `Float64`.
-#
-# The pointers are valid in one process only, and a provider can come from another one:
-# a package that adds a provider to a context at its top level is saved in a package
-# image. The provider therefore holds the type `F` (`ftype`), and the pointers are in
-# tables of the process by `F` (`_PROVIDER_JET_POINTERS`, `_PROVIDER_ROTATION_POINTERS`),
-# which `__init__` empties. A query that finds no pointers for `F` makes them with
-# `_dynamic_call`; a program compiled with `juliac --trim` cannot, and throws
-# `SpiceError(:notsupported)` for a provider of the image that it was compiled from.
+# A provider function is stored as `Any`. `add_ephemeris!` and `add_frame!` make C function
+# pointers for `Float64` epochs from its type `F`, so a `juliac --trim=safe` program works
+# with providers. The pointers are valid in one process: `__init__` empties the tables by
+# `F`, and `_dynamic_call` remakes them.
 const _PROVIDER_JETS = (
     (Float64, 0), (Float64, 1), (Float64, 2), (Float64, 3),
     (Taylor{1, Float64}, 0), (Taylor{1, Float64}, 1),
@@ -32,7 +19,10 @@ const _PROVIDER_ROTATIONS = (
 const _PROVIDER_JET_POINTERS = _PointerTable{NTuple{length(_PROVIDER_JETS), Ptr{Cvoid}}}()
 const _PROVIDER_ROTATION_POINTERS = _PointerTable{NTuple{length(_PROVIDER_ROTATIONS), Ptr{Cvoid}}}()
 
-"Empty the tables of C function pointers: those of an earlier process are not valid in a loaded package image."
+"""
+Empty the tables of C function pointers: those of an earlier process are not valid in a
+loaded package image.
+"""
 function __init__()
     _pointers_reset!(_DYN_POINTERS)
     _pointers_reset!(_PROVIDER_JET_POINTERS)
@@ -61,13 +51,19 @@ end
     return Expr(:tuple, ptrs...)
 end
 
-"Enter the pointers of the function type `F` in the tables, with the types known: the path of `add_ephemeris!` and `add_frame!`."
+"""
+Enter the pointers of the function type `F` in the tables, with the types known: the path of
+`add_ephemeris!` and `add_frame!`.
+"""
 _provider_register_jets(::Type{F}) where {F} =
     (_pointers_put!(_PROVIDER_JET_POINTERS, F, _provider_jet_pointers(F)); nothing)
 _provider_register_rotations(::Type{F}) where {F} =
     (_pointers_put!(_PROVIDER_ROTATION_POINTERS, F, _provider_rotation_pointers(F)); nothing)
 
-"The pointers of the provider `p` in the table `t` of this process, made by `make(p.ftype)` on first use (see above)."
+"""
+The pointers of the provider `p` in the table `t` of this process, made by `make(p.ftype)`
+on first use (see above).
+"""
 @inline function _provider_pointers(t::_PointerTable, make::M, p::Union{EphemerisProvider, FrameProvider}) where {M}
     ptrs = _pointers_get(t, p.ftype)
     return _pointers_found(ptrs) ? ptrs : _provider_pointers_slow(t, make, p)
@@ -156,13 +152,18 @@ _tvalue(x) = x
 _tderivs(::Type{T}, x::Taylor, ::Val{M}) where {T, M} = map(y -> _tc(T, y), derivatives(x))::NTuple{M + 1, T}
 _tderivs(::Type{T}, x, ::Val{M}) where {T, M} = ntuple(k -> k == 1 ? _tc(T, x) : zero(T), Val(M + 1))
 
-_provider_shape(s) = applicable(length, s) ? "$(length(s)) numbers" : "a value without a length"
+"Describe the value `x` of a provider for a message, by its `length` or its `size`."
+function _provider_shape(x, measure::Union{typeof(length), typeof(size)})
+    name = measure === length ? "length" : "size"
+    applicable(measure, x) || return "a value without a $name"
+    return measure === length ? "$(length(x)) numbers" : "an array of size $(join(size(x), " x "))"
+end
 
 @noinline function _provider_check(p::EphemerisProvider, s, et)
     (applicable(length, s) && length(s) == 6) || throw(
         SpiceError(
             :badarraysize,
-            "the provider '$(p.name)' of body $(p.body) returned $(_provider_shape(s)) at ET " *
+            "the provider '$(p.name)' of body $(p.body) returned $(_provider_shape(s, length)) at ET " *
                 "$(primal(et)) s; it must return the six numbers of a state"
         )
     )
@@ -212,29 +213,31 @@ Make `body` a body whose state relative to `center` in `frame` is `f(et)` for
 `t0 <= et <= t1` (ET, seconds past J2000 TDB). `f` returns six numbers: the position
 (km) and the velocity (km/s).
 
-The body is then available to every call that reads SPK data. It enters the load list
-as a file named `name` with one SPK segment, so the rules of a file hold: it has
-priority over the files loaded before it, outside `[t0, t1]` the files that cover the
-body apply, and [`unload`](@ref) with `name` removes it. An empty `name` stands for
+The body is then available to every call that reads SPK data. It enters the list of loaded
+kernels as a file named `name` with one SPK segment, so the rules of a file hold: it has
+priority over the files loaded before it, outside `[t0, t1]` the files that cover the body
+apply, and [`unload`](@ref) with `name` removes it. An empty `name` stands for
 `"ephemeris of body <code>"`, with the NAIF code of `body`.
 
 `bodies`, pairs such as `["MYSAT" => -1001]`, are body names that hold while the
-provider is loaded, as for [`furnsh`](@ref) of a handle; `body` and `center` may be
+body is loaded, as for [`furnsh`](@ref) of a handle; `body` and `center` may be
 one of them.
 
-`f` is called from any thread that makes a query, so it must not change shared data. It
-receives the epoch type of the query: `Float64`, a `ForwardDiff.Dual` for a dual-number
-epoch, and a Taylor number of this package from [`spkder`](@ref) for a geometric
-derivative of order 2 or more or a corrected derivative of order 1 or more. On a Taylor
-number `f` may use arithmetic, powers, `abs`, `sqrt`, `cbrt`, `hypot`, `exp`, `log`
-and their variants (`exp2`, `expm1`, `log10`, ...), and the trigonometric (in radians)
-and hyperbolic functions and their inverses, but no comparison. `f` may query `ctx` for
-other bodies, but not for `body` in the interval it covers.
+`f` can run on several threads at once, so it must not change shared data. It receives the
+epoch type of the call that reaches it: `Float64`, a `ForwardDiff.Dual` for a dual-number
+epoch, and a [Taylor number](@ref "Epoch types and thread safety") of this package from
+[`spkder`](@ref) for a geometric derivative of order 2 or more or a corrected derivative of
+order 1 or more. On a Taylor number `f` may use arithmetic, powers, `abs`, `sqrt`, `cbrt`,
+`hypot`, `exp`, `log` and their variants (`exp2`, `expm1`, `log10`, ...), and the
+trigonometric (in radians) and hyperbolic functions and their inverses, but no comparison.
+`f` may make calls on `ctx` for other bodies. A call for `body` at an epoch in `[t0, t1]`
+calls `f` again without end, and so ends in a `StackOverflowError`.
 
-A program compiled with `juliac --trim=safe` may call `add_ephemeris!`. In such a
-program, a query that passes `f` a `Dual` epoch, or asks for a jet of order 4 or more,
-or of order 2 or more with an aberration correction, fails the verification of `--trim`,
-because `f` is then called dynamically.
+A program compiled with `juliac --trim=safe` may call `add_ephemeris!`. If such a
+program makes a call that passes `f` a `Dual` epoch, or asks [`spkder`](@ref) for order
+4 or more, or for order 2 or more with an aberration correction, `juliac` refuses to
+build the program, because `f` is then called dynamically; see
+[Programs compiled with `--trim`](@ref "Programs compiled with --trim").
 
 `body` and `center` are NAIF codes or names, and `frame` a frame name or code, all
 known to `ctx` at the call. This call has no CSPICE counterpart.
@@ -245,10 +248,11 @@ Throws `SpiceError`:
 - `:idcodenotfound` for an unknown body or center name;
 - `:unknownframe` for an unknown frame;
 - `:baddescrtimes` if `t1 < t0`;
-- `:barycenterephem` if `body` and `center` are the same body.
+- `:barycenterephem` if `body` is the solar system barycenter (0);
+- `:bodyandcentersame` if `body` and `center` are the same body.
 
-A query throws `SpiceError(:badarraysize)` if `f` returns something other than six
-numbers.
+A call that reaches the body throws `SpiceError(:badarraysize)` if `f` returns
+something other than six numbers.
 
 # Examples
 ```jldoctest
@@ -274,17 +278,22 @@ function add_ephemeris!(
             "add_ephemeris!: the interval [$t0, $t1] ends before it starts"
         )
     )
-    _int32_arg_or(body, "body")
-    _int32_arg_or(center, "center")
-    _int32_arg_or(frame, "frame")
+    _seg_int32(body => "body", center => "center", frame => "frame")
     kb = _kernel_bodies("add_ephemeris!", bodies)
     lock(ctx.lock) do
         ks = KernelSet(ctx)
         b, c = _resolve_body(ks, body, kb), _resolve_body(ks, center, kb)
         fr = frame_id(ks, frame)
-        b == c && throw(
+        # The checks of an SPK segment in `spkpds`.
+        b == 0 && throw(
             SpiceError(
                 :barycenterephem,
+                "add_ephemeris!: the solar system barycenter cannot have an ephemeris"
+            )
+        )
+        b == c && throw(
+            SpiceError(
+                :bodyandcentersame,
                 "add_ephemeris!: body $b cannot be its own center"
             )
         )
@@ -302,9 +311,7 @@ add_ephemeris!(
     kw...
 ) = add_ephemeris!(f, default_context(), body, center, frame, t0, t1; kw...)
 
-# ---------------------------------------------------------------------------------------
-# Frames
-# ---------------------------------------------------------------------------------------
+# --- Frames ---
 
 """
     frame_provider(ks, fd::FrameDef) -> Union{Nothing,FrameProvider}
@@ -325,8 +332,6 @@ end
 Return the matrix from frame `p.id` to frame `p.relative` that `p.f(et)` gives. Throws
 `SpiceError(:badarraysize)` if it does not have 3 x 3 elements.
 """
-_frame_shape(m) = applicable(size, m) ? "an array of size $(join(size(m), " x "))" : "a value without a size"
-
 @inline function provider_rotation(p::FrameProvider, et::T) where {T <: Real}
     m = _provider_rotation_ccall(p, et)
     m === nothing || return m
@@ -338,7 +343,7 @@ function _provider_rotation(p::FrameProvider, f::F, et::T) where {F, T <: Real}
     (applicable(size, m) && size(m) == (3, 3)) || throw(
         SpiceError(
             :badarraysize,
-            "the provider of frame '$(p.name)' returned $(_frame_shape(m)) at ET $(primal(et)) s; " *
+            "the provider of frame '$(p.name)' returned $(_provider_shape(m, size)) at ET $(primal(et)) s; " *
                 "it must return a 3 x 3 rotation matrix"
         )
     )
@@ -355,23 +360,24 @@ that takes the coordinates of a vector in frame `name` to its coordinates in fra
 [`pxform`](@ref)`(name, relative, et)`.
 
 The frame is then available to every call that takes a frame; [`frinfo`](@ref) gives it
-class 7, a class that CSPICE does not have. It enters the load list as a frame kernel
-named `path` (`"frame <name>"` if `path` is empty), which [`unload`](@ref) takes. A
+class 7, a class that CSPICE does not have. It enters the list of loaded kernels as a frame
+kernel named `path` (`"frame <name>"` if `path` is empty), which [`unload`](@ref) takes. A
 frame of a text kernel with the same name or ID loses to it, whatever the load order.
 
-`f` is called from any thread that makes a query, so it must not change shared data. It
-receives the epoch type of the query: `Float64`, a `ForwardDiff.Dual`, and for the
+`f` can run on several threads at once, so it must not change shared data. It receives
+the epoch type of the call that reaches it: `Float64`, a `ForwardDiff.Dual`, and for the
 derivative of the matrix that [`sxform`](@ref) and corrected states in the frame need, a
 Taylor number of this package. On a Taylor number `f` may use arithmetic, powers, `abs`,
 `sqrt`, `cbrt`, `hypot`, `exp`, `log` and their variants (`exp2`, `expm1`, `log10`,
 ...), and the trigonometric (in radians) and hyperbolic functions and their inverses, but
 no comparison. The matrix is used as returned; it is not
-made orthogonal. `f` may query `ctx` for other frames and bodies, but not for this
+made orthogonal. `f` may make calls on `ctx` for other frames and bodies, but not for this
 frame.
 
-A program compiled with `juliac --trim=safe` may call `add_frame!`. In such a program, a
-query that passes `f` a `Dual` epoch, or a [`pxder`](@ref) of order 4 or more, fails the
-verification of `--trim`, because `f` is then called dynamically.
+A program compiled with `juliac --trim=safe` may call `add_frame!`. If such a program
+makes a call that passes `f` a `Dual` epoch, or a [`pxder`](@ref) of order 4 or more,
+`juliac` refuses to build the program, because `f` is then called dynamically; see
+[Programs compiled with `--trim`](@ref "Programs compiled with --trim").
 
 `center` is a NAIF code or name and `relative` a frame name or ID, known to `ctx` at
 the call. This call has no CSPICE counterpart.
@@ -386,8 +392,8 @@ Throws `SpiceError`:
 - `:badframe` if `name` or `id` is a frame built into the package, or `id` is the ID
   of `relative`.
 
-A query throws `SpiceError(:badarraysize)` if `f` returns something other than a 3 x 3
-matrix.
+A call that reaches the frame throws `SpiceError(:badarraysize)` if `f` returns
+something other than a 3 x 3 matrix.
 
 # Examples
 ```jldoctest
@@ -414,8 +420,7 @@ function add_frame!(
     nn = normalize_name(name)
     _chkfstr("add_frame!", "frame name", nn)
     _int32_arg(id, "frame ID")
-    _int32_arg_or(center, "center")
-    _int32_arg_or(relative, "relative frame")
+    _seg_int32(center => "center", relative => "relative frame")
     (haskey(BUILTIN_FRAMENAME2ID, nn) || haskey(BUILTIN_FRAMES, Int32(id))) &&
         throw(SpiceError(:badframe, "add_frame!: '$name' or ID $id is a built-in frame"))
     lock(ctx.lock) do

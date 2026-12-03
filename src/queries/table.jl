@@ -1,8 +1,7 @@
-# Ephemeris tables: the position of one body relative to another on a fixed interval of
-# time, as one flat array of Chebyshev coefficients on intervals of equal length. A
-# query needs no kernel set, no segment search and no chain of bodies, so it is suited
-# to the inner loop of an optimizer and to a GPU kernel (the table is an `isbits` value
-# when its array is one, see `ext/AlmanacAdaptExt.jl`).
+# Ephemeris tables: the position of one body relative to another on a fixed interval, as
+# one flat array of Chebyshev coefficients on intervals of equal length. A query needs no
+# kernel set, segment search or chain of bodies, so it suits an optimizer loop and a GPU
+# kernel (the table is `isbits` when its array is; see `ext/AlmanacAdaptExt.jl`).
 
 """
     EphemerisTable{T,A<:AbstractVector{T}}
@@ -13,8 +12,8 @@ Position of one body relative to another on a fixed span of time, as piecewise
 Chebyshev polynomials that need no kernel to evaluate. [`ephemeris_table`](@ref)
 makes one; the constructor with nine arguments takes the fields of the table below.
 
-A query does no segment search and follows no chain of bodies, so it suits the inner
-loop of an optimizer. With Adapt.jl loaded, `adapt` moves the coefficients to another
+An evaluation does no segment search and follows no chain of bodies, so it suits the
+inner loop of an optimizer. With Adapt.jl loaded, `adapt` moves the coefficients to another
 array type; the table is then an `isbits` value on a GPU.
 
 | Field              | Meaning                                                              |
@@ -89,7 +88,7 @@ EphemerisTable{T}(tab::EphemerisTable) where {T <: AbstractFloat} =
 
 Return the first and the last epoch of the table `tab`, in seconds past J2000 TDB.
 
-`tab` is an [`EphemerisTable`](@ref) or a [`RotationTable`](@ref). A query is valid
+`tab` is an [`EphemerisTable`](@ref) or a [`RotationTable`](@ref). An evaluation is valid
 for `first <= et <= last`. A table that [`ephemeris_table`](@ref) or
 [`rotation_table`](@ref) made covers at least the requested `t0` to `t1`; one made from
 the records of the kernels covers whole records, so its span can be wider.
@@ -100,10 +99,9 @@ the records of the kernels covers whole records, so its span can be wider.
 @inline table_span(tab::EphemerisTable) = (tab.t0, _tab_last(tab.t0, tab.nint * tab.dt))
 
 # A query at `et` is in the table if `0 <= et - t0 <= nint * dt`. The test is on the
-# difference, because `t0 + nint * dt` can round below the `t1` of `ephemeris_table` and
-# `rotation_table`: their `dt = (t1 - t0) / nint` (`nint` a power of 2) gives
-# `t1 - t0 == nint * dt` exactly, but `t0 + nint * dt < t1` when `t1 - t0` is rounded
-# (for example when `t0 < 0 < t1`).
+# difference: `dt = (t1 - t0) / nint` (`nint` a power of 2) gives `t1 - t0 == nint * dt`
+# exactly, but `t0 + nint * dt` can round below `t1` when `t1 - t0` is rounded (for
+# example when `t0 < 0 < t1`).
 @inline _tab_inside(t0::Float64, len::Float64, t::Float64) = 0.0 <= t - t0 <= len
 
 # The last epoch `et` with `et - t0 <= len`, the end of the span of a table.
@@ -192,9 +190,7 @@ Base.@propagate_inbounds function table_state(tab::EphemerisTable, et::Real)
     return vcat(r, v)
 end
 
-# ---------------------------------------------------------------------------------
-# Construction
-# ---------------------------------------------------------------------------------
+# --- Construction ---
 
 "Return the segments from `body` to the root of its chain at `t`, or `nothing` if the chain is too long."
 function _tab_up(ks::KernelSet, body::Int32, t::Float64)
@@ -222,7 +218,8 @@ function _tab_chain(ks::KernelSet, targ::Int32, obs::Int32, t::Float64)
     (a === nothing || b === nothing) && return nothing
     root(list, body) = isempty(list) ? body : last(list).center
     root(a, targ) == root(b, obs) || return nothing
-    while !isempty(a) && !isempty(b) && last(a) == last(b)   # invariant: the tails removed are equal
+    # invariant: the tails removed are equal
+    while !isempty(a) && !isempty(b) && last(a) == last(b)
         pop!(a)
         pop!(b)
     end
@@ -332,7 +329,7 @@ function _tab_fit(
     basis = Matrix{Float64}(undef, n, n)
     radius = dt / 2
     scale = 0.0
-    for i in 0:(nint - 1)      # invariant: the coefficients of the intervals before `i` are set
+    for i in 0:(nint - 1)  # invariant: the coefficients of the intervals before `i` are set
         mid = start + (2i + 1) * radius
         for j in 1:n
             et = mid + radius * x[j]
@@ -342,7 +339,7 @@ function _tab_fit(
             scale = max(scale, split ? norm(view(r, 1:3)) : norm(r))
             basis[j, 1] = 1.0
             basis[j, 2] = s
-            for k in 3:n       # invariant: basis[j, m] is the polynomial of degree m - 1 at s
+            for k in 3:n  # invariant: basis[j, m] is the polynomial of degree m - 1 at s
                 basis[j, k] = 2 * s * basis[j, k - 1] - basis[j, k - 2]
             end
         end
@@ -449,7 +446,7 @@ Two methods give the coefficients:
   the kernels. It then agrees with `spkpos` to rounding, and `tol`, `ncoef` and
   `maxintervals` are not used. The table covers whole records of the shortest record
   length, at least `t0` to `t1`: it can start up to one record before `t0` and end up
-  to one record after `t1`, and a query in that margin does not throw.
+  to one record after `t1`, and an evaluation in that margin does not throw.
 - **Interpolation.** In all other cases the call interpolates on `t0` to `t1` with
   `ncoef` coefficients for each interval, and it doubles the number of intervals
   until the measured error is at most `tol` (km). With `tol`, the result has
@@ -510,9 +507,7 @@ end
     abcorr::Union{AbstractString, Aberration}, obs::NameOrID; kw...
 )
 
-# ---------------------------------------------------------------------------------
-# Export of a table as an SPK segment
-# ---------------------------------------------------------------------------------
+# --- Export of a table as an SPK segment ---
 
 """
     table_to_spk([ctx,] handle, tab, segid; first=table_span(tab)[1],
@@ -570,9 +565,7 @@ end
     first::Real = table_span(tab)[1], last::Real = table_span(tab)[2]
 )
 
-# ---------------------------------------------------------------------------------
-# Rotation tables
-# ---------------------------------------------------------------------------------
+# --- Rotation tables ---
 
 """
     RotationTable{T,A<:AbstractVector{T}}
@@ -592,7 +585,7 @@ Chebyshev polynomials that need no kernel to evaluate: the counterpart of
 
 Interval `i` (from 0) holds `ncoef` coefficients for each of the nine elements of the
 matrix, column after column, from index `9 ncoef i + 1` of `coef`. A matrix of the
-table is orthogonal to the accuracy `maxerr`; it is not made orthogonal again. A query
+table is orthogonal to the accuracy `maxerr`; it is not made orthogonal again. An evaluation
 outside the table throws `SpiceError(:spkinsuffdata)`, as for an `EphemerisTable`.
 
 `RotationTable{T}(tab)` returns a copy with coefficients of type `T` on the CPU;

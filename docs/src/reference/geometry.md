@@ -1,9 +1,6 @@
 # Geometry
 
-A reception correction (`"LT"`, `"CN"`, with or without `"+S"`) gives the target as the
-observer sees it at `et`, and a transmission correction (`"XLT"`, `"XCN"`) gives it
-where a signal that the observer sends at `et` reaches it. The type
-[`Aberration`](@ref) lists the corrections.
+The aberration corrections are those of [`Aberration`](@ref).
 
 The string `method` selects the shape of the target: a form that contains `ELLIPSOID`
 for the ellipsoid of the radii in the kernel pool, or a form that contains

@@ -1,15 +1,7 @@
-# Layouts of the SPK and binary PCK segments whose evaluator reads the places of its
-# parts from meta data at the end of the segment: SPK type 10 and type 14 (generic
-# segments, `sgmeta`), SPK type 19 (mini-segments) and binary PCK type 3 (the layout of
-# SPK type 14).
-#
-# CSPICE checks these meta data at each evaluation (`spkr14`, `spkr10`, `spkr19`, with
-# `sgmeta`), so a file with a bad segment loads and only the evaluation of that segment
-# fails. `_daf_parse` calls `_segment_layout` once per segment: when the checks pass, it
-# stores the layout in `Segment.layout` and the evaluator reads the layout from there;
-# when they fail, the layout stays zero and the evaluator makes the checks again at each
-# call, so that a bad segment throws at its evaluation, as in CSPICE. A `Segment` that
-# another constructor builds (a descriptor of `spkpvn`, a test) has a zero layout too.
+# Layouts of the SPK types 10, 14 and 19 and binary PCK type 3, whose evaluator reads the
+# places of its parts from meta data at the end of the segment. `_daf_parse` checks them
+# once (`_segment_layout`); when the checks fail the layout stays zero and the evaluator
+# repeats them and throws at each call, as CSPICE does.
 
 @noinline _badsegment(seg::Segment, msg::String) = throw(
     SpiceError(
@@ -59,7 +51,8 @@ the 17th are not used.
 "True if `seg.layout` holds the layout that `_segment_layout` found valid at load."
 @inline _has_layout(seg::Segment) = @inbounds(seg.layout[1]) != Int32(0)
 
-# --- SPK type 14 and binary PCK type 3 ------------------------------------------------------
+# --- SPK type 14 and binary PCK type 3
+# ------------------------------------------------------
 
 """
     _spk14_check(data, seg) -> NamedTuple
@@ -126,7 +119,8 @@ meaning of `_spk14_check`. They come from `seg.layout`, or from the checks of
     return (; refbas, nref = n, pktbas, npkt = n, pktoff, stride, ncoef)
 end
 
-# --- SPK type 10 ------------------------------------------------------------------------------
+# --- SPK type 10
+# ------------------------------------------------------------------------------
 
 """
     _t10_check(data, seg) -> NamedTuple
@@ -204,7 +198,8 @@ checks of `_t10_check` (and their errors) when the segment has no layout.
     return (; con = a + con, pkt = a + pkt, ref = a + ref, n, pksz, stride)
 end
 
-# --- SPK type 19 ------------------------------------------------------------------------------
+# --- SPK type 19
+# ------------------------------------------------------------------------------
 
 "Packet size of a subtype of types 18 and 19: 12 for Hermite with two derivative sets, else 6."
 @inline _packet_size(subtyp::Int) = subtyp == 0 ? 12 : 6
@@ -275,14 +270,15 @@ for the later interval, else 0). Throws the `SpiceError` of `_spk19_head` or
 """
 function _spk19_check(data::Vector{Float64}, seg::Segment)
     later, n, pbas, ivbas = _spk19_head(data, seg)
-    for mini in 1:n                             # invariant: mini-segments 1:mini-1 are valid
+    for mini in 1:n  # invariant: mini-segments 1:mini-1 are valid
         _spk19_mini(data, seg, pbas, ivbas, mini)
     end
     a = seg.baddr - 1
     return (Int32(n), Int32(pbas - a), Int32(ivbas - a), Int32(later), Int32(0), Int32(0))
 end
 
-# --- at load ----------------------------------------------------------------------------------
+# --- at load
+# ----------------------------------------------------------------------------------
 
 """
     _segment_layout(data, kind, seg) -> Segment

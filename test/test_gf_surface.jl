@@ -1,48 +1,7 @@
-# Geometry finder, coordinates of a surface point: `gfsubc` against `gfsubc_c` and
-# `gfsntc` against `gfsntc_c`, and the matching vector definitions of `gfevnt`.
-#
-# Sub-observer point: three target, frame and observer triples, the two methods, every
-# coordinate system and coordinate, the seven relations and the two absolute extrema
-# with an adjust value, a random aberration correction among the nine of `spkezr`, and
-# confinement windows of one and of several intervals.
-#
-# Surface intercept: a ray that follows the target (a two-vector dynamic frame, so the
-# intercept exists on the whole window), a ray that meets the target for a part of each
-# month only (the existence window has several intervals), and a ray that is fixed in
-# J2000 and that the target crosses in about an hour (the frame of the ray is not
-# centered on the observer, the other branch of `zzgfssin`).
-#
-# Coordinates that are constant to rounding are not compared: the altitude of a surface
-# point (zero) and the radius of a point of the Moon (a sphere). A search on such a
-# coordinate follows the rounding noise in each library, so the two windows have no
-# relation. The test checks only that the two libraries accept the search.
-#
-# A ray that stays near the limb amplifies the rounding of the ray in the intercept
-# point; the end points of the searches on that ray agree within 2e-5 s. The existence
-# window of a ray that crosses the limb is compared for the nine corrections with the
-# tolerance of 2e-6 s (this is also the regression test of the flag "intercept found"
-# of `sincpt` at the limb with a converged correction).
-#
-# Tolerance: the convergence tolerance of every search is the default of CSPICE,
-# 1e-6 s. The number of intervals must be equal and each end point must agree within
-# 2e-6 s, twice the convergence tolerance (the bracket of an event is not longer than
-# the tolerance in each library, and the two brackets differ by one bisection step at
-# most when a state differs by rounding at a sample). A root or an extremum where the
-# coordinate is almost stationary is accepted with a larger difference, up to 1 s, if
-# the coordinate has the same value at the two epochs within 1e-12 of its scale (the
-# rounding noise of a coordinate of a surface point is about 1e-13 of its scale).
-#
-# Default run and exhaustive run (`ALMANAC_TEST_FULL=1`). A search of CSPICE on a surface
-# point is slow (0.2 s for 60 days of the ray near the limb), so the default run compares
-# one case in sixteen (sub-observer point) or in twelve (ray that follows the target) of
-# the product of options (`gf_pick`), searches the ray near the limb to the end of the
-# first gap of its existence window only, for each relation once, and does not make the table of
-# search times. The exhaustive run compares every case on the whole windows. A case
-# that the default run skips draws its random numbers all the same, so each case of the
-# default run is a case of the exhaustive run (the ray near the limb on the first part
-# of its window). The two libraries do not agree to the tolerances for every random
-# case: the exhaustive run fails for 2 of 3 other seeds (one end point each). The cases
-# of the default seed agree.
+# Group: `gfsubc` and `gfsntc` against CSPICE, and the matching vector definitions of
+# `gfevnt`. End points agree within 2e-6 s (1 s where the coordinate is almost stationary,
+# 2e-5 s for a ray near the limb); coordinates constant to rounding are only checked for
+# acceptance.
 
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")
 isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
@@ -101,7 +60,7 @@ end
 
 Reference value and adjust value for a search of the coordinate `q` on the window `w`
 on which its vector exists: as `gf_reference`, with the samples taken inside the
-intervals of `w`. Precondition: `w` is not empty.
+intervals of `w`, which must not be empty.
 """
 function gfs_reference(rng::AbstractRNG, q, w::Window, rel::AbstractString, withadjust::Bool)
     @assert wncard(w) >= 1
@@ -150,11 +109,6 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
     day = 86400.0
     hour = 3600.0
     methods = ("Near point: ellipsoid", "Intercept: ellipsoid")
-    start_epoch() = -3.0e8 + 9.0e8 * rand(rng)
-    function confinement(span)
-        t0 = start_epoch()
-        return rand(rng) < 0.7 ? Window([t0, t0 + span]) : gf_random_window(rng, 3, t0, t0 + span)
-    end
     subq(targ, fix, meth, corr, obs, sys, crd) = Almanac._gf_surface_coordinate(
         ks, false, true,
         targ, fix, meth, corr, obs, 0, [0.0, 0.0, 0.0], sys, crd
@@ -181,7 +135,7 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
             corr = rand(rng, GF_ABCORRS)
             meth = rand(rng, methods)
             step = rand(rng, steps)
-            cn = confinement(span)
+            cn = gf_confinement(rng, span)
             gf_pick(i += 1, 16) || (gf_reference_skip(rng, rel, wadj); continue)
             q = subq(targ, fix, meth, corr, obs, sys, crd)
             refval, adjust = gf_reference(rng, q, cn, rel, wadj)
@@ -240,7 +194,7 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
             corr = rand(rng, GF_ABCORRS)
             dvec = [1.0, 0.012 * (rand(rng) - 0.5), 0.012 * (rand(rng) - 0.5)]
             step = rand(rng, (2 * hour, 3 * hour))
-            t0 = start_epoch()
+            t0 = gf_start_epoch(rng)
             gf_pick(i += 1, 12) || (gf_reference_skip(rng, rel, wadj); continue)
             cn = Window([t0, t0 + 3 * day])
             q = sntq("EARTH", "IAU_EARTH", corr, "MOON", "GF_TRACK", dvec, sys, crd)
@@ -277,11 +231,9 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
     end
 
     @testset "gfsntc: a ray that meets the target for a part of each month" begin
-        # The ray passes 0.0166 rad from the center of the Earth, so it meets the Earth
-        # only while the Moon is nearer than about 384,000 km. The intercept is always
-        # near the limb, where a rounding error of the ray is amplified in the point, so
-        # the two libraries find a root at epochs that differ by more than the
-        # convergence tolerance: the tolerance of an end point is 2e-5 s here.
+        # The ray passes 0.0166 rad from the center of the Earth, so the intercept is always
+        # near the limb, where rounding of the ray is amplified: the tolerance of an end
+        # point is 2e-5 s.
         dvec = [1.0, 0.0166, 0.0]
         nexist = 0
         i = 0
@@ -293,7 +245,7 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
                 ), (rel, wadj) in GF_VARIANTS
             # (4 coordinates and 9 relations: one case in four has each relation once)
             corr = rand(rng, GF_ABCORRS)
-            t0 = start_epoch()
+            t0 = gf_start_epoch(rng)
             gf_pick(i += 1, 4) || (gf_reference_skip(rng, rel, wadj); continue)
             push!(nrel, (rel, wadj))
             cn = Window([t0, t0 + 60 * day])
@@ -304,9 +256,8 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
             nexist = max(nexist, wncard(exist))
             refval, adjust = gfs_reference(rng, q, exist, rel, wadj)
             if !FULL
-                # the default run: the window to 2.5 days after the first gap of the
-                # existence window, which holds a part of two intervals (the samples of
-                # the search are those of the whole window)
+                # (default run: the window to 2.5 days after the first gap of the existence
+                # window)
                 cn = Window([t0, exist[3] + 2.5 * day])
                 exist = Almanac._gf_vecexist(q.vec, cn, Almanac._gf_run(step, 1.0e-6))
                 @test wncard(exist) == 2
@@ -338,7 +289,7 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
         for (sys, crds) in GF_SYSTEMS, crd in crds, rel in ("<", "=", "LOCMAX", "ABSMIN")
             gfs_constant("MOON", sys, crd) && continue
             corr = rand(rng, GF_ABCORRS)
-            t0 = start_epoch()
+            t0 = gf_start_epoch(rng)
             gf_pick(i += 1, 2) || (gf_reference_skip(rng, rel, false); continue)
             # the direction of the Moon at t0, as the search will see it
             dvec = collect(spkpos(ctx, "MOON", t0, "J2000", corr, "EARTH")[1])
@@ -375,7 +326,7 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
         # (the default run: each ray once for each correction, 30 days of the ray near the
         # limb, which hold a part of one interval at least)
         for corr in GF_ABCORRS, k in 1:4
-            t0 = start_epoch()
+            t0 = gf_start_epoch(rng)
             k <= nsample(2, 4) || continue
             if isodd(k)
                 a = (
@@ -404,8 +355,8 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
                 te = t + (isodd(i) ? dt : -dt)
                 nfound = sincpt(ctx, a[3], a[1], te, a[2], corr, a[5], a[6], a[7]) !== nothing
                 check!(fails, nfound == (g_sincpt(a[3], a[1], te, a[2], corr, a[5], a[6], a[7]) !== nothing), "sincpt found flag = CSPICE", corr, k, te)
-                # (the ray that stays near the limb can meet the target again after
-                # the end of an interval, so the side is checked for the other ray)
+                # (the ray near the limb can meet the target again after an interval ends,
+                # so the side is checked for the other ray)
                 iseven(k) && check!(fails, nfound == (dt > -1.0), "sincpt found on the inner side", corr, k, te)
             end
         end
@@ -522,7 +473,7 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
     @testset "errors, with the kinds of CSPICE" begin
         cn = Window([0.0, 2 * day])
         c = collect(cn)
-        both(kind, neo, ora) = (@test gf_kind(neo) === kind; @test GFO.kind(ora) === kind)
+        both(kind, neo, ora) = (@test neo_kind(neo) === kind; @test GFO.kind(ora) === kind)
         NP = "Near point: ellipsoid"
         # gfsubc: the arguments in the order target, fixref, method, abcorr, obsrvr,
         # crdsys, coord, relate, refval, adjust, step

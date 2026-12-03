@@ -146,10 +146,12 @@ an atomic reference to one of them is a single word.
   that is needed only temporarily is released with `_unmap!` (or `_das_release!`), not
   left to the garbage collector. The maps of a `KernelSet` stay mapped.
 - **Mapped files.** Every map is made by `_mmap`, which counts it in `_MAPPED_FILES`
-  until its finalizer runs (`_unmap!` or the garbage collector). `dafac`, `dafdc`
-  (`_daf_detach!`) and `dascls` (`_das_write_image`) write in place, as CSPICE, unless
-  `_file_mapped` is true; then they write a copy beside the file (the resolved path
-  `file` of the handle, with its mode) and rename it over the file with `_rename_over`.
+  until its finalizer runs (`_unmap!` or the garbage collector). `dafarr` and `dafdc`
+  (through `_daf_moving`) and `dascls` (`_das_write_image`) write in place, as CSPICE,
+  when `_rewrite_claim!` finds no map of the file and no other open handle; `_mmap` then
+  waits until the write ends. Otherwise they write a copy beside the file (the resolved
+  path `file` of the handle, with its mode) and rename it over the file with
+  `_rename_over` (`_daf_replace!` for a DAF, which then reopens the handle on the copy).
   On Windows `_mmap` also holds a handle of the file until the map goes: NTFS gives the
   index of a deleted file to a new file when its last handle closes, even while a map of
   it exists, and the new file would then count as mapped.

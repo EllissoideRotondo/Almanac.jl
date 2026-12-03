@@ -29,13 +29,13 @@ end
     _ck_frame_jet(ks, from::Int32, to::Int32, et::Float64) -> (R, dR)
 
 `frame_jet` of order 1 for a snapshot that has CK, PCK, dynamic or switch frames: the
-state transformation of CSPICE if one of the two chains holds such a frame, and
+state transformation of CSPICE if the chains to the first common frame hold such a frame, and
 `rotation_jet` otherwise. A dynamic frame definition that is not valid throws the
 error of `zzdynfrm_`, which can differ in kind from that of a rotation (`zzdynrot_`).
 """
 @noinline function _ck_frame_jet(ks::KernelSet, from::Int32, to::Int32, et::Float64)
     from == to || _check_frame_pair(ks, from, to)
-    (_ck_in_chain(ks, from) || _ck_in_chain(ks, to)) ||
+    _ck_in_chain(ks, from, to) ||
         return rotation_jet(ks, from, to, et, Val(1))
     x = _ck_state_rotation(ks, from, to, et)
     return map(e -> e.v, x), map(e -> e.d[1], x)
@@ -178,7 +178,8 @@ function ckgpav(ks::KernelSet, inst::Integer, sclkdp::Real, tol::Real, ref::Name
     return cmat, av, clkout
 end
 
-# --- one link of a CK frame -----------------------------------------------------------------
+# --- one link of a CK frame
+# -----------------------------------------------------------------
 
 "Clock of the CK ID `inst`, or `nothing` if no CK is loaded (`ckhave_`) or no SCLK kernel of the clock is loaded (`zzsclk_`)."
 @inline function _ck_link_clock(ks::KernelSet, inst::Int32)
@@ -508,7 +509,7 @@ function ckcov!(
         needav::Bool, level::AbstractString, tol::Real, timsys::AbstractString
     )
     id = _int32_arg(idcode)
-    ck isa AbstractString && _chkfstr("ckcov", "string `ckfnm`", ck)       # CHKFSTR of ckcov_c
+    ck isa AbstractString && _chkfstr("ckcov", "string `ckfnm`", ck)  # CHKFSTR of ckcov_c
     _chkfstr("ckcov", "string `level`", level)
     _chkfstr("ckcov", "string `timsys`", timsys)
     tolf = _ck_check_tol(tol)

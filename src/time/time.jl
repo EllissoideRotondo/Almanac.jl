@@ -5,9 +5,7 @@
 
 const _HALFD = 43200.0        # `_SPD` and `_JD2000` are in math/kernels.jl
 
-# ---------------------------------------------------------------------------------
-# Leap-second kernel
-# ---------------------------------------------------------------------------------
+# --- Leap-second kernel ---
 
 """
     build_lsk(pool) -> Union{Nothing,LeapSeconds}
@@ -145,9 +143,7 @@ function _deltet_eval(ks::KernelSet, epoch::Real, isutc::Bool)::Float64
     return dta + leaps + k * _m_sin(ea)
 end
 
-# ---------------------------------------------------------------------------------
-# Calendar and the day/TAI tables of TTRANS
-# ---------------------------------------------------------------------------------
+# --- Calendar and the day/TAI tables of TTRANS ---
 
 const _DPJAN0 = (0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334)
 const _DPBEGL = (0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335)
@@ -278,9 +274,7 @@ function _day_to_tai(l::LeapSeconds, daynum::Int, secs::Float64)::Float64
     return _taitab(l, p) + (secs + Float64(_wrap32(daynum - _daytab(l, p))) * _SPD)
 end
 
-# ---------------------------------------------------------------------------------
-# Constants
-# ---------------------------------------------------------------------------------
+# --- Constants ---
 
 """
     j1900() -> Float64
@@ -437,11 +431,7 @@ Return the number of degrees in a radian, `180 / pi`, as
 """
 dpr() = 180.0 / Float64(pi)
 
-# ---------------------------------------------------------------------------------
-# The calendar arithmetic of TTRANS and JUL2GR
-# ---------------------------------------------------------------------------------
-
-# `_cint`, `_wrap32`, `_nint` and `_dnint` are in math/kernels.jl, `_tt_daynum` is above.
+# --- The calendar arithmetic of TTRANS and JUL2GR ---
 
 "Day number of 1991 JAN 06, a Sunday (`SUNDAY` of `ttrans`)."
 const _SUNDAY = _tt_daynum(1991, 1, 6)
@@ -528,9 +518,7 @@ function gr2jul(year::Integer, month::Integer, day::Integer)
     return yr, mon, dy, dofyr
 end
 
-# ---------------------------------------------------------------------------------
-# Uniform time scales: UNITIM
-# ---------------------------------------------------------------------------------
+# --- Uniform time scales: UNITIM ---
 
 # Codes of the uniform scales; 1..5 are of the TDT kind and 6..9 of the TDB kind.
 const _US_JDTDT = 1
@@ -650,9 +638,7 @@ end
     )
 )
 
-# ---------------------------------------------------------------------------------
-# Time vectors: TTRANS
-# ---------------------------------------------------------------------------------
+# --- Time vectors: TTRANS ---
 
 # Codes of the representations of `ttrans`, in the order of its sorted name table.
 const _TT_NAMES = (
@@ -720,6 +706,11 @@ function _tt_day32(n::Int)::Int
     _fits_int32(n) || _tt_range_error(n)
     return n
 end
+# The integer conversions of `_ttrans`: with `Val(true)` they wrap as in CSPICE.
+@inline _tt_int(::Val{W}, x::Float64) where {W} = W ? _cint(x) : _tt_cint(x)
+@inline _tt_day(::Val{W}, n::Int) where {W} = W ? _wrap32(n) : _tt_day32(n)
+@inline _tt_dn(::Val{W}, y::Int, m::Int, d::Int) where {W} =
+    W ? _wrap32(_tt_daynum64(y, m, d)) : _tt_daynum64(y, m, d)
 @noinline _tt_range_error(x) = throw(
     SpiceError(
         :valueoutofrange,
@@ -734,23 +725,27 @@ Return the components of the epoch `tv` of representation `pfrom` (a code `_TT_*
 representation `pto`, with the steps and the arithmetic of CSPICE `ttrans`; components
 that `pto` does not have are copied from `tv` (as the in-place routine leaves them). Does not
 allocate.
+
+With `Val(false)` (the default) a day number outside the 32-bit integers throws
+`SpiceError(:valueoutofrange)`; with `Val(true)` it wraps as in CSPICE, as `timout` and
+`getelm` need.
 """
-function _ttrans(l::LeapSeconds, pfrom::Int, pto::Int, tv::TVec)::TVec
+function _ttrans(l::LeapSeconds, pfrom::Int, pto::Int, tv::TVec, wrap::Val = Val(false))::TVec
     nref = length(l.delta_at)
     daynum = 0
     secs = 0.0
     if pfrom == _TT_YMD || pfrom == _TT_YMDF
-        year, month, day = _tt_cint(tv[1]), _tt_cint(tv[2]), _tt_cint(tv[3])
+        year, month, day = _tt_int(wrap, tv[1]), _tt_int(wrap, tv[2]), _tt_int(wrap, tv[3])
         dyear, month = fldmod(month - 1, 12)
-        daynum = _tt_daynum64(year + dyear, month + 1, day)
+        daynum = _tt_dn(wrap, year + dyear, month + 1, day)
         secs = tv[4] * 3600.0 + tv[5] * 60.0 + tv[6]
     elseif pfrom == _TT_YD || pfrom == _TT_YDF
-        daynum = _tt_daynum64(_tt_cint(tv[1]), 1, _tt_cint(tv[2]))
+        daynum = _tt_dn(wrap, _tt_int(wrap, tv[1]), 1, _tt_int(wrap, tv[2]))
         secs = tv[3] * 3600.0 + tv[4] * 60.0 + tv[5]
     elseif pfrom == _TT_YDD || pfrom == _TT_YDDF
-        day = _tt_cint(tv[2])
+        day = _tt_int(wrap, tv[2])
         frac = tv[2] - Float64(day)
-        daynum = _tt_daynum64(_tt_cint(tv[1]), 1, day)
+        daynum = _tt_dn(wrap, _tt_int(wrap, tv[1]), 1, day)
         if pfrom == _TT_YDDF
             secs = frac * _SPD
         else
@@ -761,25 +756,25 @@ function _ttrans(l::LeapSeconds, pfrom::Int, pto::Int, tv::TVec)::TVec
         end
     elseif pfrom == _TT_FORMAL
         dp2000, secs = _rmaind(tv[1] + _HALFD, _SPD)
-        daynum = _tt_day32(_tt_cint(dp2000) + _DN2000)
+        daynum = _tt_day(wrap, _tt_int(wrap, dp2000) + _DN2000)
     elseif pfrom == _TT_JDUTC
         daydp, secs = _rmaind((tv[1] - _JD1101) * _SPD, _SPD)
-        daynum = _tt_cint(daydp)
+        daynum = _tt_int(wrap, daydp)
     elseif pfrom == _TT_DAYSEC
-        daynum = _tt_cint(tv[1])
+        daynum = _tt_int(wrap, tv[1])
         secs = tv[2]
     elseif pfrom == _TT_DP2000
-        daynum = _tt_day32(_tt_cint(tv[1]) + _DN2000)
+        daynum = _tt_day(wrap, _tt_int(wrap, tv[1]) + _DN2000)
         secs = tv[2]
     elseif pfrom == _TT_YWD || pfrom == _TT_YWDF
-        week = _tt_cint(tv[2]) - 1
-        wkday = _tt_cint(tv[3])
-        daynum = _tt_daynum64(_tt_cint(tv[1]), 1, 1)
-        fyrday = mod(daynum - _SUNDAY, 7) + 1
+        week = _tt_int(wrap, tv[2]) - 1
+        wkday = _tt_int(wrap, tv[3])
+        daynum = _tt_dn(wrap, _tt_int(wrap, tv[1]), 1, 1)
+        fyrday = mod(_wrap32(daynum - _SUNDAY), 7) + 1
         daynum += week * 7 + mod(wkday - fyrday, 7)
         secs = tv[4] * 3600.0 + tv[5] * 60.0 + tv[6]
     elseif pfrom == _TT_YMWD || pfrom == _TT_YMWDF
-        month = _tt_cint(tv[2])
+        month = _tt_int(wrap, tv[2])
         # CSPICE aborts here on a subscript out of range (BADSUBSCRIPT)
         (1 <= month <= 12) || throw(
             SpiceError(
@@ -787,10 +782,10 @@ function _ttrans(l::LeapSeconds, pfrom::Int, pto::Int, tv::TVec)::TVec
                 "the month $month of a year-month-week-day time vector is not in 1..12"
             )
         )
-        week = _tt_cint(tv[3]) - 1
-        day = _tt_cint(tv[4])
-        daynum = _tt_daynum64(_tt_cint(tv[1]), month, 1)
-        fmday = mod(daynum - _SUNDAY, 7) + 1
+        week = _tt_int(wrap, tv[3]) - 1
+        day = _tt_int(wrap, tv[4])
+        daynum = _tt_dn(wrap, _tt_int(wrap, tv[1]), month, 1)
+        fmday = mod(_wrap32(daynum - _SUNDAY), 7) + 1
         daynum += week * 7 + mod(day - fmday, 7)
         secs = tv[5] * 3600.0 + tv[6] * 60.0 + tv[7]
     else
@@ -799,10 +794,10 @@ function _ttrans(l::LeapSeconds, pfrom::Int, pto::Int, tv::TVec)::TVec
         uout != 0 && return Base.setindex(tv, _unitim(l, tv[1], uin, uout), 1)
         daynum, secs = _tai_to_day(l, _unitim(l, tv[1], uin, _US_TAI))
     end
-    daynum = _tt_day32(daynum)
+    daynum = _tt_day(wrap, daynum)
     if _tt_formal(pfrom)
         daydp, secs = _rmaind(secs, _SPD)
-        daynum = _tt_day32(daynum + _tt_cint(daydp))
+        daynum = _tt_day(wrap, daynum + _tt_int(wrap, daydp))
     end
     # A formal input that goes to a formal output keeps its seconds; every other pair
     # moves seconds outside [0, 86399] to the day that holds the instant.
@@ -842,12 +837,12 @@ function _ttrans(l::LeapSeconds, pfrom::Int, pto::Int, tv::TVec)::TVec
     elseif pto == _TT_DP2000
         return (Float64(_wrap32(daynum - _DN2000)), secs, tv[3], tv[4], tv[5], tv[6], tv[7])
     elseif pto == _TT_YWD || pto == _TT_YWDF
-        wday = mod(daynum - _SUNDAY, 7)
+        wday = mod(_wrap32(daynum - _SUNDAY), 7)
         week = div(dofyr - 1, 7) + 1
         return (Float64(year), Float64(week), Float64(wday) + 1.0, hours, mins, tsecs, tv[7])
     elseif pto == _TT_YMWD || pto == _TT_YMWDF
-        week = div(daynum - _tt_daynum(year, month, 1), 7) + 1
-        wday = mod(daynum - _SUNDAY, 7)
+        week = div(_wrap32(daynum - _tt_daynum(year, month, 1)), 7) + 1
+        wday = mod(_wrap32(daynum - _SUNDAY), 7)
         return (
             Float64(year), Float64(month), Float64(week), Float64(wday) + 1.0, hours, mins,
             tsecs,

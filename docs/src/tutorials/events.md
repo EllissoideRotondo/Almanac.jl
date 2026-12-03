@@ -27,22 +27,21 @@ wncard(search)
 
 ## Choose the step
 
-A search samples its quantity at the given step, then refines each change to the
-tolerance `tol` (s), 1 µs by default. The keyword `tol` sets it for one search, as in
+A search samples at the given step, then refines each change to the tolerance `tol`
+(s), 1 µs by default. The keyword `tol` sets it for one search, as in
 `gfdist(...; tol = 1e-3)`, and [`gfstol`](@ref) changes the default of a context. A step
-that is too long misses events without warning. The step must be
-shorter than:
+that is too long misses events without warning. The step must be shorter than:
 
-- for a condition that holds or not (`"="`, `"<"`, `">"`, an occultation, a field of
-  view): the shortest interval on which the condition holds, and the shortest gap
-  between two such intervals;
-- for an extremum (`"LOCMIN"`, `"LOCMAX"`, `"ABSMIN"`, `"ABSMAX"`): the shortest
-  interval on which the quantity is monotone, that is, only increases or only
-  decreases.
+- for a search on a quantity (`gfdist`, `gfposc`, `gfuds`, ..., with any relation):
+  the shortest interval on which the quantity is monotone, that is, only increases or
+  only decreases;
+- for a search on a condition that is true or false (`gfoclt`, `gftfov`, `gfudb`, ...):
+  the shortest interval on which the condition is true, and the shortest gap between
+  two such intervals.
 
 ## Find perigees
 
-[`gfdist`](@ref) searches on the distance between two bodies. The relation `"LOCMIN"` finds its local minima, here the perigees of the Moon. After the relation come the reference value and the adjustment, both unused for `"LOCMIN"` and defined in the docstring of [`gfdist`](@ref), and the step. The distance of the Moon is monotone for about two weeks at a time, so a step of one day is enough:
+[`gfdist`](@ref) searches on the distance between two bodies. The relation `"LOCMIN"` finds its local minima, here the perigees of the Moon. The reference value and the adjustment after the relation (for `"ABSMIN"` and `"ABSMAX"`, the distance from the extremum within which the quantity counts as extreme, `adjust` in CSPICE) are not used for `"LOCMIN"`, and the step follows them. The distance of the Moon is monotone for about two weeks at a time, so a step of one day is enough:
 
 ```@example gf
 perigees = gfdist("MOON", "NONE", "EARTH", "LOCMIN", 0.0, 0.0, 86400.0, search)
@@ -56,17 +55,15 @@ end
 
 ## Find eclipses
 
-[`gfoclt`](@ref) finds when one body hides another from an observer. The Moon is in the shadow of the Earth when the Earth occults the Sun as seen from the Moon. The arguments are the occultation type, the name, shape and body-fixed frame of the front body, the same for the back body, the correction, the observer, the step and the window. The type `"ANY"` finds when the center of the Moon is in the penumbra or the umbra, and `"FULL"` when it is in the umbra:
+[`gfoclt`](@ref) finds when one body hides another from an observer. The Moon is in the shadow of the Earth when the Earth occults the Sun as seen from the Moon. The type `"ANY"` finds when the center of the Moon is in the penumbra or the umbra, and `"FULL"` when it is in the umbra:
 
 ```@example gf
-for kind in ("ANY", "FULL")
-    eclipse = gfoclt(kind, "EARTH", "ELLIPSOID", "IAU_EARTH",
-        "SUN", "ELLIPSOID", "IAU_SUN", "LT", "MOON", 600.0, search)
-    for i in 1:wncard(eclipse)
-        t0, t1 = wnfetd(eclipse, i)
-        println(rpad(kind, 6), timout(t0, "YYYY Mon DD HR:MN ::TDB"), "   ", round((t1 - t0) / 3600; digits=2), " h")
-    end
-end
+shadow = gfoclt("ANY", "EARTH", "ELLIPSOID", "IAU_EARTH",
+    "SUN", "ELLIPSOID", "IAU_SUN", "LT", "MOON", 600.0, search)
+umbra = gfoclt("FULL", "EARTH", "ELLIPSOID", "IAU_EARTH",
+    "SUN", "ELLIPSOID", "IAU_SUN", "LT", "MOON", 600.0, search)
+(umbra_start = timout(wnfetd(umbra, 1)[1], "YYYY Mon DD HR:MN ::TDB"),
+    shadow_hours = wnsumd(shadow)[1] / 3600, umbra_hours = wnsumd(umbra)[1] / 3600)
 ```
 
 This is the total lunar eclipse of 14 March 2025.

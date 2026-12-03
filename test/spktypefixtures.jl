@@ -1,9 +1,7 @@
-# A test SPK file of every SPK data type other than 2: `write_type_kernel` writes one
-# segment per case with the segment writers of CSPICE and returns the cases as
-# `TypeCase`s. Each case has its own target body, relative to the Earth (399).
-#
-# Used by the group `spktypes` and by `benchmark/ephemerides.jl`. The module that
-# includes this file must have the names of `SPICE`, `LinearAlgebra` and `Random`.
+# A test SPK file of every SPK data type other than 2, one segment per case, written with
+# the CSPICE segment writers; each case has its own target relative to the Earth (399). Used
+# by the group `spktypes` and by `benchmark/ephemerides.jl`; the includer needs the names of
+# `SPICE`, `LinearAlgebra` and `Random`.
 
 const LIBCSPICE = SPICE.libcspice
 const CInt = Cint                  # `SpiceInt`, and `integer`, `logical`, `ftnlen` of f2c
@@ -33,7 +31,7 @@ end
 "Raise the pending CSPICE error, if there is one."
 cspice_check() = SPICE.handleerror()
 
-# --- reference trajectories -------------------------------------------------------------
+# Reference trajectories
 
 "State (6-vector) at `dt` seconds after `state0` on the two-body orbit about the Earth."
 orbit_state(state0, dt) = collect(SPICE.prop2b(GM_EARTH, state0, dt))
@@ -76,7 +74,7 @@ function uneven_epochs(rng, n, t0, step)
     return out
 end
 
-# --- segment writers ------------------------------------------------------------------
+# Segment writers
 
 function write_type5!(h, body, frame, states, epochs)
     ccall(
@@ -222,7 +220,8 @@ function difference_lines(rng, m, t0, epochs)
         dl[(m + 3):2:(m + 7), i] = s[4:6]
         kq = rand(rng, (m - 5):(m - 1), 3)      # KQMAX1 = max(KQ) + 1 is not above m
         for c in 1:3, j in 1:m
-            dl[m + 7 + (c - 1) * m + j, i] = 1.0e-3 * randn(rng) / 2.0^j             # DT(j, c)
+            # DT(j, c)
+            dl[m + 7 + (c - 1) * m + j, i] = 1.0e-3 * randn(rng) / 2.0^j
         end
         dl[4m + 8, i] = maximum(kq) + 1                                    # KQMAX1
         dl[(4m + 9):(4m + 11), i] = kq
@@ -330,13 +329,12 @@ function write_type17!(h, body, frame, t0, t1, epoch, eqel, rapol, decpol)
     return cspice_check()
 end
 
-# --- the test kernel ------------------------------------------------------------------
+# The test kernel
 
 """
     write_type_kernel(path, rng) -> Vector{TypeCase}
 
 Write the SPK file `path` with one segment per case and return the cases.
-Postcondition: the file is closed and every case has `t0 < t1`.
 """
 function write_type_kernel(path::AbstractString, rng::AbstractRNG)
     cases = TypeCase[]
@@ -392,9 +390,8 @@ function write_type_kernel(path::AbstractString, rng::AbstractRNG)
         add!("type 18, subtype $subtyp, degree $degree", 18, ep[1], ep[end], ep, 1.0e-3)
     end
 
-    # Type 19: mini-segments of the three subtypes, with packets outside the interval
-    # bounds (padding) and one mini-segment with a packet directory; both values of
-    # the selection flag; and a segment with more than 100 intervals.
+    # Type 19: mini-segments of the three subtypes, with padding packets and one packet
+    # directory; both selection flags; and a segment with more than 100 intervals.
     for later in (true, false)
         minis = Any[]
         bounds = Float64[0.0]
@@ -447,8 +444,7 @@ function write_type_kernel(path::AbstractString, rng::AbstractRNG)
         add!("type 20, degree $polydg", 20, t0, t1, [t0 + k * intlen * 86400.0 for k in 0:n], 1.0)
     end
 
-    # Type 15: the four values of the J2 flag, many revolutions on both sides of the
-    # periapsis epoch, and a hyperbola (no J2 drift).
+    # Type 15: the four J2 flags, many revolutions around periapsis, and a hyperbola.
     tp = [sind(30.0) * sind(50.0), -cosd(30.0) * sind(50.0), cosd(50.0)]     # orbit normal
     pa = normalize(cross([0.0, 0.0, 1.0], tp))                               # in the plane
     pv = [0.0, 0.0, 1.0]
@@ -473,8 +469,8 @@ function write_type_kernel(path::AbstractString, rng::AbstractRNG)
         add!("type 17, h $hh, k $kk", 17, epoch - 1.0e5, epoch + 2.0e5, [epoch], 1.0e-2)
     end
 
-    # Type 3: position and velocity series apart. It is the last case, so that the cases
-    # before it keep their random data.
+    # Type 3: separate position and velocity series; last, so that earlier cases keep their
+    # random data.
     t0 = -2000.0
     body -= 1
     t1 = write_type3!(rng, h, body, J, 9, 12, t0, 900.0)

@@ -1,7 +1,6 @@
 # Records of CK segments of types 1 to 6 through a DAF handle: `cknrNN`, `ckgrNN`,
-# `cknm06` and `ckmp06`, as the SPICELIB routines of the same names. The descriptor is
-# the packed summary of `dafgs` (2 doubles, 6 integers); CSPICE does not check that it
-# belongs to the file of the handle, and neither does this file.
+# `cknm06` and `ckmp06`. As in CSPICE, the descriptor is not checked against the file of
+# the handle.
 
 "Integer components of the CK descriptor `descr`; throws `SpiceError(:ckwrongdatatype)` unless the data type is `dtype`."
 function _ck_descr_ic(who::AbstractString, descr::AbstractVector{<:Real}, dtype::Int)
@@ -166,7 +165,8 @@ function _ck_tagged_record(who::AbstractString, h::DAFHandle, ic, nrec::Int, rec
     return record
 end
 
-# --- types 1, 4, 5 and 6 -------------------------------------------------------------------
+# --- types 1, 4, 5 and 6
+# -------------------------------------------------------------------
 
 """
     cknr01(handle, descr) -> Int
@@ -211,8 +211,8 @@ function ckgr01(h::DAFHandle, descr::AbstractVector{<:Real}, recno::Integer)
     return _ck_tagged_record("ckgr01", h, ic, _cint(dafgda(h, ic[6], ic[6])[1]), recno)
 end
 
-# The meta data of the generic segment from `baddr` to `eaddr` in the file of `h`, as
-# `sgmeta`: 17 items, the base addresses (items 1, 3, 6, 8, 11, 13) made absolute.
+# Meta data of the generic segment from `baddr` to `eaddr` in the file of `h`, as `sgmeta`
+# (17 items, base addresses made absolute).
 function _sgmeta(h::DAFHandle, baddr::Int, eaddr::Int)
     metasz = _nint(dafgda(h, eaddr, eaddr)[1])
     metasz < 15 && throw(

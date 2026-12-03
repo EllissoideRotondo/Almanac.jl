@@ -138,9 +138,10 @@ the body, in this frame:
 not a `ForwardDiff.Dual`), and `abcorr` is as for [`spkezr`](@ref). The call needs PCK data for the pole and SPK data for the body
 and the Sun.
 
-Throws `SpiceError(:badarg)` if `et` carries derivatives, `SpiceError(:dependentvectors)`
-if the pole is parallel to the orbital angular momentum, and the errors of
-[`spkezr`](@ref) and [`tipbod`](@ref).
+Throws `SpiceError(:badarg)` if `et` carries derivatives, `SpiceError(:notranslation)`
+if `body` is a name without a NAIF ID, `SpiceError(:dependentvectors)` if the pole is
+parallel to the orbital angular momentum, and the errors of [`spkezr`](@ref) and
+[`tipbod`](@ref).
 
 # Examples
 ```julia
@@ -155,7 +156,7 @@ ls = rad2deg(lspcn("EARTH", str2et("2025-03-01"), "LT+S"))    # degrees
 function lspcn(ks::KernelSet, body::NameOrID, et::Real, abcorr::AbcorrArg)
     _chkfstr("lspcn", "string `body`", body)       # CHKFSTR of lspcn_c
     _plain_epoch(et, "lspcn")
-    id = body_code(ks, body)
+    id = _m_bodyid(ks, body, :notranslation)
     tipm = tipbod(ks, 1, id, et)
     npole = Vec3{Float64}(tipm[3, 1], tipm[3, 2], tipm[3, 3])
     r, v = spk_jet(ks, id, check_epoch(et), _J2000_FRAME, Int32(10), Val(1))

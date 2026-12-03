@@ -1,15 +1,8 @@
-# Group: files written by Almanac and read back by Almanac.
-#
-# The writers and the evaluators of the same data type were built apart, so this group
-# closes the loop: a type 13 SPK segment and a type 3 CK segment (the two that a
-# trajectory export needs) are written with Almanac, loaded with Almanac and with
-# CSPICE, and both engines must return the same states and the same pointing.
+# Group: files written by Almanac and read back by Almanac and CSPICE; both engines must
+# return the same states and pointing (type 13 SPK and type 3 CK segments).
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# Compile time: in the default run the test code is compiled without optimization
+# (`@optlevel 0` until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 

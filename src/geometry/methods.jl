@@ -1,10 +1,7 @@
-# Geometry layer, shared part: the computation method strings (`zzprsmet`), the
-# aberration correction without stellar aberration, the lookup of bodies, frames
-# and radii with the error kinds of the geometry calls of CSPICE, and the target shape
-# (`zzsinutl`: `zzsuelin`, `zzsudski`, `zzraysfx`, `zzraynp`, `zzmaxrad`).
-#
-# Every function is a pure function of the `KernelSet` snapshot and of its arguments.
-# The private names of the geometry layer start with `_geo_`, `_Geo` or `_GEO_`.
+# Geometry, shared part: method strings (`zzprsmet`), the aberration correction without
+# stellar aberration, lookups with the error kinds of the CSPICE geometry calls, and the
+# target shape (`zzsinutl`). Pure functions of the `KernelSet` and the arguments; private
+# names start with `_geo_`, `_Geo` or `_GEO_`.
 
 # --- method strings ---------------------------------------------------------------------
 
@@ -101,7 +98,7 @@ end
     )
     if !legacy
         tok = pushfirst!(_dsk_lex_method(normalize_name(method)), "/")
-        for i in 2:length(tok)           # invariant: the keywords of tok[2:i-1] are recorded
+        for i in 2:length(tok)  # invariant: the keywords of tok[2:i-1] are recorded
             tok[i - 1] == "/" || continue
             t = tok[i]
             t == "TANGENT" && (pntdef = _GEO_TANGENT)

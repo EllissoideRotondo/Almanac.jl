@@ -1,21 +1,9 @@
-# Writing an EK file, part 3: the public calls.
-#
-# `ekopn` and `ekopw` give a write handle (a `DASHandle`); `ekbseg` starts a segment,
-# `ekappr`, `ekinsr` and `ekdelr` add and delete records, `ekacec`, `ekaced`, `ekacei`
-# add column entries and `ekucec`, `ekuced`, `ekucei` replace them. `ekifld`, `ekaclc`,
-# `ekacld`, `ekacli` and `ekffld` are the fast writers, which store a segment column by
-# column. `ekcls` (in `api.jl`) closes the file.
-#
-# Segment, record and element numbers start at 1 (the C interface of CSPICE counts from
-# 0; the Fortran interface, which this file ports, counts from 1).
-#
-# CSPICE keeps one "shadow" mechanism for the backup of changed records (`ekshdw`,
-# `zzekrbck`); in CSPICE it is not active (`ekshdw` always returns false), so its
-# branches are not ported.
+# Writing an EK file, part 3: the public calls (`ekopn`, `ekopw`, `ekbseg`, `ekappr`,
+# `ekinsr`, `ekdelr`, `ekac*`, `ekuc*` and the fast writers `ekifld` to `ekffld`); `ekcls`
+# is in `api.jl`. Numbers start at 1, as in the Fortran interface. The backup of changed
+# records (`ekshdw`, `zzekrbck`) is not ported: `ekshdw` returns false in CSPICE.
 
-# ---------------------------------------------------------------------------------------
-# Opening a file for write
-# ---------------------------------------------------------------------------------------
+# --- Opening a file for write ---
 
 """
     ekopn(path, ifname, ncomch=0) -> DASHandle
@@ -30,7 +18,8 @@ reserve. The new file holds no segment: start one with [`ekbseg`](@ref) or
 `ekcls` returns.
 
 Throws `SpiceError(:emptystring)` if `path` or `ifname` is empty,
-`SpiceError(:invalidcount)` if `ncomch < 0`, `SpiceError(:badarg)` if `ncomch` is
+`SpiceError(:invalidcount)` if `ncomch < 0` or, as the 32-bit sum of CSPICE wraps,
+`ncomch > typemax(Int32) - 1023`, `SpiceError(:badarg)` if `ncomch` is
 outside the 32-bit range, and `SpiceError(:fileopenfail)` if `path` exists or cannot be
 created.
 
@@ -102,7 +91,8 @@ function ekopn(path::AbstractString, ifname::AbstractString, ncomch::Integer = 0
         )
     )
     _int32_arg(ncomch, "number of comment characters")
-    return _ekw_init!(dasonw(path, "EK", ifname, (Int(ncomch) + 1023) ÷ 1024))
+    # The sum is 32-bit in `ekopn_`: near typemax(Int32) it wraps to a negative count.
+    return _ekw_init!(dasonw(path, "EK", ifname, _wrap32(Int(ncomch) + 1023) ÷ 1024))
 end
 
 "Make the new DAS file of `h` an EK without segments: the page counts and the empty segment tree in the first integer page."
@@ -169,9 +159,7 @@ function ekopw(path::AbstractString)
     return h
 end
 
-# ---------------------------------------------------------------------------------------
-# Column declarations
-# ---------------------------------------------------------------------------------------
+# --- Column declarations ---
 
 @inline _ekw_bytes(s::AbstractString) = Vector{UInt8}(codeunits(rstrip(String(s), ' ')))
 @inline _ekw_bytes(s::AbstractVector{UInt8}) = Vector{UInt8}(s)
@@ -237,7 +225,7 @@ function _ekw_pdec(decl::AbstractString)
     n = length(tokens)
     keys = ("DATATYPE", "SIZE", "INDEXED", "NULLS_OK", "FIXED_COUNT")
     attloc = zeros(Int, 5)
-    for i in 1:n                         # invariant: `attloc` holds the last keyword places before i
+    for i in 1:n  # invariant: `attloc` holds the last keyword places before i
         j = findfirst(==(tokens[i]), keys)
         j === nothing || (attloc[j] = i)
     end
@@ -355,9 +343,7 @@ function _ekw_styp(cdscrs::Vector{Vector{Int32}})
     )
 end
 
-# ---------------------------------------------------------------------------------------
-# Segments
-# ---------------------------------------------------------------------------------------
+# --- Segments ---
 
 """
     _ekw_bs(h, stype, tabnam, cnames, cdscrs) -> segno
@@ -650,7 +636,7 @@ function ekdelr(h::DASHandle, segno::Integer, recno::Integer)
         )
     )
     recptr = _ek_trdp(h.ints, segdsc[_EK_RTIDX], recno)
-    for i in 1:ncols                     # invariant: the entries of the columns before i are deleted
+    for i in 1:ncols  # invariant: the entries of the columns before i are deleted
         dscbas = mbase + _EK_SDSCSZ + (i - 1) * _EK_CDSCSZ
         _ekw_de(h, segdsc, h.ints[(dscbas + 1):(dscbas + _EK_CDSCSZ)], recptr)
     end
@@ -666,9 +652,7 @@ function ekdelr(h::DASHandle, segno::Integer, recno::Integer)
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Column entries
-# ---------------------------------------------------------------------------------------
+# --- Column entries ---
 
 "The 11 integers of the descriptor of the column `column` of a segment (`zzekcdsc`); `:bug` if unknown."
 function _ekw_cdsc(h::DASHandle, segdsc::AbstractVector{Int32}, column::AbstractString)
@@ -979,9 +963,7 @@ ekucei(
     (_EK_INT,), segno, recno, column, ivals, isnull
 )
 
-# ---------------------------------------------------------------------------------------
-# Fast writers
-# ---------------------------------------------------------------------------------------
+# --- Fast writers ---
 
 """
     EKFastLoad <: AbstractVector{Int32}
@@ -1074,7 +1056,7 @@ function ekifld(
         npage = (Int(nrows) + nrp - 1) ÷ nrp
         remain = Int(nrows)
         sizehint!(ptrs, remain)
-        for _ in 1:npage                 # invariant: `ptrs` holds the pointers of the pages before
+        for _ in 1:npage  # invariant: `ptrs` holds the pointers of the pages before
             _, pbase = _ekw_aps(h, segdsc, 3)
             nr = min(nrp, remain)
             for j in 1:nr
@@ -1159,7 +1141,7 @@ function _ekw_fast_counts(
         )
         if size == -1
             least = class == 6 ? 0 : 1
-            for r in 1:nrows             # invariant: the entry sizes of the rows before r are valid
+            for r in 1:nrows  # invariant: the entry sizes of the rows before r are valid
                 n = Int(entszs[r])
                 if nullok && nlflgs[r] != 0
                     n < 0 && throw(
@@ -1380,7 +1362,7 @@ function _ekw_ff01(h::DASHandle, segno::Integer, rcptrs::EKFastLoad)
         )
     )
     colord = zeros(Int, ncols)
-    for i in 1:ncols                     # invariant: `colord` knows the columns of the blocks before i
+    for i in 1:ncols  # invariant: `colord` knows the columns of the blocks before i
         colidx = Int(stack[(i - 1) * (nrows + 1) + 1])
         (1 <= colidx <= ncols) || _ekw_bug("ekffld: column position $colidx on the stack")
         colord[colidx] = i

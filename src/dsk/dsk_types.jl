@@ -116,10 +116,9 @@ struct DSKSegment
     boxctr::SVector{3, Float64}
     boxrad::Float64
     hdr::DSK02Header
-    # For a type 2 segment of a loaded file, `voxtop[i]` is the sum of the 2^(i-1)
-    # largest plate counts of the voxels (`_dsk_voxtop`); all -1 if not known (a segment
-    # built for a call on a handle). A bound for the plate buffer of `dskx02`
-    # (`_dsk_plate_buffer`).
+    # For a type 2 segment of a loaded file, `voxtop[i]` is the sum of the 2^(i-1) largest
+    # plate counts of the voxels (`_dsk_voxtop`), or all -1 if unknown. It bounds the plate
+    # buffer of `dskx02` (`_dsk_plate_buffer`).
     voxtop::NTuple{17, Int}
 end
 

@@ -1,14 +1,9 @@
-# Group 8: quality gates. Zero allocation and inferred return types for the integer-ID
-# forms on an explicit context, after a warm-up call.
-#
-# Each measurement is inside a function, so that the arguments are not global variables
-# (a call on untyped globals allocates on its own account).
+# Group: quality gates: zero allocation and inferred return types of the integer-ID forms on
+# an explicit context, after a warm-up call. Each measurement is inside a function, so that
+# arguments are not untyped globals (a call on those allocates).
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# Compile time: in the default run the test code is compiled without optimization
+# (`@optlevel 0` until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -32,12 +27,6 @@ nalloc_mixed_names(ctx, et) = @allocations spkezr(ctx, "Moon", et, "J2000", "NON
 nalloc_normalize(s) = @allocations Almanac.normalize_name(s)
 nalloc_str2et(ctx, s) = @allocations str2et(ctx, s)
 nalloc_timout(ctx, et, pictur) = @allocations timout(ctx, et, pictur)
-
-"Allocation of the second call of `f(args...)` (the first call compiles)."
-function warm(f, args...)
-    f(args...)
-    return f(args...)
-end
 
 group("8. quality gates", Kernels.FULL_SET_FILES...) do
     ctx = neo_context(Kernels.full_set())
@@ -106,7 +95,7 @@ group("8. quality gates", Kernels.FULL_SET_FILES...) do
         @test nn("Étoile  x") == "ÉTOILE X"
         @test bodn2c(ctx, " earth ") == bodn2c(ctx, "Earth") == 399
         @test warm(nalloc_normalize, "Earth") == 1
-        # The lookup reads the name as given (it cost 14 allocations per name before).
+        # The lookup reads the name as given.
         @test warm(nalloc_mixed_names, ctx, et) == 0
         # Names defined in the pool go through the same table.
         pctx = SpiceContext()
@@ -128,7 +117,8 @@ group("8. quality gates", Kernels.FULL_SET_FILES...) do
         @test bodn2c(pctx, "MY  PROBEX") === nothing && bodn2c(pctx, "MY") === nothing
         # `ucase_` changes the ASCII letters only, so 'é' does not become 'É'.
         @test bodn2c(pctx, "ÉtoILE") == bodn2c(pctx, " ÉTOILE") == -78 && bodn2c(pctx, "étoile") === nothing
-        @test namfrm(pctx, " my frame ") == -77001 && namfrm(pctx, "MYFRAME") == 0
+        # A frame name is the `<name>` of `FRAME_<name>`, without a blank (`namfrm_`).
+        @test namfrm(pctx, " my_frame ") == -77001 && namfrm(pctx, "my frame") == 0
         @test Almanac.name_lookup(Almanac.NameTable(), "EARTH") === nothing
     end
 

@@ -1,14 +1,7 @@
-# Polynomial calls of CSPICE: Chebyshev expansions, Lagrange and Hermite interpolation,
-# the derivatives of a polynomial, a numerical derivative, the roots of a quadratic and
-# the diagonalization of a symmetric 2 by 2 matrix.
-#
-# The recurrences are those of the SPK and CK evaluators: the Clenshaw steps of
-# `spk_eval.jl` (`_clenshaw_step`, `_clenshaw_end`), the integral of `_chbigr` in
-# `spk/types/chebyshev.jl`, and the kernels `_neville!`, `_neville_d!` and
-# `_hermite_table!` of `spk/types/interp.jl`, and the roots and the diagonalization
-# `_m_rquad` and `_m_diags2` of `math/ellipsoid.jl`. Here the data come from the vectors
-# of the caller, and a work vector is `similar` to the input, so that a static input
-# allocates nothing.
+# Polynomial calls: Chebyshev expansions, Lagrange and Hermite interpolation, polynomial and
+# numerical derivatives, roots of a quadratic and diagonalization of a symmetric 2 by 2
+# matrix, with the recurrences of the SPK and CK evaluators. A work vector is `similar` to
+# the input, so a static input allocates nothing.
 
 # --- shared input handling --------------------------------------------------------------
 
@@ -41,25 +34,6 @@ end
 )
 
 # --- Chebyshev expansions ---------------------------------------------------------------
-
-"""
-    _m_cheb(cp, s::T, ::Val{N}) -> NTuple{N+1,T}
-
-Value and derivatives with respect to `s`, orders 0 to N, of the Chebyshev series with
-the coefficients `cp` at `s`, by the Clenshaw steps of `_cheb3`. Orders 0 and 1 take
-the operations of `chbval` and `chbint`. Requires `length(cp) >= 1`.
-"""
-@inline function _m_cheb(cp::AbstractVector, s::T, ::Val{N}) where {T, N}
-    M = Val(N + 1)
-    z = ntuple(_ -> zero(T), M)
-    s2 = s * 2
-    b1, b2 = z, z
-    # invariant: b1 and b2 are the Clenshaw terms b_{k+1} and b_{k+2}, with derivatives
-    @inbounds for k in (length(cp) - 1):-1:1
-        b1, b2 = _clenshaw_step(_m_f(cp[begin + k]), s2, b1, b2), b1
-    end
-    return _clenshaw_end(_m_f(@inbounds cp[begin]), s, b1, b2)
-end
 
 "Scaled abscissa `s` and radius of `x` for the expansion `cp` on `x2s`, in the result type."
 @inline function _m_cheb_s(cp::AbstractVector, x2s::AbstractVector, x::Real)
@@ -354,7 +328,7 @@ function lgresp(first::Real, step::Real, yvals::AbstractVector, x::Real)
     Base.require_one_based_indexing(yvals)
     newx = (_m_f(x) - _m_f(first)) / h + 1.0
     w = _m_work(yvals, typeof(newx + _m_f(zero(eltype(yvals)))))
-    return _neville!(w, n, Float64, newx, _ignore_equal)
+    return _neville_grid!(w, n, newx)
 end
 
 """

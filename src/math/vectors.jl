@@ -1,13 +1,7 @@
-# Vector and matrix calls of CSPICE: three-dimensional forms, general-dimension (`g`)
-# forms, derivatives of vector functions of a state, and frame construction.
-#
-# Each public function has the CSPICE name, returns its results instead of filling
-# output arguments, and follows the arithmetic of the CSPICE source (the `_c` file where
-# CSPICE has native C code, the f2c file otherwise), so that a `Float64` input gives the
-# CSPICE result. Fixed-size results are `StaticArrays` values. The functions are generic
-# over the number type; every discrete decision is made on `primal`.
-#
-# Every private helper of the files in `src/math/` has the prefix `_m_`.
+# Vector and matrix calls: three-dimensional and general-dimension (`g`) forms, derivatives
+# of vector functions of a state, and frame construction, with the arithmetic of the CSPICE
+# source (the `_c` file where CSPICE has native C code, else the f2c file). Discrete
+# decisions use `primal`. Private helpers have the prefix `_m_`.
 
 # --- three-dimensional vectors -----------------------------------------------------
 
@@ -1007,10 +1001,8 @@ frame(x::AbstractVector) = _m_frame(_m_v3(x))
     o = one(a)
     primal(a + b + c) == 0.0 &&
         return SVector(o, z0, z0), SVector(z0, o, z0), SVector(z0, z0, o)
-    # The smallest component (s0) is zero in y; the other two (s1, s2) are swapped, with
-    # the sign of the first changed: y[s1] = -x[s2]/f, y[s2] = x[s1]/f, z[s0] = f,
-    # z[s1] = -x[s0] y[s2], z[s2] = x[s0] y[s1]. The cyclic order of (s0, s1, s2) makes
-    # the frame right-handed.
+    # The smallest component (s0) is zero in y; the other two are swapped, with the sign of
+    # the first changed. The cyclic order of (s0, s1, s2) makes the frame right-handed.
     a0, b0, c0 = primal(a), primal(b), primal(c)
     if a0 <= b0 && a0 <= c0                     # (s0, s1, s2) = (1, 2, 3)
         f = sqrt(b + c)
@@ -1509,7 +1501,8 @@ function vtmvg(v1::AbstractVector, matrix::AbstractMatrix, v2::AbstractVector)
     size(matrix) == (length(v1), length(v2)) ||
         throw(SpiceError(:badarg, "the matrix size does not fit the vectors"))
     val = zero(_m_f(zero(eltype(v1))) * _m_f(zero(eltype(matrix))) * _m_f(zero(eltype(v2))))
-    @inbounds for k in 1:length(v1), l in 1:length(v2)   # invariant: sum of terms before (k, l)
+    # invariant: sum of terms before (k, l)
+    @inbounds for k in 1:length(v1), l in 1:length(v2)
         val += _m_f(v1[begin + k - 1]) * _m_f(matrix[begin + k - 1, begin + l - 1]) * _m_f(v2[begin + l - 1])
     end
     return val
@@ -1542,7 +1535,8 @@ See also [`mxv`](@ref), [`mtxvg`](@ref), [`mxmg`](@ref).
 function mxvg(m1::AbstractMatrix, v2::AbstractVector)
     size(m1, 2) == length(v2) || throw(SpiceError(:badarg, "the matrix and the vector do not fit"))
     out = zeros(_m_eltype(m1, v2), size(m1, 1))
-    @inbounds for i in 1:size(m1, 1), k in 1:size(m1, 2)   # invariant: out[i] sums terms before k
+    # invariant: out[i] sums terms before k
+    @inbounds for i in 1:size(m1, 1), k in 1:size(m1, 2)
         out[i] += _m_f(m1[begin + i - 1, begin + k - 1]) * _m_f(v2[begin + k - 1])
     end
     return out
@@ -1575,7 +1569,8 @@ See also [`mtxv`](@ref), [`mxvg`](@ref).
 function mtxvg(m1::AbstractMatrix, v2::AbstractVector)
     size(m1, 1) == length(v2) || throw(SpiceError(:badarg, "the matrix and the vector do not fit"))
     out = zeros(_m_eltype(m1, v2), size(m1, 2))
-    @inbounds for i in 1:size(m1, 2), k in 1:size(m1, 1)   # invariant: out[i] sums terms before k
+    # invariant: out[i] sums terms before k
+    @inbounds for i in 1:size(m1, 2), k in 1:size(m1, 1)
         out[i] += _m_f(m1[begin + k - 1, begin + i - 1]) * _m_f(v2[begin + k - 1])
     end
     return out

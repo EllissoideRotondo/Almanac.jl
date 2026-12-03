@@ -1,14 +1,9 @@
-# The public DSK calls: tolerances, access to the items of a type 2 segment, the
-# ray-surface intercept, and the plate utilities.
-#
-# A segment is named in one of two ways. The file form takes a `DASHandle` and a
-# `DLADescr`, as `(handle, dladsc)` of CSPICE. The loaded form takes a `DSKSegment`, which
-# `dskxsi` returns in place of the triple (handle, DLA descriptor, DSK descriptor), with
-# a `KernelSet`, a `SpiceContext`, or nothing (the default context).
+# The public DSK calls: tolerances, items of a type 2 segment, the ray-surface intercept
+# and the plate utilities. A segment is a `DASHandle` with a `DLADescr` (the file form, as
+# in CSPICE) or a `DSKSegment` (the loaded form, which `dskxsi` returns) with a
+# `KernelSet`, a `SpiceContext` or the default context.
 
-# ---------------------------------------------------------------------------------------
-# Tolerances
-# ---------------------------------------------------------------------------------------
+# --- Tolerances ---
 
 "The DSK tolerances of `ctx`, read once."
 dsktolerances(ctx::SpiceContext) = @atomic ctx.dsktols
@@ -94,9 +89,7 @@ function dskstl(ctx::SpiceContext, keywrd::Integer, dpval::Real)
 end
 @_default_context_form dskstl(keywrd::Integer, dpval::Real)
 
-# ---------------------------------------------------------------------------------------
-# Input conversion
-# ---------------------------------------------------------------------------------------
+# --- Input conversion ---
 
 @inline _dsk_vec3(v::Vec3{Float64}) = v
 function _dsk_vec3(v)
@@ -104,12 +97,12 @@ function _dsk_vec3(v)
     return Vec3{Float64}(v[begin], v[begin + 1], v[begin + 2])
 end
 
-"Number of 3-vectors in `a`: the columns of a 3 x n matrix or the elements of a vector of 3-vectors."
-function _dsk_count3(a::AbstractMatrix)
-    size(a, 1) == 3 || throw(SpiceError(:badarg, "a 3 x n matrix is required, got $(size(a))"))
+"Number of `k`-vectors in `a`: the columns of a `k` x n matrix or the elements of a vector."
+function _dsk_count(a::AbstractMatrix, k::Int)
+    size(a, 1) == k || throw(SpiceError(:badarg, "a $k x n matrix is required, got $(size(a))"))
     return size(a, 2)
 end
-_dsk_count3(a::AbstractVector) = length(a)
+_dsk_count(a::AbstractVector, ::Int) = length(a)
 
 @inline _dsk_get3(a::AbstractMatrix, i::Int) = Vec3{Float64}(a[1, i], a[2, i], a[3, i])
 @inline _dsk_get3(a::AbstractVector, i::Int) = _dsk_vec3(a[begin + i - 1])
@@ -117,7 +110,7 @@ _dsk_count3(a::AbstractVector) = length(a)
 
 "The list of 3-vectors `a` as one flat `Vector{T}` of length 3n, in the order of the file."
 function _dsk_flat(::Type{T}, a) where {T}
-    n = _dsk_count3(a)
+    n = _dsk_count(a, 3)
     out = Vector{T}(undef, 3n)
     for i in 1:n                         # invariant: out[1:3(i-1)] holds the elements 1 .. i-1
         if a isa AbstractMatrix
@@ -135,9 +128,7 @@ function _dsk_flat(::Type{T}, a) where {T}
     return out
 end
 
-# ---------------------------------------------------------------------------------------
-# Segments: the file form and the loaded form
-# ---------------------------------------------------------------------------------------
+# --- Segments: the file form and the loaded form ---
 
 function _dsk_open_segment(h::DASHandle, d::DLADescr, who::AbstractString)
     _das_check_open(h, who)
@@ -375,7 +366,7 @@ end
 
 """
     dskp02(handle, dladsc, start, room) -> Vector{SVector{3,Int}}
-    dskp02([ctx | ks,] segment::DSKSegment, start, room)
+    dskp02([ctx,] segment::DSKSegment, start, room)
 
 Return at most `room` plates of a type 2 segment, from plate `start` on, as
 `dskp02_c`.
@@ -401,7 +392,7 @@ dskp02(ks::KernelSet, seg::DSKSegment, start::Integer, room::Integer) =
 
 """
     dskv02(handle, dladsc, start, room) -> Vector{SVector{3,Float64}}
-    dskv02([ctx | ks,] segment::DSKSegment, start, room)
+    dskv02([ctx,] segment::DSKSegment, start, room)
 
 Return at most `room` vertices of a type 2 segment (km, in the frame of the segment), from
 vertex `start` on, as
@@ -423,7 +414,7 @@ dskv02(ks::KernelSet, seg::DSKSegment, start::Integer, room::Integer) =
 
 """
     dskn02(handle, dladsc, plid) -> SVector{3,Float64}
-    dskn02([ctx | ks,] segment::DSKSegment, plid)
+    dskn02([ctx,] segment::DSKSegment, plid)
 
 Return the outward unit normal of plate `plid` of a type 2 segment, as
 `dskn02_c`.
@@ -450,7 +441,7 @@ end
 
 """
     dski02(handle, dladsc, item, start, room) -> Vector{Int}
-    dski02([ctx | ks,] segment::DSKSegment, item, start, room)
+    dski02([ctx,] segment::DSKSegment, item, start, room)
 
 Return at most `room` integers of the item `item` of a type 2 segment, from element
 `start` on (1 is the first), as
@@ -484,7 +475,7 @@ dski02(ks::KernelSet, seg::DSKSegment, item::Integer, start::Integer, room::Inte
 
 """
     dskd02(handle, dladsc, item, start, room) -> Vector{Float64}
-    dskd02([ctx | ks,] segment::DSKSegment, item, start, room)
+    dskd02([ctx,] segment::DSKSegment, item, start, room)
 
 Return at most `room` doubles of the item `item` of a type 2 segment, from element `start`
 on (1 is the first), as
@@ -524,7 +515,7 @@ end
 
 """
     dskx02(handle, dladsc, vertex, raydir) -> Union{Nothing,Tuple{Int,SVector{3,Float64}}}
-    dskx02([ctx | ks,] segment::DSKSegment, vertex, raydir)
+    dskx02([ctx,] segment::DSKSegment, vertex, raydir)
 
 Return `(plid, xpt)`, the plate number and the point where the ray from `vertex` along
 `raydir` first meets the plates of one type 2 segment, as
@@ -580,9 +571,7 @@ dskx02(ctx::SpiceContext, seg::DSKSegment, vertex, raydir) =
     _dsk_x02_loaded(KernelSet(ctx), dsktolerances(ctx), seg, vertex, raydir)
 @_default_context_form dskx02(seg::DSKSegment, vertex, raydir)
 
-# ---------------------------------------------------------------------------------------
-# Bodies and surfaces of a file
-# ---------------------------------------------------------------------------------------
+# --- Bodies and surfaces of a file ---
 
 "The descriptors of all segments of the DSK file `path`, after the checks of `dskobj`."
 function _dsk_file_descrs(path::AbstractString, who::AbstractString)
@@ -692,9 +681,7 @@ file `path` into the vector `ids`, as
 dsksrf!(ids::AbstractVector{<:Integer}, path::AbstractString, bodyid::Integer) =
     _add_ids!(ids, dsksrf(path, bodyid))
 
-# ---------------------------------------------------------------------------------------
-# Ray-surface intercept on the loaded segments
-# ---------------------------------------------------------------------------------------
+# --- Ray-surface intercept on the loaded segments ---
 
 @noinline _dsk_bad_frame(kind::Symbol, fixref, target, center) = throw(
     SpiceError(
@@ -735,7 +722,7 @@ end
 )
 
 """
-    dskxsi([ctx | ks,] pri, target, srflst, et, fixref, vertex, raydir)
+    dskxsi([ctx,] pri, target, srflst, et, fixref, vertex, raydir)
         -> Union{Nothing,Tuple{SVector{3,Float64},DSKSegment,Int}}
 
 Return `(xpt, segment, plid)` for the first point where the ray from `vertex` along
@@ -830,7 +817,7 @@ end
 end
 
 """
-    dskxv!(xptarr, fndarr, [ctx | ks,] pri, target, srflst, et, fixref, vtxarr, dirarr)
+    dskxv!(xptarr, fndarr, [ctx,] pri, target, srflst, et, fixref, vtxarr, dirarr)
         -> (xptarr, fndarr)
 
 Compute the intercepts of a set of rays as [`dskxv`](@ref) does, and store them in
@@ -887,9 +874,9 @@ function _dsk_xv!(
     _int32_args(srflst, "surface ID")
     _dskxv_chkfstr(target, fixref)
     pri && _dsk_bad_pri()
-    nrays = _dsk_count3(vtxarr)
+    nrays = _dsk_count(vtxarr, 3)
     nrays < 1 && throw(SpiceError(:invalidcount, "dskxv: the number of rays must be positive"))
-    (_dsk_count3(dirarr) == nrays && length(xptarr) == nrays && length(fndarr) == nrays) ||
+    (_dsk_count(dirarr, 3) == nrays && length(xptarr) == nrays && length(fndarr) == nrays) ||
         throw(SpiceError(:badarg, "dskxv: the ray arrays and the result arrays must have one element for each ray"))
     trgcde = _body_id(ks, target, "target")
     fixfid = _dsk_fixfid(ks, fixref, trgcde, target)
@@ -908,7 +895,7 @@ function _dsk_xv!(
 end
 
 """
-    dskxv([ctx | ks,] pri, target, srflst, et, fixref, vtxarr, dirarr) -> (xptarr, fndarr)
+    dskxv([ctx,] pri, target, srflst, et, fixref, vtxarr, dirarr) -> (xptarr, fndarr)
 
 Return the intercepts of a set of rays with the surface that the loaded DSK segments of
 `target` define, as
@@ -933,7 +920,7 @@ function dskxv(
         fixref::NameOrID, vtxarr, dirarr
     )
     _dskxv_chkfstr(target, fixref)
-    n = _dsk_count3(vtxarr)
+    n = _dsk_count(vtxarr, 3)
     return dskxv!(
         Vector{Vec3{Float64}}(undef, n), Vector{Bool}(undef, n), ks, pri, target,
         srflst, et, fixref, vtxarr, dirarr
@@ -943,9 +930,7 @@ end
     pri::Bool, target::NameOrID, srflst, et::Real, fixref::NameOrID, vtxarr, dirarr
 )
 
-# ---------------------------------------------------------------------------------------
-# Plate utilities
-# ---------------------------------------------------------------------------------------
+# --- Plate utilities ---
 
 """
     pltexp(iverts, delta) -> SVector{3,SVector{3,Float64}}
@@ -965,7 +950,7 @@ Throws `SpiceError(:badarg)` unless `iverts` holds three vertices.
 - [NAIF documentation of `pltexp_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pltexp_c.html)
 """
 function pltexp(iverts, delta::Real)
-    _dsk_count3(iverts) == 3 || throw(SpiceError(:badarg, "pltexp: three vertices are required"))
+    _dsk_count(iverts, 3) == 3 || throw(SpiceError(:badarg, "pltexp: three vertices are required"))
     a, b, c = _dsk_pltexp(
         _dsk_get3(iverts, 1), _dsk_get3(iverts, 2), _dsk_get3(iverts, 3),
         Float64(delta)
@@ -1047,8 +1032,8 @@ See also [`pltvol`](@ref).
 - [NAIF documentation of `pltar_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pltar_c.html)
 """
 function pltar(vrtces, plates)
-    nv = _dsk_count3(vrtces)
-    np = _dsk_count3(plates)
+    nv = _dsk_count(vrtces, 3)
+    np = _dsk_count(plates, 3)
     np == 0 && return 0.0
     nv < 3 && throw(
         SpiceError(
@@ -1087,8 +1072,8 @@ if there are fewer than 4 plates, and `:indexoutofrange` if a vertex number is n
 - [NAIF documentation of `pltvol_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pltvol_c.html)
 """
 function pltvol(vrtces, plates)
-    nv = _dsk_count3(vrtces)
-    np = _dsk_count3(plates)
+    nv = _dsk_count(vrtces, 3)
+    np = _dsk_count(plates, 3)
     nv < 4 && throw(
         SpiceError(
             :toofewvertices,

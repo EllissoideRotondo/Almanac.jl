@@ -1,55 +1,16 @@
-# Fixtures of the DAS and DSK groups: direct calls into CSPICE, plate models that the
-# tests generate (no DSK file is needed on the machine), and file comparison.
-#
-# CSPICE is called from the main task only. Each direct call ends with `c_check`, which
-# turns a CSPICE error into a Julia error and resets the CSPICE error state.
+# Fixtures of the DAS and DSK groups: direct calls into CSPICE (from the main task only),
+# generated plate models, and file comparison. Each call ends with `c_check`.
 
 const DSKLIB = SPICE.libcspice
 
-"Short message of the pending CSPICE error as a lower-case symbol, or `nothing`; the error state is reset."
-function c_pending_kind()
-    ccall((:failed_c, DSKLIB), Cint, ()) != 0 || return nothing
-    buf = zeros(UInt8, 1841)
-    ccall((:getmsg_c, DSKLIB), Cvoid, (Cstring, Cint, Ptr{UInt8}), "SHORT", 1841, buf)
-    short = unsafe_string(pointer(buf))
-    ccall((:reset_c, DSKLIB), Cvoid, ())
-    return Symbol(lowercase(replace(short, "SPICE(" => "", ")" => "")))
-end
-
 "Throw if CSPICE has a pending error."
 function c_check()
-    kind = c_pending_kind()
-    kind === nothing || error("CSPICE error: $kind")
+    kind = cspice_kind()
+    kind === :none || error("CSPICE error: $kind")
     return nothing
 end
 
-"The kind of the CSPICE error that `f()` raises, or `nothing`. `f` must use direct calls without `c_check`."
-function c_kind(f)
-    try
-        f()
-    catch e
-        e isa ErrorException || rethrow()
-        m = match(r"CSPICE error: (\w+)", e.msg)
-        m === nothing && rethrow()
-        return Symbol(m.captures[1])
-    end
-    return c_pending_kind()
-end
-
-"The kind of the `SpiceError` that `f()` throws, or `nothing`."
-function neo_kind(f)
-    try
-        f()
-    catch e
-        e isa SpiceError || rethrow()
-        return e.kind
-    end
-    return nothing
-end
-
-# ---------------------------------------------------------------------------------------
 # Plate models
-# ---------------------------------------------------------------------------------------
 
 const V3 = SVector{3, Float64}
 const P3 = SVector{3, Int}
@@ -57,8 +18,7 @@ const P3 = SVector{3, Int}
 flat(v::Vector{V3}) = collect(reinterpret(Float64, v))
 flat(p::Vector{P3}) = Cint[x for q in p for x in q]
 
-# SPICE.jl converts a list of vectors with `hcat(list...)`, which compiles a new method
-# for each list length; the calls below pass flat arrays.
+# SPICE.jl converts a list of vectors with `hcat(list...)`, which compiles per length.
 "`pltar_c` for vertices `verts` and plates `plates`."
 c_pltar(verts, plates) = (
     r = ccall(
@@ -202,9 +162,7 @@ index_sizes(s::DskSpec) = (
 index_spxisz(s::DskSpec) = 100_007 + index_sizes(s).voxpsz + index_sizes(s).voxlsz +
     2 * length(s.verts) + 3 * length(s.plates) + 100
 
-# ---------------------------------------------------------------------------------------
 # Direct calls into CSPICE
-# ---------------------------------------------------------------------------------------
 
 function c_dskmi2(
         s::DskSpec; makvtl::Bool = true, finscl = s.finscl, corscl = s.corscl,
@@ -485,8 +443,7 @@ dsk_tuple(d) = (
     d.co3max, d.start, d.stop,
 )
 
-# SPICE.jl passes `start - 1` to `dskv02_c` and `dskp02_c`, which take a number that starts
-# at 1, and it does not check for errors there; the calls are made directly.
+# SPICE.jl passes `start - 1` to `dskv02_c` and `dskp02_c` and checks no errors there.
 function c_dskv02(h, dla, start, room)
     n = Ref{Cint}(0); out = zeros(3, max(room, 1))
     ccall(

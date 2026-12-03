@@ -1,40 +1,12 @@
-# Group EK 2: loaded EK tables and queries (`ekntab`, `ektnam`, `ekccnt`, `ekcii`,
-# `ekpsel`, `ekfind`, `eknelt`, `ekgc`, `ekgd`, `ekgi`).
-#
-# Three references are used.
-#
-#   1. CSPICE, for every query of the corpus: the error flag, the error message, the row
-#      count, and every value that the fetch calls return, in the order of CSPICE.
-#      Almanac is run in its compatibility mode here (`_ek_search(...; compat=true)`),
-#      which reproduces three defects of CSPICE that change results (see
-#      `src/ek/query_run.jl`); it must agree for every query.
-#   2. The model that the EK files were written from, for every generated query: the
-#      rows are computed by brute force over the model with the comparison rules of the
-#      EK query language. The public `ekfind` (correct mode) must give this set of rows.
-#   3. The two modes against each other: where the public `ekfind` differs from CSPICE,
-#      the query must be one that these defects can touch.
-#
-# The corpus has hand-written queries (every operator and clause, invalid queries) and
-# generated queries on one, two and three tables.
-#
-# The group `ek_parse` compares the encoded form and the message of every spelling and
-# of every syntax error with CSPICE. This group therefore has one spelling of each
-# comparison operator (the generator takes the spellings at random), and of the queries
-# that are not valid it has those whose error needs the table catalogue that Almanac
-# reads from the files (names, data types, sizes, times), with a few syntax errors as
-# representatives of the path through `ekfind`.
+# Group EK 2: loaded EK tables and queries, against CSPICE (compatibility mode, which keeps
+# three CSPICE defects; see `src/ek/query_run.jl`) and a brute-force model of the files.
+# Test code compiles without optimization while this file runs; the last line restores it.
 
-# The code of the EK groups is long and most of it runs once, so Julia compiles the
-# module of the tests without optimization while this file runs (5 s less for the five
-# EK groups); the last line of the file gives the default level back. The level of
-# Almanac does not change.
 Base.Experimental.@optlevel 0
 
 isdefined(@__MODULE__, :EKLIB) || include("ekfixtures.jl")
 
-# ---------------------------------------------------------------------------------------
 # The model as a query reference
-# ---------------------------------------------------------------------------------------
 
 "One table of the model for the generator: name, columns, and all rows of all loaded segments."
 struct EKQTable
@@ -183,9 +155,7 @@ function ekq_expected(g::EKQGen)
     return out
 end
 
-# ---------------------------------------------------------------------------------------
 # The generator
-# ---------------------------------------------------------------------------------------
 
 const EKQ_OPTEXT = Dict(
     :eq => ["=", "EQ"], :ne => ["!=", "<>", "^=", "NE"], :lt => ["<", "LT"],
@@ -231,7 +201,8 @@ function ekq_literal(rng, ctx, tab::EKQTable, c::Int)
         r = rand(rng)
         r < 0.12 && return v + 0.5, string(v + 0.5)             # between two integers
         r < 0.18 && return v - 0.25, string(v - 0.25)
-        r < 0.24 && return Float64(v), string(Float64(v))         # a double with an integer value
+        # A double with an integer value
+        r < 0.24 && return Float64(v), string(Float64(v))
         return v, string(v)
     elseif col.dtype === :DP
         v === nothing && (v = round(500 * randn(rng); digits = 1))
@@ -416,9 +387,7 @@ function ekq_join(rng, ctx, tabs::Vector{EKQTable})
     return ekq_build(rng, tabs, aliases, names, tree, "$(length(tabs)) tables"; arrays = rand(rng) < 0.3)
 end
 
-# ---------------------------------------------------------------------------------------
 # Hand-written queries
-# ---------------------------------------------------------------------------------------
 
 "Valid and invalid queries on the tables EVENTS, GROUPS and LINKS of the standard model."
 const EK_HAND_QUERIES = [
@@ -650,9 +619,7 @@ const EK_HAND_QUERIES = [
     "FROM EVENTS SELECT ID",
 ]
 
-# ---------------------------------------------------------------------------------------
 # Comparison of one query
-# ---------------------------------------------------------------------------------------
 
 """
 Run `query` in CSPICE and in Almanac (both modes). Returns a named tuple: `cerr`/`nerr`
@@ -664,8 +631,9 @@ engines give the same error and message), `default` the same for the public `ekf
 """
 function ek_compare_query(ctx, query::String)
     signal = c_kind(() -> c_ekfind(query))
-    if signal !== nothing
-        # CSPICE signals an error (it does not set the error flag): Almanac throws the same kind.
+    if signal !== :none
+        # CSPICE signals an error (it does not set the error flag): Almanac throws the same
+        # kind.
         same = neo_kind(() -> ekfind(ctx, query)) === signal
         return (
             cerr = true, nerr = true, msgsame = same, nc = 0, compat = same, default = same, sameset = same, nd = 0,
@@ -681,7 +649,7 @@ function ek_compare_query(ctx, query::String)
         same = cerr == nerr && cmsg == nmsg
         return (
             cerr = cerr, nerr = nerr, msgsame = cmsg == nmsg, nc = nc, compat = same, default = same, sameset = same,
-            nd = res.nmrows, values = Vector{Any}[], cmsg = cmsg, nmsg = nmsg, signal = nothing,
+            nd = res.nmrows, values = Vector{Any}[], cmsg = cmsg, nmsg = nmsg, signal = :none,
         )
     end
     rc = Almanac._ek_search(ks, eq; compat = true)
@@ -692,7 +660,7 @@ function ek_compare_query(ctx, query::String)
     return (
         cerr = false, nerr = false, msgsame = true, nc = nc, compat = compat, default = default,
         sameset = default || ekq_rowkeys(dvals) == ekq_rowkeys(cvals), nd = res.nmrows, values = dvals, cmsg = "",
-        nmsg = "", signal = nothing,
+        nmsg = "", signal = :none,
     )
 end
 
@@ -733,7 +701,17 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         ekuef(c, h)                                         # not loaded: no change
         @test ktotal(c, "ALL") == 0
         @test neo_kind(() -> eklef(c, joinpath(dirname(paths[1]), "none.bes"))) == :filenotfound
-        @test neo_kind(() -> eklef(c, Kernels.LSK)) == :wrongarchitecture
+        # A file that is not an EK fails with the kind of `eklef_c`.
+        mktempdir() do d
+            xfr = joinpath(d, "x.xsp")
+            write(xfr, "DAFETF NAIF DAF ENCODED TRANSFER FILE\n")
+            spk = joinpath(d, "e.bsp")
+            Almanac.dafcls(Almanac.spkopn(spk, "E", 0))
+            for p in (Kernels.LSK, xfr, spk)
+                ccall((:eklef_c, EKLIB), Cvoid, (Cstring, Ref{Cint}), p, Ref{Cint}(0))
+                @test neo_kind(() -> eklef(c, p)) == cspice_kind()
+            end
+        end
         @test ktotal(c, "ALL") == 0
     end
 
@@ -762,8 +740,8 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
                 (() -> ekcii(ctx, "LINKS", 0), () -> ccall((:ekcii_c, EKLIB), Cvoid, (Cstring, Cint, Cint, Ptr{UInt8}, Ptr{Cint}), "LINKS", -1, 33, zeros(UInt8, 33), zeros(Cint, 6))),
             )
             cf()
-            kind = c_pending_kind()
-            @test kind !== nothing
+            kind = cspice_kind()
+            @test kind !== :none
             @test neo_kind(f) == kind
         end
         empty = SpiceContext()
@@ -773,9 +751,8 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
     end
 
     ek_part("ekpsel: the SELECT clause") do
-        # `ek_parse` compares the analysis of every query of its corpus with `ekpsel_c`;
-        # here: the public call on the catalogue of Almanac, one valid query with every
-        # data type, an array column, an alias and a table name, and one error.
+        # `ek_parse` compares the analysis of every corpus query with `ekpsel_c`; here: the
+        # public call on the catalogue of Almanac.
         for q in [
                 "select  e.id ,g.gname, G.T0, EVENTS.VAL, ivec  from events e, groups g where e.grp = g.gid order by e.id",
                 "SELECT FOO FROM EVENTS",
@@ -784,7 +761,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
             b = c_ekpsel(q)
             @test a == b
         end
-        # Regression: `ekpsel` and `ekfind` had no `KernelSet` form without time settings.
+        # `ekpsel` and `ekfind` have a `KernelSet` form without time settings.
         ks, q = KernelSet(ctx), "SELECT ID, NAME FROM EVENTS WHERE ID < 50"
         @test ekpsel(ks, q) == ekpsel(ctx, q)
         @test ekfind(ks, q)[1].nmrows == ekfind(ctx, q)[1].nmrows > 0
@@ -792,8 +769,8 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
 
     rng = MersenneTwister(SEED + 2)
     generated = EKQGen[]
-    # The model answers a join by brute force over all combinations of rows (1.8 million
-    # for EVENTS, LINKS and GROUPS), which is most of the time of the generated queries.
+    # The model answers a join by brute force over all row combinations (1.8 million for
+    # EVENTS, LINKS and GROUPS), which is most of the time of the generated queries.
     for _ in 1:nsample(60, 110)
         push!(generated, ekq_single(rng, ctx, events))
     end
@@ -832,7 +809,8 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         )
     end
 
-    stats = Dict{String, Vector{Int}}()          # kind => [queries, compat equal, default equal, same rows, errors]
+    # kind => [queries, compat equal, default equal, same rows, errors]
+    stats = Dict{String, Vector{Int}}()
     examples = String[]
     function record(kind, q, r)
         s = get!(stats, kind, zeros(Int, 5))
@@ -873,7 +851,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         fails = Failures()
         for g in generated
             r = ek_compare_query(ctx, g.text)
-            if r.signal !== nothing
+            if r.signal !== :none
                 # A query that CSPICE cannot encode (seen: NOT over a BETWEEN with times
                 # fills its buffer of numbers); both engines raise the same error.
                 record("generated, error signalled", g.text, r)
@@ -959,10 +937,9 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
     end
 
     ek_part("a number of a query: correctly rounded in ekfind, as nparsd in the compatibility mode") do
-        # `nparsd` (zzekscan.c line 900) reads "2.756" as the double after 2.756, so in
-        # CSPICE a row with the value 2.756 is not equal to the number 2.756 of a query.
-        # The public search compares with the correctly rounded double; the compatibility
-        # mode keeps the value of CSPICE. Seed 777 has such a row.
+        # `nparsd` (zzekscan.c line 900) reads "2.756" as the next double, so in CSPICE a
+        # row with the value 2.756 is not equal to the query number; the compatibility mode
+        # keeps that and the public search does not. Seed 777 has such a row.
         x = ekq_number("2.756")
         @test x === nextfloat(2.756)
         @test Almanac._nparsd("2.756") === x
@@ -1021,8 +998,8 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
                 (() -> eknelt(res, 1, n + 1), () -> ccall((:eknelt_c, EKLIB), Cint, (Cint, Cint), 0, n)),
             )
             cf()
-            kind = c_pending_kind()
-            @test kind !== nothing
+            kind = cspice_kind()
+            @test kind !== :none
             @test neo_kind(f) == kind
         end
         # Two bad indices: CSPICE checks the row, then the element, then the SELECT column.
@@ -1038,7 +1015,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
             )
             cf()
             cmsg = c_long_msg()
-            @test c_pending_kind() === :invalidindex
+            @test cspice_kind() === :invalidindex
             e = try
                 f()
             catch err
@@ -1065,9 +1042,9 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         ivec = ekcolumn(res, 5)
         @test all(i -> ismissing(ivec[i]) ? ekgi(res, 5, i)[2] : length(ivec[i]) == eknelt(res, 5, i), 1:n)
         @test neo_kind(() -> ekcolumn(res, 7)) == :invalidindex
-        # A query with an error gives an empty result and does not throw. (CSPICE can stop
-        # the program for a column that is not scalar in a WHERE or ORDER BY clause, when
-        # it builds the message; these queries are not sent to it.)
+        # A query with an error gives an empty result and does not throw. CSPICE can stop
+        # the program for a non-scalar column in WHERE or ORDER BY when it builds the
+        # message, so those are not sent.
         for q2 in (
                 "SELECT ID FROM EVENTS WHERE VEC < 3.0", "SELECT ID FROM EVENTS ORDER BY VEC",
                 "SELECT ID FROM EVENTS WHERE ID < 3 AND TAGS = 'a'", " ",
@@ -1097,7 +1074,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
             )
             @test ek_compare_query(ctx, q2).compat
         end
-        # Load again: the file is now the last one, so its segments are searched last.
+        # Load again: the file is the last one, so its segments are searched last.
         furnsh(ctx, paths[2])
         SPICE.furnsh(paths[2])
         @test ekntab(ctx) == c_ekntab() == 3
@@ -1127,9 +1104,9 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         other = copy(EK_LINK_COLS)
         other[2] = EKColSpec("GID", :DP)
         retyped = c_ek_write(joinpath(d2, "retyped.bes"), [ek_random_segment(rng2, "LINKS", other, 5)])
-        # (fault fixed: the duplicate column names of a later segment were reported
-        # first.) `eklef` checks one segment completely before the next one: the missing
-        # column of segment 1 comes before the duplicate names of segment 2.
+        # The duplicate column names of a later segment come after the missing
+        # column of segment 1, because `eklef` checks one segment completely before the
+        # next.
         other = copy(EK_LINK_COLS)
         other[2] = EKColSpec("OTHER", :INT)
         dup = [EKColSpec("A", :INT), EKColSpec("A", :INT)]
@@ -1141,9 +1118,9 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
             SPICE.kclear()
             SPICE.furnsh(base)
             ccall((:furnsh_c, EKLIB), Cvoid, (Cstring,), bad)
-            kind = c_pending_kind()
+            kind = cspice_kind()
             c = neo_context([base])
-            @test kind !== nothing
+            @test kind !== :none
             @test neo_kind(() -> furnsh(c, bad)) == kind
             @test ekntab(c) == 1 && ktotal(c, "EK") == 1
         end
@@ -1151,7 +1128,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
     end
 
     ek_part("ORDER BY and a join on a fixed-count string column of 40 characters") do
-        # Regression for a defect of CSPICE N0067 (`zzekjsrt`): on a fixed-count (class 9)
+        # A defect of CSPICE N0067 (`zzekjsrt`): on a fixed-count (class 9)
         # string column longer than 32 characters, a join fails in `ekfind` and an
         # ORDER BY in the first fetch, with STRINGTRUNCATED. Almanac returns the rows.
         cols = [EKColSpec("ID", :INT; fixed = true), EKColSpec("S", :CHR; strlen = 40, fixed = true)]

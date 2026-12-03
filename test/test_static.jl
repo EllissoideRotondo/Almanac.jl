@@ -1,19 +1,10 @@
-# Group: static checks of the package code, with no kernel. Aqua: method ambiguities,
-# unbound type parameters, undefined exports, stale dependencies, compat bounds, type
-# piracy, persistent tasks. The forms on a context and on the default context of every
-# public call on a `KernelSet`, and the forms that the macros make. ExplicitImports: every imported name is explicit, owned by
-# the module it comes from, and public. The extensions are checked with the package, as
-# far as the AD backends are loaded; the public-name checks cover the names taken from
-# Base and the dependencies, since an extension uses the internals of Almanac and of its
-# backend by design.
+# Group: Aqua and ExplicitImports checks of the package code, and the call macro forms.
 
 import Aqua
 import ExplicitImports as EI
 
-# Forms made by the macros, one signature per class: types and a default value with a
-# keyword; a block with a keyword default that uses `ctx` and a vararg under `where`; a
-# form on the default context only, over a form on a context written by hand. The module
-# is defined at the top level, so that the group calls its methods in their world.
+# One signature per class of `@_context_forms` and `@_default_context_form`; the module is
+# at the top level so that the group calls its methods in their world.
 module CallForms
     using Almanac: Almanac, KernelSet, SpiceContext, gfstol, @_context_forms, @_default_context_form
     probe(ks::KernelSet, x::Integer, y::Real = 2.0; scale = 1) = (ks, x, y, scale)
@@ -40,18 +31,10 @@ group("static checks: Aqua and ExplicitImports") do
         @test EI.check_all_explicit_imports_are_public(Almanac; from = deps) === nothing
         @test EI.check_all_qualified_accesses_via_owners(Almanac) === nothing
         @test EI.check_no_self_qualified_accesses(Almanac) === nothing
-        # Names that Base does not declare public, each kept for a reason:
-        # `broadcastable`, the documented interface of broadcasting; `RefValue`, the
-        # concrete type of `Ref(x)` for a field without boxing; `setindex`, the copy of
-        # a tuple with one element replaced; `Filesystem.open`, the only open with
-        # O_EXCL (a file is created only if it does not exist); `indexed_iterate`, the
-        # call of `st, lt = spkezr(...)`, named by the directives of `precompile.jl`;
-        # `IOError`, the error of a failed write to a `Filesystem.File`, which the
-        # writers report as a `SpiceError` (`_io_failure`); `StringVector`, bytes that
-        # become a `String` without a copy; `literal_pow`, the call of a literal power
-        # `x^-3`, which `Taylor` defines so that its value is that of the plain number.
-        # Julia 1.10 has no `public`
-        # declaration, so names such as `Base.tail` count as internal there.
+        # Names of Base that are not public, each needed: `broadcastable`, `RefValue`,
+        # `setindex`, `Filesystem.open` (O_EXCL), `indexed_iterate`, `IOError`,
+        # `StringVector`, `literal_pow`. Julia 1.10 has no `public` declaration, so names
+        # such as `Base.tail` count as internal.
         @test VERSION < v"1.11" || EI.check_all_qualified_accesses_are_public(
             Almanac; from = deps,
             ignore = (:broadcastable, :RefValue, :setindex, :open, :indexed_iterate, :IOError, :StringVector, :literal_pow)

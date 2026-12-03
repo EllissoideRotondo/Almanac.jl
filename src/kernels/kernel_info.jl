@@ -36,20 +36,19 @@ function tkvrsn(item::Union{AbstractString, Symbol} = "TOOLKIT")
     return string("Almanac_v", pkgversion(@__MODULE__), "/", CSPICE_VERSION)
 end
 
-# ---------------------------------------------------------------------------------------
-# Load list
-# ---------------------------------------------------------------------------------------
+# --- Load list ---
 
 """
     kernel_filetype(entry::Loaded) -> String
 
 Return the type of a load-list entry as CSPICE reports it: `"SPK"`, `"CK"`, `"PCK"`,
-`"DSK"`, `"EK"`, `"META"` for a text kernel that assigns `KERNELS_TO_LOAD`, or `"TEXT"`.
+`"DSK"`, `"EK"`, `"META"` for a text kernel that assigns `KERNELS_TO_LOAD`,
+`PATH_SYMBOLS` or `PATH_VALUES`, or `"TEXT"`.
 """
 function kernel_filetype(entry::Loaded)
     content = entry.content
     content isa TextKernel || return String(content.kind)
-    return any(a -> a.name == "KERNELS_TO_LOAD", content.assignments) ? "META" : "TEXT"
+    return is_metakernel(content) ? "META" : "TEXT"
 end
 
 """
@@ -170,9 +169,7 @@ function kinfo(ks::KernelSet, file::AbstractString)
 end
 @_context_forms kinfo(file::AbstractString)
 
-# ---------------------------------------------------------------------------------------
-# Bodies and coverage of an SPK file
-# ---------------------------------------------------------------------------------------
+# --- Bodies and coverage of an SPK file ---
 
 """
     _require_binary_kernel(who, path, kind) -> Nothing
@@ -220,7 +217,7 @@ _kernel_ids!(ids::AbstractVector{<:Integer}, src, who::AbstractString, kind::Sym
 "`spkcov!` and `pckcov!`: add the spans of the segments of `idcode`, in file order, to `cover`."
 function _kernel_cover!(cover::Window, src, idcode::Integer, who::AbstractString, kind::Symbol)
     return _open_kernel(src, who, kind) do daf
-        for s in daf.segments    # invariant: `cover` holds the spans of the segments before s
+        for s in daf.segments  # invariant: `cover` holds the spans of the segments before s
             s.target == idcode && wninsd!(cover, s.t0, s.t1)
         end
         cover

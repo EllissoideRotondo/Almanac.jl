@@ -1,24 +1,5 @@
-# Geometry finder, visibility in a field of view: `gftfov` against `gftfov_c`, `gfrfov`
-# against `gfrfov_c`, and `gffove`.
-#
-# The seven instruments of the geometry tests (circle, ellipse, rectangle and polygon,
-# given by corners and by angles), a camera frame that is fixed in J2000 (the Moon
-# crosses the field of view in some hours) or fixed to the Earth (the Sun or a star
-# crosses it once a day, so a window has several intervals), targets as ellipsoids and
-# as points with the nine corrections, and rays with the three corrections of a ray
-# (`NONE`, `S`, `XS`), in an inertial frame and in a rotating frame.
-#
-# Tolerance: the convergence tolerance of every search is the default of CSPICE,
-# 1e-6 s. The number of intervals must be equal and each end point must agree within
-# 2e-6 s, twice the convergence tolerance: the two libraries make the same bisection of
-# a state that is true or false, so the brackets differ only if the state differs at a
-# sample, which is possible only within rounding of an entry or of an exit.
-#
-# Default run and exhaustive run (`ALMANAC_TEST_FULL=1`). The default run compares one
-# case in three to five of each product of options (`gf_pick`), on 3 days and not 7 for
-# the Sun and on 2 days and not 5 for the ray that crosses the camera once a day, and
-# does not make the table of search times. The least numbers of intervals that the
-# test requires are in proportion to the number of searches and to the span.
+# Group: `gftfov`, `gfrfov` and `gffove` against CSPICE.
+# End points must agree within 2e-6 s, twice the default convergence tolerance (1e-6 s).
 
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")
 isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
@@ -30,7 +11,6 @@ isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
     day = 86400.0
     hour = 3600.0
     found = Dict{String, Int}()
-    start_epoch() = -3.0e8 + 9.0e8 * rand(rng)
     "Make the camera frame an offset of `frame` (J2000 or IAU_EARTH) in the two libraries."
     camera_base!(frame) = both_pcpool(ctx, "TKFRAME_-999100_RELATIVE", frame)
     "A direction at a random small angle (up to `ang` radians) from `dir`."
@@ -61,7 +41,7 @@ isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
                 )
             # (an odd stride takes the two shapes in turn)
             gf_pick(i += 1, 3) || continue
-            t0 = start_epoch()
+            t0 = gf_start_epoch(rng)
             dir = spkpos(ctx, "MOON", t0, "J2000", corr, "EARTH")[1]
             point_camera!(ctx, near(dir, 0.012), 2pi * rand(rng))
             cn = rand(rng) < 0.7 ? Window([t0 - day, t0 + day]) : gf_random_window(rng, 3, t0 - day, t0 + day)
@@ -94,7 +74,7 @@ isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
             gf_pick(i += 1, 5) || continue
             n += 1
             n2[tshape] += 1
-            t0 = start_epoch()
+            t0 = gf_start_epoch(rng)
             dir = spkpos(ctx, "SUN", t0, "IAU_EARTH", corr, "EARTH")[1]
             point_camera!(ctx, near(dir, 0.01), 2pi * rand(rng))
             cn = Window([t0 - half, t0 + half])
@@ -105,8 +85,8 @@ isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
             )
             ok || @info "gftfov case" inst corr tshape t0 cn
         end
-        # the Sun crosses the camera once a day: 3 times at least in 7 days for the
-        # ellipsoid (2 for the point), once at least in 3 days
+        # The Sun crosses the camera once a day: at least 3 times in 7 days (2 for a point),
+        # once in 3 days.
         @test n == gf_npick(126, 5) && min(n2["ELLIPSOID"], n2["POINT"]) >= n ÷ 2
         @test found["gftfov Sun, Earth-fixed camera, ellipsoid"] >= (FULL ? 3 : 1) * n2["ELLIPSOID"]
         @test found["gftfov Sun, Earth-fixed camera, point"] >= (FULL ? 2 : 1) * n2["POINT"]
@@ -120,7 +100,7 @@ isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
         for inst in GEO_INSTRUMENTS, corr in ("NONE", "S", "XS"), _ in 1:3
             gf_pick(i += 1, 4) || continue
             n += 1
-            t0 = start_epoch()
+            t0 = gf_start_epoch(rng)
             ray = near([1.0, 0.0, 0.0], pi) .* (0.5 + 3.0 * rand(rng))
             dir = pxform(ctx, "J2000", "IAU_EARTH", t0) * ray
             point_camera!(ctx, near(dir, 0.01), 2pi * rand(rng))
@@ -145,7 +125,7 @@ isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
         for inst in GEO_INSTRUMENTS, corr in ("NONE", "S", "XS"), _ in 1:2
             gf_pick(i += 1, 4) || continue
             n += 1
-            t0 = start_epoch()
+            t0 = gf_start_epoch(rng)
             ray = near([0.0, 1.0, 0.0], 1.0)
             dir = pxform(ctx, "IAU_EARTH", "J2000", t0) * ray
             point_camera!(ctx, near(dir, 0.01), 2pi * rand(rng))
@@ -212,7 +192,6 @@ isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
         gfstol(ctx, 1.0e-1)
         @test gftfov(ctx, a..., 120.0, cn) == loose
         gfstol(ctx, 1.0e-6)
-        # a ray
         ray = pxform(ctx, "IAU_EARTH", "J2000", t0) * dir
         rbase = gfrfov(ctx, "GEO_RECT", ray, "J2000", "S", "EARTH", 60.0, cn)
         @test wncard(rbase) >= 5
@@ -242,7 +221,7 @@ isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
         point_camera!(ctx, [0.0, 0.0, 1.0], 0.0)
         cn = Window([0.0, 2 * day])
         c = collect(cn)
-        both(kind, neo, ora) = (@test gf_kind(neo) === kind; @test GFO.kind(ora) === kind)
+        both(kind, neo, ora) = (@test neo_kind(neo) === kind; @test GFO.kind(ora) === kind)
         # inst, target, tshape, tframe, abcorr, obsrvr, step
         good = ("GEO_RECT", "MOON", "ELLIPSOID", "IAU_MOON", "LT+S", "EARTH", 600.0)
         with(p...) = (d = Dict(p); ntuple(k -> get(d, k, good[k]), length(good)))
@@ -273,7 +252,6 @@ isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
             :none, () -> gftfov(ctx, "geo_rect", "moon", " ellipsoid", "iau_moon", "lt + s", "earth", 600.0, cn),
             () -> GFO.gftfov("geo_rect", "moon", " ellipsoid", "iau_moon", "lt + s", "earth", 600.0, c)
         )
-        # a body that has no field of view
         both(
             :framemissing, () -> gftfov(ctx, with(1 => "MARS")..., cn),
             () -> GFO.gftfov(with(1 => "MARS")..., c)

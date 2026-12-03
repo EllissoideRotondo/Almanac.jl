@@ -1,29 +1,22 @@
-# Group 9: spacecraft clocks (SCLK type 1) against CSPICE.
-#
-# The SCLK kernel is written by `test/ckfixtures.jl`: clock -77 (two fields, two
-# partitions, four coefficient records, parallel time TDB) and clock -78 (three fields
-# with a first-field offset, three partitions, parallel time TDT).
-#
+# Group: spacecraft clocks (SCLK type 1) against CSPICE; the SCLK kernel is written by
+# `test/ckfixtures.jl`.
 # Error measures: seconds for ET, ticks for encoded SCLK; strings must be equal.
 
 import ForwardDiff
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# Compile time: in the default run the test code is compiled without optimization
+# (`@optlevel 0` until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
 isdefined(@__MODULE__, :CKFix) || include("ckfixtures.jl")
 
-# ET of the clocks is below 4e9 s (one unit in the last place 5e-7 s) at the end of the
-# last partition and below 2e5 s (3e-11 s) in the part that the CK tests use. The two
-# engines do the same operations in the same order, so the measured difference is 0;
-# the thresholds leave room for a `sin` that differs in the last place (TDT clock).
+# ET is below 4e9 s at the end of the last partition (one unit in the last place 5e-7 s).
+# The engines do the same operations, so the measured difference is 0; the thresholds leave
+# room for a `sin` that differs in the last place (TDT clock).
 const SCLK_TOL_ET = 1.0e-7          # seconds, over the whole clock range
-const SCLK_TOL_TICKS = 1.0e-6       # ticks, continuous conversion over the whole clock range
+# Ticks, continuous conversion over the whole clock range
+const SCLK_TOL_TICKS = 1.0e-6
 
 "Largest encoded SCLK of the clock with partitions `pstart`, `pstop`."
 sclk_mxtick(pstart, pstop) = sum(round.(pstop .- pstart))
@@ -127,8 +120,8 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
                     "1/100.5", "100.5", "1/0000000100.005", "2/2000.000",
                     "2/ 2000 . 17", "  1/  77 12", "9999.255", "2/9999:255", "1/100", "100,3",
                     "2/2000-1", "1/.7", "1/7.", "2000.001", "1.5/100.5",
-                    # Regression: a tab next to a field was taken as a blank; `nparsd`
-                    # treats it as a character of the number.
+                    # A tab next to a field is a character of the number, as
+                    # `nparsd` treats it, and not a blank.
                     "1/100.5\t", "1/\t100",
                 ],
             ),
@@ -150,8 +143,8 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
         # At least one string of each clock is valid, so the comparison is not vacuous.
         @test scencd(ctx, CKFix.SC_TDB, "2/2000.001") == SPICE.scencd(CKFix.SC_TDB, "2/2000.001")
         @test scencd(ctx, CKFix.SC_TDT, "1/1:0:0") == 0.0
-        # Regression: a field of more than 30 characters was read whole; `sctk01` reads
-        # its fields from items of 30 characters, so that the 31st is lost.
+        # `sctk01` reads its fields from items of 30 characters, so the 31st
+        # character of a longer field is lost.
         long = "0"^30 * "1.5"
         @test sctiks(ctx, CKFix.SC_TDB, long) == SPICE.sctiks(CKFix.SC_TDB, long) == sctiks(ctx, CKFix.SC_TDB, "0.5")
     end
@@ -182,13 +175,14 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
         @test throws_kind(() -> scencd(ctx, sc, "1/"), :invalidsclkstring)
         # no fields and no partition: the fields are checked first, as CSPICE (F_SCLK0)
         @test throws_kind(() -> scencd(ctx, sc, " /"), :invalidsclkstring)
-        # Regression: a slash in the first column is BADPARTNUMBER before the fields are
+        # A slash in the first column is BADPARTNUMBER before the fields are
         # read, and a blank partition number is read after the fields, as in scencd_.
         for str in ("/", "/  ", "  /x", "  /100.5")
             ccall((:scencd_c, SPICE.libcspice), Cvoid, (Cint, Cstring, Ref{Cdouble}), sc, str, Ref(0.0))
             @test throws_kind(() -> scencd(ctx, sc, str), cspice_kind())
         end
-        # A character of several bytes in a field is an error of the string, not of the code.
+        # A character of several bytes in a field is an error of the string, not of the
+        # code.
         @test all(
             s -> try
                 scencd(ctx, sc, s); false
@@ -209,20 +203,26 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
         @test sctype(other, -90) == 2
         @test throws_kind(() -> sct2e(other, -90, 0.0), :notsupported)
         # A clock of type 1 whose partition start and end lists have different lengths
-        # (`zzscup01` of CSPICE signals NUMPARTSUNEQUAL), and one that has its type
-        # only. Both are set in the pool of the two engines and removed from that of
-        # CSPICE afterwards.
+        # (`zzscup01` signals NUMPARTSUNEQUAL), one that has its type only, and one with a
+        # zero modulus (`scld01` signals VALUEOUTOFRANGE). All are set in the pool of the two
+        # engines and removed from that of CSPICE afterwards.
         lines = [
             "SCLK_DATA_TYPE_91 = ( 1 )", "SCLK01_TIME_SYSTEM_91 = ( 1 )",
             "SCLK01_N_FIELDS_91 = ( 2 )", "SCLK01_MODULI_91 = ( 4294967296 256 )",
             "SCLK01_OFFSETS_91 = ( 0 0 )", "SCLK01_OUTPUT_DELIM_91 = ( 1 )",
             "SCLK_PARTITION_START_91 = ( 0.0 512000.0 )", "SCLK_PARTITION_END_91 = ( 2560000.0 )",
             "SCLK01_COEFFICIENTS_91 = ( 0.0 0.0 1.0 )", "SCLK_DATA_TYPE_92 = ( 1 )",
+            "SCLK_DATA_TYPE_95 = ( 1 )", "SCLK01_TIME_SYSTEM_95 = ( 1 )",
+            "SCLK01_N_FIELDS_95 = ( 2 )", "SCLK01_MODULI_95 = ( 1000000 0 )",
+            "SCLK01_OFFSETS_95 = ( 0 0 )", "SCLK01_OUTPUT_DELIM_95 = ( 1 )",
+            "SCLK_PARTITION_START_95 = ( 0.0 )", "SCLK_PARTITION_END_95 = ( 4.0E7 )",
+            "SCLK01_COEFFICIENTS_95 = ( 0.0 0.0 1.0 )",
         ]
         lmpool(other, lines)
         SPICE.lmpool(lines)
         try
-            for (id, kind) in ((-91, :numpartsunequal), (-92, :kernelvarnotfound))
+            @test throws_kind(() -> scdecd(other, -95, 1.0e3), :valueoutofrange)
+            for (id, kind) in ((-91, :numpartsunequal), (-92, :kernelvarnotfound), (-95, :valueoutofrange))
                 @test throws_kind(() -> sct2e(other, id, 0.0), kind)
                 ccall((:sct2e_c, SPICE.libcspice), Cvoid, (Cint, Cdouble, Ref{Cdouble}), id, 0.0, Ref(0.0))
                 @test cspice_kind() === kind
@@ -234,9 +234,8 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
         finally
             foreach(l -> SPICE.dvpool(String(strip(first(split(l, '='))))), lines)
         end
-        # Regression: the type of a clock is the first value of SCLK_DATA_TYPE_<n>,
-        # rounded, as `gipool_` of `scty01_` reads it; a clock was built only for one
-        # value equal to 1.
+        # The type of a clock is the first value of SCLK_DATA_TYPE_<n>, rounded
+        # as `gipool_` of `scty01_` reads it.
         lines = [
             "SCLK_DATA_TYPE_93 = ( 1.2 7 )", "SCLK01_TIME_SYSTEM_93 = ( 1 )",
             "SCLK01_N_FIELDS_93 = ( 2 )", "SCLK01_MODULI_93 = ( 4294967296 256 )",
@@ -260,9 +259,9 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
 
     @apart @testset "scfmt where ticks / modulus rounds up to a whole number" begin
         # A field of 1e9 (nanoseconds). Above about 9e18 ticks the quotient x / 1e9 can
-        # round up to k, so that `DMOD` of f2c (x - y trunc(x / y)) is negative and its
-        # magnitude is printed; the exact remainder counts y - 1024 ticks twice. Found
-        # 2026-11-17: Almanac wrote "999999488" where CSPICE writes "000001024".
+        # round up to k, so `DMOD` of f2c is negative and its magnitude is printed; the
+        # exact remainder counts y - 1024 ticks twice (Almanac wrote "999999488" where
+        # CSPICE writes "000001024").
         lines = [
             "SCLK_KERNEL_ID = ( @2000-01-01 )", "SCLK_DATA_TYPE_91 = ( 1 )",
             "SCLK01_TIME_SYSTEM_91 = ( 1 )", "SCLK01_N_FIELDS_91 = ( 2 )",
@@ -289,9 +288,36 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
         end
     end
 
+    @apart @testset "scdecd with partition bounds that have a fraction" begin
+        # `scdecd_` rounds the ticks and the running totals of the partition lengths, not
+        # the bounds (Almanac wrote "3/03508:21:03" where CSPICE writes "3/03508:21:02").
+        lines = [
+            "SCLK_KERNEL_ID = ( @2000-01-01 )", "SCLK_DATA_TYPE_96 = ( 1 )",
+            "SCLK01_TIME_SYSTEM_96 = ( 1 )", "SCLK01_N_FIELDS_96 = ( 3 )",
+            "SCLK01_MODULI_96 = ( 100000 60 10 )", "SCLK01_OFFSETS_96 = ( 0 1 2 )",
+            "SCLK01_OUTPUT_DELIM_96 = ( 2 )", "SCLK_PARTITION_START_96 = ( 0.0 5000.5 7.0E5 )",
+            "SCLK_PARTITION_END_96 = ( 3.0E5 8.0E5 2.5E6 )",
+            "SCLK01_COEFFICIENTS_96 = ( 0.0 -1.0E8 1.0 900000.0 -9.90E7 2.0 )",
+        ]
+        names = [String(strip(first(split(l, '=')))) for l in lines[2:end]]
+        frac = neo_context(String[])
+        lmpool(frac, lines)
+        try
+            SPICE.lmpool(lines)
+            for t in (1000.0, 3.0e5, 600000.4, 1.0948e6, 1486548.6, 2.5e6)
+                @test scdecd(frac, -96, t) == SPICE.scdecd(-96, t)
+            end
+            @test scdecd(frac, -96, 2.5e6) == "3/03508:21:02"
+            et = sct2e(frac, -96, 1486548.6)
+            @test sce2s(frac, -96, et) == SPICE.sce2s(-96, et)
+        finally
+            foreach(SPICE.dvpool, names)
+        end
+    end
+
     @apart @testset "scfmt of a field of 1e14 or more" begin
-        # Regression: every digit of a field was written; `scfm01` writes a field with
-        # `dpstrf(value, 30, 'F')`, which keeps 14 significant digits.
+        # `scfm01` writes a field with `dpstrf(value, 30, 'F')`, which keeps 14
+        # significant digits.
         lines = [
             "SCLK_KERNEL_ID = ( @2000-01-01 )", "SCLK_DATA_TYPE_94 = ( 1 )",
             "SCLK01_TIME_SYSTEM_94 = ( 1 )", "SCLK01_N_FIELDS_94 = ( 2 )",

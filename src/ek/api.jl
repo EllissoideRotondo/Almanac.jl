@@ -1,15 +1,9 @@
-# Public EK calls: direct access to an EK file through an owned handle (`ekopr`,
-# `eknseg`, `ekssum`, `ekrcec`, `ekrced`, `ekrcei`), and the calls on loaded EK data
-# (`ekntab`, `ektnam`, `ekccnt`, `ekcii`, `ekpsel`, `ekfind`, `eknelt`, `ekgc`, `ekgd`,
-# `ekgi`).
-#
-# CSPICE keeps the table of loaded EK files and the result of the last `ekfind` in
-# saved variables. Here the loaded EK data belong to the `KernelSet` snapshot, and
-# `ekfind` returns an `EKResult` object that the fetch calls take as first argument.
+# Public EK calls: direct access through an owned handle (`ekopr`, `eknseg`, `ekrcec`, ...)
+# and calls on loaded EK data (`ekntab`, `ekfind`, `ekgc`, ...). The loaded EK data belong
+# to the `KernelSet`, and `ekfind` returns an `EKResult` that the fetch calls take first, in
+# place of the saved variables of CSPICE.
 
-# ---------------------------------------------------------------------------------------
-# Direct access through a handle
-# ---------------------------------------------------------------------------------------
+# --- Direct access through a handle ---
 
 """
     ekopr(path) -> DASHandle
@@ -259,9 +253,7 @@ function ekrcei(h::DASHandle, segno::Integer, recno::Integer, column::AbstractSt
     return _ek_entry_i(h, col, recptr)
 end
 
-# ---------------------------------------------------------------------------------------
-# The catalog of loaded tables
-# ---------------------------------------------------------------------------------------
+# --- The catalog of loaded tables ---
 
 """
     ekntab([ctx]) -> Int
@@ -287,16 +279,19 @@ Load the EK file at `path` for queries, as
 `eklef_c`, and return the value to pass to
 [`ekuef`](@ref).
 
-The result is the path itself, not an integer handle as in CSPICE. It is not a
-[`DASHandle`](@ref): [`ekcls`](@ref), [`eknseg`](@ref) and the calls that read one
-file do not take it. The call has the effect of [`furnsh`](@ref) on a file that is an
-EK.
+The call has the effect of [`furnsh`](@ref) on a file that is an EK.
+
+!!! warning "Difference from CSPICE"
+    The result is the path itself, not an integer handle. It is not a
+    [`DASHandle`](@ref): [`ekcls`](@ref), [`eknseg`](@ref) and the calls that read one
+    file do not take it.
 
 All segments of a table must have columns with the same names and attributes.
 
 Throws `SpiceError(:emptystring)` if `path` is empty, `SpiceError(:blankfilename)` if it
-holds only blanks, `SpiceError(:filenotfound)` if the file does not exist,
-`SpiceError(:wrongarchitecture)` if it is not an EK, and
+holds only blanks, `SpiceError(:filenotfound)` if the file does not exist, the kinds of
+[`ekopr`](@ref) if it is not an EK, as `eklef_c` (`:filarchmismatch` for a DAF,
+`:wrongarchitecture` for a DSK), and
 `SpiceError(:ekcolnummismatch)`, `SpiceError(:ekmissingcolumn)` or
 `SpiceError(:badattributes)` if a segment of the file does not have the columns of a
 loaded table of the same name. After an error the context is unchanged.
@@ -310,13 +305,12 @@ See also [`ekfind`](@ref), [`ekntab`](@ref).
 function eklef(ctx::SpiceContext, path::AbstractString)::String
     _chk_filename("eklef", path)
     p = String(path)
-    _isfile(p) || throw(SpiceError(:filenotfound, "eklef: kernel file not found: $p"))
-    kernel_arch(p) === :EK || throw(
-        SpiceError(
-            :wrongarchitecture,
-            "eklef: the file $p is not an EK file"
-        )
-    )
+    h = _das_load(p, "eklef", false)     # the checks of `ekopr`, which `eklef_c` calls
+    try
+        _ek_check(h, h.path, "eklef")
+    finally
+        _das_release!(h)
+    end
     furnsh(ctx, p)
     return p
 end
@@ -327,7 +321,10 @@ end
 
 Unload the EK file that [`eklef`](@ref) loaded, as
 `ekuef_c`. `path` is the value that
-`eklef` returned; `ekuef_c` takes an integer handle.
+`eklef` returned.
+
+!!! warning "Difference from CSPICE"
+    `path` is a path. `ekuef_c` takes an integer handle.
 
 A path that is not loaded changes nothing, as in CSPICE. An [`EKResult`](@ref) of an
 earlier [`ekfind`](@ref) stays readable after the call.
@@ -428,12 +425,10 @@ function ekcii(ks::KernelSet, table::AbstractString, cindex::Integer)
 end
 @_context_forms ekcii(table::AbstractString, cindex::Integer)
 
-# ---------------------------------------------------------------------------------------
-# Queries
-# ---------------------------------------------------------------------------------------
+# --- Queries ---
 
 """
-    ekpsel([ctx | ks,] query) -> NamedTuple
+    ekpsel([ctx,] query) -> NamedTuple
 
 Return the description of the SELECT clause of `query`, as
 `ekpsel_c`, in the named
@@ -465,7 +460,7 @@ ekpsel(ctx::SpiceContext, query::AbstractString) =
 @_default_context_form ekpsel(query::AbstractString)
 
 """
-    ekfind([ctx | ks,] query) -> (result::EKResult, failed::Bool, errmsg::String)
+    ekfind([ctx,] query) -> (result::EKResult, failed::Bool, errmsg::String)
 
 Find the rows of the loaded EK tables that satisfy `query`, as
 `ekfind_c`, and return

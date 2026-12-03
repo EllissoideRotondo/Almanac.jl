@@ -1,26 +1,10 @@
-# Group 9: aberration corrections against CSPICE.
-#
-# Error measure: the Euclidean norm of the difference from the CSPICE vector divided by
-# the norm of the CSPICE vector (position and velocity apart), and the relative
-# difference of the light time. The table that is printed has the largest value of each
-# over all pairs and epochs, per frame and correction, with `NONE` as the baseline.
-#
-# Why the agreement is near 1e-13 and not 1e-16. A light-time corrected state is the
-# difference of two barycentric vectors (target at `et ± lt`, observer at `et`), as in
-# `spkltc`. One unit in the last place of a barycentric coordinate (1.5e8 km for the
-# Earth and the Moon) is 3e-8 km, which is 8e-14 of the Earth-Moon distance. The two
-# libraries sum the Chebyshev series in a different order, so they differ by such units.
-#
-# Derivatives. `spkder` with a correction returns exact derivatives of the position
-# function that CSPICE computes, so it is checked against the central difference of the
-# order below (tolerances as in group 3) and against nested `ForwardDiff` of `spkpos`.
-# The difference between order 1 and the CSPICE velocity is measured and printed.
+# Group 9: aberration corrections against CSPICE, as the relative norm of the difference
+# from the CSPICE vector. The agreement is near 1e-13: a light-time corrected state is the
+# difference of two barycentric vectors, and one ulp of a barycentric coordinate is 8e-14 of
+# the Earth-Moon distance.
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# The default run compiles the test code of this group at `@optlevel 0` (until the end of
+# the file), because compilation is most of its run time.
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -29,13 +13,11 @@ import ForwardDiff
 const AB_CORRECTIONS = ("LT", "LT+S", "CN", "CN+S", "XLT", "XLT+S", "XCN", "XCN+S")
 
 "Thresholds on the largest relative difference of position, velocity and light time."
-# Velocity with `+S`: `spkacs` takes the observer acceleration from the difference of two
-# velocities 2 s apart. One unit in the last place of a velocity of 30 km/s moves that
-# acceleration by 3e-15 km/s^2, and the derivative of the stellar aberration multiplies
-# it by `|r| / c` (15000 s for Neptune): 5e-11 km/s, or 2e-12 of the velocity.
+# Velocity with `+S`: `spkacs` takes the observer acceleration from two velocities 2 s
+# apart; one ulp of 30 km/s moves it by 3e-15 km/s^2, and the derivative multiplies that by
+# |r| / c.
 const AB_TOL_INERTIAL = (pos = 2.0e-12, vel = 5.0e-11, lt = 2.0e-12)
-# Body-fixed frames: the rounding of the prime-meridian angle far from J2000 (see
-# `TOL_BODYFIXED` of group 1) is on top.
+# Body-fixed frames add the rounding of the prime-meridian angle (`TOL_BODYFIXED`).
 const AB_TOL_BODYFIXED = (pos = 1.0e-9, vel = 1.0e-9, lt = 2.0e-12)
 
 const AB_FD_INERTIAL = (h = 2000.0, rtol = 2.0e-4)
@@ -54,7 +36,7 @@ end
 
 Largest relative differences from CSPICE of `spkezr` (position, velocity, light time)
 and of `spkpos` (position, light time) over `pairs` and `epochs`.
-Precondition: CSPICE has the same kernels loaded as `ctx`.
+CSPICE must have the same kernels loaded as `ctx`.
 """
 function ab_compare(ctx, pairs, epochs, ref::AbstractString, abcorr::AbstractString)
     @assert !isempty(pairs) && !isempty(epochs)
@@ -94,19 +76,13 @@ ab_alloc_apo(ctx, et, ab, st) = @allocated spkapo(ctx, 301, et, 1, st, ab)
 ab_alloc_ltime(ctx, et) = @allocated ltime(ctx, et, 399, "->", 5)
 ab_alloc_stelab(p, v) = @allocated stelab(p, v)
 
-"Allocation of the second call of `f(args...)` (the first call compiles)."
-function ab_warm(f, args...)
-    f(args...)
-    return f(args...)
-end
-
 group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
     rng = MersenneTwister(SEED + 9)
     set = Kernels.full_set()
     oracle_load(set)
     ctx = neo_context(set)
-    # The light time moves the target epoch by up to 5 hours (Neptune), and the stellar
-    # aberration needs the observer at ± 1 s: stay one day inside the coverage.
+    # The light time moves the target epoch by up to 5 hours and the stellar aberration
+    # needs the observer at ± 1 s: stay one day inside the coverage.
     span = (DE440S_COVERAGE[1] + 86400.0, DE440S_COVERAGE[2] - 86400.0)
 
     @apart @testset "correction strings" begin
@@ -129,8 +105,8 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
             @test Aberration(SubString(s * "!", 1, length(s))) == c
             @test Aberration(c) === c
             @test Aberration(; uselt, converged = conv, stellar = stel, transmit = xmit) == c
-            @test ab_warm(ab_alloc_parse, s) == 0
-            @test ab_warm(ab_alloc_parse, spaced) == 0
+            @test warm(ab_alloc_parse, s) == 0
+            @test warm(ab_alloc_parse, spaced) == 0
         end
         @test (@inferred Aberration("cn + s")) == Aberration("CN+S")
         # `propertynames` lists the documented properties only
@@ -143,16 +119,13 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
             @test throws_kind(() -> Aberration(bad), :invalidoption)
             @test_throws Exception SPICE.spkezr("301", 0.0, "J2000", bad, "399")
         end
-        # The calls parse the string with `Aberration`: one bad value through each of them.
         @test throws_kind(() -> spkezr(ctx, 301, 0.0, "J2000", "RL+S", 399), :invalidoption)
         @test throws_kind(() -> spkpos(ctx, 301, 0.0, "J2000", "RL+S", 399), :spkinvalidoption)
         @test throws_kind(() -> spkder(ctx, 301, 0.0, "J2000", "RL+S", 399, Val(1)), :invalidoption)
-        # Regression: the string forms checked the correction first. CSPICE checks that no
-        # string is empty, then the body names, then, in `spkezr`, the correction;
-        # `spkpos` checks the frame and the SPK data of the observer before the correction,
-        # and the correction before the data of the target.
-        # The error of `spkezr_c` or `spkpos_c`; the exception of SPICE.jl holds the long
-        # message only.
+        # The checks run in the order of CSPICE: the strings, then the body
+        # names, then in `spkezr` the correction, and in `spkpos` the frame and observer
+        # data before it. `ckind` gives the short error kind of `spkezr_c` or `spkpos_c`
+        # (SPICE.jl gives the long message only).
         function ckind(call, targ, ref, ab, obs)
             out, lt = zeros(6), Ref(0.0)
             if call === :spkezr
@@ -222,13 +195,9 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
         end
     end
 
-    # Regression: the light time is `vnorm_` of the position divided by `clight_`
-    # (`spkgeo_`, `spkltc_`, `spkapo_`), the norm scaled by the largest component; the
-    # plain norm gave another last bit in about one call in three. The states of
-    # de440s.bsp in these inertial frames need no sine or cosine, so the light times are
-    # equal to the last bit. `zzstelab_` (f2c routine, no sine or cosine) takes its
-    # norms, projections and unit vectors scaled in the same way: equal to the last bit
-    # on random input. Own random stream.
+    # The light time is `vnorm_` of the position (scaled by the largest
+    # component) over `clight_`, and `zzstelab_` scales the same way. Both are equal to the
+    # last bit.
     @apart @testset "light time and zzstelab_ to the last bit" begin
         r2 = MersenneTwister(SEED + 901)
         fails = Failures()
@@ -261,7 +230,7 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
     end
 
     @apart @testset "forms of the call" begin
-        # The forms do not depend on the epoch: one epoch in the default run.
+        # One epoch in the default run.
         fails = Failures()
         for et in random_epochs(rng, nsample(1, 5), span...), ab in AB_CORRECTIONS, ref in ("J2000", "IAU_EARTH")
             byid = spkezr(ctx, 301, et, ref, ab, 10)
@@ -280,7 +249,6 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
             # and stellar aberration keeps the norm.
             check!(fails, isapprox(lt, norm(pos) / 299792.458; rtol = 1.0e-13), "lt = |r| / c", et, ab, ref)
         end
-        # A body relative to itself: zero state and zero light time, as CSPICE.
         for ab in AB_CORRECTIONS, ref in ("J2000", "IAU_MOON")
             state, lt = spkezr(ctx, 399, 1.0e8, ref, ab, 399)
             check!(fails, all(iszero, state) && lt == 0, "spkezr self", ab, ref)
@@ -289,8 +257,8 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
             check!(fails, all(all(iszero, d) for d in spkder(ctx, 399, 1.0e8, ref, ab, 399, Val(2))), "spkder self", ab, ref)
         end
         @test isempty(fails)
-        # Reception and transmission differ, and the correction has the expected size:
-        # the Sun seen from the Earth moves by about 20 arc seconds of aberration.
+        # Reception and transmission differ; the Sun seen from the Earth moves by about 20
+        # arc seconds.
         geo = spkpos(ctx, 10, 0.0, "J2000", "NONE", 399)[1]
         app = spkpos(ctx, 10, 0.0, "J2000", "LT+S", 399)[1]
         xmt = spkpos(ctx, 10, 0.0, "J2000", "XLT+S", 399)[1]
@@ -313,8 +281,7 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
     end
 
     @apart @testset "low-level calls against CSPICE" begin
-        # Each epoch runs every correction through every low-level call for two frames and
-        # four pairs of bodies (about 1100 checks, which `fails` collects): three epochs in
+        # Every correction through every low-level call (about 1100 checks); three epochs in
         # the default run.
         epochs = random_epochs(rng, nsample(3, 15), span...)
         worst = Dict{String, Float64}()
@@ -339,7 +306,8 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
                 note("spkltc dlt", abs(d - cd) / max(abs(cd), 1.0e-9), 1.0e-8, et, ref, targ, obs, ab)
                 check!(fails, spkltc(ctx, targ, et, ref, Aberration(ab), ssb) == spkltc(ctx, targ, et, ref, ab, ssb), "spkltc Aberration form", et, ref, targ, obs, ab)
 
-                cs, cl, cd = SPICE.spkaps(targ, et, ref, ab, cssb, vcat(acc, zeros(3)))   # SPICE.jl wants 6
+                # SPICE.jl wants 6
+                cs, cl, cd = SPICE.spkaps(targ, et, ref, ab, cssb, vcat(acc, zeros(3)))
                 s, l, d = spkaps(ctx, targ, et, ref, ab, cssb, acc)
                 note("spkaps state", ab_reldiff(s[SOneTo(3)], cs[1:3]) + ab_reldiff(s[SVector(4, 5, 6)], cs[4:6]), tol, et, ref, targ, obs, ab)
                 note("spkaps lt", abs(l - cl) / cl, tol, et, ref, targ, obs, ab)
@@ -369,8 +337,8 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
                 note("ltime elapsed", abs(el - cel) / cel, tol, et, ref, targ, obs, dir)
                 check!(fails, abs(tt - cet) <= 4 * eps(abs(et)) + tol * cel, "ltime target epoch", et, ref, targ, obs, dir)
             end
-            # Stellar aberration of a position, with the true observer velocity and with
-            # a velocity near the limit.
+            # Stellar aberration with the true observer velocity and with one near the
+            # limit.
             p0 = spkpos(ctx, targ, et, ref, "LT", obs)[1]
             for v in (ssb[SVector(4, 5, 6)], SVector(1.0e5, -2.0e5, 3.0e4), SVector(0.0, 0.0, 0.0))
                 capp = SPICE.stelab(collect(p0), collect(v))
@@ -385,9 +353,8 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
         for name in sort!(collect(keys(worst)))
             measured(@sprintf("  %-58s max=%.3e", name * ", relative", worst[name]))
         end
-        # Errors of the low-level calls, with the short messages of CSPICE N0067 (checked
-        # with SPICE.jl): a frame that is not inertial is BADFRAME, and a bad correction
-        # is reported before it.
+        # Short error kinds of CSPICE N0067: a non-inertial frame is BADFRAME, and a bad
+        # correction is reported before it.
         st = spkssb(ctx, 399, 0.0, "J2000")
         @test throws_kind(() -> spkltc(ctx, 301, 0.0, "IAU_EARTH", "LT", st), :badframe)
         @test throws_kind(() -> spkaps(ctx, 301, 0.0, "IAU_EARTH", "LT", st, zeros(3)), :badframe)
@@ -429,9 +396,8 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
             301, 0.0, "J2000", "LT+S", fast, zeros(3), zeros(6), Ref(0.0), Ref(0.0)
         )
         @test cspice_kind() === :dividebyzero
-        # `spkltc` signals DIVIDEBYZERO for a range rate near the speed of light: a
-        # target in memory that comes towards the barycenter at (1 - 1e-11) c, which
-        # CSPICE cannot load (the kind is the one of `spkltc.c`)
+        # `spkltc` signals DIVIDEBYZERO for a range rate near c: a target coming at (1 -
+        # 1e-11) c, which CSPICE cannot load.
         fctx = SpiceContext()
         vfast = (1 - 1.0e-11) * clight()
         load_function!(
@@ -439,7 +405,7 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
             "J2000", -1000.0, 1000.0
         )
         @test throws_kind(() -> spkltc(fctx, -1000, 0.0, "J2000", "LT", zeros(6)), :dividebyzero)
-        # extreme magnitudes: the unit vector is scaled as in `vhat` (audit of 2026-11-16)
+        # extreme magnitudes: the unit vector is scaled as in `vhat`
         for mag in (1.0e-300, 1.0e-200, 1.0e200, 1.0e300), d in ((1.0, 0.0, 0.0), (0.6, 0.8, 0.0))
             p = mag .* collect(d)
             @test stelab(p, [0.0, 30.0, 0.0]) == SPICE.stelab(p, [0.0, 30.0, 0.0])
@@ -472,7 +438,6 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
                 w0 = max(w0, ab_reldiff(jet[1], state[SOneTo(3)]))
                 d = ab_reldiff(jet[2], cstate[4:6])
                 ref in ("J2000", "ECLIPJ2000") ? (w1i = max(w1i, d)) : (w1b = max(w1b, d))
-                # A lower order is a prefix of a higher order.
                 full = spkder(ctx, targ, et, ref, ab, obs, Val(3))
                 check!(fails, all(isapprox(jet[k], full[k]; rtol = 1.0e-12) for k in 1:2), "order 1 prefix of 3", ab, targ, obs, ref, et)
                 check!(fails, isapprox(spkder(ctx, targ, et, ref, ab, obs, Val(0))[1], full[1]; rtol = 1.0e-13), "order 0 prefix of 3", ab, targ, obs, ref, et)
@@ -484,9 +449,8 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
                 )
             )
             @test w0 <= 1.0e-12
-            # `CN` forms: rounding. `LT` forms: CSPICE takes the light-time rate of the
-            # converged equation for a position that is one iteration from the geometric
-            # light time, which is a relative difference of order (v/c) * (range rate/c).
+            # `CN`: rounding. `LT`: CSPICE takes the light-time rate of the converged
+            # equation, a relative difference of order (v/c) * (range rate/c).
             @test w1i <= (occursin("CN", ab) ? 5.0e-12 : 1.0e-6)
             @test w1b <= (occursin("CN", ab) ? 5.0e-11 : 1.0e-5)
         end
@@ -505,7 +469,6 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
                 jet(t) = spkder(ctx, targ, t, ref, ab, obs, Val(3))
                 j0 = jet(et); jp = jet(et + fd.h); jm = jet(et - fd.h)
                 worst .= max.(worst, [ab_reldiff((jp[k] - jm[k]) / (2 * fd.h), j0[k + 1]) for k in 1:3])
-                # Order 1 against the central difference of the position of spkpos.
                 pp = spkpos(ctx, targ, et + fd.h, ref, ab, obs)[1]
                 pm = spkpos(ctx, targ, et - fd.h, ref, ab, obs)[1]
                 wpos = max(wpos, ab_reldiff((pp - pm) / (2 * fd.h), j0[2]))
@@ -531,13 +494,9 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
                 pos(t) = spkpos(ctx, targ, t, ref, ab, obs)[1]
                 ad = ab_ad_jet(pos, et)
                 jet = spkder(ctx, targ, et, ref, ab, obs, Val(3))
-                # Order 0 is the position of spkezr, not the one of spkpos. For the
-                # converged forms the two differ in CSPICE as well: spkltc (spkezr)
-                # stops when the light time changes by less than 1e-17 |epoch|, which
-                # is 4e-9 s at 4.5e8 s and can be after one iteration, and spkapo
-                # (spkpos) always makes three. The difference is then of the order of
-                # the square of speed over light speed; a C reproducer measured up to
-                # 2.0e-11 relative between `spkezr_c` and `spkpos_c`.
+                # Order 0 is the position of spkezr. In CSPICE spkezr and spkpos differ for
+                # converged forms: spkltc may stop after one iteration, spkapo always makes
+                # three (up to 2.0e-11 relative).
                 ezr = spkezr(ctx, targ, et, ref, ab, obs)[1][SOneTo(3)]
                 worst[1] = max(worst[1], ab_reldiff(jet[1], ezr))
                 worst[2:4] .= max.(worst[2:4], [ab_reldiff(jet[k], ad[k]) for k in 2:4])
@@ -570,24 +529,24 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
         )
         fails = Failures()
         for ref in refs, ab in ("NONE", AB_CORRECTIONS...)
-            check!(fails, ab_warm(ab_alloc_ezr, ctx, et, ref, ab) == 0, "spkezr", ref, ab)
-            check!(fails, ab_warm(ab_alloc_pos, ctx, et, ref, ab) == 0, "spkpos", ref, ab)
-            check!(fails, ab_warm(ab_alloc_ezr, ctx, et, ref, Aberration(ab)) == 0, "spkezr Aberration", ref, ab)
+            check!(fails, warm(ab_alloc_ezr, ctx, et, ref, ab) == 0, "spkezr", ref, ab)
+            check!(fails, warm(ab_alloc_pos, ctx, et, ref, ab) == 0, "spkpos", ref, ab)
+            check!(fails, warm(ab_alloc_ezr, ctx, et, ref, Aberration(ab)) == 0, "spkezr Aberration", ref, ab)
             for N in 0:3
-                check!(fails, ab_warm(ab_alloc_der, ctx, et, ref, ab, Val(N)) == 0, "spkder", ref, ab, N)
+                check!(fails, warm(ab_alloc_der, ctx, et, ref, ab, Val(N)) == 0, "spkder", ref, ab, N)
             end
         end
         @test isempty(fails)
         st = spkssb(ctx, 399, et, 1)
         acc = SVector(1.0e-6, 2.0e-6, 3.0e-6)
-        @test ab_warm(ab_alloc_ssb, ctx, et) == 0
-        @test ab_warm(ab_alloc_ltime, ctx, et) == 0
-        @test ab_warm(ab_alloc_stelab, st[SOneTo(3)], st[SVector(4, 5, 6)]) == 0
+        @test warm(ab_alloc_ssb, ctx, et) == 0
+        @test warm(ab_alloc_ltime, ctx, et) == 0
+        @test warm(ab_alloc_stelab, st[SOneTo(3)], st[SVector(4, 5, 6)]) == 0
         for ab in ("LT", "CN+S", "XLT+S")
-            @test ab_warm(ab_alloc_ltc, ctx, et, ab, st) == 0
-            @test ab_warm(ab_alloc_aps, ctx, et, ab, st, acc) == 0
-            @test ab_warm(ab_alloc_acs, ctx, et, ab) == 0
-            @test ab_warm(ab_alloc_apo, ctx, et, ab, st) == 0
+            @test warm(ab_alloc_ltc, ctx, et, ab, st) == 0
+            @test warm(ab_alloc_aps, ctx, et, ab, st, acc) == 0
+            @test warm(ab_alloc_acs, ctx, et, ab) == 0
+            @test warm(ab_alloc_apo, ctx, et, ab, st) == 0
         end
         ks = KernelSet(ctx)
         for ref in (1, refs[3]), ab in ("LT", "XCN+S")

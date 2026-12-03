@@ -1,10 +1,8 @@
-# Chain plans of the prepared queries. `state_query` and `rotation_query` find once the
-# SPK segment lists and the frame links that a chain passes through, when the chain does
-# not depend on the epoch; the evaluation then skips the search of the chain and the
-# lookups by body and frame ID. A plan makes the operations of `spk_jet` and
-# `frame_rotation` in the same order, so the results are the same to the last bit, and
-# it hands an epoch at which a link has no data to the general path, which throws or
-# finds what those calls find.
+# Chain plans of the prepared queries. `state_query` and `rotation_query` find once the SPK
+# segment lists and the frame links of a chain that does not depend on the epoch, so the
+# evaluation skips the chain search and the lookups by body and frame ID. A plan makes the
+# operations of `spk_jet` and `frame_rotation` in the same order, so the results are equal
+# to the last bit; an epoch at which a link has no data goes to the general path.
 
 # --- SPK chains ---------------------------------------------------------------------------
 
@@ -208,7 +206,7 @@ fixed-offset frame with data; `nothing` for any other frame, whose parent can de
 the epoch, and for a frame that `_frame_step` refuses.
 """
 function _frame_link(ks::KernelSet, id::Int32)
-    fd = _frame_def_or_nothing(ks, id)
+    fd = _frame_def_complete(ks, id)
     fd === nothing && return nothing
     if fd.class == 1 && 1 <= id <= N_INERTIAL_FRAMES
         rot = Mat3{Float64}(transpose(inertial_rotation(id)))
@@ -228,13 +226,17 @@ end
     _frame_plan(ks, from::Int32, to::Int32) -> Union{Nothing,_FramePlan}
 
 Plan of the chains between the frames `from` and `to`, which `rotation_query` has
-checked, or `nothing`. It exists when every frame on them is a built-in inertial frame, a PCK frame or
-a fixed-offset frame, the chain of `from` has fewer than `MAX_FRAME_CHAIN` frames, and
-the two frames are not equal or both built-in inertial frames (whose rotation is cheap
-without a plan). The parents of those frames do not depend on the epoch.
+checked, or `nothing`. It exists when every frame on them is a built-in inertial frame,
+a PCK frame or a fixed-offset frame, the definition of `to` is one that `frinfo` accepts,
+the chain of `from` has fewer than `MAX_FRAME_CHAIN` frames, and the two frames are not
+equal or both built-in inertial frames (whose rotation is cheap without a plan). The
+parents of those frames do not depend on the epoch.
 """
 function _frame_plan(ks::KernelSet, from::Int32, to::Int32)
     (from == to || _both_inertial(from, to)) && return nothing
+    # `to` is not linked when a chain ends at it, but a definition that `frinfo` refuses
+    # makes the plain call throw.
+    _frame_def_complete(ks, to) === nothing && return nothing
     nodes = Int32[from]
     up = _FrameLink[]
     cur = from
@@ -265,7 +267,7 @@ function _frame_plan(ks::KernelSet, from::Int32, to::Int32)
         meet = k
     end
     state = try
-        !_exact_rates(ks) && (_ck_in_chain(ks, from) || _ck_in_chain(ks, to))
+        !_exact_rates(ks) && _ck_in_chain(ks, from, to)
     catch e
         e isa SpiceError || rethrow()
         return nothing

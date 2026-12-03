@@ -1,21 +1,7 @@
-# Geometry finder, coordinates of a surface point: the vector sources `SUB-OBSERVER
-# POINT` and `SURFACE INTERCEPT POINT` of the coordinate quantity, and the calls `gfsubc`
-# and `gfsntc` (CSPICE N0067: `gfsubc`, `gfsntc`, `zzgfcoin`, `zzgfcoq`, `zzgfcost`,
-# `zzgfssob`, `zzgfssin`, and the existence window of `zzgfcslv`).
-#
-# The value of a coordinate comes from the position that `subpnt` or `sincpt` gives. The
-# test "is decreasing" comes from the state of the surface point, and that state is the
-# one of CSPICE (`zzgfssob`, `zzgfssin`), not the exact derivative of the position:
-# CSPICE holds the target epoch fixed, scales the velocity of the target and the
-# derivative block of the frame transformation by the rate of the light time, and
-# repeats this two or three times. The same formula is used here, so that the brackets
-# of the extrema are the brackets of CSPICE.
-#
-# CSPICE accepts one shape model only in these searches, the reference ellipsoid, and
-# only the old spellings of the method: `Near point: ellipsoid` and
-# `Intercept: ellipsoid` for the sub-observer point, `Ellipsoid` for the intercept. Any
-# other method throws `SpiceError(:notsupported)` at the first evaluation of the state,
-# as in CSPICE.
+# Geometry finder, coordinates of a surface point: `SUB-OBSERVER POINT` and `SURFACE
+# INTERCEPT POINT`, `gfsubc` and `gfsntc`. "Is decreasing" uses the state of CSPICE
+# (`zzgfssob`, `zzgfssin`), not the exact derivative, so the brackets match. Only the
+# reference ellipsoid is accepted (`:notsupported` otherwise).
 
 """
 Apply the inverse of the state transformation with the blocks `R` and `dR` to the state
@@ -434,6 +420,10 @@ Throws `SpiceError(:invalidstep)`, `SpiceError(:invalidtolerance)`,
 The errors of `subpnt`, such as missing ephemeris data, come from the epochs that the
 search samples.
 
+!!! warning "Difference from CSPICE"
+    A NaN `step`, `tol`, `adjust` or `refval` throws, as described in
+    [`gfdist`](@ref). CSPICE accepts it.
+
 # Examples
 The example needs a leap seconds kernel, an SPK, and a PCK with the radii and the
 orientation of Mars, loaded with [`furnsh`](@ref).
@@ -511,6 +501,10 @@ Throws the errors of [`gfsubc`](@ref), with `"Ellipsoid"` as the only method, an
 `SpiceError(:badarg)` if `dvec` does not have 3 elements, `SpiceError(:zerovector)` if
 `dvec` is zero, and `SpiceError(:noframe)` if `dref` is not known.
 
+!!! warning "Difference from CSPICE"
+    A NaN `step`, `tol`, `adjust` or `refval` throws, as described in
+    [`gfdist`](@ref). CSPICE accepts it.
+
 See also [`gfsubc`](@ref), [`gfposc`](@ref), [`sincpt`](@ref).
 
 # References
@@ -527,7 +521,8 @@ function gfsntc(
     _chkfstr("gfsntc", "string `target`", target)       # CHKFSTR of gfsntc_c
     _chkfstr("gfsntc", "string `fixref`", fixref)
     _chkfstr("gfsntc", "string `method`", method)
-    _chkfstr("gfsntc", "string `abcorr`", abcorr)       # twice in gfsntc_c, which does not check `obsrvr`
+    # twice in gfsntc_c, which does not check `obsrvr`
+    _chkfstr("gfsntc", "string `abcorr`", abcorr)
     _chkfstr("gfsntc", "string `dref`", dref)
     _chkfstr("gfsntc", "string `crdsys`", crdsys)
     _chkfstr("gfsntc", "string `coord`", coord)

@@ -8,9 +8,8 @@ using Mooncake: DefaultCtx, CoDual, Dual, NoTangent, NoRData, RData, @is_primiti
     @zero_derivative, zero_fcodual
 using StaticArrays: StaticArray
 
-# Forward and reverse rules of Mooncake for the derivative points of `src/ad.jl`. Mooncake
-# does not differentiate the evaluators: a rule takes the value and the derivative from
-# `_ad_rule`. Only the epoch has a tangent; the other arguments are lookups and codes.
+# Forward and reverse rules of Mooncake for the derivative points of `src/ad.jl`. Only the
+# epoch has a tangent.
 
 # Mooncake tangent of a value (a static array is a struct with the field `data`).
 _mt(x::StaticArray) = Mooncake.Tangent((data = Tuple(x),))
@@ -52,9 +51,8 @@ function Mooncake.rrule!!(::CoDual{typeof(_ad_pin)}, a::CoDual, p::CoDual)
     return zero_fcodual(_ad_pin(Mooncake.primal(a), Mooncake.primal(p))), pullback
 end
 
-# The snapshot, the context, the DSK tolerances and segments, the shape of a target, the
-# correction, the queries and their plans are data without derivatives, and the lookups
-# and the parsing of strings have no derivative.
+# Data without derivatives: snapshots, contexts, DSK tolerances and segments, target
+# shapes, corrections, queries and plans, lookups and string parsing.
 for T in (
         KernelSet, SpiceContext, DSKTolerances, DSKSegment, _GeoShape, Aberration, StateQuery,
         RotationQuery, _SPKPlan, _FramePlan,

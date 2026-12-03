@@ -23,6 +23,7 @@ makedocs(;
             "tutorials/events.md",
         ],
         "manual/validation.md",
+        "manual/trim.md",
         "API reference" => [
             "reference/kernels.md",
             "reference/time.md",

@@ -1,32 +1,11 @@
-# Group 17: dynamic frames (class 5) and switch frames (class 6) against CSPICE.
-#
-# The frame kernels are written by `test/dynfixtures.jl`: every frame family, every kind
-# of defining vector, frozen frames, frames with an inertial rotation state, dynamic
-# frames that are defined relative to dynamic frames, and switch frames.
-#
-# `pxform` is compared element by element. The derivative block of `sxform` and the
-# velocity of `spkezr` are compared relative to their size. CSPICE takes the derivative
-# of a velocity vector by a central difference over about one second, so its derivative
-# block has a rounding noise of about 1e-16 divided by the rotation rate of the frame;
-# Almanac makes the same difference, and the two results agree to that noise only. The
-# thresholds below are therefore per frame, each about ten times the measured value.
-#
-# Sizes. Each order of `pxder` above zero is a new number type, and the first evaluation
-# of a dynamic frame with a new number type compiles the whole evaluation again (about
-# 4 s for one order; about 9 s more for `DT_TWOVEC_IN_DYN`, whose vectors are given in
-# dynamic frames, so the number types nest one level deeper). The default run therefore
-# uses one order above zero, `DF_ORDER` = 2, and does not call `pxder` for
-# `DT_TWOVEC_IN_DYN`; `pxform`, `sxform` and `spkezr` are compared for every frame in
-# both runs. The exhaustive run (`ALMANAC_TEST_FULL=1`) uses the orders 1, 2 and 3 for
-# every frame.
+# Group 17: dynamic (class 5) and switch (class 6) frames against CSPICE. CSPICE
+# differentiates by a central difference over about 1 s, so thresholds are per frame, about
+# 10x the measured noise. Test code compiles at `@optlevel 0` (until the end of the file);
+# compilation dominates.
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
+import ForwardDiff
 
 isdefined(@__MODULE__, :CKFix) || include("ckfixtures.jl")
 isdefined(@__MODULE__, :DynFix) || include("dynfixtures.jl")
@@ -52,24 +31,7 @@ function df_oracle_kind(call::Symbol, from::AbstractString, to::AbstractString, 
             from, to, et, out
         )
     end
-    ccall((:failed_c, SPICE.libcspice), Cint, ()) == 0 && return :none
-    buf = zeros(UInt8, 64)
-    ccall((:getmsg_c, SPICE.libcspice), Cvoid, (Cstring, Cint, Ptr{UInt8}), "SHORT", 64, buf)
-    ccall((:reset_c, SPICE.libcspice), Cvoid, ())
-    short = unsafe_string(pointer(buf))
-    m = match(r"SPICE\(([A-Z0-9_]+)\)", short)
-    return m === nothing ? :unknown : Symbol(lowercase(m.captures[1]))
-end
-
-"Kind of the `SpiceError` that Almanac throws for `f()`; `:none` without an error."
-function df_neo_kind(f)
-    try
-        f()
-    catch e
-        e isa Almanac.SpiceError || rethrow()
-        return e.kind
-    end
-    return :none
+    return cspice_kind()
 end
 
 """
@@ -122,10 +84,10 @@ const DF_TOL = Dict(
     "DT_SWITCH_TIME" => (5.0e-14, 5.0e-9, 5.0e-14, 5.0e-10),
     "DT_SWITCH_NEST" => (5.0e-14, 5.0e-9, 5.0e-14, 5.0e-10),
     "DT_PRODUCT" => (5.0e-14, 5.0e-9, 5.0e-14, 5.0e-10),
-    # A velocity that is given in a dynamic frame: CSPICE differentiates a quantity
-    # that already holds a numerical derivative. Measured (2026-10-12): the residual of
-    # a cubic fit of the `pxform` elements over 20 s is 1.1e-11 in both engines (7e-16
-    # for `DT_GSE`), and the two engines differ by up to 8e-12, which is that noise.
+    # A velocity given in a dynamic frame: CSPICE differentiates a quantity that already
+    # holds a numerical derivative. The residual of a cubic fit of the `pxform` elements
+    # over 20 s is 1.1e-11 in both engines (7e-16 for `DT_GSE`), and they differ by up to
+    # 8e-12.
     "DT_TWOVEC_IN_DYN" => (5.0e-10, 5.0e-4, 5.0e-10, 5.0e-4),
 )
 
@@ -252,14 +214,23 @@ group(
         foreach(measured, rows)
     end
 
-    # Regression: `zzdynfrm_` builds a two-vector frame with `vhat_`, `dvhat_` and
-    # `ducrss_`, `frmchg_` joins the links with `zzmsxf_`, and `spkgeo_` applies the
-    # state transformation with `mxvg_`. With the same arithmetic the results are those
-    # of CSPICE to the last bit for these frames, whose vectors come from the Chebyshev
-    # segments of de440s.bsp and need no sine or cosine (which differ in the last bit
-    # between Julia and the C library). The old arithmetic differed by about 1e-16
-    # relative in the matrix and by up to 5e-9 in the derivative block. Own random
-    # stream, so that the cases after this one keep their data.
+    # A `Dual` epoch takes its value from the plain call; its partial is that of `pxder`.
+    @apart @testset "pxform and frame_jet with a Dual epoch: the value of the plain call" begin
+        fails = Failures()
+        for (name, family, center) in DynFix.FRAMES, et in random_epochs(rng, 3, -span, span)
+            d = ForwardDiff.Dual(et, 1.0)
+            r = pxform(ctx, "J2000", name, et)
+            check!(fails, ForwardDiff.value.(pxform(ctx, "J2000", name, d)) == r, "pxform", name, et)
+            id = Int32(namfrm(ctx, name))
+            j = Almanac.frame_jet(ks, Int32(1), id, d, Val(0))[1]
+            check!(fails, ForwardDiff.value.(j) == r, "frame_jet order 0", name, et)
+        end
+        @test isempty(fails)
+    end
+
+    # With the arithmetic of `zzdynfrm_` (`vhat_`, `dvhat_`, `ducrss_`),
+    # `frmchg_` (`zzmsxf_`) and `spkgeo_` (`mxvg_`) the results equal CSPICE to the last bit
+    # for these frames, whose vectors need no sine or cosine. Own random stream.
     @apart @testset "two-vector frames and spkezr to the last bit" begin
         r2 = MersenneTwister(SEED + 1701)
         fails = Failures()
@@ -274,14 +245,9 @@ group(
         @test isempty(fails)
     end
 
-    # An of-date frame and a frame with the inertial rotation state whose base is a PCK
-    # frame: `zzdynfrm_` builds both relative to J2000 and goes to the base and back
-    # with the state transformation of the base. In the derivative block the rotation
-    # rate of the Earth (7.3e-5 rad/s) then cancels, in both engines, down to the rate
-    # of the precession (8e-12 rad/s) or to zero, so the difference is measured relative
-    # to that rate. Measured on 600 epochs for each frame and start frame: matrix
-    # elements within 1.4e-15 of CSPICE, derivative block within 5.6e-16 of the rate
-    # (4.1e-20 rad/s), from the last bit of a sine or cosine. Own random stream.
+    # An of-date frame and an inertial-state frame on a PCK base: `zzdynfrm_` goes to the
+    # base and back, so the Earth rotation rate cancels down to the precession rate (8e-12
+    # rad/s) or zero, and the difference is relative to that rate. Own random stream.
     @apart @testset "of-date and inertial-state frames on a PCK base frame" begin
         r4 = MersenneTwister(SEED + 1703)
         rate = 7.292115e-5
@@ -300,16 +266,10 @@ group(
         @test ds <= 5.0e-15
     end
 
-    # Regression: the state transformations of the of-date frames come, as in
-    # `zzdynfrm_`, from the angles and their analytic rates of `zzeprc76_`, `zzenut80_`
-    # and `zzmobliq_` through `eul2xf_`; they were the derivative of a `Taylor`
-    # evaluation, which differed in the last bits of every derivative block. The f2c
-    # routines are called directly. `zzmobliq_` has no sine or cosine and is compared
-    # to the last bit. The others use `sin` and `cos`, which differ in the last bit
-    # between Julia and the C library on some arguments; with the C library swapped in
-    # all of them agree to the last bit. Measured with Julia's functions (500 epochs):
-    # derivative block equal to the last bit for precession 500 (old arithmetic 1),
-    # for nutation 386 (old 0). Own random stream.
+    # The rates of the of-date frames come from the analytic rates of `zzeprc76_`,
+    # `zzenut80_` and `zzmobliq_` through `eul2xf_`, as in `zzdynfrm_`. `zzmobliq_` is
+    # compared to the last bit; the others use `sin` and `cos`, whose last bit differs
+    # between Julia and the C library. Own random stream.
     @apart @testset "of-date rates as zzeprc76_, zzenut80_, zzmobliq_" begin
         r3 = MersenneTwister(SEED + 1702)
         n = 200
@@ -359,9 +319,9 @@ group(
         for _ in 1:400
             a, b = rand(rng, names), rand(rng, names)
             et = (2 * rand(rng) - 1) * 2.9e8
-            # `DT_TWOVEC_IN_DYN` has a rounding noise of about 1e-11 in both engines
-            # (see `DF_TOL`), and about 8 percent of the pairs have it on one side, so
-            # these pairs are a sample of their own with the limit of that frame.
+            # `DT_TWOVEC_IN_DYN` has rounding noise of about 1e-11 in both engines (see
+            # `DF_TOL`) on one side of about 8 percent of the pairs; these pairs are a
+            # sample with the limit of that frame.
             noisy = (a == "DT_TWOVEC_IN_DYN") != (b == "DT_TWOVEC_IN_DYN")
             push!(noisy ? dxl : dx, maximum(abs.(pxform(ctx, a, b, et) .- SPICE.pxform(a, b, et))))
         end
@@ -415,14 +375,9 @@ group(
                     check!(fails, iszero(sx), "inertial: zero sxform rate", name, et)
                     check!(fails, !iszero(dR), "inertial: nonzero derivative", name, et)
                 else
-                    # The floor is 1e-12 rad/s. The derivative of a true-of-date frame
-                    # passes near zero where the rate of the nutation cancels the rate
-                    # of the precession (measured: 1e-13 rad/s against 1e-11 typical),
-                    # and the difference between `sxform` and `pxder` does not: it is the
-                    # change of the nutation coefficients that the rates of `zzwahr_`
-                    # omit (measured on 4000 epochs: at most 2.6e-17 rad/s for
-                    # `DT_ETE_OF_DATE` and `DT_SWITCH_ALL`). A quotient by the derivative
-                    # has no bound there; with the floor it is at most 2.6e-5.
+                    # Floor 1e-12 rad/s: the rate of a true-of-date frame passes near zero,
+                    # where the difference of `sxform` and `pxder` (at most 2.6e-17 rad/s,
+                    # terms that the rates of `zzwahr_` omit) does not.
                     es = max(es, df_rel(sx, dR, 1.0e-12))
                 end
             end
@@ -489,7 +444,7 @@ group(
                 name in ("DT_SWITCH_TIME", "DT_SWITCH_NEST")
             et = edge + delta
             want = df_oracle_kind(:pxform_c, "J2000", name, et)
-            got = df_neo_kind(() -> pxform(ctx, "J2000", name, et))
+            got = neo_kind(() -> pxform(ctx, "J2000", name, et))
             check!(fails, got == want, "error kind", name, et, want, got)
             got === :none || continue
             worst = max(worst, maximum(abs.(pxform(ctx, "J2000", name, et) .- SPICE.pxform("J2000", name, et))))
@@ -560,15 +515,15 @@ group(
         for (name, kind) in DynFix.ERROR_FRAMES
             @test namfrm(ctx2, name) == SPICE.namfrm(name) != 0
             want = df_oracle_kind(:pxform_c, "J2000", name, et)
-            got = df_neo_kind(() -> pxform(ctx2, "J2000", name, et))
+            got = neo_kind(() -> pxform(ctx2, "J2000", name, et))
             push!(lines, @sprintf("  %-17s Almanac :%-20s CSPICE :%s", name, got, want))
             got == want || @info "error kind" name got want
             @test got == want
             @test got == kind
             skind = get(DynFix.STATE_KINDS, name, kind)
-            @test df_neo_kind(() -> sxform(ctx2, "J2000", name, et)) ==
+            @test neo_kind(() -> sxform(ctx2, "J2000", name, et)) ==
                 df_oracle_kind(:sxform_c, "J2000", name, et) == skind
-            @test df_neo_kind(() -> spkezr(ctx2, 301, et, name, "LT+S", 399)) == skind
+            @test neo_kind(() -> spkezr(ctx2, 301, et, name, "LT+S", 399)) == skind
             if kind === :none
                 @test maximum(abs.(pxform(ctx2, "J2000", name, et) .- SPICE.pxform("J2000", name, et))) <= 5.0e-10
             end
@@ -583,21 +538,21 @@ group(
                 DynFix.head("DT_CLASS7", 1850132, 7) * "\\begintext\n"
         )
         SPICE.furnsh(extra); furnsh(ctx2, extra)
-        @test df_neo_kind(() -> pxform(ctx2, "J2000", "DT_EMPTY", et)) !== :none
+        @test neo_kind(() -> pxform(ctx2, "J2000", "DT_EMPTY", et)) !== :none
         @test df_oracle_kind(:pxform_c, "J2000", "DT_EMPTY", et) !== :none
-        k7 = df_neo_kind(() -> pxform(ctx2, "J2000", "DT_CLASS7", et))
+        k7 = neo_kind(() -> pxform(ctx2, "J2000", "DT_CLASS7", et))
         println(
             "  class 5 frame without a definition: Almanac :",
-            df_neo_kind(() -> pxform(ctx2, "J2000", "DT_EMPTY", et)), "; frame of class 7: Almanac :", k7
+            neo_kind(() -> pxform(ctx2, "J2000", "DT_EMPTY", et)), "; frame of class 7: Almanac :", k7
         )
         @test k7 !== :none
         @test df_oracle_kind(:pxform_c, "J2000", "DT_CLASS7", et) !== :none
     end
 
     @apart @testset "angle units, a switch frame with frame IDs and time strings, type and size of an item" begin
-        # Forms of a definition that the kernel of `DynFix` does not use. Each angle unit
-        # has a factor of its own in the code (the kernel has RADIANS and DEGREES only);
-        # the bases of a switch frame can be frame IDs and its bounds can be time strings.
+        # Forms of a definition that the kernel of `DynFix` does not use: each angle unit
+        # has its own factor in the code, and the bases of a switch frame can be frame IDs
+        # and its bounds time strings.
         units = (
             ("ARCMINUTES", 600.0), ("ARCSECONDS", 36000.0), ("HOURANGLE", 1.5),
             ("MINUTEANGLE", 90.0), ("SECONDANGLE", 5400.0),
@@ -664,10 +619,10 @@ group(
                 )
             ) <= DF_DEFAULT_TOL[1]
         end
-        @test df_neo_kind(() -> pxform(c, "J2000", "DT_SWITCH_IDS", y("2012 JUN 01 TDB"))) ===
+        @test neo_kind(() -> pxform(c, "J2000", "DT_SWITCH_IDS", y("2012 JUN 01 TDB"))) ===
             df_oracle_kind(:pxform_c, "J2000", "DT_SWITCH_IDS", y("2012 JUN 01 TDB")) === :noframeconnect
         for (name, kind) in (("DT_BADTYPE", :badvariabletype), ("DT_BADSIZE", :badvariablesize))
-            @test df_neo_kind(() -> pxform(c, "J2000", name, 0.0)) ===
+            @test neo_kind(() -> pxform(c, "J2000", name, 0.0)) ===
                 df_oracle_kind(:pxform_c, "J2000", name, 0.0) === kind
         end
     end
@@ -702,9 +657,9 @@ group(
         tk = CKFix.ticks_tdb()
         t0 = sct2e(c, CKFix.SC_TDB, tk[1]) - 300.0
         t1 = sct2e(c, CKFix.SC_TDB, tk[end]) + 300.0
-        # CSPICE keeps the segment of the last CK search of an instrument, and its answer
-        # can then depend on the earlier calls (see `test_ck.jl`). A search far outside
-        # the coverage clears that state before each query of the oracle.
+        # CSPICE keeps the segment of the last CK search of an instrument (see
+        # `test_ck.jl`); a search far outside the coverage clears it before each oracle
+        # query.
         reset() = foreach(
             i -> (@assert SPICE.ckgp(i, 1.0e11, 0.0, "J2000") === nothing),
             (-77001, -77002, -77003, -77013)
@@ -719,19 +674,19 @@ group(
             for et in random_epochs(rng, 500, t0, t1)
                 reset()
                 want = df_oracle_kind(:pxform_c, "J2000", name, et)
-                got = df_neo_kind(() -> pxform(c, "J2000", name, et))
+                got = neo_kind(() -> pxform(c, "J2000", name, et))
                 check!(fails, got == want, "pxform error kind", name, et, want, got)
                 got === :none || (nerr += 1; continue)
                 a = pxform(c, "J2000", name, et)
                 reset()
                 push!(dp, maximum(abs.(a .- SPICE.pxform("J2000", name, et))))
                 for k in 3:-1:1
-                    df_neo_kind(() -> pxform(c, "J2000", bases[k], et)) === :none || continue
+                    neo_kind(() -> pxform(c, "J2000", bases[k], et)) === :none || continue
                     a == pxform(c, "J2000", bases[k], et) && (used[k] += 1; break)
                 end
                 reset()
                 wants = df_oracle_kind(:sxform_c, "J2000", name, et)
-                gots = df_neo_kind(() -> sxform(c, "J2000", name, et))
+                gots = neo_kind(() -> sxform(c, "J2000", name, et))
                 check!(fails, gots == wants, "sxform error kind", name, et, wants, gots)
                 gots === :none || continue
                 reset()

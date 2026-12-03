@@ -2,10 +2,6 @@
 #
 #     julia --startup-file=no --threads=8 --code-coverage=@src --project=test test/runtests.jl [groups]
 #     julia --startup-file=no test/coverage_summary.jl [--keep] [output file]
-#
-# Several `.cov` files of one source file (one for each process) are added. The script
-# prints one line for each source file and the total, writes the same lines to the
-# output file if one is given, and deletes the `.cov` files unless `--keep` is given.
 
 "Counts of one `.cov` file: `nothing` for a line that is not code, else the number of executions."
 function read_counts(path::AbstractString)

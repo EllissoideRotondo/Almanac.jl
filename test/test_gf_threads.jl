@@ -1,21 +1,5 @@
-# Geometry finder, concurrent use. A search holds no global state: the step, the
-# tolerance and the callbacks are arguments, and the search reads one immutable snapshot
-# of the loaded kernels. This group checks four properties, the first three bit for bit:
-#
-# 1. the same search made on many tasks at the same time gives the window of the serial
-#    search;
-# 2. a search that uses tasks inside (`threads=true`) gives the window of the serial
-#    search, for every relation;
-# 3. searches on a context give the serial window while another task loads and unloads
-#    a kernel that the search does not use;
-# 4. a search with `threads=true` throws the error of the serial search.
-#
-# CSPICE is not used here, because it keeps one process-wide state.
-#
-# The default run has 35 searches (each of the five calls with each of the seven
-# relations once), each made twice on many tasks and once on each of three tasks during
-# the loads and unloads; the exhaustive run (`ALMANAC_TEST_FULL=1`) has 70 searches,
-# four times on many tasks and three times on each task but one of the process.
+# Group: concurrent geometry finder searches, bit for bit against the serial search.
+# CSPICE is not used: it keeps process-wide state.
 
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")
 
@@ -29,7 +13,7 @@ end
     gf_thread_jobs(rng, n) -> Vector{GFThreadJob}
 
 `n` searches with random confinement windows of 2000-2001, one for each entry of a
-cycle through the stage 1 calls and the relations. Postcondition: the length is `n`.
+cycle through the stage 1 calls and the relations.
 """
 function gf_thread_jobs(rng::AbstractRNG, n::Integer)
     day = 86400.0
@@ -118,7 +102,8 @@ end
             )
             @test collect(a) == collect(b)
         end
-        # (`gfuds` and `gfudb` with the keyword: group gf_solver, "threads keyword: the same window")
+        # (`gfuds` and `gfudb` with the keyword: group gf_solver, "threads keyword: the same
+        # window")
     end
 
     if Threads.nthreads() < 2
@@ -133,10 +118,9 @@ end
         end
 
         @testset "threads keyword: the error of the serial search" begin
-            # Regression: with `threads = true` the error of a task reached the caller
-            # wrapped in the `CompositeException` of `Threads.@threads`. Now it is the
-            # error of the first interval that fails, as in the serial search, and an
-            # `InterruptException` of `bail` comes before any other error.
+            # With `threads = true` the caller gets the error of the first
+            # failing interval, as in the serial search, and not the `CompositeException` of
+            # `Threads.@threads`.
             function caught(f)
                 try
                     f()
@@ -183,44 +167,33 @@ end
         @testset "searches while another task loads and unloads a kernel" begin
             extra = Kernels.GM_TPC
             shared = neo_context(Kernels.full_set())
-            stop = Threads.Atomic{Bool}(false)
             bad = Threads.Atomic{Int}(0)
             total = Threads.Atomic{Int}(0)
-            writer = Threads.@spawn begin
-                cycles = 0
-                while !stop[]
-                    furnsh(shared, extra)
-                    yield()
-                    unload(shared, extra)
-                    cycles += 1
-                end
-                cycles
-            end
             nrep = nsample(1, 3)
             nreaders = FULL ? max(2, Threads.nthreads() - 1) : clamp(Threads.nthreads() - 1, 2, 3)
-            readers = [
-                Threads.@spawn begin
-                    for rep in 1:nrep, k in eachindex(jobs)
-                        ok = try
-                            collect(jobs[k].run(shared)) == serial[k]
-                        catch
-                            false
+            cycles = with_furnsh_cycles(shared, extra) do
+                readers = [
+                    Threads.@spawn begin
+                        for rep in 1:nrep, k in eachindex(jobs)
+                            ok = try
+                                collect(jobs[k].run(shared)) == serial[k]
+                            catch
+                                false
+                            end
+                            ok || Threads.atomic_add!(bad, 1)
+                            Threads.atomic_add!(total, 1)
                         end
-                        ok || Threads.atomic_add!(bad, 1)
-                        Threads.atomic_add!(total, 1)
-                    end
-                end for _ in 1:nreaders
-            ]
-            foreach(wait, readers)
-            stop[] = true
-            cycles = fetch(writer)
+                    end for _ in 1:nreaders
+                ]
+                foreach(wait, readers)
+            end
             measured(
-                "  gf threads: $(total[]) searches on $(length(readers)) tasks during " *
+                "  gf threads: $(total[]) searches on $nreaders tasks during " *
                     "$cycles load/unload cycles; $(bad[]) differ from the serial search"
             )
             @test bad[] == 0
             @test cycles > 0
-            @test total[] == nrep * length(jobs) * length(readers)
+            @test total[] == nrep * length(jobs) * nreaders
             @test [collect(j.run(shared)) for j in jobs] == serial
         end
     end

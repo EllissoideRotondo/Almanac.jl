@@ -1,19 +1,7 @@
-# Evaluation of the SPK data types other than the fixed-interval Chebyshev types 2 and
-# 3: types 1, 5, 8, 9, 12, 13, 14, 15, 17, 18, 19, 20 and 21. Type 10 (two-line
-# elements) needs the kernel set and is in `spk/types/type10.jl`.
-#
-# Each type has one function `state(data, seg, et::T) -> (pos::Vec3{T}, vel::Vec3{T})`
-# that follows the algorithm of the CSPICE reader and evaluator pair `spkrNN`/`spkeNN`
-# and is generic over the epoch number type. With a plain epoch the result is the
-# CSPICE state. Higher time derivatives come from the same function with a truncated
-# Taylor series as the epoch (`_state_jet`), so that order k >= 2 of `spk_eval` is
-# derivative k-1 of the velocity function that CSPICE defines, for every type.
-#
-# A type other than 2, 3 and 20 has no directory values in its `Segment` descriptor:
-# the evaluator reads them from the end of the segment (`data[seg.eaddr - k]`) at each
-# call and checks them, because `open_daf` does not validate these types. Types 10, 14
-# and 19 read the places of their parts from `seg.layout` when the segment has one
-# (`spk/spk_layout.jl`).
+# Evaluation of the SPK types other than the Chebyshev types 2 and 3 (type 10 is in
+# `types/type10.jl`), as the `spkrNN`/`spkeNN` pairs of CSPICE: `_spk_state(data, seg, et)`
+# gives `(pos, vel)`, and `_spk_more` takes higher jet orders from a `Taylor` epoch. Types
+# other than 2, 3 and 20 read and check their directory at each call.
 
 """
     _lstltd(data, base, n, x) -> Int

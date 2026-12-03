@@ -1,15 +1,10 @@
-# Group 19: frame information, the lists of frames, body constants, body-fixed rotations,
-# binary PCK coverage, local solar time and L_s against CSPICE.
-#
-# Conventions for an absent item: `frinfo`, `cidfrm`, `cnmfrm` and `ccifrm` return
-# `nothing` where CSPICE returns `found = false`; `tkfram` throws where `tkfram_c` signals
-# an error. `tkfram_` has no wrapper in SPICE.jl and is called through `ccall`.
+# Group 19: frame information, frame lists, body constants, body-fixed rotations, binary PCK
+# coverage, local solar time and L_s against CSPICE. `frinfo`, `cidfrm`, `cnmfrm` and
+# `ccifrm` return `nothing` where CSPICE returns `found = false`; `tkfram` throws where
+# `tkfram_c` signals an error (`tkfram_` is called through `ccall`).
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# The default run compiles the test code at `@optlevel 0` (until the end of the file),
+# because compilation is most of its run time.
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -125,8 +120,7 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
             @test throws_kind(() -> namfrm(ctx, ""), :emptystring)     # `CHKFSTR` of `namfrm_c`
             @test namfrm(ctx, " ") == SPICE.namfrm(" ") == 0
             # Regression: the frame name of `OBJECT_<body>_FRAME` is compared exactly with
-            # the built-in names (`zzhscchk_`), so `iau_saturn` and ` IAU_SATURN` are not
-            # the frame IAU_SATURN.
+            # the built-in names (`zzhscchk_`), so `iau_saturn` is not IAU_SATURN.
             if !with_objects
                 try
                     for v in ("iau_saturn", " IAU_SATURN", "IAU_SATURN")
@@ -192,9 +186,8 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
     end
 
     @testset "tkfram and pxform: a TK frame definition that is not valid" begin
-        # Regression: tkfram returned `nothing`, and pxform threw :framedatanotfound, for
-        # an incomplete or inconsistent TK frame definition; tkfram_c and pxform_c signal
-        # the error of tkfram_ for each. One case for each check of tkfram_.
+        # Regression: tkfram and pxform signal the error of `tkfram_` for an incomplete TK
+        # frame definition, as `tkfram_c` and `pxform_c` do. One case per check.
         head = [
             "FRAME_TKA = -1000", "FRAME_-1000_NAME = 'TKA'", "FRAME_-1000_CLASS = 4",
             "FRAME_-1000_CLASS_ID = -1000", "FRAME_-1000_CENTER = 399",
@@ -297,10 +290,9 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         end
     end
 
-    # Regression for a defect of CSPICE N0067: `ccifrm_` finds the name variable by
-    # replacing the first `_CLASS` of the key `FRAME_<name>_CLASS`, so for the frame
-    # A_CLASS_B it reads FRAME_A_NAME_B_CLASS and signals INVALIDFRAMEDEF. Almanac
-    # replaces the trailing `_CLASS`.
+    # Regression (CSPICE defect): `ccifrm_` finds the name variable by replacing the first
+    # `_CLASS` of the key, so for frame A_CLASS_B it reads FRAME_A_NAME_B_CLASS and signals
+    # INVALIDFRAMEDEF. Almanac replaces the trailing `_CLASS`.
     @apart @testset "ccifrm: a frame name that contains _CLASS" begin
         lines = [
             "FRAME_A_CLASS_B = -1500001", "FRAME_-1500001_NAME = 'A_CLASS_B'",
@@ -325,9 +317,209 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         end
     end
 
-    # Regression: an integer of the pool is read by `gipool_`, which rounds a tie away
-    # from zero (`i_dnnt`); the frame items and the frame of a body were rounded to
-    # even (class 2, center 398, frame 10014 here).
+    # Regression: `ccifrm_` looks up `FRAME_<name>` in 32 characters made by `prefix_`, so
+    # the key keeps the leading blanks of the name and its first 26 characters.
+    @apart @testset "ccifrm: the key FRAME_<name> of a long name or leading blanks" begin
+        long = "A_VERY_LONG_FRAME_NAME_ABCDEFG"
+        def(id, name, key) = [
+            "FRAME_$(id)_NAME = '$name'", "FRAME_$key = $id", "FRAME_$(id)_CLASS = 4",
+            "FRAME_$(id)_CLASS_ID = $id", "FRAME_$(id)_CENTER = 399",
+        ]
+        cases = [(1400003, def(1400003, long, long[1:26])), (1400009, def(1400009, "  LEADBL", "LEADBL"))]
+        try
+            for (id, lines) in cases
+                SPICE.kclear()
+                SPICE.lmpool(lines)
+                code, cent, name = Ref{Cint}(0), Ref{Cint}(0), zeros(UInt8, 33)
+                ccall(
+                    (:ccifrm_c, SPICE.libcspice), Cvoid,
+                    (Cint, Cint, Cint, Ref{Cint}, Ptr{UInt8}, Ref{Cint}, Ref{Cint}),
+                    4, id, 33, code, name, cent, Ref{Cint}(0)
+                )
+                kind = cspice_kind()
+                want = kind === :none ? (Int(code[]), unsafe_string(pointer(name)), Int(cent[])) : kind
+                c2 = SpiceContext()
+                lmpool(c2, lines)
+                got = try
+                    ccifrm(c2, 4, id)
+                catch e
+                    e isa Almanac.SpiceError || rethrow()
+                    e.kind
+                end
+                @test got == want
+            end
+        finally
+            oracle_load(set)
+        end
+    end
+
+    # Regression: frames of the pool as a new CSPICE process reads them. `namfrm` reads
+    # `FRAME_<NAME>` only (CSPICE learns the names of `FRAME_<id>_NAME` from `frinfo`, so
+    # the names are looked up before any call on these IDs), and a definition that
+    # `frinfo` refuses keeps its name and throws the error of `frinfo` when it is used.
+    @apart @testset "frames of the pool: names, incomplete definitions, tkfram" begin
+        tk(id) = [
+            "TKFRAME_$(id)_SPEC = 'MATRIX'", "TKFRAME_$(id)_RELATIVE = 'J2000'",
+            "TKFRAME_$(id)_MATRIX = (1 0 0 0 1 0 0 0 1)",
+        ]
+        def(id, name; center = "399") = vcat(
+            ["FRAME_$(id)_NAME = '$name'", "FRAME_$(id)_CLASS = 4", "FRAME_$(id)_CLASS_ID = $id"],
+            center === nothing ? String[] : ["FRAME_$(id)_CENTER = $center"],
+        )
+        lines = vcat(
+            def(-990109, "ODD9"), tk(-990109),                              # no FRAME_ODD9
+            "FRAME_ODD3 = -990103", def(-990103, "ODD3X"), tk(-990103),
+            "FRAME_odd5 = -990105", def(-990105, "ODD5"), tk(-990105),
+            "FRAME_ODD11 = (-990111, 5)", def(-990111, "ODD11"), tk(-990111),
+            "FRAME_ODD12 = '-990112'", def(-990112, "ODD12"), tk(-990112),
+            "FRAME_ODD13 = -990113", def(-990113, "ODD  13"), tk(-990113),
+            "FRAME_ODD4 = -990104", def(-990104, "ODD4"; center = nothing), tk(-990104),
+            "FRAME_ODD7 = -990107", def(-990107, "ODD7"; center = "'NOBODY'"), tk(-990107),
+            "FRAME_ODD6 = -990106", "FRAME_-990106_NAME = ('ODD6', 'ODD6B')", tk(-990106),
+            "FRAME_TKD = -990204", "FRAME_-990204_NAME = 'TKD'", "FRAME_TKD_CLASS = 4",
+            "FRAME_TKD_CENTER = 399", "FRAME_TKD_CLASS_ID = -990204", tk(-990204),
+            "FRAME_ABCDEFGHIJKLMNOPQRSTUVWXYZ = -990120", def(-990120, "LONG"), tk(-990120),
+        )
+        c2 = SpiceContext()
+        lmpool(c2, lines)
+        neo(f) = try
+            f()
+        catch e
+            e isa Almanac.SpiceError || rethrow()
+            e.kind
+        end
+        try
+            SPICE.lmpool(lines)
+            for name in (
+                    "ODD9", "ODD3", "ODD3X", "ODD5", "odd5", "ODD11", "ODD12", "ODD13", "ODD  13",
+                    " odd4 ", "ODD6", "ABCDEFGHIJKLMNOPQRSTUVWXYZ12", "IAU_EARTH" * " "^23 * "X",
+                )
+                code = Ref{Cint}(0)
+                ccall((:namfrm_c, SPICE.libcspice), Cvoid, (Cstring, Ref{Cint}), name, code)
+                @test namfrm(c2, name) == code[]
+            end
+            for id in (-990103, -990104, -990106)
+                @test frmnam(c2, id) == SPICE.frmnam(id)
+            end
+            o1, o2, o3, o4 = (Ref{Cint}(0) for _ in 1:4)
+            for id in (-990104, -990107, -990106)
+                ccall(
+                    (:frinfo_c, SPICE.libcspice), Cvoid,
+                    (Cint, Ref{Cint}, Ref{Cint}, Ref{Cint}, Ref{Cint}), id, o1, o2, o3, o4
+                )
+                @test neo(() -> frinfo(c2, id)) === cspice_kind() !== :none
+            end
+            r = zeros(9)
+            for name in ("ODD9", "ODD4", "ODD7")
+                ccall(
+                    (:pxform_c, SPICE.libcspice), Cvoid, (Cstring, Cstring, Cdouble, Ptr{Float64}),
+                    name, "J2000", 0.0, r
+                )
+                @test neo(() -> pxform(c2, name, "J2000", 0.0)) === cspice_kind() !== :none
+            end
+            ccall(
+                (:ccifrm_c, SPICE.libcspice), Cvoid,
+                (Cint, Cint, Cint, Ref{Cint}, Ptr{UInt8}, Ref{Cint}, Ref{Cint}),
+                4, -990107, 33, Ref{Cint}(0), zeros(UInt8, 33), Ref{Cint}(0), Ref{Cint}(0)
+            )
+            @test neo(() -> ccifrm(c2, 4, -990107)) === cspice_kind() === :notranslation
+            # `tkfram_` finds the name of a frame with `frmnam_`, not with `ccifrm_`.
+            @test neo_tkfram(c2, -990204) == oracle_tkfram(-990204) == (SMatrix{3, 3}(1.0I), 1)
+        finally
+            foreach(v -> SPICE.dvpool(String(strip(first(split(v, "="))))), lines)
+        end
+    end
+
+    # Regression: a frame of class 0 is a complete definition that the chains refuse, and
+    # `ccifrm` returns the frame that its pool search finds: the ID of `FRAME_<name>`,
+    # with the center of that ID, and the first of several names.
+    @apart @testset "ccifrm and frinfo: class 0, the ID of FRAME_<name>, two names" begin
+        lines = [
+            "FRAME_F0 = 1400001", "FRAME_1400001_NAME = 'F0'", "FRAME_1400001_CLASS = 0",
+            "FRAME_1400001_CLASS_ID = 1400001", "FRAME_1400001_CENTER = 399",
+            "FRAME_1500002_NAME = 'XX'", "FRAME_XX = 1500001", "FRAME_1500002_CLASS = 4",
+            "FRAME_1500002_CLASS_ID = 77", "FRAME_1500002_CENTER = 399",
+            "FRAME_1500001_CENTER = 5", "FRAME_1400006_NAME = ('A6', 'B6')",
+            "FRAME_A6 = 1400006", "FRAME_1400006_CLASS = 4",
+            "FRAME_1400006_CLASS_ID = 1400006", "FRAME_1400006_CENTER = 399",
+        ]
+        c2 = SpiceContext()
+        lmpool(c2, lines)
+        try
+            SPICE.lmpool(lines)
+            @test frinfo(c2, 1400001) == SPICE.frinfo(1400001) == (399, 0, 1400001)
+            for (c, k) in ((0, 1400001), (4, 77), (4, 1400006))
+                @test ccifrm(c2, c, k) == SPICE.ccifrm(c, k) !== nothing
+            end
+            r = zeros(9)
+            ccall(
+                (:pxform_c, SPICE.libcspice), Cvoid, (Cstring, Cstring, Cdouble, Ptr{Float64}),
+                "J2000", "F0", 0.0, r
+            )
+            kind = cspice_kind()
+            @test throws_kind(() -> pxform(c2, "J2000", "F0", 0.0), kind)
+            @test kind === :unknownframetype
+        finally
+            foreach(l -> SPICE.dvpool(first(split(l, " = "))), lines)
+        end
+    end
+
+    # Regression: `sxform` follows the chains only to their first common frame, so a frame
+    # that cannot be evaluated past it (class 0, no center, a TK frame without data) is not
+    # an error. The PCK makes `sxform` take the path of the state transformation.
+    @apart @testset "sxform: a frame past the common frame is not evaluated" begin
+        oracle_sxform(a, b) = begin
+            m = zeros(36)
+            ccall(
+                (:sxform_c, SPICE.libcspice), Cvoid, (Cstring, Cstring, Cdouble, Ptr{Float64}),
+                a, b, 0.0, m
+            )
+            kind = cspice_kind()
+            kind === :none ? permutedims(reshape(m, 6, 6)) : kind
+        end
+        outcome(f) = try
+            f()
+        catch e
+            e isa Almanac.SpiceError ? e.kind : rethrow()
+        end
+        tk(id, name, rel) = [
+            "FRAME_$name = $id", "FRAME_$(id)_NAME = '$name'", "FRAME_$(id)_CLASS = 4",
+            "FRAME_$(id)_CLASS_ID = $id", "FRAME_$(id)_CENTER = 399",
+            "TKFRAME_$(id)_RELATIVE = '$rel'", "TKFRAME_$(id)_SPEC = 'ANGLES'",
+            "TKFRAME_$(id)_UNITS = 'DEGREES'", "TKFRAME_$(id)_AXES = ( 3, 2, 1 )",
+            "TKFRAME_$(id)_ANGLES = ( 10, 20, 30 )",
+        ]
+        for xf in (
+                ["FRAME_1400011_CLASS = 0", "FRAME_1400011_CLASS_ID = 5", "FRAME_1400011_CENTER = 399"],
+                ["FRAME_1400011_CLASS = 4", "FRAME_1400011_CLASS_ID = 5"],
+                ["FRAME_1400011_CLASS = 4", "FRAME_1400011_CLASS_ID = 1400011", "FRAME_1400011_CENTER = 399"],
+            )
+            lines = [
+                "FRAME_XF = 1400011"; "FRAME_1400011_NAME = 'XF'"; xf;
+                tk(1400012, "TKX", "XF"); tk(1400013, "TKA", "TKX")
+            ]
+            c2 = SpiceContext()
+            furnsh(c2, Kernels.PCK11)
+            lmpool(c2, lines)
+            try
+                SPICE.lmpool(lines)
+                for (a, b) in (("XF", "XF"), ("TKX", "TKX"), ("TKA", "TKX"), ("TKA", "XF"), ("TKX", "TKA"))
+                    c = oracle_sxform(a, b)
+                    @test c isa Symbol ? throws_kind(() -> sxform(c2, a, b, 0.0), c) :
+                        sxform(c2, a, b, 0.0) == c
+                    # the query takes the general path and gives what sxform and pxform give
+                    q = rotation_query(c2, a, b)
+                    @test isequal(outcome(() -> sxform(q, 0.0)), outcome(() -> sxform(c2, a, b, 0.0)))
+                    @test isequal(outcome(() -> pxform(q, 0.0)), outcome(() -> pxform(c2, a, b, 0.0)))
+                end
+            finally
+                foreach(l -> SPICE.dvpool(first(split(l, " = "))), lines)
+            end
+        end
+    end
+
+    # Regression: an integer of the pool is read by `gipool_`, which rounds a tie away from
+    # zero (`i_dnnt`), not to even (class 2, center 398, frame 10014 here).
     @apart @testset "integer pool values with a fraction of one half" begin
         lines = [
             "FRAME_HALFTEST = -1977130.5", "FRAME_-1977131_NAME = 'HALFTEST'",
@@ -350,7 +542,8 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
     @apart @testset "tipbod and tisbod" begin
         dp = Float64[]; ds = Float64[]; dd = Float64[]
         structure_ok = true
-        # 31008 is the frame class of the lunar binary PCK; the others use text PCK constants.
+        # 31008 is the frame class of the lunar binary PCK; the others use text PCK
+        # constants.
         for body in (399, 301, 499, 599, 10, 199, 299, 699, 799, 899, 401, 502, 606, 31008),
                 ref in ("J2000", "ECLIPJ2000", "B1950", "FK4", "GALACTIC", 1, 17)
             for et in random_epochs(rng, 6, -6.0e8, 6.0e8)
@@ -384,13 +577,12 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         @test throws_kind(() -> tisbod(c2, "J2000", 123456, 0.0), :kernelvarnotfound)
     end
 
-    # Regression for a defect of CSPICE N0067: for cubic angles
-    # (`BODY<sys>_MAX_PHASE_DEGREE = 3`), `tisbod_` divides the rate of the cubic term by
-    # the square of the seconds per century, so its derivative block misses that term.
+    # CSPICE defect: for cubic angles (`BODY<sys>_MAX_PHASE_DEGREE = 3`), `tisbod_` divides
+    # the rate of the cubic term by the square of the seconds per century, so its derivative
+    # misses that term.
     @apart @testset "tisbod: the derivative block of cubic nutation angles" begin
-        # The Moon of pck00011.tpc as body 1301, which is its own system, with the 13
-        # angles of the system made cubic: no quadratic term, 100 degrees per century
-        # cubed.
+        # The Moon of pck00011.tpc as body 1301 (its own system), with the 13 angles made
+        # cubic: no quadratic term, 100 degrees per century cubed.
         angles = [
             125.045, -1935.5364525, 250.089, -3871.072905, 260.008, 475263.3328725,
             176.625, 487269.629985, 357.529, 35999.0509575, 311.589, 964468.49931,
@@ -417,10 +609,10 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         ]
         c2 = SpiceContext()
         foreach(kv -> pdpool(c2, kv[1], kv[2]), pool)
-        # Five-point central difference of tipbod. At this epoch the prime meridian angle
-        # is about 2700 rad, so each element of the matrix carries a rounding of about
-        # 6e-13, and the difference with h = 1000 s about 1e-15; its truncation error is
-        # below 1e-17. Measured: Almanac 6.8e-17, CSPICE 3.7e-12.
+        # Five-point central difference of tipbod. The prime meridian angle is about 2700
+        # rad here, so each matrix element carries a rounding of about 6e-13 and the
+        # difference with h = 1000 s about 1e-15; the truncation error is below 1e-17
+        # (measured: Almanac 6.8e-17, CSPICE 3.7e-12).
         et, h = 1.0e9, 1000.0
         r(t) = tipbod(c2, "J2000", 1301, t)
         fd = (8 * (r(et + h) - r(et - h)) - (r(et + 2h) - r(et - 2h))) / (12h)
@@ -433,9 +625,9 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         end
     end
 
-    # Regression: Almanac took the first of two forms of the epoch or frame variable, and
-    # checked the degree of the phase angles only for a body with terms that use them;
-    # `tisbod_` signals COMPETINGEPOCHSPEC, COMPETINGFRAMESPEC and DEGREEOUTOFRANGE.
+    # Regression: two forms of the epoch or frame variable, and the phase angle degree, give
+    # COMPETINGEPOCHSPEC, COMPETINGFRAMESPEC and DEGREEOUTOFRANGE, as `tisbod_` signals
+    # them.
     @apart @testset "tisbod: competing specifications and the phase degree, as CSPICE" begin
         base = [
             "BODY1399_POLE_RA" => [10.0, 0.1, 0.0], "BODY1399_POLE_DEC" => [80.0, 0.0, 0.0],
@@ -495,8 +687,8 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         want = sort!(Int[i for i in SPICE.pckfrm!(SPICE.SpiceIntCell(100), Kernels.MOON_BPC)])
         @test pckfrm(Kernels.MOON_BPC) == want
         @test pckfrm!([7, 3], Kernels.MOON_BPC) == sort!(unique!(vcat([7, 3], want)))
-        # Regression: `spkobj!` did not sort its input, so that an input that was not
-        # sorted came back with duplicates; `spkobj_c` inserts into a set.
+        # Regression: `spkobj!` sorts its input and drops duplicates, as `spkobj_c` inserts
+        # into a set.
         @test spkobj!([399, 3, 399], Kernels.DE440S) == sort!(unique!(vcat([399, 3], spkobj(Kernels.DE440S))))
         @test !isempty(want)
         for id in vcat(want, [399, 0])
@@ -571,15 +763,15 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         @test nexact >= n - 3
         @test et2lst(ctx, 0.0, 10, 1.0, "PLANETOCENTRIC") == SPICE.et2lst(0.0, 10, 1.0, "PLANETOCENTRIC")
         @test throws_kind(() -> et2lst(ctx, 0.0, 399, 0.0, "GEODETIC"), :unknownsystem)
-        # Regression: a longitude that is not finite threw an `InexactError` or a
-        # `DomainError` (CSPICE returns a meaningless time).
+        # Regression: a longitude that is not finite is `:badarg` (CSPICE returns a
+        # meaningless time).
         @test throws_kind(() -> et2lst(ctx, 0.0, 399, NaN, "PLANETOCENTRIC"), :badarg)
         @test throws_kind(() -> et2lst(ctx, 0.0, 399, Inf, "PLANETOGRAPHIC"), :badarg)
-        # Regression: a BigFloat epoch threw a `MethodError`.
+        # Regression: a BigFloat epoch is accepted.
         @test et2lst(ctx, big(1.0e8), 399, 0.3, "PLANETOCENTRIC") == et2lst(ctx, 1.0e8, 399, 0.3, "PLANETOCENTRIC")
         # `BODY<id>_PGR_POSITIVE_LON` sets the sense of a planetographic longitude.
-        # Regression: `pgrrec_` compares the first four characters without blanks, in
-        # upper case (`ljucrs_`), so "EASTERN" is east.
+        # Regression: `pgrrec_` compares the first four characters in upper case
+        # (`ljucrs_`), so "EASTERN" is east.
         try
             for sense in ("EAST", "WEST", "EASTERN", " w Est x")
                 SPICE.pcpool("BODY299_PGR_POSITIVE_LON", [sense])
@@ -611,11 +803,8 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
                 ), 1.0e8, 301, 0.3, "PLANETOCENTRIC", 51, 51, hr, mn, sc, zeros(UInt8, 51),
                 zeros(UInt8, 51)
             )
-            buf = zeros(UInt8, 64)
-            ccall((:getmsg_c, SPICE.libcspice), Cvoid, (Cstring, Cint, Ptr{UInt8}), "SHORT", 64, buf)
-            @test unsafe_string(pointer(buf)) == "SPICE(CANTGETROTATIONTYPE"
+            @test cspice_kind() === :cantgetrotationtype
         finally
-            ccall((:reset_c, SPICE.libcspice), Cvoid, ())
             SPICE.dvpool("OBJECT_301_FRAME")
             SPICE.pdpool("BODY301_PM", pm)
         end
@@ -641,6 +830,11 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         @test (@inferred lspcn(ks, 399, 1.0e8, "LT+S")) isa Float64
         # A plain epoch only, as et2lst: no derivatives, and no MethodError.
         @test throws_kind(() -> lspcn(ctx, 399, ForwardDiff.Dual(1.0e8, 1.0), "NONE"), :badarg)
+        # An unknown or blank body name is SPICE(NOTRANSLATION).
+        for name in ("NOSUCHBODY", " ")
+            ccall((:lspcn_c, SPICE.libcspice), Cdouble, (Cstring, Cdouble, Cstring), name, 0.0, "NONE")
+            @test throws_kind(() -> lspcn(ctx, name, 0.0, "NONE"), cspice_kind())
+        end
     end
 
     @apart @testset "bltfrm and kplfrm" begin
@@ -654,11 +848,11 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
             @test throws_kind(() -> kplfrm(ctx, cls), :badframeclass)
             @test_throws SPICE.SpiceError SPICE.kplfrm(cls, 10)
         end
-        # The rules of `kplfrm_` on a pool of its own. CSPICE reads the variables, not the
-        # frame definitions: KP_A has its class under its name; KP_B has no FRAME_KP_B and
-        # KP_C no class, so both are left out; FRAME_KP_D is rounded to the ID of OTHER,
-        # whose name does not match and which is listed; KP_E has a name variable in
-        # lower case, which the template matches and the lookup of the ID does not.
+        # The rules of `kplfrm_` on a pool of its own: CSPICE reads the variables, not the
+        # frame definitions. KP_B (no FRAME_KP_B) and KP_C (no class) are left out;
+        # FRAME_KP_D rounds to the ID of OTHER, whose name does not match and which is
+        # listed; KP_E has a lower-case name variable, which the template matches and the
+        # lookup of the ID does not.
         lines = [
             "FRAME_KP_A = 1700001", "FRAME_1700001_NAME = 'KP_A'", "FRAME_KP_A_CLASS = 3",
             "FRAME_1700002_NAME = 'KP_B'", "FRAME_1700002_CLASS = 4",

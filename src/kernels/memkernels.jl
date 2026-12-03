@@ -1,10 +1,7 @@
 # Kernels built in memory: `furnsh` of a DAF handle of `dafops`, `spkops`, `ckops` or
-# `pckops`, and the shortcuts `load_samples!` and `load_function!`.
-#
-# A handle in memory holds the bytes that the writers would put in a file. A load copies
-# them into a new vector of words and parses it as `open_daf` parses a file, so the
-# loaded kernel is an ordinary `DAF` in the load list, and writing to the handle later
-# never changes it (the snapshot rule of `KernelSet`).
+# `pckops`, and `load_samples!` and `load_function!`. A load copies the bytes of the handle
+# into a new vector of words and parses it as `open_daf` parses a file, so the loaded
+# kernel is an ordinary `DAF` and later writes to the handle never change it.
 
 """
     _daf_of_handle(h, name, who) -> DAF
@@ -56,7 +53,7 @@ Load the segments that are in the in-memory DAF `handle` (from [`spkops`](@ref),
 [`ckops`](@ref), [`pckops`](@ref) or [`dafops`](@ref)) into `ctx` as an SPK, CK or
 binary PCK kernel, with no file. This method has no CSPICE counterpart.
 
-The kernel enters the load list under `name` with the rules of a file, so
+The kernel enters the list of loaded kernels under `name` with the rules of a file, so
 [`kdata`](@ref), [`unload`](@ref) and [`kclear`](@ref) take `name`. The call copies the
 segments: writing to `handle` afterwards does not change the loaded kernel, and `handle`
 stays open.
@@ -116,9 +113,7 @@ function furnsh(ctx::SpiceContext, h::DAFHandle; name::AbstractString, bodies = 
 end
 @_default_context_form furnsh(h::DAFHandle; kw...)
 
-# ---------------------------------------------------------------------------------------
-# Coverage of a handle, and saving
-# ---------------------------------------------------------------------------------------
+# --- Coverage of a handle, and saving ---
 
 "Return the DAF of the handle `h` for the coverage call `who`, which needs the kind `kind`."
 function _cov_daf(h::DAFHandle, who::AbstractString, kind::Symbol)
@@ -203,9 +198,7 @@ function save_kernel(h::DAFHandle, path::AbstractString)
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Shortcuts
-# ---------------------------------------------------------------------------------------
+# --- Shortcuts ---
 
 """
     _load_segment!(write!, ctx, name, segid, bodies) -> Nothing
@@ -285,9 +278,7 @@ function load_samples!(
         )
     )
     isempty(ets) && throw(SpiceError(:toofewstates, "$who: there are no epochs"))
-    _int32_arg_or(body, "body")
-    _int32_arg_or(center, "center")
-    _int32_arg_or(frame, "frame")
+    _seg_int32(body => "body", center => "center", frame => "frame")
     kb = _kernel_bodies(who, bodies)
     ks = KernelSet(ctx)
     b, c = _resolve_body(ks, body, kb), _resolve_body(ks, center, kb)
@@ -365,9 +356,7 @@ function load_function!(
     who = "load_function!"
     _chk_filename(who, name)
     a, b = _tab_checks(who, t0, t1, ncoef, tol, maxintervals, 28)
-    _int32_arg_or(body, "body")
-    _int32_arg_or(center, "center")
-    _int32_arg_or(frame, "frame")
+    _seg_int32(body => "body", center => "center", frame => "frame")
     kb = _kernel_bodies(who, bodies)
     ks = KernelSet(ctx)
     bc, cc = _resolve_body(ks, body, kb), _resolve_body(ks, center, kb)

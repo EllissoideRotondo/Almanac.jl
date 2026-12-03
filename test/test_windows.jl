@@ -1,15 +1,9 @@
-# Group 10: windows (sets of disjoint closed intervals) against the SPICE cells of CSPICE.
-#
-# Every operation runs on the same random input with Almanac (`Window`) and with CSPICE
-# (`SPICE.SpiceDoubleCell`), and the endpoint vectors must be equal bit for bit. The
-# endpoints are small integers and halves, so that equal endpoints, touching intervals
-# and singleton intervals occur often.
+# Group: windows (sets of disjoint closed intervals) against the SPICE cells of CSPICE. The
+# endpoint vectors must be equal bit for bit; endpoints are small integers and halves, so
+# equal endpoints, touching and singleton intervals occur often.
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# Compile time: in the default run the test code is compiled without optimization
+# (`@optlevel 0` until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -96,6 +90,12 @@ group("10. windows") do
             nbad += !valid_window(comp.data)
         end
         @test nbad == 0
+        # Regression (CSPICE defect): a NaN in the first comparison leaves the flag of
+        # `wnunid_` and `wnintd_` undefined, and `wnunid_` can loop forever. Almanac takes `b`.
+        n = Window(); wninsd!(n, NaN, 7.0)
+        @test isequal(collect(wnunid(n, Window([5.5, 8.5]))), [5.5, 8.5, NaN, 7.0])
+        n = Window(); wninsd!(n, NaN, NaN)
+        @test isempty(wnintd(n, Window([0.0, 1.0])))
         for (k, v) in sort!(collect(bad); by = first)
             @test v == 0
             measured(@sprintf("  %-58s trials=%d mismatches=%d", "windows: $k vs CSPICE", ntrial, v))
@@ -179,7 +179,8 @@ group("10. windows") do
         @test throws_kind(() -> wnextd!(w, 'X'), :invalidendpntspec)
         @test_throws SPICE.SpiceError SPICE.wnextd!(cell_window(w.data), 'X')
         @test collect(w) == [1.0, 2.0, 5.0, 6.0]
-        # Trailing blanks of the operator are ignored and leading ones are not, as in CSPICE.
+        # Trailing blanks of the operator are ignored and leading ones are not, as in
+        # CSPICE.
         @test wnreld(w, "<= ", w) && SPICE.wnreld(cell_window(w.data), "<= ", cell_window(w.data))
         @test throws_kind(() -> wnreld(w, " =", w), :invalidoperation)
         @test_throws SPICE.SpiceError SPICE.wnreld(cell_window(w.data), " =", cell_window(w.data))
@@ -196,6 +197,17 @@ group("10. windows") do
         wninsd!(c, 2.0, 5.0)
         @test collect(c) == [1.0, 6.0] && collect(w) == [1.0, 2.0, 5.0, 6.0]
         @test w[3] == 5.0 && length(w) == 4 && card(w) == 4 && card([3, 4, 5]) == 3
+        # `wninsd!` takes the `min` and `max` of f2c, which keep the first of two equal zeros
+        # and skip a NaN, so signed zeros and NaN endpoints give the CSPICE window.
+        for pairs in ([(-0.0, 0.0), (0.0, 1.0)], [(0.0, 1.0), (NaN, NaN)], [(0.0, 1.0), (2.0, 3.0), (1.0, NaN)])
+            c = SPICE.SpiceDoubleCell(10)
+            n = Window()
+            for (l, r) in pairs
+                SPICE.wninsd!(c, l, r)
+                wninsd!(n, l, r)
+            end
+            @test isequal(collect(n), cell_values(c)) && signbit.(collect(n)) == signbit.(cell_values(c))
+        end
     end
 end
 

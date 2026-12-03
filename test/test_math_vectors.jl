@@ -1,16 +1,9 @@
-# Group 12: vector and matrix calls, and the base 16 strings of doubles, against CSPICE.
-#
-# Each function runs on several hundred seeded random inputs with magnitudes from 1e-10
-# to 1e10, mixed with the degenerate inputs (zero vector, unit axes, equal, parallel and
-# opposite pairs, very small and very large components). The limit of each function is
-# 0 where Almanac has the operation order of the `_c` function, and a few units of
-# rounding where CSPICE runs the f2c routine with another order.
+# Group: vector and matrix calls, and base 16 strings of doubles, against CSPICE. The limit
+# is 0 where Almanac has the operation order of the `_c` function, and a few units of
+# rounding where CSPICE runs the f2c routine in another order.
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# Compile time: in the default run the test code is compiled without optimization
+# (`@optlevel 0` until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -33,7 +26,8 @@ signal no error, and it does not call Almanac.
 """
 function dvsep_overflows(s1, s2)
     u1, u2 = CS.dvhat(s1), CS.dvhat(s2)
-    iszero(CS.vcrss(u1[1:3], u2[1:3])) && return false    # `dvsep_` returns 0 before the quotient
+    # `dvsep_` returns 0 before the quotient
+    iszero(CS.vcrss(u1[1:3], u2[1:3])) && return false
     return isinf(CS.vdot(u1[1:3], u2[4:6]) + CS.vdot(u1[4:6], u2[1:3]))
 end
 
@@ -280,20 +274,18 @@ group("12. math: vectors and matrices") do
             versus!(t, :ducrss, () -> collect(ducrss(s1, s2))[1:last], () -> collect(CS.ducrss(s1, s2))[1:last])
             versus!(t, :dvnorm, () -> dvnorm(s1), () -> CS.dvnorm(s1))
             # A velocity of 1e300 with a small position gives an infinite numerator in
-            # `dvsep_`. CSPICE then stops the process (see `dvsep_overflows`), so the
-            # oracle is not called and the expected result is the error that `zzdiv_`
-            # signals for this input.
+            # `dvsep_`; CSPICE stops the process (see `dvsep_overflows`), so the oracle is
+            # not called and the expected result is the error of `zzdiv_`.
             guard = dvsep_overflows(s1, s2)
             nguard += guard
             versus!(t, :dvsep, () -> dvsep(s1, s2), () -> guard ? throw(CS.CError(:numericoverflow)) : CS.dvsep(s1, s2))
         end
         measured("  dvsep: $nguard of $n inputs not given to dvsep_c (infinite numerator, CSPICE stops the process)")
         measured("  ducrss: derivative of $nskip of $n inputs not compared (intermediate result of CSPICE not finite)")
-        # Fixed cases of the operation order: `ducrss_` and `dvsep_` call the f2c routine
-        # `dvhat_`, which scales by a division, and not `dvhat_c`, which multiplies by a
-        # reciprocal. The reciprocal of a velocity below 5.6e-309 is infinite (first
-        # case); the two orders differ by rounding (second and third case), and a
-        # position of 1e-300 makes that difference as large as the result (fourth case).
+        # Cases of the operation order: `ducrss_` and `dvsep_` call the f2c `dvhat_`, which
+        # divides, not `dvhat_c`, which multiplies by a reciprocal. The reciprocal of a
+        # velocity below 5.6e-309 is infinite (first case); the orders differ by rounding
+        # (second, third), which a position of 1e-300 makes as large as the result (fourth).
         sden1 = [-6.354774078047717e-7, 8.943378680402032e-6, 1.6011695882103261e-6, 0.0, 0.0, 0.0]
         sden2 = [1.0e300, 1.0e300, 1.0e300, -2.572684309046176e-10, -4.428686661044401e-10, -2.7522373404770423e-10]
         sa = [-2.9, 8.2, -11.9, 2.1, -12.4, -6.1]
@@ -370,7 +362,7 @@ group("12. math: vectors and matrices") do
             versus!(t, :mxmtg, () -> mxmtg(m1, m4), () -> CS.mxmtg(m1, m4))
             versus!(t, :xposeg, () -> xposeg(m1), () -> CS.xposeg(m1))
         end
-        # regression: `vzerog_c` gives false for a vector without elements
+        # `vzerog_c` gives false for a vector without elements
         @test vzerog(Float64[]) === CS.vzerog(Float64[]) === false
         @test throws_kind(() -> vaddg([1.0, 2.0], [1.0]), :badarg)
         @test throws_kind(() -> mxmg(zeros(2, 3), zeros(2, 3)), :badarg)

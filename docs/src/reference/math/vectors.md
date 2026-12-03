@@ -4,9 +4,11 @@
 
 These rules hold for every call on the Mathematics pages:
 
-- No kernel is needed, except by [`recpgr`](@ref), [`pgrrec`](@ref), [`drdpgr`](@ref),
-  [`dpgrdr`](@ref) and [`xfmsta`](@ref), which read the radii of a body and so take
-  `[ctx,]`.
+- No kernel is needed, except by the calls that take `[ctx,]`: [`recpgr`](@ref),
+  [`pgrrec`](@ref), [`drdpgr`](@ref) and [`dpgrdr`](@ref) take the spheroid as
+  arguments and read the sense of the longitude from the kernel pool, and
+  [`xfmsta`](@ref) reads the radii of a body for the geodetic and planetographic
+  systems.
 - Integer components are converted to `Float64`.
 - A sum of products is evaluated term by term in index order, as in CSPICE, so a
   `Float64` input gives the result of CSPICE. The `*` of StaticArrays can round

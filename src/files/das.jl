@@ -1,25 +1,10 @@
-# The DAS container (direct access, segregated): the file architecture under DSK files.
-#
-# A DAS file is a sequence of 1024-byte records: the file record, reserved records,
-# comment records, and then directory records and data records. It holds three address
-# spaces, each numbered from 1: characters (1024 in a record), doubles (128 in a record)
-# and 32-bit integers (256 in a record). A directory record lists runs ("clusters") of
-# data records of one type; a file that was closed with `dascls` is segregated, which
-# means that it has one directory record and then all character records, all double
-# records and all integer records.
-#
-# CSPICE keeps a process-wide table of open DAS files and buffers their records. Here
-# an opened file is an object, `DASHandle`, that the caller owns and that holds the
-# three address spaces as plain arrays: memory-mapped for a read handle on a
-# segregated file of native byte order, an owned copy in every other case. A write
-# handle works on the arrays in memory, and `dascls` writes the complete, segregated
-# file: in place, or, while a reader has the file mapped, to a new file that replaces it
-# in one step, so the reader keeps a consistent image. The only global state is the table of open files of
-# `daf_access.jl`. One handle is not safe for concurrent use: a caller that shares a
-# handle between tasks must hold a lock.
+# The DAS container, the file architecture under DSK files: 1024-byte records with address
+# spaces of characters, doubles and 32-bit integers, held by a `DASHandle` as plain arrays
+# (memory-mapped for a read handle on a native-order file). A write handle works in memory.
+# One handle is not safe for concurrent use.
 
 const _DAS_RECLEN = 1024
-const _DAS_NW = (1024, 128, 256)          # words in a record of type 1 (char), 2 (dp), 3 (int)
+const _DAS_NW = (1024, 128, 256)  # words in a record of type 1 (char), 2 (dp), 3 (int)
 const _DAS_NEXT = (2, 3, 1)
 const _DAS_PREV = (3, 1, 2)
 
@@ -48,7 +33,7 @@ nor the file.
 """
 mutable struct DASHandle
     const path::String               # the path as given to the open call
-    const file::String               # the absolute path of the file, links resolved; "" for scratch
+    const file::String               # absolute path, links resolved; "" for scratch
     const writable::Bool
     isopen::Bool
     const idword::String
@@ -92,21 +77,18 @@ end
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Reading a file image
-# ---------------------------------------------------------------------------------------
+# --- Reading a file image ---
 
 """
-    _das_probe(path, who) -> (raw_file_record, swap)
+    _das_probe(io, path, who) -> (raw_file_record, swap)
 
-Check that `path` is an existing DAS file that this machine can read, and return its
-file record and whether its byte order is the other one. A file without the binary file
-format string (bytes 85 to 92 zero) is taken as native.
+Check that the file `path`, open as `io`, is a DAS file that this machine can read, and
+return its file record and whether its byte order is the other one. A file without the
+binary file format string (bytes 85 to 92 zero) is taken as native.
 """
-function _das_probe(path::AbstractString, who::AbstractString)
-    _chk_filename(who, path)
-    _isfile(path) || throw(SpiceError(:filenotfound, "$who: the file $path does not exist"))
-    raw = _open_read(io -> read(io, _DAS_RECLEN), path, who)
+function _das_probe(io::IOStream, path::AbstractString, who::AbstractString)
+    seekstart(io)
+    raw = read(io, _DAS_RECLEN)
     length(raw) == _DAS_RECLEN || throw(
         SpiceError(
             :filereadfailed,
@@ -153,7 +135,7 @@ function _das_extent(
     ) where {T}
     n == 0 && return T[]
     adjacent = true
-    for k in 2:length(clusters)          # invariant: clusters 1 .. k-1 are one run of records
+    for k in 2:length(clusters)  # invariant: clusters 1 .. k-1 are one run of records
         adjacent &= clusters[k - 1][1] + clusters[k - 1][2] == clusters[k][1]
     end
     if adjacent && !swap && !copy
@@ -180,14 +162,21 @@ end
 """
     _das_load(path, who, writable) -> DASHandle
 
-Read the DAS file `path` and return an open handle that holds its address spaces: owned
-copies if `writable`, else memory-mapped where the file allows it. Throws the errors of
-`_das_probe`, `SpiceError(:dasfilereadfailed)` for a directory record past the end of the
-file, and `SpiceError(:baddasdirectory)` for a directory that does not agree with the
-file.
+Read the DAS file `path` through one open stream and return an open handle that holds
+its address spaces: owned copies if `writable`, else memory-mapped where the file allows
+it. Throws `SpiceError(:filenotfound)` for a missing file, the errors of `_das_probe`,
+`SpiceError(:dasfilereadfailed)` for a directory record past the end of the file, and
+`SpiceError(:baddasdirectory)` for a directory that does not agree with the file.
 """
 function _das_load(path::AbstractString, who::AbstractString, writable::Bool)
-    frec, swap = _das_probe(path, who)
+    _chk_filename(who, path)
+    _isfile(path) || throw(SpiceError(:filenotfound, "$who: the file $path does not exist"))
+    return _open_read(io -> _das_load(io, path, who, writable), path, who)
+end
+
+# `_das_load` of the file `path` open as `io`: the file record and the body come from `io`.
+function _das_load(io::IOStream, path::AbstractString, who::AbstractString, writable::Bool)
+    frec, swap = _das_probe(io, path, who)
     idword = String(frec[1:8])
     ifname = String(rstrip(String(frec[9:68]), [' ', '\0']))
     nresvr = _daf_frint(frec, 68, swap)
@@ -195,7 +184,7 @@ function _das_load(path::AbstractString, who::AbstractString, writable::Bool)
     ncomr = _daf_frint(frec, 76, swap)
     ncomc = _daf_frint(frec, 80, swap)
     bad(msg) = throw(SpiceError(:baddasdirectory, "$who: $msg in $path"))
-    return open(path, "r") do io
+    return let
         nrecords = Int(filesize(io) ÷ _DAS_RECLEN)
         raw = _mmap(io, Vector{UInt8}, (nrecords * _DAS_RECLEN,))
         try
@@ -320,9 +309,7 @@ function _das_layout!(h::DASHandle)
     return h
 end
 
-# ---------------------------------------------------------------------------------------
-# Writing a file image
-# ---------------------------------------------------------------------------------------
+# --- Writing a file image ---
 
 "The 1024 bytes of the file record of `h`, as `zzdasnfr` of CSPICE writes them."
 function _das_file_record(h::DASHandle)
@@ -416,7 +403,8 @@ function _das_write_image(h::DASHandle)
                 try
                     chown(tmp, Int(st.uid), Int(st.gid))
                 catch e
-                    e isa Base.IOError || rethrow()  # the process may not give the file away
+                    # the process may not give the file away
+                    e isa Base.IOError || rethrow()
                 end
                 _rename_over(tmp, h.file)
             catch
@@ -436,9 +424,7 @@ function _das_write_image(h::DASHandle)
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Open and close
-# ---------------------------------------------------------------------------------------
+# --- Open and close ---
 
 """
     dasopr(path) -> DASHandle
@@ -685,9 +671,7 @@ The call is [`dascls`](@ref).
 """
 dasllc(h::DASHandle) = dascls(h)
 
-# ---------------------------------------------------------------------------------------
-# File information
-# ---------------------------------------------------------------------------------------
+# --- File information ---
 
 """
     dashfn(handle) -> String
@@ -768,9 +752,7 @@ function dashfs(h::DASHandle)
     return h.nresvr, h.nresvc, h.ncomr, h.ncomc, h.free, daslla(h), h.lastrc, h.lastwd
 end
 
-# ---------------------------------------------------------------------------------------
-# Data: read, add, update
-# ---------------------------------------------------------------------------------------
+# --- Data: read, add, update ---
 
 # Throw `SpiceError(:dasnosuchaddress)` unless `first:last` (not empty) lies in `1:n`.
 @inline function _das_check_range(
@@ -1013,9 +995,7 @@ function dasudc(h::DASHandle, first::Integer, last::Integer, data::AbstractStrin
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Comment area
-# ---------------------------------------------------------------------------------------
+# --- Comment area ---
 
 """
     dasac(handle, lines) -> Nothing

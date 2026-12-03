@@ -1,17 +1,5 @@
-# Geometry group: instrument fields of view (`getfov`, `getfvn`, `fovtrg`, `fovray`)
-# against CSPICE.
-#
-# The instruments are those of `geo_instrument_kernel`: a circle, an ellipse, a
-# rectangle and a polygon given by corners, a circle, an ellipse and a rectangle given
-# by angles, a wide polygon whose axis comes from the convex hull search, and a polygon
-# that is too wide. The frame of the instruments is a fixed offset from J2000; each case
-# sets its matrix in the two kernel pools, so that the target is near the edge of the
-# field of view.
-#
-# The outputs of `fovtrg` and `fovray` are flags, so the comparison is exact.
-#
-# The default run has 500 random cases of `fovtrg` and `fovray`; the exhaustive run
-# (`ALMANAC_TEST_FULL=1`) has 2000.
+# Group: instrument fields of view against CSPICE; the flags of `fovtrg` and `fovray` are
+# compared exactly.
 
 isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
 
@@ -27,7 +15,7 @@ function fov_define!(ctx, vars::Pair...)
         both_dvpool(ctx, "INS$(FOV_SCRATCH)_$v")
     end
     for (k, v) in vars
-        v isa AbstractString ? both_pcpool(ctx, "INS$(FOV_SCRATCH)_$k", v) : both_pdpool(ctx, "INS$(FOV_SCRATCH)_$k", v)
+        (v isa AbstractString || eltype(v) <: AbstractString) ? both_pcpool(ctx, "INS$(FOV_SCRATCH)_$k", v) : both_pdpool(ctx, "INS$(FOV_SCRATCH)_$k", v)
     end
     return nothing
 end
@@ -37,12 +25,12 @@ function fov_same(ctx, room = 100)
     kc = c_kind(() -> g_getfov(FOV_SCRATCH, room))
     kn = neo_kind(() -> getfov(ctx, FOV_SCRATCH, room))
     kc == kn || (println("  getfov kinds: CSPICE ", repr(kc), ", Almanac ", repr(kn)); return false, kc)
-    kc === nothing || return true, kc
+    kc === :none || return true, kc
     a = getfov(ctx, FOV_SCRATCH, room)
     b = g_getfov(FOV_SCRATCH, room)
     ok = a[1] == b[1] && a[2] == b[2] && grel(a[3], b[3]) < 1.0e-15 && length(a[4]) == size(b[4], 2) &&
         all(grel(a[4][i], b[4][:, i]) < 1.0e-14 for i in eachindex(a[4]))
-    return ok, nothing
+    return ok, :none
 end
 
 @gf_light group("geom_fov: getfov, getfvn, fovtrg, fovray", Kernels.FULL_SET_FILES...) do
@@ -96,6 +84,10 @@ end
             (:badboundary, 100, [F, "FOV_SHAPE" => "RECTANGLE", B, "FOV_BOUNDARY" => sq[1:9]]),
             (:badboundary, 100, [F, "FOV_SHAPE" => "POLYGON", B, "FOV_BOUNDARY" => sq[1:6]]),
             (:boundarytoobig, 3, [F, "FOV_SHAPE" => "RECTANGLE", B, "FOV_BOUNDARY" => sq]),
+            # A boundary of strings passes the checks of its count, and then has no vectors.
+            (:badboundary, 10, [F, "FOV_SHAPE" => "CIRCLE", B, "FOV_BOUNDARY" => "X"]),
+            (:badboundary, 1, [F, "FOV_SHAPE" => "POLYGON", B, "FOV_BOUNDARY" => ["X", "Y", "Z"]]),
+            (:boundarytoobig, 0, [F, "FOV_SHAPE" => "CIRCLE", B, "FOV_BOUNDARY_CORNERS" => "X"]),
             (:unsupportedspec, 100, [F, "FOV_SHAPE" => "CIRCLE", B, "FOV_CLASS_SPEC" => "FOO", "FOV_BOUNDARY" => sq[1:3]]),
             (:shapenotsupported, 100, [F, "FOV_SHAPE" => "POLYGON", B, A, R, U, "FOV_REF_ANGLE" => [1.0]]),
             (:refvectormissing, 100, [F, "FOV_SHAPE" => "CIRCLE", B, A, U, "FOV_REF_ANGLE" => [1.0]]),
@@ -111,20 +103,19 @@ end
             (:boundarytoobig, 3, [F, "FOV_SHAPE" => "RECTANGLE", B, A, R, U, "FOV_REF_ANGLE" => [1.0], "FOV_CROSS_ANGLE" => [2.0]]),
             (:badboundary, 100, [F, "FOV_SHAPE" => "RECTANGLE", B, A, R, U, "FOV_REF_ANGLE" => [90.0], "FOV_CROSS_ANGLE" => [2.0]]),
             (:badboundary, 100, [F, "FOV_SHAPE" => "RECTANGLE", B, A, R, U, "FOV_REF_ANGLE" => [1.0], "FOV_CROSS_ANGLE" => [95.0]]),
-            # Valid definitions.
-            (nothing, 100, [F, "FOV_SHAPE" => "  circle", B, "FOV_BOUNDARY" => sq[1:3]]),
-            (nothing, 100, [F, "FOV_SHAPE" => "ELLIPSE", B, "FOV_BOUNDARY_CORNERS" => sq[1:6]]),
-            (nothing, 4, [F, "FOV_SHAPE" => "RECTANGLE", B, "FOV_CLASS_SPEC" => "corners", "FOV_BOUNDARY" => sq]),
-            (nothing, 100, [F, "FOV_SHAPE" => "POLYGON", B, "FOV_BOUNDARY" => vcat(sq, [0.0, -3.0, 9.0])]),
-            (nothing, 1, [F, "FOV_SHAPE" => "CIRCLE", "BORESIGHT" => [0.3, -0.2, 2.0], A, "FOV_REF_VECTOR" => [1.0, 2.0, 3.0], U, "FOV_REF_ANGLE" => [12.0]]),
+            (:none, 100, [F, "FOV_SHAPE" => "  circle", B, "FOV_BOUNDARY" => sq[1:3]]),
+            (:none, 100, [F, "FOV_SHAPE" => "ELLIPSE", B, "FOV_BOUNDARY_CORNERS" => sq[1:6]]),
+            (:none, 4, [F, "FOV_SHAPE" => "RECTANGLE", B, "FOV_CLASS_SPEC" => "corners", "FOV_BOUNDARY" => sq]),
+            (:none, 100, [F, "FOV_SHAPE" => "POLYGON", B, "FOV_BOUNDARY" => vcat(sq, [0.0, -3.0, 9.0])]),
+            (:none, 1, [F, "FOV_SHAPE" => "CIRCLE", "BORESIGHT" => [0.3, -0.2, 2.0], A, "FOV_REF_VECTOR" => [1.0, 2.0, 3.0], U, "FOV_REF_ANGLE" => [12.0]]),
             (
-                nothing, 2, [
+                :none, 2, [
                     F, "FOV_SHAPE" => "ELLIPSE", "BORESIGHT" => [0.3, -0.2, 2.0], A, "FOV_REF_VECTOR" => [1.0, 2.0, 3.0],
                     "FOV_ANGLE_UNITS" => "ARCSECONDS", "FOV_REF_ANGLE" => [7200.0], "FOV_CROSS_ANGLE" => [1800.0],
                 ],
             ),
             (
-                nothing, 4, [
+                :none, 4, [
                     F, "FOV_SHAPE" => "RECTANGLE", "BORESIGHT" => [0.3, -0.2, 2.0], "FOV_CLASS_SPEC" => "Angles", "FOV_REF_VECTOR" => [1.0, 2.0, 3.0],
                     "FOV_ANGLE_UNITS" => "RADIANS", "FOV_REF_ANGLE" => [0.7], "FOV_CROSS_ANGLE" => [0.2],
                 ],
@@ -136,13 +127,12 @@ end
             ok, kind = fov_same(ctx, room)
             @test ok
             @test kind == expect
-            kind === nothing || push!(kinds_seen, kind)
+            kind === :none || push!(kinds_seen, kind)
         end
         @test length(kinds_seen) == 15
-        # Units that `convrt` does not know.
         fov_define!(ctx, F, "FOV_SHAPE" => "CIRCLE", B, A, R, "FOV_ANGLE_UNITS" => "FURLONGS", "FOV_REF_ANGLE" => [1.0])
-        @test c_kind(() -> g_getfov(FOV_SCRATCH)) !== nothing
-        @test neo_kind(() -> getfov(ctx, FOV_SCRATCH)) !== nothing
+        @test c_kind(() -> g_getfov(FOV_SCRATCH)) !== :none
+        @test neo_kind(() -> getfov(ctx, FOV_SCRATCH)) !== :none
         fov_define!(ctx)
     end
 
@@ -161,8 +151,8 @@ end
             cor = rand(rng, GEO_CORRS)
             r, _ = SPICE.spkpos(t, et, "J2000", cor, "EARTH")
             ang = asin(SPICE.bodvrd(t, "RADII", 3)[1] / norm(r))
-            # The offset of the boresight from the target: up to the size of the field of
-            # view plus the target (the wide polygon is 80 degrees across).
+            # Offset up to the field of view plus the target (the wide polygon is 80 degrees
+            # across).
             off = (0.035 * rand(rng) + 1.3 * ang * rand(rng)) * (inst == "GEO_WIDE" ? 30 : 1)
             zdir = geo_offset_dir(rng, r, off)
             point_camera!(ctx, zdir, 2pi * rand(rng))
@@ -238,35 +228,38 @@ end
             @test same_kind(() -> g_fovray(inst, d, rf, cor, obs, et), () -> fovray(ctx, inst, d, rf, cor, obs, et))
         end
         @test neo_kind(() -> fovray(ctx, C, [1.0, 0.0], "J2000", "NONE", "EARTH", et)) == :badarg
-        # A parsed correction with light time is not valid for a ray, as the string is.
         @test neo_kind(() -> fovray(ctx, C, z, "J2000", Aberration("LT+S"), "EARTH", et)) == :invalidoption
-        # An instrument frame that is not known, and degenerate polygons.
         B = "BORESIGHT" => [0.0, 0.0, 1.0]
         fov_define!(ctx, "FOV_FRAME" => "NOFRAME", "FOV_SHAPE" => "CIRCLE", B, "FOV_BOUNDARY" => [0.1, 0.0, 1.0])
         both_pcpool(ctx, "NAIF_BODY_NAME", "GEO_SCRATCH")
         both_pdpool(ctx, "NAIF_BODY_CODE", [FOV_SCRATCH])
         S = "GEO_SCRATCH"
-        @test c_kind(() -> g_fovray(S, z, "J2000", "NONE", "EARTH", et)) !== nothing
+        @test c_kind(() -> g_fovray(S, z, "J2000", "NONE", "EARTH", et)) !== :none
         @test neo_kind(() -> fovray(ctx, S, z, "J2000", "NONE", "EARTH", et)) == :unknownframe
         F = "FOV_FRAME" => "GEO_CAM"
-        # A star with three convex and three concave corners, 165 degrees across: no side
-        # of the polygon is a side of its convex hull, so the hull search takes pairs of
-        # corners that are not neighbours.
+        # A star with three convex and three concave corners: no side is a side of its
+        # convex hull, so the hull search takes non-neighbor pairs.
         dir(x, y) = [sind(x) * cosd(y), sind(y), cosd(x) * cosd(y)]
         star = vcat(dir(-85, 0), dir(-2.5, 3), dir(80, 12), dir(75, 0), dir(80, -12), dir(-2.5, -3))
         for bnd in (
-                star, [1.0, 0.0, 9.0, 2.0, 0.0, 18.0, 0.0, 1.0, 9.0],              # two parallel vectors
-                [1.0, 0.0, 0.1, -1.0, 0.0, 0.1, 0.0, 1.0, -0.1, 0.0, -1.0, -0.1],          # not in one half space
-                [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 0.0, -1.0, 0.0],            # in a plane
-                [1.0, 0.0, 0.01, -1.0, 0.0, 0.01, 0.3, 1.5e-12, 1.0],      # a corner in the plane of a side
-                [1.0, 1.0, 1.0, 1.0, -1.0, -1.0, -1.0, 1.0, -1.0, -1.0, -1.0, 0.9],        # no side has the other corners on one side
+                star,
+                # Two parallel vectors
+                [1.0, 0.0, 9.0, 2.0, 0.0, 18.0, 0.0, 1.0, 9.0],
+                # Not in one half space
+                [1.0, 0.0, 0.1, -1.0, 0.0, 0.1, 0.0, 1.0, -0.1, 0.0, -1.0, -0.1],
+                # In a plane
+                [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 0.0, -1.0, 0.0],
+                # A corner in the plane of a side
+                [1.0, 0.0, 0.01, -1.0, 0.0, 0.01, 0.3, 1.5e-12, 1.0],
+                # No side has the other corners on one side
+                [1.0, 1.0, 1.0, 1.0, -1.0, -1.0, -1.0, 1.0, -1.0, -1.0, -1.0, 0.9],
                 [1.0, 0.0, 0.02, 0.0, 1.0, 0.02, -1.0, 0.0, 0.02, 0.0, -1.0, 0.02],
             )        # wide, but valid
             fov_define!(ctx, F, "FOV_SHAPE" => "POLYGON", B, "FOV_BOUNDARY" => bnd)
             kc = c_kind(() -> g_fovray(S, z, "GEO_CAM", "NONE", "EARTH", et))
             kn = neo_kind(() -> fovray(ctx, S, z, "GEO_CAM", "NONE", "EARTH", et))
             @test kc == kn
-            if kc === nothing
+            if kc === :none
                 for d in (z, [0.5, 0.0, 1.0], [-0.9, 0.0, 0.3], [0.6, 0.15, 0.7], [0.0, 0.03, 1.0], [0.0, 0.08, 1.0])
                     @test fovray(ctx, S, d, "GEO_CAM", "NONE", "EARTH", et) == g_fovray(S, d, "GEO_CAM", "NONE", "EARTH", et)
                 end
@@ -274,7 +267,7 @@ end
             kc2 = c_kind(() -> g_fovtrg(S, "MOON", "ELLIPSOID", "IAU_MOON", "LT", "EARTH", et))
             kn2 = neo_kind(() -> fovtrg(ctx, S, "MOON", "ELLIPSOID", "IAU_MOON", "LT", "EARTH", et))
             @test kc2 == kn2
-            # the two kinds of the hull search, which no other case reaches
+            # The two kinds of the hull search, which no other case reaches.
             length(bnd) == 9 && bnd[8] == 1.5e-12 && @test kn === kn2 === :notsupported
             bnd[end] == 0.9 && @test kn === kn2 === :facenotfound
         end

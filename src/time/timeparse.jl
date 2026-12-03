@@ -1,13 +1,9 @@
-# Time strings to ET: a close port of the CSPICE parser. `zztime.c` gives the token
-# list and its editing operations, `tpartv.c` the rules that give a meaning to every
-# token, `tcheck.c` the range checks, and `str2et.c`, `utc2et.c`, `tparse.c` and
-# `tpictr.c` the public calls. The acceptance rules are those of the C source, step by
-# step, so the code keeps its structure (and its fixed sizes: 64 tokens, a picture of
-# 320 characters, a 12-character pattern key).
+# Time strings to ET, a close port of the CSPICE parser: `zztime.c` (tokens and their
+# edits), `tpartv.c` (meaning of each token), `tcheck.c` (range checks) and the public
+# calls of `str2et.c`, `utc2et.c`, `tparse.c` and `tpictr.c`. The code keeps the structure
+# and the fixed sizes of the C source (64 tokens, 320-character picture, 12-character key).
 
-# ---------------------------------------------------------------------------------
-# Tables
-# ---------------------------------------------------------------------------------
+# --- Tables ---
 
 "Recognized substrings of `zztokns`: (text, number of characters that must match, class). The order inside one first letter is the search order."
 const _TK_RECOG = (
@@ -135,9 +131,7 @@ const _MOD_SYSTEM = 5
 
 const _BLANK = UInt8(' ')
 
-# ---------------------------------------------------------------------------------
-# Token list (ZZTIME)
-# ---------------------------------------------------------------------------------
+# --- Token list (ZZTIME) ---
 
 const _MAXTOK = 64
 const _MAXPIC = 320
@@ -785,9 +779,7 @@ end
     end
 end
 
-# ---------------------------------------------------------------------------------
-# TPARTV
-# ---------------------------------------------------------------------------------
+# --- TPARTV ---
 
 """
     _TimeParts
@@ -1080,9 +1072,7 @@ _delimiter_string(c::UInt8) = c == UInt8(',') ? "," : c == UInt8('/') ? "/" :
 const _NOJDVALUE = "The Julian date of the string has no value: the sign and the number " *
     "must be one token, as in 'JD -2451545.5'."
 
-# ---------------------------------------------------------------------------------
-# Checks and small rules: TCHECK, TEXPYR, ZZUTCPM
-# ---------------------------------------------------------------------------------
+# --- Checks and small rules: TCHECK, TEXPYR, ZZUTCPM ---
 
 "Return a year 0..99 as the year of the 100 years from `lbound` (1969..2068 at start) that it abbreviates, and another year unchanged (`texpyr`; bound)."
 function _expand_year(year::Int, lbound::Int)::Int
@@ -1241,9 +1231,7 @@ function _tcheck(
     return true, ""
 end
 
-# ---------------------------------------------------------------------------------
-# Defaults of the time routines: TIMDEF
-# ---------------------------------------------------------------------------------
+# --- Defaults of the time routines: TIMDEF ---
 
 """
     _timdef_field(s, n = 16) -> String
@@ -1327,9 +1315,7 @@ function _timdef_get(defs::TimeDefaults, item::AbstractString)::String
     )
 end
 
-# ---------------------------------------------------------------------------------
-# Public calls: STR2ET, UTC2ET, TPARSE, TPICTR
-# ---------------------------------------------------------------------------------
+# --- Public calls: STR2ET, UTC2ET, TPARSE, TPICTR ---
 
 # The kinds of CSPICE: for `str2et`, UNPARSEDTIME for a string that does not parse,
 # BADTIMESTRING for a component out of range, TIMECONFLICT and TIMEZONEERROR; for

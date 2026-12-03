@@ -1,25 +1,7 @@
-# Dynamic frames (frame class 5): the parameterized families of `zzdynfrm.c` and
-# `zzdynrot.c`. The definitions are parsed once when the snapshot is built
-# (`_dyn_parse`); the evaluation reads the parsed `DynFrame` only, is a pure function of
-# the snapshot and does not allocate.
-#
-# Two modes, the ones of the CK frames (`ck.jl`):
-#
-# - `_CKExact()`: the rotation that `pxform` returns, as `zzdynrot_` computes it, in the
-#   number type of the epoch. With a `Taylor` epoch the result holds the exact time
-#   derivatives of that rotation.
-# - `_CKState()`: the state transformation of `zzdynfrm_` at a `Float64` epoch, as a
-#   matrix of `Taylor{1,Float64}` values whose derivative part is the derivative block of
-#   `sxform`. It follows CSPICE where CSPICE does not differentiate the rotation: the
-#   velocities of `spkezr`, the difference quotient of the unit velocity, the nutation
-#   rates of `zzwahr_`, a constant vector with zero derivative, `ROTATION_STATE` and
-#   `FREEZE_EPOCH`.
-#
-# Recursion: a dynamic frame of the snapshot `ks` is evaluated with the states and the
-# frames of `ks.inner`, which holds the same data one level down. The innermost
-# snapshot has `inner === nothing`, and a dynamic frame that is needed there throws
-# `SpiceError(:recursiontoodeep)`. A definition can therefore refer to other dynamic
-# frames, and those cannot, which is the limit of `zzfrmgt1_`.
+# Dynamic frames (class 5): the families of `zzdynfrm.c` and `zzdynrot.c`, parsed once with
+# the snapshot. `_CKExact()` is the rotation of `pxform`; `_CKState()` is the state
+# transformation of `zzdynfrm_` with the derivative block of `sxform`. A frame is evaluated
+# with `ks.inner`; the innermost throws `:recursiontoodeep`.
 
 "Family codes of `DynFrame.family`."
 const _DYN_MEAN_EQ = Int8(1)
@@ -34,56 +16,7 @@ const _DYN_LEVELS = 2
 
 const _DYN_NOVECTOR = DynVector(0, 1, false, 0x00, 0, 0, 0, 0, 0, zero(SVector{3, Float64}))
 
-# ---------------------------------------------------------------------------------------
-# Parsing
-# ---------------------------------------------------------------------------------------
-
-"""
-    _dyn_lookup(pool, id, name, item, required) -> Union{Nothing,Tuple{String,PoolValue}}
-
-Return the name and value of the frame definition variable `FRAME_<id>_<item>`, or of
-`FRAME_<name>_<item>` if the first is absent, with the rules of `zzdynvac_`: a name
-longer than 32 characters is not searched for. Throws
-`SpiceError(:varnametoolong)` if both names are too long and
-`SpiceError(:kernelvarnotfound)` if `required` and no variable exists; returns `nothing`
-if not `required` and no variable exists.
-"""
-function _dyn_lookup(
-        pool::AbstractDict, id::Integer, name::AbstractString,
-        item::AbstractString, required::Bool
-    )
-    k1 = "FRAME_$(id)_$(item)"
-    k2 = "FRAME_$(name)_$(item)"
-    kv = _frame_key(pool, k1, k2)
-    kv === nothing || return kv
-    (length(k1) > _TK_MAXNAME && length(k2) > _TK_MAXNAME) && throw(
-        SpiceError(
-            :varnametoolong,
-            "kernel variables $k1 and $k2 are longer than $_TK_MAXNAME characters"
-        )
-    )
-    required || return nothing
-    throw(
-        SpiceError(
-            :kernelvarnotfound, "at least one of the kernel variables $k1 or " *
-                "$k2 is needed to define the frame $name, and neither is in the kernel pool"
-        )
-    )
-end
-
-@noinline _dyn_badtype(key, name, want) = throw(
-    SpiceError(
-        :badvariabletype,
-        "the kernel variable $key of the definition of frame $name must be $want"
-    )
-)
-@noinline _dyn_badsize(key, name, maxn, n) = throw(
-    SpiceError(
-        :badvariablesize,
-        "the kernel variable $key of the definition of frame $name has $n values; at most " *
-            "$maxn are allowed"
-    )
-)
+# --- Parsing ---
 
 """
     _dyn_values(pool, id, name, item, T, maxn, required = true) -> Union{Vector{T}, Nothing}
@@ -132,25 +65,8 @@ function _dyn_frameid(ks::KernelSet, id, name, item)
     return n
 end
 
-"""
-    _dyn_bodyid(ks, id, name, item) -> Int32
-
-Return the body ID of a required definition item that holds a body name or a body ID,
-as `zzdynbid_`. Throws `SpiceError(:notranslation)` for an unknown name.
-"""
-function _dyn_bodyid(ks::KernelSet, id, name, item)
-    key, v = _dyn_lookup(ks.pool, id, name, item, true)
-    length(v) > 1 && _dyn_badsize(key, name, 1, length(v))
-    v isa Vector{Float64} && return _gipool_first(v, key)::Int32
-    code = _body_code_lookup(ks.name2code, v[1])       # BODS2C, which has no CHKFSTR
-    code === nothing && throw(
-        SpiceError(
-            :notranslation, "the body name '$(v[1])' of the " *
-                "kernel variable $key could not be translated to an ID code"
-        )
-    )
-    return Int32(code)
-end
+"The body ID of a required definition item, as `zzdynbid_` (`_frame_bodyid`)."
+_dyn_bodyid(ks::KernelSet, id, name, item) = _frame_bodyid(ks.pool, ks.name2code, id, name, item)
 
 """
     _dyn_degrees(units) -> Float64
@@ -571,9 +487,7 @@ function _dyn_levels(base::KernelSet, edited::Bool, bodydefs::Vector{Tuple{Strin
     return ks::KernelSet
 end
 
-# ---------------------------------------------------------------------------------------
-# Small generic helpers
-# ---------------------------------------------------------------------------------------
+# --- Small generic helpers ---
 
 "Vector of `Taylor{1,Float64}` with the values `r` and the derivatives `v`."
 @inline _dyn_pack(r::Vec3{Float64}, v::Vec3{Float64}) = map((a, b) -> Taylor((a, b)), r, v)
@@ -596,9 +510,7 @@ exact mode (`zzrefch0_`), `_ck_state_rotation` in the state mode (`zzfrmch0_`).
 @inline _dyn_xf(::_CKState, ks::KernelSet, from::Int32, to::Int32, et::Float64) =
     _ck_state_rotation(ks, from, to, et)::Mat3{Taylor{1, Float64}}
 
-# ---------------------------------------------------------------------------------------
-# Earth precession, nutation and obliquity models
-# ---------------------------------------------------------------------------------------
+# --- Earth precession, nutation and obliquity models ---
 
 "Radians per arcsecond, `rpd_() / 3600`."
 const _DYN_ARCSEC = (pi / 180) / 3600.0
@@ -890,11 +802,10 @@ function _dyn_ofdate(mode::_CKExact, ks::KernelSet, def::DynFrame, et::T) where 
     return _m_mxm(_dyn_xf(mode, ks, _J2000_FRAME, def.base, et), x)
 end
 
-# State mode, as `zzdynfrm_`: the state transformations of `zzeprc76_`, `zzenut80_` and
-# of the obliquity rotation come from the angles and their analytic rates by `eul2xf_`,
-# their products are `mxmg_` (`_sx_mxm`) and the inverse is `invstm_` (the transpose of
-# each block). The derivative of the `Taylor` evaluation is the same function, rounded
-# otherwise.
+# State mode, as `zzdynfrm_`: the state transformations of `zzeprc76_`, `zzenut80_` and of
+# the obliquity rotation come from the angles and their analytic rates by `eul2xf_`, with
+# products `mxmg_` (`_sx_mxm`) and inverse `invstm_` (the transpose of each block). The
+# derivative of the `Taylor` evaluation is the same function, rounded otherwise.
 function _dyn_ofdate(mode::_CKState, ks::KernelSet, def::DynFrame, et::Float64)
     m = _dyn_prec_state(et)
     if def.family == _DYN_TRUE_EQ
@@ -956,9 +867,7 @@ function _dyn_enut80_state(et::Float64)
     )
 end
 
-# ---------------------------------------------------------------------------------------
-# States and positions of the vector definitions
-# ---------------------------------------------------------------------------------------
+# --- States and positions of the vector definitions ---
 
 """
     _dyn_stelab(p, v) -> Vec3
@@ -1036,8 +945,7 @@ end
 Return the point of the ellipsoid with the semi-axes `radii` (all positive) that is
 nearest to the point `p`, in the number type of `p`: the near point of `nearpt`
 (`_m_nearpt`), so the plain value is the one of CSPICE and each derivative order comes
-from the stationarity condition. Postcondition: the result is on the ellipsoid to
-rounding.
+from the stationarity condition.
 """
 @inline _dyn_nearpt(p::Vec3{S}, radii::Vec3{Float64}) where {S <: Real} =
     Vec3{S}(_m_nearpt(p, radii[1], radii[2], radii[3])[1])
@@ -1315,19 +1223,10 @@ function _dyn_eval(mode, ks::KernelSet, def::DynFrame, et::T) where {T <: Real}
     return _dyn_inert(mode, ks, def, et, x)::Mat3{S}
 end
 
-# ---------------------------------------------------------------------------------------
-# The recursion barrier
-# ---------------------------------------------------------------------------------------
-#
-# The evaluation of a dynamic frame calls the state and frame functions of the package,
-# and these call the evaluation of a dynamic frame again when a definition names one.
-# CSPICE limits this recursion to two levels at run time, but the compiler sees a cycle
-# without a limit in which the number types can nest (a series of series), and type
-# inference then gives up on some calls of the cycle, also for kernels without any
-# dynamic frame. The call from `_dyn_frame_step` to `_dyn_eval` therefore goes through
-# a typed C function pointer: the argument and result types are exact, nothing is boxed,
-# and the compiler does not follow the call. There is one pointer for each mode and
-# number type, made on first use.
+# --- The recursion barrier --- Dynamic frames can call each other, and the compiler sees a
+# cycle in which the number types nest without limit, so inference gives up even for kernels
+# without dynamic frames. The call from `_dyn_frame_step` to `_dyn_eval` goes through a
+# typed C function pointer per mode and number type.
 
 """
     _PointerTable{V}
@@ -1423,14 +1322,10 @@ _dyn_cfunction(::Type{Tuple{_CKState, Float64}}) = @cfunction(
     Mat3{Taylor{1, Float64}}, (Ref{DynLevel{KernelSet}}, Ref{DynFrame}, Float64)
 )
 
-# A program compiled with `juliac --trim` has no compiler at run time, so the pointer of
-# every number type that can reach the barrier is compiled ahead of time. Each level of
-# recursion may nest the number type in one more `Taylor`, and type inference gives up
-# on the cycle at the third nesting. The pointer of a number type nested in `Taylor`
-# twice or more is therefore made by `_dynamic_call`, which the compilation does not
-# follow. A program compiled with `--trim` cannot make it, and `_dyn_call` with such a
-# number type throws `SpiceError(:recursiontoodeep)` there. Without `--trim`, the depth
-# of the number type is not limited.
+# The pointer of every number type that can reach the barrier is compiled ahead of time for
+# `juliac --trim`. Type inference gives up at the third nesting of `Taylor`, so the pointer
+# for a type nested twice or more is made by `_dynamic_call`; with `--trim` it cannot be
+# made, and `_dyn_call` throws `SpiceError(:recursiontoodeep)`.
 _taylor_depth(::Type{Taylor{N, S}}) where {N, S} = 1 + _taylor_depth(S)
 _taylor_depth(::Type) = 0
 _dyn_deep(::Type{Tuple{M, T}}) where {M, T} = _taylor_depth(T) > 1

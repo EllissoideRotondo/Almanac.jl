@@ -1,18 +1,10 @@
 # Group EK 3: EK queries on many threads while another task loads and unloads an EK file.
-#
-# CSPICE is called only to write the EK files, before any task starts; it has one global
-# query result and cannot run this test. The reference answers come from Almanac,
-# computed serially (group `ek_query` compares the same kinds of queries with CSPICE).
-#
-# The writer task cycles one context through two load lists: with and without the file
-# `groups.bes`, which holds one of the two segments of the table GROUPS. A query that
-# reads GROUPS has exactly two valid answers; a query that mixes two snapshots (the
-# table catalogue of one, the files of the other) would give neither or would fail.
+# The reference answers are computed serially; the writer task cycles one context through
+# two load lists, so a query on GROUPS has two valid answers and a mixture of two snapshots
+# gives neither.
 
-# The code of the EK groups is long and most of it runs once, so Julia compiles the
-# module of the tests without optimization while this file runs (5 s less for the five
-# EK groups); the last line of the file gives the default level back. The level of
-# Almanac does not change.
+# The code of the EK groups mostly runs once, so the test module is compiled without
+# optimization while this file runs; the last line restores the level.
 Base.Experimental.@optlevel 0
 
 isdefined(@__MODULE__, :EKLIB) || include("ekfixtures.jl")
@@ -25,7 +17,8 @@ group("EK queries: thread safety", Kernels.LSK) do
         )
         return
     end
-    _, paths = ek_standard_files(SEED + 1; scale = 0.15)      # the files of the group `ek_query`
+    # The files of the group `ek_query`
+    _, paths = ek_standard_files(SEED + 1; scale = 0.15)
     base = [Kernels.LSK, paths[1], paths[2]]
     extra = paths[3]
     queries = [

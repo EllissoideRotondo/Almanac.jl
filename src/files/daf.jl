@@ -1,9 +1,7 @@
-# Reader of the DAF container (binary SPK, binary PCK and CK kernels).
-#
-# A DAF file is a sequence of 1024-byte records. Record 1 is the file record. Summary
-# records form a doubly linked list that starts at record FWARD; each holds three
-# control doubles (next, previous, count) and then the packed segment summaries. The
-# data of a segment are doubles addressed from 1 at the start of the file.
+# Reader of the DAF container (binary SPK, binary PCK and CK kernels): 1024-byte records,
+# record 1 the file record, and summary records in a doubly linked list from record FWARD,
+# each with three control doubles (next, previous, count) and the packed summaries. Data are
+# doubles addressed from 1.
 
 const _DAF_RECLEN = 1024
 const _DAF_RECWORDS = 128
@@ -30,27 +28,9 @@ function _unmap!(a::Array)
     return nothing
 end
 
-# The table of open files and of mapped files, the only global state of the package.
-# `_OPEN_FILES` holds, for each handle that a public open call returned, the device and
-# inode of its file and its access. The handles are weak references, so a handle that is
-# no longer referenced leaves the table at the next registration after the garbage
-# collector frees it. (A `WeakKeyDict` registers a finalizer of a type that
-# `juliac --trim` cannot compile.) `_MAPPED_FILES` counts the live
-# memory maps of each file (device, inode): `_mmap` adds one, and the finalizer of the
-# map, which `_unmap!` or the garbage collector runs, takes it away. The finalizer
-# changes an atomic counter and closes a handle; it takes no lock.
-#
-# A device and inode name one file only while the file exists. On Linux and macOS a map
-# keeps the inode of a deleted file allocated. NTFS frees the index of a deleted file
-# when its last handle closes, even while a map of it exists, and gives the index to the
-# next new file; a rename over a mapped file deletes it in this way. On Windows `_mmap`
-# therefore keeps a handle of the file, which allows deletion, until the map goes.
-#
-# A writer that moves the bytes of a file in place first claims the file
-# (`_rewrite_claim!`): under the lock, it checks that no map exists and enters the file
-# in `_REWRITING`. `_mmap` makes the map under the same lock and waits while the file is
-# in `_REWRITING`, so no map is made between the check and the end of the writes. The
-# lock is not held during the writes.
+# The open and mapped files, the only global state of the package: weak references by
+# device and inode, and the count of live maps of each file. A writer that moves bytes in
+# place claims the file (`_rewrite_claim!`); `_mmap` waits while it is in `_REWRITING`.
 const _OPEN_FILES = Tuple{WeakRef, UInt64, UInt64, Bool}[]
 const _MAPPED_FILES = Dict{Tuple{UInt64, UInt64}, Threads.Atomic{Int}}()
 const _OPEN_FILES_LOCK = ReentrantLock()
@@ -117,7 +97,7 @@ end
         pin = ccall(
             (:ReOpenFile, "kernel32"), stdcall, Ptr{Cvoid}, (Ptr{Cvoid}, UInt32, UInt32, UInt32),
             h, 0x00000080, 0x00000007, 0x00000000
-        )                                # FILE_READ_ATTRIBUTES; share read, write and delete
+        )  # FILE_READ_ATTRIBUTES; share read, write and delete
         return pin == reinterpret(Ptr{Cvoid}, -1) ? nothing : pin
     end
     _unpin_file(pin::Ptr{Cvoid}) = (ccall((:CloseHandle, "kernel32"), stdcall, Cint, (Ptr{Cvoid},), pin); nothing)
@@ -136,7 +116,7 @@ end
 
 @inline function _daf_f64(raw::AbstractVector{UInt8}, off::Int, little::Bool)
     v = UInt64(0)
-    for i in 1:8                      # invariant: v holds bytes off+1 .. off+i-1, little-endian
+    for i in 1:8  # invariant: v holds bytes off+1 .. off+i-1, little-endian
         v |= UInt64(raw[off + i]) << (8 * (i - 1))
     end
     return reinterpret(Float64, little ? v : bswap(v))
@@ -150,7 +130,8 @@ trailing blanks and nulls. A name record that is not in `raw` gives `""`.
 """
 function _daf_name(raw::AbstractVector{UInt8}, rec::Int, i::Int, ss::Int)
     namsiz = 8 * ss
-    off = rec * _DAF_RECLEN + (i - 1) * namsiz      # 0-based; record `rec + 1` starts at `rec * 1024`
+    # 0-based; record `rec + 1` starts at `rec * 1024`
+    off = rec * _DAF_RECLEN + (i - 1) * namsiz
     off + namsiz <= length(raw) || return ""
     return String(rstrip(String(raw[(off + 1):(off + namsiz)]), [' ', '\0']))
 end
@@ -302,18 +283,36 @@ function _daf_sizeok(size::Int, psize::Int, dsize::Int, offset::Int)
     return true, dsize * q + a ÷ psize
 end
 
+"Throws `SpiceError(:dafnegaddr)` if `first < 1` and `:dafbeggtend` if `first > last`."
+function _daf_check_range(who::AbstractString, first::Integer, last::Integer)
+    first <= 0 && throw(SpiceError(:dafnegaddr, "$who: negative value for the first address: $first"))
+    first > last && throw(
+        SpiceError(
+            :dafbeggtend,
+            "$who: beginning address ($first) greater than ending address ($last)"
+        )
+    )
+    return nothing
+end
+
 """
     _daf_ckspk(data, ic, nwords) -> Symbol
 
 Return `:SPK` or `:CK` for an old `NAIF/DAF` file with ND = 2 and NI = 6, from the
-integer part `ic` of its first summary, as `zzckspk_` decides it.
+integer part `ic` of its first summary, as `zzckspk_` decides it. A word is read as
+`dafgda_` reads it: a word of a record that the file does not hold in full is 0.
+Throws `SpiceError(:dafnegaddr)` if an address that the test reads is not positive.
 """
 function _daf_ckspk(data::Vector{Float64}, ic::NTuple{6, Int32}, nwords::Int)
-    # The segment bounds matter only after the first three tests.
-    early = ic[4] == 0 || ic[4] > 1 || ic[2] == 0
-    early || (1 <= Int(ic[5]) <= Int(ic[6]) <= nwords) || return :SPK
-    return _daf_ckspk(a -> data[a], ic)
+    function word(a)
+        _daf_check_range("dafgda", a, a)
+        return _daf_record_held(a, nwords) ? data[a] : 0.0
+    end
+    return _daf_ckspk(word, ic)
 end
+
+"Return whether a file of `nwords` doubles holds the whole record of the DAF address `a`."
+_daf_record_held(a::Integer, nwords::Integer) = cld(a, _DAF_RECWORDS) * _DAF_RECWORDS <= nwords
 
 """
     _daf_ckspk(word, ic) -> Symbol
@@ -335,7 +334,8 @@ function _daf_ckspk(word::F, ic) where {F}
     ck2ok, nck2 = _daf_sizeok(size, 10, 100, 1)
     ck2ok || return :SPK
     if nck2 < 201
-        return word(first + (nspk - 1) * 71) > word(last - nspk) ? :SPK : :CK
+        frsttm = word(last - nspk)                        # read first, as zzckspk_
+        return word(first + (nspk - 1) * 71) > frsttm ? :SPK : :CK
     end
     from = last - (nck2 - 1) ÷ 100
     return word(from) > word(from + 1) ? :CK : :SPK
@@ -353,33 +353,94 @@ a fixed-interval Chebyshev segment has its directory values checked (`_daf_direc
 The ID words `DAF/SPK`, `DAF/PCK`, `DAF/CK` and the old `NAIF/DAF` are accepted.
 `names` holds the array names in file order.
 
-Throws `SpiceError(:filenotfound)` for a missing file, `SpiceError(:baddaf)` for a file
+Throws `SpiceError(:filenotfound)` for a missing file, `SpiceError(:fileopenfailed)` for
+a file that the process may not read, `SpiceError(:baddaf)` for a file
 that fails a check, and the kinds of `_daf_little` for an unknown byte order.
 """
 function open_daf(path::AbstractString)
     _isfile(path) || throw(SpiceError(:filenotfound, "no such file: $path"))
-    nbytes = filesize(path)
+    return _open_read(io -> _open_daf(io, path), path, "dafopr")
+end
+
+# Maps of a file whose size changes while it is read; the last one drops the segments
+# whose data lie past it.
+const _DAF_OPEN_TRIES = 4
+
+"""
+    _open_daf(io, path, nbytes=filesize(io); tries=_DAF_OPEN_TRIES) -> DAF
+
+Return the `DAF` of the file open as `io`, mapped with its first `nbytes` bytes. When a
+check fails and the size of the file is no longer `nbytes`, maps the file again with its
+present size, at most `tries` maps in all. If the file has grown since the last map, the
+first segment whose data or summary record lie past that map ends the list of segments,
+and is dropped with the later ones. A writer puts the data of a segment before its
+summary, so these are the segments added after the map.
+"""
+function _open_daf(
+        io::IOStream, path::AbstractString, nbytes::Integer = filesize(io);
+        tries::Int = _DAF_OPEN_TRIES
+    )
+    @assert tries >= 1
+    attempt = 1
+    while true
+        # invariant: `attempt - 1` maps failed a check, each before a change of the size
+        n = Int(nbytes)
+        grown = attempt == tries ? (() -> filesize(io) > n) : (() -> false)
+        try
+            return _open_daf_once(io, path, n, grown)
+        catch e
+            (e isa SpiceError && e.kind === :baddaf) || rethrow()
+            now = filesize(io)
+            (now != nbytes && attempt < tries) || rethrow()
+            nbytes = now
+            attempt += 1
+        end
+    end
+    return
+end
+
+function _open_daf_once(io::IOStream, path::AbstractString, nbytes::Int, grown)
     nbytes >= 2 * _DAF_RECLEN || throw(
         SpiceError(
             :baddaf,
             "file of $nbytes bytes is too short to be a DAF: $path"
         )
     )
-    nwords = Int(nbytes ÷ 8)
-    return open(path, "r") do io
-        raw = _mmap(io, Vector{UInt8}, (8 * nwords,))
-        _daf_parse(io, raw, path, () -> _mmap(io, Vector{Float64}, (nwords,), 0))
+    nwords = nbytes ÷ 8
+    raw = _daf_mmap(io, Vector{UInt8}, 8 * nwords, path)
+    native = () -> _daf_mmap(io, Vector{Float64}, nwords, path)
+    return _daf_parse(io, raw, path, native; grown)
+end
+
+# `_mmap` of the first `n` elements of the file of `io`; `:baddaf` if the file is shorter.
+function _daf_mmap(io::IOStream, ::Type{A}, n::Int, path::AbstractString) where {A}
+    return try
+        _mmap(io, A, (n,))
+    catch e
+        e isa ArgumentError || rethrow()
+        throw(
+            SpiceError(
+                :baddaf,
+                "file of $(filesize(io)) bytes is shorter than the $(n * sizeof(eltype(A))) " *
+                    "bytes read: $path"
+            )
+        )
     end
 end
 
 """
-    _daf_parse(io, raw, path, native) -> DAF
+    _daf_parse(io, raw, path, native; grown = () -> false) -> DAF
 
 Return the `DAF` of the bytes `raw`, with the checks of [`open_daf`](@ref). `io` reads
 the same bytes, and `native()` returns the words of `raw` as a `Vector{Float64}` when they
 have the native byte order. `raw` is unmapped on return; the result does not refer to it.
+If `grown()` is true, a link to a summary record past the end of `raw`, or the first
+segment whose data lie past it, ends the list of segments: that segment and the later
+ones are dropped. Otherwise such an address is refused.
 """
-function _daf_parse(io::IO, raw::Vector{UInt8}, path::AbstractString, native)
+function _daf_parse(
+        io::IO, raw::Vector{UInt8}, path::AbstractString, native; grown = () -> false
+    )
     nwords = length(raw) ÷ 8
     nrecords = length(raw) ÷ _DAF_RECLEN
     nrecords >= 2 || throw(
@@ -448,7 +509,8 @@ function _daf_parse(io::IO, raw::Vector{UInt8}, path::AbstractString, native)
             names = String[]
             rec = fward
             visited = 0
-            while rec != 0
+            cut = false                              # data past the map end the chain
+            while rec != 0 && !cut
                 # invariant: `visited` summary records were read, and none twice while
                 # `visited <= nrecords`
                 visited += 1
@@ -459,10 +521,10 @@ function _daf_parse(io::IO, raw::Vector{UInt8}, path::AbstractString, native)
                     )
                 )
                 base = (rec - 1) * _DAF_RECLEN       # 0-based byte offset of the record
-                next = _daf_int(
-                    data[(rec - 1) * _DAF_RECWORDS + 1], 0, nrecords,
-                    "next summary record", path
-                )
+                link = data[(rec - 1) * _DAF_RECWORDS + 1]
+                # A summary record past the map ends the chain if `grown()`.
+                next = isinteger(link) && link > nrecords && grown() ? 0 :
+                    _daf_int(link, 0, nrecords, "next summary record", path)
                 nsum = _daf_int(
                     data[(rec - 1) * _DAF_RECWORDS + 3], 0, maxsum,
                     "summary count of record $rec", path
@@ -479,11 +541,12 @@ function _daf_parse(io::IO, raw::Vector{UInt8}, path::AbstractString, native)
                     )
                     ic = ntuple(j -> _daf_i32(raw, off + 16 + 4 * (j - 1), little), 6)
                     push!(names, _daf_name(raw, rec, i, ss))
-                    if idword == "NAIF/DAF" && ni == 6 && visited == 1 && i == 1
+                    if idword == "NAIF/DAF" && ni == 6 && length(names) == 1
                         kind = _daf_ckspk(data, ic, nwords)
                     end
                     if kind === :CK
                         b, e = Int(ic[5]), Int(ic[6])
+                        (cut = 1 <= b <= e && e > nwords && grown()) && (pop!(names); break)
                         (1 <= b <= e <= nwords) || throw(
                             SpiceError(
                                 :baddaf,
@@ -508,6 +571,7 @@ function _daf_parse(io::IO, raw::Vector{UInt8}, path::AbstractString, native)
                     # end address is the begin address minus one) loads, as in CSPICE;
                     # an evaluation of it throws.
                     empty = b == e + 1 && b >= 1
+                    (cut = 1 <= b <= e && e > nwords && grown()) && (pop!(names); break)
                     (empty || 1 <= b <= e <= nwords) || throw(
                         SpiceError(
                             :baddaf,

@@ -1,33 +1,12 @@
-# Group 5: kernel pool and names against CSPICE. The time conversions (`utc2et`, `et2utc`,
-# `deltet`) are in the group `time`, which compares them with CSPICE around every leap
-# second; this group keeps the error of a conversion without a leap-second kernel.
-#
-# Conventions for an absent item, as the prototype source documents them: `gdpool`,
-# `gcpool`, `gipool` and `bodvrd` throw `SpiceError(:kernelvarnotfound)` (SPICE.jl returns
-# `nothing`, or throws for `bodvrd`); `bodn2c`, `bods2c` and `bodc2n` return `nothing`;
-# `namfrm` returns 0 and `frmnam` returns "", as CSPICE does.
+# Group: kernel pool and names against CSPICE (the time conversions are in group `time`).
+# For an absent item `gdpool`, `gcpool`, `gipool` and `bodvrd` throw
+# `SpiceError(:kernelvarnotfound)`; `bodn2c`, `bods2c` and `bodc2n` return `nothing`;
+# `namfrm` returns 0 and `frmnam` returns "".
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# Compile time: in the default run the test code is compiled without optimization
+# (`@optlevel 0` until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
-
-"Pool variable names of CSPICE that match `template`."
-function oracle_names(template::AbstractString)
-    out = String[]
-    start = 1
-    while true
-        part = SPICE.gnpool(template, start, 500)
-        part === nothing && break
-        append!(out, part)
-        length(part) < 500 && break
-        start += 500
-    end
-    return unique!(out)
-end
 
 group(
     "5. kernel pool and names against CSPICE", Kernels.TEXT_SET_FILES...,
@@ -98,9 +77,8 @@ group(
             check!(fails, gipool(ctx, name) == SPICE.gipool(name), "gipool", name)
         end
         @test isempty(fails)
-        # `NINT` rounds a tie away from zero, inside the 32-bit range (ends included);
-        # outside it, NaN included, CSPICE signals SPICE(INTOUTOFRANGE). Found 2026-11-17:
-        # `round(Int, x)` gave 2 for 2.5, and 3000000000 for 3.0e9.
+        # `NINT` rounds a tie away from zero inside the 32-bit range (ends included);
+        # outside it, NaN included, CSPICE signals SPICE(INTOUTOFRANGE).
         ties = [2.5, -2.5, 0.5, -0.5, 2147483646.5, -2147483647.5, 2147483647.0, -2147483648.0]
         try
             pdpool(ctx, "GI_TIES", ties); SPICE.pdpool("GI_TIES", ties)
@@ -151,6 +129,17 @@ group(
         @test throws_kind(() -> namfrm(ctx, ""), :emptystring)
         @test throws_kind(() -> bodvrd(ctx, "EARTH", "NO_SUCH_ITEM"), :kernelvarnotfound)
         @test throws_kind(() -> bodvrd(ctx, "NO_SUCH_BODY", "RADII"), :notranslation)
+        # The item is appended with its leading blanks (`BODY399_ RADII`).
+        for item in (" RADII", "RADII ", " RADII ")
+            dim, v = Ref{Cint}(0), zeros(3)
+            ccall(
+                (:bodvrd_c, SPICE.libcspice), Cvoid, (Cstring, Cstring, Cint, Ref{Cint}, Ptr{Float64}),
+                "EARTH", item, 3, dim, v
+            )
+            want = cspice_kind()
+            @test want === :none ? bodvrd(ctx, "EARTH", item) == v : throws_kind(() -> bodvrd(ctx, "EARTH", item), want)
+            @test bodfnd(ctx, 399, item) == SPICE.bodfnd(399, item)
+        end
         # Allocation: the returned vector and the key String; upper bounds, because the
         # count differs between Julia versions.
         let ks = KernelSet(ctx)
@@ -240,11 +229,9 @@ group(
         @test isempty(fails)
     end
 
-    # (regression: an integer ID outside the 32-bit range threw `InexactError`, or was
-    # taken as an unknown ID.) The `SpiceInt` of CSPICE is 32-bit, so no such call reaches
-    # CSPICE; each public call that takes an integer ID or count throws
-    # `SpiceError(:badarg)`. The files named here do not exist, which the calls report
-    # after that check.
+    # An integer ID outside the 32-bit range throws `SpiceError(:badarg)`. The
+    # `SpiceInt` of CSPICE is 32-bit, so no such call reaches CSPICE; each public call with
+    # an integer ID or count checks it before it reports a missing file.
     @apart @testset "integer IDs outside 32 bits" begin
         ks = KernelSet(ctx)
         nofile = "no_such_file.bsp"
@@ -353,9 +340,9 @@ group(
         end
     end
 
-    # (regression: a count of 2^40 threw `OutOfMemoryError`.) A count that sets the size
-    # of a result, and that CSPICE holds in a 32-bit `SpiceInt`, throws the kind of the
-    # check of CSPICE where one rejects it, and `SpiceError(:badarg)` otherwise.
+    # A count of 2^40 gives a `SpiceError`. A count that sets the size of a
+    # result, and that CSPICE holds in a 32-bit `SpiceInt`, throws the kind of the CSPICE
+    # check where one rejects it, and `SpiceError(:badarg)` otherwise.
     @apart @testset "counts outside 32 bits" begin
         ks = KernelSet(ctx)
         dir = mktempdir()
@@ -391,10 +378,9 @@ group(
 end
 
 group("5b. body names that later pool entries take over, against CSPICE") do
-    # Found by the replay of NAIF's tspice (F_BODCOD): a name given in the pool to a
-    # second code takes the name away from the first code, as `zzbodker` of CSPICE does,
-    # and a name of the pool takes it away from the code of `boddef` or of the built-in
-    # table that had it (`zzbodc2n`).
+    # From the tspice replay (F_BODCOD): a name given in the pool to a second code takes the
+    # name away from the first code (`zzbodker`), and from the code of `boddef` or of the
+    # built-in table (`zzbodc2n`).
     cases = [
         ["NAIF_BODY_CODE = ( 1011 1012 )", "NAIF_BODY_NAME = ( 'F_X' 'F_X' )"],
         ["NAIF_BODY_CODE = ( 1011 1012 1011 )", "NAIF_BODY_NAME = ( 'F_X' 'f_x' 'F_Y' )"],
@@ -402,11 +388,11 @@ group("5b. body names that later pool entries take over, against CSPICE") do
         ["NAIF_BODY_CODE = ( 1012 )", "NAIF_BODY_NAME = ( 'EARTH' )"],
         # leading blanks of a name are kept (F_ZZBDTRN)
         ["NAIF_BODY_CODE = ( 1013 )", "NAIF_BODY_NAME = ( '   A' )"],
-        # Regression: names were put in upper case with the Unicode rules, so that
-        # 'über' took the name 'ÜBER' away from 1011; `ucase_` changes ASCII letters only.
+        # Names are put in upper case with ASCII rules ('über' does not take
+        # 'ÜBER' from 1011); `ucase_` changes ASCII letters only.
         ["NAIF_BODY_CODE = ( 1011 1012 )", "NAIF_BODY_NAME = ( 'ÜBER' 'über' )"],
-        # Regression: a name counts by its first 36 characters (`gcpool_` reads it into
-        # 36), then blanks are compressed; the name of a code is those 36 characters.
+        # A name counts by its first 36 characters (`gcpool_` reads 36), then
+        # blanks are compressed; the name of a code is those 36 characters.
         [
             "NAIF_BODY_CODE = ( 1011 1012 1013 )",
             "NAIF_BODY_NAME = ( 'F  LONG  NAME  OF  MORE  THAN  36  CHARACTERS  1'",

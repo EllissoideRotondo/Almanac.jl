@@ -1,9 +1,6 @@
-# Occultation state of two bodies: `occult` of CSPICE N0067, with `zzgfocin`,
-# `zzgfocst` (`zzgfocu.c`), `zzocced` (two ellipsoids) and `zzasryel` (angular
-# separation of a ray and an ellipse).
-#
-# The decisions are discrete, so the functions take a plain epoch. The ellipsoid and
-# the point cases do not allocate.
+# Occultation state of two bodies: `occult`, with `zzgfocin`, `zzgfocst` (`zzgfocu.c`),
+# `zzocced` and `zzasryel`. The decisions are discrete, so the functions take a plain
+# epoch. The ellipsoid and point cases do not allocate.
 
 const _GEO_OCC_POINT = 0x01
 const _GEO_OCC_ELLIPSOID = 0x02
@@ -74,7 +71,7 @@ function _geo_asryel(
     delta = p2 / npt
     udir = _m_hat(dir)
     diff = zero(Vec3{Float64})
-    for i in 0:(npt - 1)                     # invariant: extidx, extprx are the extreme of the points 0 .. i-1
+    for i in 0:(npt - 1)  # invariant: extidx, extprx are the extreme of the points 0 .. i-1
         theta = i * delta
         st, ct = sincos(theta)
         diff = -1.0 * v2 + ct * smajor + st * sminor

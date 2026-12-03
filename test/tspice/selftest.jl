@@ -1,25 +1,8 @@
-# Self-test of the gate of run.jl: it must reject what it is meant to reject.
-#
+# Self-test of the gate of run.jl. DIR is a recording with the families F_LTIME, F_POOL,
+# F_DWPOOL and F_TANGPT3, the oracle and CORE-MATH; each case runs run.jl on a copy and
+# checks the exit status (0 as recorded, 1 for a mismatch outside the baseline or a
+# TSPICE_FAULT, 2 for an unusable recording). One case checks that the oracle has no state.
 #     julia --project=test test/tspice/selftest.jl [DIR]
-#
-# DIR is a recording of run.jl (default ~/.cache/almanac-tspice) with the families
-# F_LTIME, F_POOL, F_DWPOOL and F_TANGPT3, the oracle and the functions of CORE-MATH
-# (DIR/oracle, built by cspice/build_cspice.sh). Each case of the gate runs run.jl on
-# F_LTIME and F_POOL in a scratch copy of the recording and checks its exit status: 0 for
-# the recording as it is, 1 for a mismatch that the baseline lacks and for a fault
-# injected into Almanac's results (TSPICE_FAULT: an output off by one unit in the last
-# place, which the comparison at tolerance zero finds, or an error of another kind), 2
-# for a recording without the oracle, a recording without the functions of CORE-MATH, a
-# recording of another source than tspice_c, a family without a log, a family that
-# failed to record, and a family whose log cannot be replayed. The baseline files are
-# copied, changed and restored; the scratch directories are removed at the end.
-#
-# One case checks that the oracle keeps no state from one family to the next: replay.jl,
-# in one process, gives F_TANGPT3 the same mismatches after F_DWPOOL, which fills the
-# watchers of CSPICE's kernel pool, as alone. It calls replay.jl, which replays its
-# families in the order of their names, because run.jl gives a process its largest log
-# first. It gives replay.jl the oracle and the functions of CORE-MATH as run.jl does
-# (oracle.jl).
 
 const HERE = @__DIR__
 include(joinpath(HERE, "oracle.jl"))

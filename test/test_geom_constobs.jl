@@ -1,16 +1,10 @@
-# Geometry group: states relative to an observer or a target with a constant position or
-# a constant velocity in a frame (`spkcpo`, `spkcpt`, `spkcvo`, `spkcvt`) against CSPICE.
-#
-# Error measure: the norm of the difference from the CSPICE vector over the norm of the
-# CSPICE vector, for the position and the velocity apart, and the relative difference
-# of the light time. The differences are those of the aberration group: a corrected
-# state is the difference of two barycentric vectors, and one unit in the last place of
-# a barycentric coordinate is 1e-13 of the Earth-Moon distance.
+# Group: `spkcpo`, `spkcpt`, `spkcvo` and `spkcvt` against CSPICE.
 
 isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
 import ForwardDiff
 
-# Measured: 8e-14 (position), 4e-14 (velocity), 5e-14 (light time).
+# A corrected state is a difference of barycentric vectors, so 1e-13 relative is one unit in
+# the last place.
 const CO_TOL = (pos = 5.0e-12, vel = 5.0e-10, lt = 5.0e-12)
 const CO_LOCI = ["OBSERVER", "TARGET", "CENTER"]
 
@@ -50,7 +44,6 @@ co_alloc_cvt(ks, et, c, s) = @allocated spkcvt(ks, s, 1.0e8, 399, 1, et, 10013, 
             cref = rand(rng, ctr == "EARTH" ? ["IAU_EARTH", "GEO_SITE"] : GEO_FIXED[ctr])
             outref = rand(rng, ["J2000", "ECLIPJ2000", cref, rand(rng, GEO_FIXED[other]), "IAU_EARTH", "GEO_SITE"])
             pos, vel = co_site(rng, ctr)
-            # A constant position.
             a = spkcpo(ctx, other, et, outref, loc, cor, pos, ctr, cref)
             b = g_spkcpo(other, et, outref, loc, cor, pos, ctr, cref)
             cmp!("spkcpo", a, b)
@@ -64,7 +57,6 @@ co_alloc_cvt(ks, et, c, s) = @allocated spkcvt(ks, s, 1.0e8, 399, 1, et, 10013, 
                 )
                 check!(fails, c == spkcpo(ctx, other, et, outref, loc, cor, pos, ctr, cref), "spkcpo by id and Aberration", k, other, et, outref, loc, cor, ctr, cref)
             end
-            # A constant velocity, in a body-fixed frame or in an inertial frame.
             sref = rand(rng, [cref, "J2000", "ECLIPJ2000"])
             sta = vcat(pos, sref == cref ? vel : 100 .* vel)
             epc = et + 2000 * (rand(rng) - 0.5)
@@ -116,8 +108,8 @@ co_alloc_cvt(ks, et, c, s) = @allocated spkcvt(ks, s, 1.0e8, 399, 1, et, 10013, 
             )
         end
         @test neo_kind(() -> spkcpo(ctx, "MOON", et, "J2000", "OBSERVER", "LT", [1.0, 2.0], "EARTH", "IAU_EARTH")) == :badarg
-        # Inputs that CSPICE accepts: a target that is the center of the observer, and a
-        # frame of the observer that is centered on another body.
+        # CSPICE accepts a target that is the center of the observer, and an observer frame
+        # centered on another body.
         for (t, cref) in (("EARTH", "IAU_EARTH"), ("MOON", "IAU_VENUS"))
             a = spkcpo(ctx, t, et, "J2000", "OBSERVER", "LT+S", p, "EARTH", cref)
             b = g_spkcpo(t, et, "J2000", "OBSERVER", "LT+S", p, "EARTH", cref)
@@ -132,10 +124,10 @@ co_alloc_cvt(ks, et, c, s) = @allocated spkcvt(ks, s, 1.0e8, 399, 1, et, 10013, 
         s = SVector(p..., 0.0, 0.01, 0.0)
         fails = Failures()
         for c in GEO_CORRS
-            check!(fails, gwarm(co_alloc_cpo, ks, et, c, p) == 0, "spkcpo allocates", c)
-            check!(fails, gwarm(co_alloc_cpt, ks, et, c, p) == 0, "spkcpt allocates", c)
-            check!(fails, gwarm(co_alloc_cvo, ks, et, c, s) == 0, "spkcvo allocates", c)
-            check!(fails, gwarm(co_alloc_cvt, ks, et, c, s) == 0, "spkcvt allocates", c)
+            check!(fails, warm(co_alloc_cpo, ks, et, c, p) == 0, "spkcpo allocates", c)
+            check!(fails, warm(co_alloc_cpt, ks, et, c, p) == 0, "spkcpt allocates", c)
+            check!(fails, warm(co_alloc_cvo, ks, et, c, s) == 0, "spkcvo allocates", c)
+            check!(fails, warm(co_alloc_cvt, ks, et, c, s) == 0, "spkcvt allocates", c)
         end
         @test isempty(fails)
         T = Tuple{SVector{6, Float64}, Float64}
@@ -166,8 +158,8 @@ co_alloc_cvt(ks, et, c, s) = @allocated spkcvt(ks, s, 1.0e8, 399, 1, et, 10013, 
                 dp = ForwardDiff.partials.(d, 1)[SOneTo(3)]
                 fd = geo_fd(t -> f(t)[SOneTo(3)], et, h)
                 gput!(st, "$name, d(position)/dt against central difference", norm(dp .- fd) / norm(fd))
-                # The velocity of CSPICE is an approximation of this derivative (it neglects
-                # terms of the light-time derivative); the difference is reported.
+                # The CSPICE velocity neglects terms of the light-time derivative; the
+                # difference is reported.
                 gput!(st, "$name, d(position)/dt against the returned velocity", norm(dp .- v[SVector(4, 5, 6)]) / norm(v[SVector(4, 5, 6)]))
             end
         end

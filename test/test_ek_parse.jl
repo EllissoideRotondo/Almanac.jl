@@ -1,32 +1,16 @@
-# Group: the EK query parser (scanner, parser, normalisation of the WHERE clause, name
-# resolution, time resolution, semantic check) and the SELECT clause analysis of `ekpsel`.
-#
-# CSPICE is the oracle, through direct calls: `zzekencd_` gives the encoded query (the
-# integer cell, the character buffer and the double buffer), the accessors `zzekqtab_`,
-# `zzekqcnj_`, `zzekqcon_`, `zzekqord_` and `zzekqsel_` decode it, and `ekfind_c` and
-# `ekpsel_c` are the public calls. The group writes its own EK file with the CSPICE
-# writers (three small tables with scalar and array columns of every data type), loads
-# it in CSPICE with `eklef_c`, and builds the table catalogue of Almanac from the
-# catalogue calls of CSPICE, so it needs no EK reader of Almanac.
-#
-# For each query of the corpus the group compares the error flag and the error message
-# and, for a valid query, the three buffers of the encoded query element by element,
-# then the decoded query against `_EKQuery`, and `ekpsel_c` against `_ek_psel`. The
-# counts are printed. Queries for which this port differs from CSPICE on purpose (see
-# the docstring of `_ek_encode_query`) are in a list of their own with the reason.
+# Group: the EK query parser and `ekpsel` against CSPICE (`zzekencd_`, `ekfind_c`,
+# `ekpsel_c`). Deliberate differences are listed apart (see `_ek_encode_query`). Test code
+# compiles without optimization while this file runs; the last line restores it.
 
-# The code of the EK groups is long and most of it runs once, so Julia compiles the
-# module of the tests without optimization while this file runs (5 s less for the five
-# EK groups); the last line of the file gives the default level back. The level of
-# Almanac does not change.
 Base.Experimental.@optlevel 0
 
-isdefined(@__MODULE__, :EKLIB) || include("ekfixtures.jl")      # `ek_part`, and `dskfixtures.jl`
+# `ek_part`, and `dskfixtures.jl`
+isdefined(@__MODULE__, :EKLIB) || include("ekfixtures.jl")
 isdefined(@__MODULE__, :CKFix) || include("ckfixtures.jl")
 isdefined(Almanac, :_ek_encode_query) ||
     Base.include(Almanac, joinpath(@__DIR__, "..", "src", "ek", "query_parse.jl"))
 
-# --- the EK file of the group ----------------------------------------------------------
+# The EK file of the group
 
 "Tables of the group: name => columns as (name, declaration, type, size, string length)."
 const EKQ_TABLES = [
@@ -141,7 +125,8 @@ function ekq_catalogue()
         attrs = Almanac.EKColumnAttr[]
         for c in 0:(cc[] - 1)
             cbuf = zeros(UInt8, 33)
-            att = zeros(Cint, 6)        # SpiceEKAttDsc: class, type, strlen, size, indexd, nullok
+            # SpiceEKAttDsc: class, type, strlen, size, indexd, nullok
+            att = zeros(Cint, 6)
             ccall(
                 (:ekcii_c, DSKLIB), Cvoid, (Cstring, Cint, Cint, Ptr{UInt8}, Ptr{Cint}),
                 table, c, 33, cbuf, att
@@ -160,7 +145,7 @@ function ekq_catalogue()
     return tables
 end
 
-# --- the oracle ------------------------------------------------------------------------
+# The oracle
 
 const EKQ_MSGLEN = 4096
 ekq_fstr(buf) = String(rstrip(String(copy(buf)), ' '))
@@ -168,7 +153,7 @@ ekq_fstr(buf) = String(rstrip(String(copy(buf)), ' '))
 """
 `zzekencd_` of CSPICE for `query`: `(error, errmsg, kind, i, c, d)` with the elements of
 the integer cell, the used part of the character buffer and of the double buffer, and
-the kind of the SPICE error that CSPICE signalled (or `nothing`).
+the kind of the SPICE error that CSPICE signalled (or `:none`).
 """
 function ekq_c_encd(query::String)
     eqryi = zeros(Cint, 27869 + 6)
@@ -184,7 +169,7 @@ function ekq_c_encd(query::String)
         ), query, eqryi, eqryc, eqryd,
         error, errmsg, errptr, sizeof(query), 2000, EKQ_MSGLEN
     )
-    kind = c_pending_kind()
+    kind = cspice_kind()
     card = clamp(Int(eqryi[6]), 0, 27869)
     return (
         error = error[] != 0, errmsg = ekq_fstr(errmsg), kind = kind, i = eqryi[7:(6 + card)],
@@ -201,7 +186,7 @@ function ekq_c_find(query::String)
         (:ekfind_c, DSKLIB), Cvoid, (Cstring, Cint, Ref{Cint}, Ref{Cint}, Ptr{UInt8}),
         query, EKQ_MSGLEN, nmrows, error, errmsg
     )
-    kind = c_pending_kind()
+    kind = cspice_kind()
     return (error = error[] != 0, errmsg = unsafe_string(pointer(errmsg)), kind = kind)
 end
 
@@ -223,8 +208,8 @@ function ekq_c_psel(query::String)
         ),
         query, EKQ_MSGLEN, 65, 33, n, xbegs, xends, xtypes, xclass, tabs, cols, error, errmsg
     )
-    kind = c_pending_kind()
-    (error[] != 0 || kind !== nothing) && return (
+    kind = cspice_kind()
+    (error[] != 0 || kind !== :none) && return (
         n = 0, xbegs = Int[], xends = Int[],
         xtypes = Symbol[], xclass = Symbol[], tabs = String[], cols = String[], error = error[] != 0,
         errmsg = unsafe_string(pointer(errmsg)), kind = kind,
@@ -236,7 +221,7 @@ function ekq_c_psel(query::String)
         xclass = [(:COL, :FUNC, :EXPR)[xclass[k] + 1] for k in 1:m],
         tabs = [unsafe_string(pointer(tabs, (k - 1) * 65 + 1)) for k in 1:m],
         cols = [unsafe_string(pointer(cols, (k - 1) * 33 + 1)) for k in 1:m], error = false,
-        errmsg = "", kind = nothing,
+        errmsg = "", kind = :none,
     )
 end
 
@@ -246,7 +231,6 @@ function ekq_c_decode(e)
     ntab, ncns, ncnj, nord, nsel = (Int(e.i[k]) for k in (8, 9, 10, 11, 12))
     fs() = fill(UInt8(' '), 64)
     tables = String[]
-    aliases = String[]
     for n in 1:ntab
         t, a = fs(), fs()
         ccall(
@@ -257,7 +241,6 @@ function ekq_c_decode(e)
         )
         c_check()
         push!(tables, ekq_fstr(t))
-        push!(aliases, ekq_fstr(a))
     end
     conjsizes = Int[]
     for n in 1:ncnj
@@ -269,7 +252,8 @@ function ekq_c_decode(e)
     constraints = Q._EKQConstraint[]
     for n in 1:ncns
         lt, lc, rt, rc = fs(), fs(), fs(), fs()
-        v = [Ref{Cint}(0) for _ in 1:10]    # cnstyp ltidx lcidx opcode rtidx rcidx dtype cbeg cend ival
+        # Cnstyp ltidx lcidx opcode rtidx rcidx dtype cbeg cend ival
+        v = [Ref{Cint}(0) for _ in 1:10]
         dval = Ref{Float64}(0.0)
         ccall(
             (:zzekqcon_, DSKLIB), Cint, (
@@ -323,7 +307,7 @@ function ekq_c_decode(e)
         c_check()
         push!(select, Q._EKQCol(ekq_fstr(t), tabidx[], ekq_fstr(c), colidx[], lxb[], lxe[]))
     end
-    return Q._EKQuery(tables, aliases, Int[], conjsizes, constraints, orderby, select)
+    return Q._EKQuery(tables, Int[], conjsizes, constraints, orderby, select)
 end
 
 "True if the column references are equal; the lexeme bounds count only if `lex`."
@@ -333,7 +317,7 @@ ekq_samecol(a, b, lex) = a.table == b.table && a.tabidx == b.tabidx && a.name ==
 "True if the query `q` of Almanac equals the decoded query `c` of CSPICE. `zzekqcon_` gives the double of types 2 and 4 and the integer of type 3."
 function ekq_samequery(q, c)
     (
-        q.tables == c.tables && q.aliases == c.aliases && q.conjsizes == c.conjsizes &&
+        q.tables == c.tables && q.conjsizes == c.conjsizes &&
             length(q.constraints) == length(c.constraints) && length(q.orderby) == length(c.orderby) &&
             length(q.select) == length(c.select)
     ) || return false
@@ -354,7 +338,7 @@ end
 function ekq_n_encd(fx, query)
     try
         q, tabcat, error, errmsg = Almanac._ek_qencode(fx.tables, fx.ks, fx.td, query)
-        return (q = q, tabcat = tabcat, error = error, errmsg = errmsg, kind = nothing)
+        return (q = q, tabcat = tabcat, error = error, errmsg = errmsg, kind = :none)
     catch e
         e isa Almanac.SpiceError || rethrow()
         return (q = nothing, tabcat = Int[], error = false, errmsg = "", kind = e.kind)
@@ -388,21 +372,20 @@ function ekq_compare(fx, query::String; guard_not::Bool = false, skip_casts::Boo
     (n.error && occursin(EKQ_UNSAFE_NONSCALAR, n.errmsg)) &&
         return :unsafe, "CSPICE reads an undefined position: " * n.errmsg
     c = ekq_c_encd(query)
-    if n.kind !== nothing || c.kind !== nothing
+    if n.kind !== :none || c.kind !== :none
         n.kind === c.kind && return :signal, string(n.kind)
         return :diff_signal, "Almanac $(n.kind), CSPICE $(c.kind) [$(c.errmsg)]"
     end
-    # Regression: CSPICE stops the semantic check at the first IS NULL or IS NOT NULL,
-    # and then leaves entry 7 of the cell (the query was checked) unset; Almanac checks
-    # every constraint and refuses a query that a later check refuses.
-    stopped = !c.error && c.kind === nothing && c.i[7] != 1
+    # CSPICE stops the semantic check at the first IS NULL or IS NOT NULL and
+    # leaves entry 7 of the cell unset; Almanac checks every constraint.
+    stopped = !c.error && c.kind === :none && c.i[7] != 1
     (n.error && stopped) && return :fixed, "CSPICE stops its check at IS NULL: " * n.errmsg
     n.error == c.error || return :diff_flag, "Almanac $(n.error) [$(n.errmsg)], CSPICE " *
         "$(c.error) [$(c.errmsg)]"
-    # Almanac checked every constraint, so the constraints that the check of CSPICE
-    # skipped after IS NULL are valid, and the search of ekfind_c meets no SPICE(BUG).
-    f = (n.error || n.q.i[7] == 1) ? ekq_c_find(query) : (error = false, errmsg = "", kind = nothing)
-    (f.error == c.error && f.errmsg == c.errmsg && f.kind === nothing) ||
+    # So the constraints after IS NULL that CSPICE skipped are valid, and ekfind_c meets no
+    # SPICE(BUG).
+    f = (n.error || n.q.i[7] == 1) ? ekq_c_find(query) : (error = false, errmsg = "", kind = :none)
+    (f.error == c.error && f.errmsg == c.errmsg && f.kind === :none) ||
         return :diff_ekfind, "ekfind_c: $(f.error) $(f.kind) [$(f.errmsg)]; zzekencd_: [$(c.errmsg)]"
     p = ekq_c_psel(query)
     s = Almanac._ek_psel(fx.tables, fx.ks, fx.td, query)
@@ -433,10 +416,9 @@ function ekq_compare(fx, query::String; guard_not::Bool = false, skip_casts::Boo
     return :valid, ""
 end
 
-# --- the corpus ------------------------------------------------------------------------
+# The corpus
 
-# The two corpora are constants: Julia interprets the top-level code that builds them,
-# and needed 0.5 s to compile the two functions that held the lists before.
+# The corpora are constants: building them in functions needed 0.5 s of compile time.
 
 "Valid queries, written by hand: one or more for each rule of the language."
 const EKQ_VALID_CORPUS = let
@@ -1126,7 +1108,7 @@ function ekq_fuzz_query(rng, valid::Vector{String})
     return join(toks, " ")
 end
 
-# --- the group -------------------------------------------------------------------------
+# The group
 
 group("ek_parse: EK query parser against CSPICE", Kernels.LSK) do
     dir = mktempdir()
@@ -1271,8 +1253,8 @@ group("ek_parse: EK query parser against CSPICE", Kernels.LSK) do
                 join(("ICOL = $k" for k in 1:100), " OR ") * ")"
             @test ekq_compare(fx, nums) == (:signal, "buffertoosmall")
             # A qualified order-by column before FROM, WHERE or SELECT: CSPICE writes no
-            # sense, the SELECT columns are shifted, and name resolution signals a bug.
-            # `ekfind` of Almanac throws the error before the search.
+            # sense, shifts the SELECT columns and signals a bug in name resolution; Almanac
+            # throws before the search.
             ectx = neo_context([ekpath])
             for query in (
                     "SELECT ICOL FROM ALPHA ORDER BY ALPHA.ICOL WHERE ICOL > 1",
@@ -1305,8 +1287,8 @@ group("ek_parse: EK query parser against CSPICE", Kernels.LSK) do
             )
             # A non-scalar column on the left of the first constraint, or in ORDER BY
             # without a constraint before it: CSPICE prints the query up to an undefined
-            # position (a segmentation fault was seen); Almanac prints the column name.
-            # After IS NULL CSPICE has stopped its check, and Almanac checks on.
+            # position; Almanac prints the column name. After IS NULL CSPICE has stopped its
+            # check, and Almanac checks on.
             for (query, msg) in (
                     "SELECT ICOL FROM ALPHA WHERE IARR = 1" =>
                         "Non-scalar column <IARR> having size 3 found in query constraint.",
@@ -1321,9 +1303,8 @@ group("ek_parse: EK query parser against CSPICE", Kernels.LSK) do
                 @test msg == "" ? !r[2] : r == (nothing, true, msg)
                 @test ekq_compare(fx, query)[1] === (msg == "" ? :valid : :unsafe)
             end
-            # Regression: CSPICE does not check the constraints and the order-by columns
-            # after IS NULL, and accepts these queries; Almanac refuses them. A non-scalar
-            # column gives the message that CSPICE prints from an undefined position.
+            # CSPICE does not check the constraints and order-by columns after
+            # IS NULL and accepts these queries; Almanac refuses them.
             for (q, status) in (
                     "SELECT ICOL FROM ALPHA WHERE ICOL IS NULL AND CCOL = 5" => :fixed,
                     "SELECT ICOL FROM ALPHA WHERE ICOL IS NULL ORDER BY IARR" => :unsafe,
@@ -1342,7 +1323,7 @@ group("ek_parse: EK query parser against CSPICE", Kernels.LSK) do
                 )
                 n = enc(query)
                 c = ekq_c_encd(query)
-                @test n[2] && c.error && c.kind !== nothing
+                @test n[2] && c.error && c.kind !== :none
                 @test n[3] == c.errmsg
                 @test startswith(n[3], "Unexpected SPICELIB error encountered")
             end
@@ -1363,7 +1344,7 @@ group("ek_parse: EK query parser against CSPICE", Kernels.LSK) do
                 "a.tcol > '2000 JAN 1 12:00:00 TDB' order by b.icol desc, ccol"
             q, error, errmsg = Q._ek_encode_query(fx.tables, fx.ks, fx.td, query)
             @test !error && errmsg == ""
-            @test q.tables == ["ALPHA", "BETA"] && q.aliases == ["A", "B"] && q.tabcat == [1, 2]
+            @test q.tables == ["ALPHA", "BETA"] && q.tabcat == [1, 2]
             @test q.conjsizes == [3, 4, 4]
             @test [(c.lhs.name, c.opcode) for c in q.constraints] == [
                 ("ICOL", Q._EKQ_GE), ("CCOL", Q._EKQ_LIKE), ("TCOL", Q._EKQ_GT),
@@ -1399,7 +1380,7 @@ group("ek_parse: EK query parser against CSPICE", Kernels.LSK) do
         end
     finally
         ccall((:ekuef_c, DSKLIB), Cvoid, (Cint,), handle[])
-        c_pending_kind()
+        cspice_kind()
     end
 end
 

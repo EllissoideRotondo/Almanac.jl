@@ -137,8 +137,9 @@ function wninsd!(w::Window, left::Real, right::Real)
         splice!(d, (i - 1):(i - 2), (l, r))
         return w
     end
-    d[i - 1] = min(l, d[i - 1])
-    d[i] = max(r, d[i])
+    # The `min` and `max` of f2c, which differ from Julia's on a NaN and on signed zeros.
+    d[i - 1] = _f2c_min(l, d[i - 1])
+    d[i] = _f2c_max(r, d[i])
     j = i + 2
     while j <= card && d[j] <= d[i]      # invariant: intervals i+2 .. j-2 are swallowed
         j += 2
@@ -206,6 +207,10 @@ end
 Return the union of the windows `a` and `b`, as
 `wnunid_c` of CSPICE.
 
+!!! warning "Difference from CSPICE"
+    If the first two left endpoints that the call compares include a NaN, the interval
+    of `b` comes first. CSPICE can then loop forever.
+
 # Examples
 ```jldoctest
 julia> a = Window([1, 3, 7, 11]); b = Window([2, 8]);
@@ -236,11 +241,19 @@ function wnunid(a::Window, b::Window)
     ap = 1
     bp = 1
     stop = -Inf
+    usea = false
     while ap < acard || bp < bcard       # invariant: c is the union of the intervals taken
-        usea = bp > bcard || (ap <= acard && A[ap] < B[bp])
+        # As `wnunid_`: a NaN endpoint fails both tests and keeps the previous choice.
+        if ap > acard || bp > bcard
+            usea = bp > bcard
+        elseif A[ap] < B[bp]
+            usea = true
+        elseif B[bp] <= A[ap]
+            usea = false
+        end
         lo, hi = usea ? (A[ap], A[ap + 1]) : (B[bp], B[bp + 1])
         if lo <= stop && !isempty(c)
-            c[end] = max(c[end], hi)
+            c[end] = _f2c_max(c[end], hi)
         else
             push!(c, lo, hi)
         end
@@ -258,6 +271,10 @@ Return the intersection of the windows `a` and `b`, as
 
 Two intervals that share only an endpoint give the interval of that one point.
 
+!!! warning "Difference from CSPICE"
+    If the first two right endpoints that the call compares include a NaN, the interval
+    of `b` comes first. The result of CSPICE is then undefined.
+
 See also [`wnunid`](@ref), which has an example, and [`wndifd`](@ref).
 
 # References
@@ -270,12 +287,19 @@ function wnintd(a::Window, b::Window)
     c = Float64[]
     ap = 1
     bp = 1
+    usea = false
     while ap < acard && bp < bcard       # invariant: c holds the common parts found so far
+        # As `wnintd_`: a NaN endpoint fails both tests and keeps the previous choice.
         if A[ap + 1] < B[bp + 1]
-            A[ap + 1] >= B[bp] && push!(c, max(B[bp], A[ap]), A[ap + 1])
+            usea = true
+        elseif B[bp + 1] <= A[ap + 1]
+            usea = false
+        end
+        if usea
+            A[ap + 1] >= B[bp] && push!(c, _f2c_max(B[bp], A[ap]), A[ap + 1])
             ap += 2
         else
-            B[bp + 1] >= A[ap] && push!(c, max(A[ap], B[bp]), B[bp + 1])
+            B[bp + 1] >= A[ap] && push!(c, _f2c_max(A[ap], B[bp]), B[bp + 1])
             bp += 2
         end
     end
@@ -306,7 +330,7 @@ function wndifd(a::Window, b::Window)
     c = Float64[]
     apb = 1
     bpb = 1
-    while apb + 1 <= acard               # invariant: c is the difference for a's intervals before apb
+    while apb + 1 <= acard  # invariant: c is the difference for a's intervals before apb
         f = A[apb]
         l = A[apb + 1]
         unrslv = bpb + 1 <= bcard
@@ -508,7 +532,7 @@ function wnsumd(w::Window)
     idxlon = 1
     mshort = d[2] - d[1]
     mlong = mshort
-    for i in 1:2:card                    # invariant: sums and extremes cover intervals before i
+    for i in 1:2:card  # invariant: sums and extremes cover intervals before i
         m = d[i + 1] - d[i]
         sum += m
         sumsqr += m * m
@@ -522,7 +546,8 @@ function wnsumd(w::Window)
         end
     end
     avg = sum * 2.0 / card
-    # Rounding can make the variance of equal intervals slightly negative; C gives NaN there.
+    # Rounding can make the variance of equal intervals slightly negative; C gives NaN
+    # there.
     stddev = sqrt(max(sumsqr * 2.0 / card - avg * avg, 0.0))
     return (sum, avg, stddev, idxsml, idxlon)
 end
@@ -539,7 +564,7 @@ With `gap = 0` it merges the intervals that overlap or touch (`d[j] + 0.0 == d[j
 function _wn_merge!(d::Vector{Float64}, card::Int, gap::Float64)
     i = 2
     j = 2
-    while j < card                       # invariant: d[1:i-1] is final; j is the next right endpoint
+    while j < card  # invariant: d[1:i-1] is final; j is the next right endpoint
         if d[j] + gap < d[j + 1]
             d[i] = d[j]
             d[i + 1] = d[j + 1]
@@ -720,7 +745,7 @@ function wnfltd!(w::Window, smlint::Real)
     d = w.data
     card = length(d)
     i = 0
-    for j in 2:2:card                    # invariant: d[1:i] holds the kept intervals before j-1
+    for j in 2:2:card  # invariant: d[1:i] holds the kept intervals before j-1
         if d[j] - d[j - 1] > small
             i += 2
             d[i - 1] = d[j - 1]

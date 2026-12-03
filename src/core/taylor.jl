@@ -115,10 +115,8 @@ const _FastScalar{T} = Union{T, Int}
     _taylor(x.v / a, map(c -> c / a, x.d))
 
 # --- products, quotients and elementary functions -----------------------------------
-#
-# The bodies below are generated as straight-line code on the coefficients, so that
-# they stay allocation-free and type-stable for every N. In the generated code `a0`,
-# `a1`, ... are the coefficients of the first argument, `b*` of the second.
+# The bodies are generated as straight-line code on the coefficients (`a*` of the first
+# argument, `b*` of the second), allocation-free and type-stable for every N.
 
 _sym(p, k) = Symbol(p, k)
 
@@ -262,9 +260,8 @@ the derivative. Requires `x_0² + y_0² > 0` (not checked).
 end
 
 # --- the other elementary functions -------------------------------------------------
-#
-# Each function takes the value of order 0 from the plain function, so that the value is
-# the plain result bit for bit, and the higher coefficients from a recurrence.
+# Order 0 is the plain function value, so it is the plain result bit for bit; the higher
+# coefficients come from a recurrence.
 
 # Series of f with f(x_0) = f0 and f' = g x' (g the series of f' at x):
 # f_k = (1/k) Σ_{j=1}^{k} j x_j g_{k-j}. Only g_0 ... g_{N-1} enter.
@@ -289,8 +286,8 @@ end
     return Expr(:block, Expr(:meta, :inline), ex..., _pack(:r, N))
 end
 
-# Real power p = x^y from p x' y = x p': p_k = Σ_{j=0}^{k-1} (y (k-j) - j) x_{k-j} p_j / (k x_0),
-# started from p0. x_0 == 0 gives non-finite higher coefficients.
+# Real power p = x^y from p x' y = x p': p_k = Σ_{j=0}^{k-1} (y (k-j) - j) x_{k-j} p_j / (k
+# x_0), started from p0. x_0 == 0 gives non-finite higher coefficients.
 @generated function _pow_series(x::Taylor{N, T}, p0::T, y::Real) where {N, T <: Real}
     ex = _unpack(:a, :x, N)
     push!(ex, :(r0 = p0))
@@ -307,9 +304,9 @@ end
 @inline _scale(x::Taylor{N, T}, c::T) where {N, T <: Real} = _taylor(x.v * c, map(d -> d * c, x.d))
 @inline _times_log(x::Taylor{N, T}, b::Float64) where {N, T <: Real} = _scale(x, convert(T, log(b)))
 
-# `float` returns its argument, so that the methods of Base for a `Real` argument, which
-# call `float`, reach the methods below. A fallback of Base that calls `float` again would
-# recurse without end; in `Base.Math` those are `deg2rad` and `rad2deg`, defined here.
+# `float` returns its argument, so that the methods of Base for a `Real` that call `float`
+# reach the methods below; a fallback of Base that calls `float` again would recurse
+# (`deg2rad` and `rad2deg` in `Base.Math`, defined here).
 Base.float(x::Taylor) = x
 @inline Base.abs(x::Taylor) = signbit(primal(x)) ? -x : x
 @inline Base.deg2rad(x::Taylor) = _scale(x, deg2rad(one(x.v)))

@@ -1,41 +1,10 @@
-# Group 9: the SPK data types other than 2 against CSPICE.
-#
-# Type 2 is the type of `de440s.bsp` and `de430.bsp` (groups 1 to 4). No kernel of the
-# other types, type 3 included, is on this machine, so the group writes them: one SPK file
-# with one segment per case, made by `write_type_kernel` of `spktypefixtures.jl` with the
-# segment writers of CSPICE (`spkwNN_c`, the `spk14b_c`/`spk14a_c`/`spk14e_c` sequence,
-# and the Fortran-interface routines `spkw01_`, `spkw19_`, `spkw21_` for the types that
-# have no C wrapper). Each case has its own target body, relative to the Earth (399), so
-# a query needs no other kernel.
-#
-# The segment writers are called directly with `ccall`: the wrappers of SPICE.jl for
-# some of them take the state count from the wrong dimension.
-#
-# Checks of each case:
-#   (a) the `spkgeo` state against CSPICE at random epochs, at the two ends of the
-#       segment and at the special epochs of the case (knots, record bounds), where the
-#       record or window selection of CSPICE is decided;
-#   (b) no allocation and inferred result types of `spkgeo` and `spkder`;
-#   (c) orders 2 and 3 of `spkder` against the nested `ForwardDiff.derivative` of the
-#       velocity part of `spkgeo` (the generic path with a `Dual` epoch), and order 2
-#       against a central finite difference of the velocity.
-# A second file (`write_zero_kernel`, type 2 segments written by Almanac) holds a
-# component -0.0: the states of chains of one and two links keep the sign of CSPICE.
-#
-# Tolerance of (a). The two engines make the same operations in the same order on the
-# same numbers, so the states differ by a few units in the last place. The bound is
-# `TYPE_RTOL` on |difference| / |vector|.
-#
-# Tolerance of (c). The Taylor path and the dual path differentiate the same function,
-# so they differ in rounding only: `AD_VEL_RTOL` per order. The finite difference has
-# the step `h` of the case and the bound `FD_VEL_RTOL`; it is the independent check that
-# both paths carry the derivative through the Kepler solutions of types 5, 15 and 17.
+# Group: SPK data types other than 2 against CSPICE, from files written with the CSPICE
+# segment writers through `ccall` (some SPICE.jl wrappers take the state count from the
+# wrong dimension). Tolerances: `TYPE_RTOL` for states, `AD_VEL_RTOL` between the Taylor and
+# dual paths, `FD_VEL_RTOL` against a finite difference.
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# Compile time: in the default run the test code is compiled without optimization
+# (`@optlevel 0` until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -109,6 +78,34 @@ function write_zero_kernel(path)
     rec = [1000.0, 2000.0, -0.0]
     spkw02(h, ZERO_BODY, EARTH, "J2000", 0.0, 200.0, "zero", 100.0, [rec, rec], 0.0)
     spkw02(h, ZERO_BODY - 1, ZERO_BODY, "J2000", 0.0, 200.0, "zero 2", 100.0, [rec, rec], 0.0)
+    # A circle that starts on the x axis: y and vx are 0.0 at the first epoch.
+    circle = [[7000cos(0.1k), 7000sin(0.1k), 0.0, -0.7sin(0.1k), 0.7cos(0.1k), 0.0] for k in 0:7]
+    spkw08(h, ZERO_BODY - 2, EARTH, "J2000", 0.0, 70.0, "zero 8", 3, circle, 0.0, 10.0)
+    spkcls(h)
+    return path
+end
+
+"Body with a chain of `k` links to the Earth in the kernel of `write_chain_kernel`."
+chain_body(k) = -7100 - k
+
+"""
+    write_chain_kernel(path, rng) -> path
+
+Write the SPK file `path` with a chain of 25 type 2 segments of degree 1 over [0, 100] s:
+`chain_body(k)` relative to `chain_body(k - 1)`, and `chain_body(1)` relative to the
+Earth. The observers -7200 and -7201 are relative to `chain_body(3)` and
+`chain_body(22)`.
+"""
+function write_chain_kernel(path, rng)
+    h = spkopn(path, "long chain", 0)
+    for k in 1:25
+        rec = [1.0e6 * randn(rng), 0.3, 1.0e5 * randn(rng), 2.0, 1.0e4 * randn(rng), -1.0]
+        c = k == 1 ? EARTH : chain_body(k - 1)
+        spkw02(h, chain_body(k), c, "J2000", 0.0, 100.0, "link $k", 100.0, [rec], 0.0)
+    end
+    rec = [3.3e5, 1.0, -7.7e4, 0.5, 1.1e3, 0.1]
+    spkw02(h, -7200, chain_body(3), "J2000", 0.0, 100.0, "observer", 100.0, [rec], 0.0)
+    spkw02(h, -7201, chain_body(22), "J2000", 0.0, 100.0, "observer 2", 100.0, [rec], 0.0)
     spkcls(h)
     return path
 end
@@ -118,8 +115,9 @@ group("9. SPK data types against CSPICE") do
     path = joinpath(mktempdir(), "almanac_types.bsp")
     cases = write_type_kernel(path, rng)
     zpath = write_zero_kernel(joinpath(mktempdir(), "almanac_zero.bsp"))
-    oracle_load([path, zpath])
-    ctx = neo_context([path, zpath])
+    cpath = write_chain_kernel(joinpath(mktempdir(), "almanac_chain.bsp"), MersenneTwister(SEED + 91))
+    oracle_load([path, zpath, cpath])
+    ctx = neo_context([path, zpath, cpath])
     ks = KernelSet(ctx)
     println("  ", length(cases), " segments in ", path)
     @test sort(unique(c.dtype for c in cases)) == [1, 3, 5, 8, 9, 12, 13, 14, 15, 17, 18, 19, 20, 21]
@@ -182,10 +180,30 @@ group("9. SPK data types against CSPICE") do
         @test isempty(fails)
     end
 
-    # `spke15` splits the mean anomaly with the rounded `d_mod` of f2c. The exact `rem`
-    # gave a turn of the periapsis and the node that is off by ulps of the mean anomaly:
-    # 3.1e-13 relative from CSPICE after 3e4 revolutions and 3.4e-12 after 3e5. With
-    # `d_mod` the difference is the last bit of `cos` and `sin`, 7.6e-16 at most.
+    # `spke08` interpolates with `lgresp`, whose operations give 0.0 where those of
+    # `lgrint` give -0.0.
+    @apart @testset "type 8: the signed zeros of lgresp" begin
+        ref = collect(SPICE.spkgeo(ZERO_BODY - 2, 0.0, "J2000", EARTH)[1])
+        @test !signbit(ref[2])
+        @test isequal(collect(spkgeo(ctx, ZERO_BODY - 2, 0.0, "J2000", EARTH)[1]), ref)
+    end
+
+    # SPKGEO keeps 20 bodies of a target chain: links 19 on are summed first, and an
+    # observer chain that meets the target chain beyond them goes on to its last body.
+    @apart @testset "chains of 19 links and more: the CSPICE state to the bit" begin
+        fails = Failures()
+        for k in (19, 20, 21, 25), o in (EARTH, -7200, -7201), et in (0.0, 37.5, 100.0)
+            for (t, b) in ((chain_body(k), o), (o, chain_body(k)))
+                ref = collect(SPICE.spkgeo(t, et, "J2000", b)[1])
+                check!(fails, isequal(collect(spkgeo(ctx, t, et, "J2000", b)[1]), ref), "spkgeo", t, b, et)
+            end
+        end
+        @test isempty(fails)
+    end
+
+    # `spke15` splits the mean anomaly with the rounded `d_mod` of f2c; the exact `rem` is
+    # off by ulps of the mean anomaly, 3.4e-12 relative after 3e5 revolutions. With `d_mod`
+    # the difference is the last bit of `cos` and `sin`.
     @apart @testset "type 15 far from the periapsis epoch: the mean anomaly as d_mod" begin
         path15 = joinpath(mktempdir(), "type15_far.bsp")
         tp = [sind(30.0) * sind(50.0), -cosd(30.0) * sind(50.0), cosd(50.0)]
@@ -464,11 +482,10 @@ group("9. SPK data types against CSPICE") do
         @test throws_kind(() -> spkgeo(cbad, c19.body, c19.t1, 1, EARTH), :notsupported)
     end
 
-    # Regression: the evaluators threw `:baddaf` for the values that CSPICE refuses with
-    # kinds of its own, and type 19 compared its selection flag with 1.0 where `spkr19`
-    # rounds it. Each case writes a copy of the file with `change(words, seg)` applied to
-    # the words of the file (word `a` is DAF address `a`) and queries both engines in the
-    # middle of the segment.
+    # Regression: the evaluators give the kinds of CSPICE for the values that it refuses,
+    # and type 19 rounds its selection flag as `spkr19` does. Each case writes a copy of the
+    # file with `change(words, seg)` applied (word `a` is DAF address `a`) and queries both
+    # engines mid-segment.
     @apart @testset "segment values refused with the kinds of CSPICE" begin
         dir = mktempdir()
         function bad_file(label, tag, change)
@@ -482,13 +499,7 @@ group("9. SPK data types against CSPICE") do
         function both_kinds(label, tag, change)
             c, file = bad_file(label, tag, change)
             et = (c.t0 + c.t1) / 2
-            kn = try
-                spkgeo(neo_context([file]), c.body, et, "J2000", EARTH)
-                :none
-            catch err
-                err isa Almanac.SpiceError || rethrow()
-                err.kind
-            end
+            kn = neo_kind(() -> spkgeo(neo_context([file]), c.body, et, "J2000", EARTH))
             SPICE.furnsh(file)
             kc = try
                 ccall(
@@ -532,7 +543,8 @@ group("9. SPK data types against CSPICE") do
             @test (tag, kn) == (tag, kind)
             @test (tag, kc) == (tag, kind)
         end
-        # Type 19: a flag of 1.2 rounds to 1 (the later interval at a bound), as in `spkr19`.
+        # Type 19: a flag of 1.2 rounds to 1 (the later interval at a bound), as in
+        # `spkr19`.
         c = cases[findfirst(x -> x.label == "type 19, 130 intervals", cases)]
         seg = ks.spk[Int32(c.body)][1]
         d0 = ks.daf[seg.file]
@@ -555,9 +567,9 @@ group("9. SPK data types against CSPICE") do
         end
     end
 
-    # Regression: the counts of a segment were rounded with ties away from zero, where
-    # `i_dnnt` of f2c takes the floor of `x + 0.5`: 0.49999999999999994 + 0.5 rounds to
-    # 1.0, so `spkr08_` reads the degree 1 (a window of two states), not 0.
+    # Regression: counts of a segment round as `i_dnnt` of f2c, the floor of `x + 0.5`:
+    # 0.49999999999999994 + 0.5 rounds to 1.0, so `spkr08_` reads degree 1 (a window of two
+    # states), not 0.
     @apart @testset "segment counts as i_dnnt" begin
         c8 = cases[findfirst(x -> x.label == "type 8, degree 7", cases)]
         seg8 = ks.spk[Int32(c8.body)][1]

@@ -1,29 +1,7 @@
-# Kernel-pool write interface (`pdpool`, `pcpool`, `pipool`, `dvpool`, `lmpool`,
-# `ldpool`, `clpool`), the read calls that `pool_api.jl` does not have (`expool`,
-# `dtpool`, `gnpool`, `szpool`, `stpool`, `badkpv`), body name definitions (`boddef`),
-# and the watchers (`swpool`, `cvpool`, `poolversion`).
-#
-# An edit never changes a snapshot. It goes through the context as `furnsh` does: under
-# the lock of the context a new pool is made from the current one, a new `KernelSet` is
-# built with it (so the names, frames, clocks and every other table that is derived from
-# the pool follow the edit), and the reference is swapped atomically. A query that runs
-# at the same time works on the old or on the new snapshot, never on a mixture.
-#
-# Rule for the load list, which is the rule of CSPICE:
-#
-# - an edit stays through a later `furnsh` (the assignments of a text kernel are applied
-#   on top of the edited pool) and through the `unload` of a binary kernel;
-# - the `unload` of a text kernel or of a meta-kernel builds the pool again from the
-#   text kernels that stay loaded, so every edit is lost;
-# - `kclear` removes every edit;
-# - `clpool` empties the pool and leaves the load list as it is (a later `unload` of a
-#   text kernel brings back the variables of the other text kernels).
-#
-# Watchers. CSPICE keeps one global agent table. Here each `SpiceContext` has its own
-# (`PoolWatch`), guarded by the lock of the context, so `swpool` and `cvpool` are thread
-# safe and two contexts do not see the watches of each other. In addition every change
-# of the pool of a context increments an atomic counter, `poolversion(ctx)`, which a
-# caller can read without a lock and compare with a value that it kept.
+# Kernel-pool write calls (`pdpool`, `pcpool`, `pipool`, `dvpool`, `lmpool`, `ldpool`,
+# `clpool`), the read calls that `pool_api.jl` lacks, `boddef` and the watchers. An edit
+# builds a new pool and `KernelSet` under the lock of the context and swaps it in, as
+# `furnsh` does; what an edit survives is in the docstrings.
 
 # The sizes of `szpool`: the parameters of `pool.c`.
 const _POOL_X_SIZES = (
@@ -31,11 +9,10 @@ const _POOL_X_SIZES = (
     "MAXCHR" => 80, "MXNOTE" => 130015, "MAXLEN" => 32, "MAXAGT" => 1000,
 )
 
-# ---------------------------------------------------------------------------------------
-# Snapshot swaps (called under the lock of the context)
-# ---------------------------------------------------------------------------------------
+# --- Snapshot swaps (called under the lock of the context) ---
 
-const _NAMES_POOL_KINDS = (:missingkpv, :baddimensions, :blanknameassigned)   # of `build_names`
+# Error kinds of `build_names`
+const _NAMES_POOL_KINDS = (:missingkpv, :baddimensions, :blanknameassigned)
 
 """
     _pool_x_namepool(pool, edited::Bool) -> AbstractDict
@@ -77,7 +54,7 @@ function _pool_x_bodydefs!(
         final[_body_norm(name)] = code
     end
     names = Dict{Int32, String}()
-    for (name, code) in bodydefs    # invariant: `names` holds the latest valid name per code
+    for (name, code) in bodydefs  # invariant: `names` holds the latest valid name per code
         final[_body_norm(name)] == code && (names[code] = name)
     end
     # A name of `boddef` that the pool defines too is the pool's: its code keeps no name
@@ -93,33 +70,61 @@ function _pool_x_bodydefs!(
 end
 
 """
-    _pool_x_notify!(ctx, names) -> Nothing
+    _pool_x_notify!(ctx, names, old, new) -> Nothing
 
 Mark an update pending for every agent that watches one of the variables `names` (or
-`:all`), and increase the pool version of `ctx` by one; nothing for an empty list. Call
-it under the lock of `ctx`.
+`:all`), and increase the pool version of `ctx` by one if the pool `new` differs from the
+pool `old`. Call it under the lock of `ctx`.
 """
-function _pool_x_notify!(ctx::SpiceContext, names)
-    names === :all || !isempty(names) || return nothing
+function _pool_x_notify!(
+        ctx::SpiceContext, names, old::Dict{String, PoolValue}, new::Dict{String, PoolValue}
+    )
     w = ctx.watch
     for (agent, watched) in w.agents
         if names === :all ? !isempty(watched) : any(in(names), watched)
             push!(w.notify, agent)
         end
     end
-    @atomic w.version += 1
+    _pool_same(old, new) || @atomic w.version += 1
     return nothing
 end
 
-"Return the names that the text kernels among `entries` assign, without the meta-kernel variables."
-function _pool_x_assigned(entries::Vector{Loaded})
+"Return whether the pools `a` and `b` hold the same variables with equal values."
+function _pool_same(a::Dict{String, PoolValue}, b::Dict{String, PoolValue})
+    a === b && return true
+    length(a) == length(b) || return false
+    for (k, v) in a     # invariant: the variables seen so far are in `b`, with equal values
+        u = get(b, k, nothing)
+        (u === v || (u !== nothing && typeof(u) === typeof(v) && isequal(u, v))) || return false
+    end
+    return true
+end
+
+"""
+    _pool_x_assigned(entries, pool) -> Vector{String}
+
+Return the names whose watchers the load of `entries` over the pool `pool` notifies: the
+names that their text kernels assign and, after a meta-kernel, the meta-kernel variables
+that `furnsh` deletes (`dvpool` notifies the watchers of a variable that exists).
+"""
+function _pool_x_assigned(entries::Vector{Loaded}, pool::Dict{String, PoolValue})
     names = String[]
+    meta = false
     for e in entries
         c = e.content
         c isa TextKernel || continue
-        for a in c.assignments
-            a.name in METAKERNEL_VARIABLES || push!(names, a.name)
+        meta |= is_metakernel(c)
+        for a in notified_assignments(c)
+            push!(names, a.name)
         end
+    end
+    meta || return names
+    for name in METAKERNEL_VARIABLES
+        exists = haskey(pool, name) || any(entries) do e
+            c = e.content
+            c isa TextKernel && any(a -> a.name == name, c.assignments)
+        end
+        exists && push!(names, name)
     end
     return names
 end
@@ -140,8 +145,11 @@ function _pool_x_swap_loaded!(ctx::SpiceContext, list::Vector{Loaded}, entries::
             c = e.content
             c isa TextKernel && apply_assignments!(pool, c)
         end
-        for name in METAKERNEL_VARIABLES
-            delete!(pool, name)
+        # `furnsh` deletes the meta-kernel variables only when the kernel assigned one.
+        if any(e -> e.content isa TextKernel && is_metakernel(e.content), entries)
+            for name in METAKERNEL_VARIABLES
+                delete!(pool, name)
+            end
         end
         # Only a pair of direct edits may be incomplete between two calls: a kernel that
         # assigns the body names is checked at the load, as in CSPICE.
@@ -156,7 +164,7 @@ function _pool_x_swap_loaded!(ctx::SpiceContext, list::Vector{Loaded}, entries::
     end
     ks = build_kernelset(list, pool, old.bodydefs)
     @atomic ctx.ks = ks
-    _pool_x_notify!(ctx, _pool_x_assigned(entries))
+    _pool_x_notify!(ctx, _pool_x_assigned(entries, old.pool), old.pool, ks.pool)
     return nothing
 end
 
@@ -164,17 +172,23 @@ end
     _pool_x_swap_unloaded!(ctx, list) -> Nothing
 
 Swap in the snapshot of the new load list `list`. If a text kernel was removed, the pool
-is built again from the text kernels of `list` and every watcher is notified, as
-`unload_c` does; otherwise the old pool is kept. Call it under the lock of `ctx`.
+is built again from the text kernels of `list` as `unload_c` reloads them, and every
+watcher is notified; otherwise the old pool is kept. Call it under the lock of `ctx`.
 """
 function _pool_x_swap_unloaded!(ctx::SpiceContext, list::Vector{Loaded})
     old = KernelSet(ctx)
     ntext(l) = count(e -> e.content isa TextKernel, l)
     textgone = ntext(list) != ntext(old.loaded)
     pool = (old.pooledited && !textgone) ? old.pool : nothing
+    if textgone
+        # The reload can keep a vector that a file of a meta-kernel left open; `furnsh`
+        # deletes it, so such a pool is stored as an edited one.
+        reloaded = _text_pool(list, true)
+        reloaded == _text_pool(list, false) || (pool = reloaded)
+    end
     ks = build_kernelset(list, pool, old.bodydefs)
     @atomic ctx.ks = ks
-    textgone && _pool_x_notify!(ctx, :all)
+    textgone && _pool_x_notify!(ctx, :all, old.pool, ks.pool)
     return nothing
 end
 
@@ -185,9 +199,10 @@ Swap in the snapshot without kernels and without pool edits, keeping the pairs o
 `boddef`, and notify every watcher. Call it under the lock of `ctx`.
 """
 function _pool_x_swap_cleared!(ctx::SpiceContext)
-    ks = build_kernelset(Loaded[], nothing, KernelSet(ctx).bodydefs)
+    old = KernelSet(ctx)
+    ks = build_kernelset(Loaded[], nothing, old.bodydefs)
     @atomic ctx.ks = ks
-    _pool_x_notify!(ctx, :all)
+    _pool_x_notify!(ctx, :all, old.pool, ks.pool)
     return nothing
 end
 
@@ -196,7 +211,7 @@ end
 
 Apply the edit `f!` to the kernel pool of `ctx`. Under the lock of `ctx`, `f!(pool)`
 changes a copy of the pool (it replaces values and never mutates a stored vector) and
-returns the names that it touched, `:all`, or an empty list for no change. The new
+returns the names whose watchers it notifies, `:all`, or `nothing` for no change. The new
 snapshot is then swapped in and the watchers are notified. If `f!` throws, `ctx` is
 unchanged.
 """
@@ -205,10 +220,10 @@ function _pool_x_edit!(f!, ctx::SpiceContext)
         old = KernelSet(ctx)
         pool = copy(old.pool)
         names = f!(pool)
-        (names === :all || !isempty(names)) || return
+        names === nothing && return
         ks = build_kernelset(old.loaded, pool, old.bodydefs)
         @atomic ctx.ks = ks
-        _pool_x_notify!(ctx, names)
+        _pool_x_notify!(ctx, names, old.pool, ks.pool)
     end
     return nothing
 end
@@ -230,9 +245,7 @@ function _pool_x_name(name::AbstractString)
     return n
 end
 
-# ---------------------------------------------------------------------------------------
-# Edits
-# ---------------------------------------------------------------------------------------
+# --- Edits ---
 
 """
     pdpool([ctx,] name, values) -> Nothing
@@ -248,9 +261,10 @@ The edit stays through a later [`furnsh`](@ref) and through the [`unload`](@ref)
 binary kernel. It is lost at [`kclear`](@ref) and at the `unload` of a text kernel or a
 meta-kernel, as in CSPICE.
 
-Throws `SpiceError(:emptystring)` if `name` is the empty string and
-`SpiceError(:badvarname)`, if `values` is not empty, when `name` is blank or longer than
-32 characters.
+Throws `SpiceError`:
+- `:emptystring` if `name` is the empty string;
+- `:badvarname` if `values` is not empty and `name` is blank or longer than 32
+  characters.
 
 # Examples
 ```jldoctest
@@ -320,8 +334,9 @@ end
 Delete the kernel-pool variable `name`, as
 `dvpool_c`.
 
-A name that is not in the pool changes nothing. The deletion is a direct edit of the
-pool, with the rules of [`pdpool`](@ref).
+A name that is not in the pool changes nothing and marks no agent for
+[`cvpool`](@ref). The deletion is a direct edit of the pool, with the rules of
+[`pdpool`](@ref).
 
 Throws `SpiceError(:emptystring)` if `name` is the empty string.
 
@@ -333,7 +348,7 @@ function dvpool(ctx::SpiceContext, name::AbstractString)
     _chkfstr("dvpool", "variable name", name)     # CHKFSTR of dvpool_c
     n = String(strip(name))
     return _pool_x_edit!(ctx) do pool
-        haskey(pool, n) || return ()
+        haskey(pool, n) || return nothing
         delete!(pool, n)
         return (n,)
     end
@@ -359,8 +374,9 @@ See also [`kclear`](@ref).
 clpool(ctx::SpiceContext) = _pool_x_edit!(pool -> (empty!(pool); :all), ctx)
 
 function _pool_x_apply!(pool::Dict{String, PoolValue}, tk::TextKernel)
+    isempty(tk.assignments) && return nothing
     apply_assignments!(pool, tk)
-    return String[a.name for a in tk.assignments]
+    return String[a.name for a in notified_assignments(tk)]
 end
 
 """
@@ -376,8 +392,11 @@ assignment. A tab separates values, as a blank does, and stays a tab inside a qu
 string. The variables are direct edits of the pool, with the rules of
 [`pdpool`](@ref).
 
-Throws the errors of a malformed assignment that [`ldpool`](@ref) lists; the pool is
-then unchanged.
+Throws the errors of a malformed assignment that [`ldpool`](@ref) lists.
+
+!!! warning "Difference from CSPICE"
+    A malformed assignment leaves the pool unchanged, and a vector left open with no
+    value (`A = (`) is handled differently; see [`ldpool`](@ref).
 
 # Examples
 ```jldoctest
@@ -416,11 +435,25 @@ is read as a [text kernel in JSON](@ref "Text kernels in JSON").
 Throws `SpiceError`:
 - `:emptystring` if `fname` is empty;
 - `:fileopenfailed` if the file does not exist;
-- for a malformed assignment, the kind of CSPICE: `:badvarassign` for an assignment
-  without the form `NAME = value` or with a vector `( )` of no values, `:badvarname` for
-  a name of more than 32 characters, `:typemismatch` for strings and numbers in one
-  variable or an empty string, `:numberexpected` for a value that is not a number, and
-  `:badtimespec` for an `@` time that cannot be parsed. A JSON kernel throws `:badkernel`.
+- for a malformed assignment, the kind of CSPICE:
+  - `:badvarassign` for an assignment without the form `NAME = value`, or with no
+    values, as in `A = ( )`;
+  - `:badvarname` for a name of more than 32 characters;
+  - `:typemismatch` for strings and numbers in one variable, or for an empty string, as
+    in `A = ''`;
+  - `:numberexpected` for a value that is not a number;
+  - `:badtimespec` for an `@` time that cannot be parsed;
+- `:badkernel` for a malformed JSON kernel.
+
+!!! warning "Difference from CSPICE"
+    A malformed assignment leaves the pool unchanged. CSPICE keeps the assignments of
+    the lines before the malformed one.
+
+    A vector left open at the end with no value, as in `A = (`, deletes `A` and marks no
+    agent for [`cvpool`](@ref). In CSPICE, `A` then has no values but [`gnpool`](@ref) still
+    lists it, and some later calls, such as `dtpool` of `A`, signal an error. `A += (` with
+    no value leaves a defined `A` unchanged, as in CSPICE. For an undefined `A`, it changes
+    nothing; CSPICE then leaves `A` listed with no values.
 
 # References
 
@@ -486,9 +519,7 @@ function boddef(ctx::SpiceContext, name::AbstractString, code::Integer)
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Reads
-# ---------------------------------------------------------------------------------------
+# --- Reads ---
 
 """
     expool([ctx,] name) -> Bool
@@ -699,7 +730,8 @@ julia> gnpool(ctx, "BODY%%%_GM")
 - [NAIF documentation of `gnpool_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/gnpool_c.html)
 """
 function gnpool(ks::KernelSet, name::AbstractString, start::Integer = 1, room::Integer = typemax(Int))
-    _chkfstr("gnpool", "template", name)          # CHKFSTR of gnpool_c, before the room check of gnpool_
+    # CHKFSTR of gnpool_c, before the room check of gnpool_
+    _chkfstr("gnpool", "template", name)
     room >= 1 || throw(
         SpiceError(
             :badarraysize, "the amount of room specified as " *
@@ -783,16 +815,14 @@ function stpool(ks::KernelSet, item::AbstractString, nth::Integer, contin::Abstr
     return pool_string_joined(v, nth, mark)
 end
 
-# ---------------------------------------------------------------------------------------
-# Watchers
-# ---------------------------------------------------------------------------------------
+# --- Watchers ---
 
 """
     swpool([ctx,] agent, names) -> Nothing
 
 Watch the kernel-pool variables `names` for the agent `agent`, as
 `swpool_c`. An
-agent is a name that the caller chooses for one watcher.
+agent is a name that the caller chooses; it has a watch on the variables.
 
 After this call, and after every later change of one of the variables,
 [`cvpool`](@ref) returns `true` once for `agent`. The names are added to the ones
@@ -843,11 +873,21 @@ Return `true` if a variable that `agent` watches changed since the last call for
 agent, or since [`swpool`](@ref), as
 `cvpool_c`.
 
-The call clears the pending update. A change is an assignment by [`furnsh`](@ref),
-[`ldpool`](@ref), [`lmpool`](@ref), [`pdpool`](@ref), [`pcpool`](@ref) or
-[`pipool`](@ref), or a deletion by [`dvpool`](@ref). [`clpool`](@ref),
-[`kclear`](@ref) and the [`unload`](@ref) of a text kernel count as a change of every
-watched variable, as in CSPICE. An agent without a watch gives `false`.
+A change marks the agents that watch the variable, and this call clears the mark of
+`agent`. These calls mark the agents, as in CSPICE:
+- an assignment of a text kernel by [`furnsh`](@ref), [`ldpool`](@ref) or
+  [`lmpool`](@ref), also when the value does not change, except a vector left open at
+  the end of the text;
+- [`pdpool`](@ref), [`pcpool`](@ref) and [`pipool`](@ref), also when the value does
+  not change;
+- [`dvpool`](@ref) of a variable that exists;
+- the `furnsh` of a meta-kernel, for the variables `KERNELS_TO_LOAD`, `PATH_SYMBOLS`
+  and `PATH_VALUES` that it deletes;
+- [`clpool`](@ref), [`kclear`](@ref) and the [`unload`](@ref) of a text kernel, for
+  every agent that has a watch.
+
+The load or the unload of a binary kernel marks no agent. An agent without a watch
+gives `false`.
 
 Throws `SpiceError(:emptystring)` if `agent` is the empty string.
 
@@ -873,11 +913,11 @@ Delete the watches of `agent`, as the SPICELIB routine
 
 After this call, [`cvpool`](@ref) returns `false` for `agent` until a new
 [`swpool`](@ref). An agent that has no watch is no error, and the call then changes
-nothing. CSPICE N0067 has no C function for this routine, so an empty `agent` is an agent
-that has no watch.
+nothing. An empty `agent` is also an agent without a watch: CSPICE N0067 has no C
+function for this routine, so nothing checks for the empty string.
 
-Throws `SpiceError(:updatepending)` if `agent` has an update that [`cvpool`](@ref) has not
-returned; the watches are then kept.
+Throws `SpiceError(:updatepending)` if `agent` has a mark that [`cvpool`](@ref) has not
+cleared; the watches are then kept.
 
 # Examples
 ```jldoctest
@@ -897,7 +937,7 @@ false
 
 # References
 
-- [NAIF documentation of `DWPOOL`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/dwpool.html)
+- [NAIF documentation of `dwpool`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/dwpool.html)
 """
 function dwpool(ctx::SpiceContext, agent::AbstractString)
     a = String(strip(agent))
@@ -920,10 +960,10 @@ end
 Return the number of changes of the kernel pool of `ctx` since the context was made.
 This call has no CSPICE counterpart.
 
-Keep the value and compare it later to find out whether the pool changed. The call
-takes no lock; [`cvpool`](@ref) takes the lock of the context, because it clears the
-pending update. A change of the load list that assigns no variable (a binary kernel)
-does not count.
+Keep the value and compare it later to find out whether the pool changed. A call
+counts once if the pool after it differs from the pool before it. A call that leaves
+every variable with the same values does not count, also when it marks agents for
+[`cvpool`](@ref), as [`pdpool`](@ref) of the values that the variable has.
 
 # Examples
 ```jldoctest
@@ -941,9 +981,7 @@ See also [`swpool`](@ref), [`cvpool`](@ref).
 """
 poolversion(ctx::SpiceContext) = @atomic ctx.watch.version
 
-# ---------------------------------------------------------------------------------------
-# Context and default-context forms
-# ---------------------------------------------------------------------------------------
+# --- Context and default-context forms ---
 
 @_default_context_form pdpool(name::AbstractString, values::AbstractVector{<:Real})
 @_default_context_form pipool(name::AbstractString, ivals::AbstractVector{<:Integer})

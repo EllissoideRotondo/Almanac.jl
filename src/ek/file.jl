@@ -1,23 +1,7 @@
-# The EK file layer: pages, trees, segment and column descriptors.
-#
-# An EK file of the current architecture (code 8, "paged DAS") divides each of the three
-# DAS address spaces into pages: 1024 characters, 128 doubles, 256 integers. The first
-# 256 integers hold the paging metadata, so integer page `p` starts after the address
-# `256 p`. The last words of a data page hold a forward pointer and a link count:
-#
-#   character page   characters 1 to 1014 data, 1015 to 1019 forward pointer, 1020 to 1024
-#                    link count, both as five base-128 digits
-#   double page      doubles 1 to 126 data, 127 forward pointer, 128 link count
-#   integer page     integers 1 to 254 data, 255 forward pointer, 256 link count
-#
-# Integer page 1 is the file metadata: its first integer is the root page of the segment
-# tree. A tree is a B*-tree whose nodes are integer pages; it maps the keys 1 to n to
-# integers. The segment tree maps a segment number to the integer page that starts with
-# the segment descriptor (24 integers) and the column descriptors (11 integers each).
-#
-# The functions here read from a "store": any object with the fields `chars`, `dps` and
-# `ints` (a `DASHandle` or an `EKFile`). They hold no state, so many tasks can read one
-# store at the same time.
+# The EK file layer: pages, trees, segment and column descriptors. A paged DAS has pages of
+# 1024 characters, 128 doubles or 256 integers, each ending in a forward pointer and a link
+# count; integer page 1 holds the root of the B*-tree of segments. The functions read from a
+# store (`chars`, `dps`, `ints`).
 
 const _EK_ARCH = 8                # architecture code at integer address 1
 const _EK_SDSCSZ = 24             # size of a segment descriptor
@@ -30,7 +14,7 @@ const _EK_DPSIZE = 126            # data doubles of a double page
 const _EK_IPSIZE = 254            # data integers of an integer page
 const _EK_NULL = -2               # data pointer of a null entry
 const _EK_UNINIT = -1             # data pointer of an entry that was never written
-const _EK_NOBACK = -3             # data pointer without backup (shadowing; never written here)
+const _EK_NOBACK = -3             # data pointer without backup (shadowing; not written)
 
 # Positions in a segment descriptor (`eksegdsc.inc`).
 const _EK_EKTIDX = 1              # segment type
@@ -155,7 +139,7 @@ end
 @inline function _ek_lstlei(ints::AbstractVector{Int32}, first::Int, n::Int, key::Int)
     lo = 0
     hi = n
-    while lo < hi                        # invariant: elements 1..lo are <= key, elements hi+1..n are > key
+    while lo < hi  # invariant: elements 1..lo are <= key, elements hi+1..n are > key
         mid = (lo + hi + 1) >> 1
         if ints[first + mid - 1] <= key
             lo = mid
@@ -260,7 +244,7 @@ function _ek_tree_walk!(
     nkeys = Int(ints[base + (isroot ? _EK_TRNKR : _EK_TRNKC)])
     kidbase = base + (isroot ? _EK_TRKIDR : _EK_TRKIDC)
     datbase = base + (isroot ? _EK_TRDATR : _EK_TRDATC)
-    for i in 1:nkeys                     # invariant: `pos` values are in `out`, in key order
+    for i in 1:nkeys  # invariant: `pos` values are in `out`, in key order
         child = below > 1 ? Int(ints[kidbase + i]) : 0
         child > 0 && (pos = _ek_tree_walk!(out, pos, ints, child, false, below - 1))
         pos < length(out) || throw(SpiceError(:bug, "a tree holds more keys than its root states"))
@@ -301,7 +285,8 @@ end
 end
 
 function _ek_rstr(chars::AbstractVector{UInt8}, first::Int, last::Int)
-    while last >= first && chars[last] == UInt8(' ')   # invariant: characters after `last` are blank
+    # invariant: characters after `last` are blank
+    while last >= first && chars[last] == UInt8(' ')
         last -= 1
     end
     return String(chars[first:last])
@@ -402,7 +387,8 @@ function _ek_index_values(s, col::_EKColumn, nrows::Int)
     (col.ixtype == 1 || col.ixtype == 2) || return _EK_NOIX
     return try
         if col.ixtype == 1
-            # the key count of the root is checked first: a damaged count must not size a vector
+            # the key count of the root is checked first: a damaged count must not size a
+            # vector
             _ek_trsz(s.ints, col.ixptr) == nrows ? _ek_tree_values(s.ints, col.ixptr) : _EK_NOIX
         else
             Int32[_ek_ordvec_value(s.ints, col.ixptr, k) for k in 1:nrows]
@@ -421,9 +407,7 @@ function _ek_rplk(s, segdsc::AbstractVector{Int32}, recno::Integer)
     return Int(recno)
 end
 
-# ---------------------------------------------------------------------------------------
-# Loading: the EK part of a `KernelSet`
-# ---------------------------------------------------------------------------------------
+# --- Loading: the EK part of a `KernelSet` ---
 
 """
     open_ek(path) -> EKFile

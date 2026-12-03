@@ -1,10 +1,5 @@
-# Group 51: JSON kernels (`src/kernels/jsonkernel.jl`).
-#
-# A JSON kernel is a text kernel in the format of jsonspice, which PEPPER also reads.
-# The tests write each kernel twice, as a text kernel and as JSON, and compare the
-# pools that the two give; the rest checks the errors of the parser and that a JSON
-# kernel loads, unloads and lists files as a text kernel does. No kernel file of NAIF
-# is needed.
+# Group: JSON kernels (`src/kernels/jsonkernel.jl`): the same pools as text kernels, and the
+# errors of the parser.
 
 @testset "JSON kernels" begin
     dir = mktempdir()
@@ -118,7 +113,7 @@
             """{"A": "@"}""",                       # no time
             """/* c */ {"A": 1}""",                 # block comment
             """{"A": 1, "B": 2,, }""",              # two commas
-            """{"A": 1e999}""",                     # overflow (regression: ArgumentError)
+            """{"A": 1e999}""",                     # overflow
         ]
         for (k, text) in enumerate(bad)
             p = put("bad$k.json", text)
@@ -137,7 +132,7 @@
     @testset "the name decides, not the content" begin
         ctx = SpiceContext()
         @test_throws SpiceError furnsh(ctx, put("text.json", "\\begindata\nA = 1\n\\begintext\n"))
-        furnsh(ctx, put("json.tpc", """{"A": 1}"""))     # no \\begindata: nothing loads
+        furnsh(ctx, put("json.tpc", """{"A": 1}\n"""))     # no \\begindata: nothing loads
         @test isempty(gnpool(ctx, "*"))
         @test Almanac.is_json_kernel("X.JSON") && !Almanac.is_json_kernel("x.json.tpc")
     end

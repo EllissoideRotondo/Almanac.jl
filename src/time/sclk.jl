@@ -1,11 +1,7 @@
-# Spacecraft clocks (SCLK), type 1, as `sc01.f` and its callers in CSPICE.
-#
-# An encoded SCLK value ("ticks") counts the ticks of the least significant clock field
-# from the start of the first partition. A type 1 clock relates ticks to a parallel time
-# system (TDB or TDT) by a piecewise linear function, given as coefficient records
-# (ticks, parallel time, rate). The data of every clock are read from the kernel pool
-# once, when the `KernelSet` snapshot is built; the conversions are pure functions of
-# that snapshot.
+# Spacecraft clocks (SCLK), type 1, as `sc01.f` and its callers. An encoded value ("ticks")
+# counts the ticks of the least significant field from the start of the first partition; a
+# piecewise linear function relates ticks to TDB or TDT. The data of every clock are read
+# from the pool once, when the `KernelSet` is built.
 
 "Delimiters that separate the fields of a clock string on input (`sctk01`)."
 const _SCLK_DELIMS = ".:-, "
@@ -14,51 +10,99 @@ const _SCLK_OUTPUT_DELIM = ('.', ':', '-', ',', ' ')
 "Largest number of clock fields (`MXNFLD`)."
 const _SCLK_MXNFLD = 10
 
-# `_dnint` (the `d_nint` of f2c) is in `time.jl`.
+"""
+    _sclk_fault(pool, sc) -> Union{SpiceError,Nothing}
+
+The error of the first fault of the type 1 data of the clock `sc` in the
+pool, or `nothing` if the data are complete and valid. The checks are those of
+`zzscad01`, `scli01` and `scld01`, in their order: the field count (1 to 10), the output
+delimiter code (1 to 5) and the time system code (1 or 2, optional) are single integers;
+the coefficients, the partition bounds, the offsets and the moduli are present; the
+partition lists have the same length; the coefficient count is a multiple of three; the
+counts of the offsets and of the moduli equal the field count; each modulus is at least 1.
+"""
+function _sclk_fault(pool::AbstractDict, sc::Integer)
+    suffix = "_$(-Int(sc))"
+    notfound(name) = SpiceError(
+        :kernelvarnotfound, "the kernel variable $name$suffix of the spacecraft clock " *
+            "$sc is absent or malformed",
+    )
+    outofrange(name, v) = SpiceError(
+        :valueoutofrange,
+        "the value $v of the kernel variable $name$suffix is out of range",
+    )
+    # The integer items, read by `scli01_` (`gipool_`, one value each)
+    ivals = Int32[]
+    for (name, lo, hi) in (
+            ("SCLK01_N_FIELDS", 1, _SCLK_MXNFLD), ("SCLK01_OUTPUT_DELIM", 1, 5),
+            ("SCLK01_TIME_SYSTEM", 1, 2),
+        )
+        v = get(pool, name * suffix, nothing)
+        # the time system is optional and defaults to 1 (TDB)
+        v === nothing && name == "SCLK01_TIME_SYSTEM" && break
+        x = v isa Vector{Float64} && length(v) == 1 ? _gipool_first(v, ""; strict = false) : nothing
+        x === nothing && return notfound(name)
+        lo <= x <= hi || return outofrange(name, x)
+        push!(ivals, x)
+    end
+    nfield = Int(ivals[1])
+    # The d.p. items, in the order of `zzscad01`
+    names = (
+        "SCLK01_COEFFICIENTS", "SCLK_PARTITION_START", "SCLK_PARTITION_END",
+        "SCLK01_OFFSETS", "SCLK01_MODULI",
+    )
+    for name in names
+        _pool_numbers(pool, name * suffix) === nothing && return notfound(name)
+    end
+    coef, pstart, pstop, offsets, moduli = map(n -> _pool_numbers(pool, n * suffix), names)
+    length(pstart) == length(pstop) || return SpiceError(
+        :numpartsunequal, "the clock $sc has $(length(pstart)) partition start " *
+            "times and $(length(pstop)) partition end times",
+    )
+    length(coef) % 3 == 0 || return SpiceError(
+        :invalidsize, "coefficient count for SCLK01_COEFFICIENTS$suffix must be a " *
+            "multiple of 3 but was $(length(coef))",
+    )
+    length(offsets) == nfield || return SpiceError(
+        :invalidsize, "offset count $(length(offsets)) does not match field count " *
+            "$nfield for SCLK $sc",
+    )
+    for m in moduli
+        m < 1.0 && return outofrange("SCLK01_MODULI", m)
+    end
+    length(moduli) == nfield || return SpiceError(
+        :invalidsize, "modulus count $(length(moduli)) does not match field count " *
+            "$nfield for SCLK $sc",
+    )
+    return nothing
+end
 
 """
     _sclk_build(pool, sc) -> Union{SclkType1,Nothing}
 
 Data of the type 1 clock `sc` from the pool variables with the suffix `_<-sc>`, or
-`nothing` if a required variable is absent or malformed. Required: `SCLK01_COEFFICIENTS`
-(a positive multiple of three values), `SCLK_PARTITION_START` and `SCLK_PARTITION_END`
-(equal counts, at least one), `SCLK01_MODULI`, `SCLK01_OFFSETS`, `SCLK01_N_FIELDS` (1 to
-10, not more than the moduli and the offsets) and `SCLK01_OUTPUT_DELIM`.
-`SCLK01_TIME_SYSTEM` is optional and defaults to 1 (TDB), as in `zzscad01`.
+`nothing` if [`_sclk_fault`](@ref) finds a fault in them. `SCLK01_TIME_SYSTEM` is
+optional and defaults to 1 (TDB), as in `zzscad01`.
 """
 function _sclk_build(pool::AbstractDict, sc::Integer)
+    _sclk_fault(pool, sc) === nothing || return nothing
     suffix = "_$(-Int(sc))"
-    num(name) = _pool_numbers(pool, name * suffix)
+    num(name) = _pool_numbers(pool, name * suffix)::Vector{Float64}
     coef = num("SCLK01_COEFFICIENTS")
     pstart = num("SCLK_PARTITION_START")
     pstop = num("SCLK_PARTITION_END")
     moduli = num("SCLK01_MODULI")
     offsets = num("SCLK01_OFFSETS")
-    nf = num("SCLK01_N_FIELDS")
-    del = num("SCLK01_OUTPUT_DELIM")
-    any(isnothing, (coef, pstart, pstop, moduli, offsets, nf, del)) && return nothing
-    (length(coef) >= 3 && length(coef) % 3 == 0) || return nothing
-    (length(pstart) == length(pstop) && !isempty(pstart)) || return nothing
-    (length(nf) == 1 && length(del) == 1) || return nothing
-    # The integer items are read by `scli01_` (`gipool_`); a value outside its range
-    # leaves the clock without data.
-    nf1 = _gipool_first(nf, ""; strict = false)
-    delcde = _gipool_first(del, ""; strict = false)
-    (nf1 === nothing || delcde === nothing) && return nothing
-    nfield = Int(nf1)
-    (
-        1 <= nfield <= _SCLK_MXNFLD && length(moduli) >= nfield &&
-            length(offsets) >= nfield
-    ) || return nothing
-    ts = num("SCLK01_TIME_SYSTEM")
-    timsys = (ts === nothing || isempty(ts)) ? Int32(1) : _gipool_first(ts, ""; strict = false)
-    timsys === nothing && return nothing
+    nfield = Int(_gipool_first(num("SCLK01_N_FIELDS"), "")::Int32)
+    delcde = _gipool_first(num("SCLK01_OUTPUT_DELIM"), "")::Int32
+    ts = _pool_numbers(pool, "SCLK01_TIME_SYSTEM" * suffix)
+    timsys = ts === nothing ? Int32(1) : _gipool_first(ts, "")::Int32
     tikmsc = 1.0
     for i in nfield:-1:2              # invariant: tikmsc = product of moduli[i+1:nfield]
         tikmsc *= moduli[i]
     end
     mxtick = 0.0
-    for i in eachindex(pstart)        # invariant: mxtick = rounded length of partitions 1:i-1
+    for i in eachindex(pstart)  # invariant: mxtick = rounded length of partitions 1:i-1
         mxtick = _dnint(pstop[i] - pstart[i] + mxtick)
     end
     return SclkType1(
@@ -100,9 +144,8 @@ Return the data type of the spacecraft clock `sc`, as
 `SCLK_DATA_TYPE_<-sc>`. The conversion calls of the package support type 1.
 
 Throws `SpiceError(:kernelvarnotfound)` if no SCLK kernel for `sc` is loaded. For a
-type 1 clock, the data of the clock are checked as `scty01` checks them, and the errors
-of a conversion call are thrown: `:kernelvarnotfound` for incomplete data and
-`:numpartsunequal` for partition lists of different lengths.
+type 1 clock, the data of the clock are checked as `scty01` checks them, and the SCLK
+kernel errors of [`sct2e`](@ref) are thrown.
 
 # References
 
@@ -133,30 +176,17 @@ end
 @noinline function _sclk_missing(ks::KernelSet, sc::Integer)
     t = _sctype_value(ks, sc)
     t == 1 || throw(SpiceError(:notsupported, "clock type $t of the clock $sc is not supported"))
-    suffix = "_$(-Int(sc))"
-    ps = _pool_numbers(ks.pool, "SCLK_PARTITION_START" * suffix)
-    pe = _pool_numbers(ks.pool, "SCLK_PARTITION_END" * suffix)
-    # `zzscup01` signals NUMPARTSUNEQUAL for start and stop lists of different lengths
-    (ps !== nothing && pe !== nothing && length(ps) != length(pe)) && throw(
-        SpiceError(
-            :numpartsunequal, "the clock $sc has $(length(ps)) partition start " *
-                "times and $(length(pe)) partition end times"
-        )
-    )
-    throw(
-        SpiceError(
-            :kernelvarnotfound, "the SCLK01_* or SCLK_PARTITION_* kernel " *
-                "variables of the spacecraft clock $sc are absent or malformed"
-        )
-    )
+    fault = _sclk_fault(ks.pool, sc)
+    fault === nothing && throw(SpiceError(:bug, "the clock $sc has valid data but was not built"))
+    throw(fault)
 end
 
 """
     _sclk(ks, sc) -> SclkType1
 
-Data of the type 1 clock `sc`. Throws `SpiceError` with kind `:kernelvarnotfound` (no or
-incomplete data), `:numpartsunequal` (partition start and end lists of different
-lengths) or `:notsupported` (a clock type other than 1).
+Data of the type 1 clock `sc`. Throws `SpiceError` with kind `:notsupported` (a clock
+type other than 1) or the kind of the fault that [`_sclk_fault`](@ref) finds in the
+data.
 """
 @inline function _sclk(ks::KernelSet, sc::Integer)
     clock = get(ks.sclk, _int32_arg(sc), nothing)
@@ -200,7 +230,8 @@ before all, found with the bisection of `scte01`. Requires `length(coef) >= 3`.
     n = length(coef) ÷ 3
     @inbounds x < coef[3 * (n - 1) + col] || return n
     lower, upper = 1, n
-    while lower < upper - 1     # invariant: record `lower` is <= x or lower == 1; record `upper` is > x
+    # invariant: record `lower` is <= x or lower == 1; record `upper` is > x
+    while lower < upper - 1
         middle = (lower + upper) ÷ 2
         if @inbounds x < coef[3 * (middle - 1) + col]
             upper = middle
@@ -290,9 +321,6 @@ end
 
 # --- numeric interface ------------------------------------------------------------------
 
-@inline _sclk_num(x::Integer) = Float64(x)
-@inline _sclk_num(x::Real) = x
-
 """
     sct2e([ctx,] sc, sclkdp) -> Real
 
@@ -312,6 +340,9 @@ does not allocate.
 Throws `SpiceError(:kernelvarnotfound)` if no SCLK kernel for `sc` is loaded or its
 data are incomplete, `SpiceError(:numpartsunequal)` if its partition start and end
 lists differ in length, and `SpiceError(:notsupported)` if the clock is not of type 1.
+Throws `SpiceError(:valueoutofrange)` if the field count, the delimiter code, the time
+system code or a modulus of the kernel is out of range, and `SpiceError(:invalidsize)`
+if a count of its values is wrong.
 Throws `SpiceError(:valueoutofrange)` if `sclkdp` is outside the range of the
 kernel and `SpiceError(:missingtimeinfo)` if a leap-second kernel is needed and not
 loaded.
@@ -331,7 +362,7 @@ See also [`sce2c`](@ref), [`scs2e`](@ref).
 - [NAIF documentation of `sct2e_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/sct2e_c.html)
 """
 sct2e(ks::KernelSet, sc::Integer, sclkdp::Real) =
-    _sct2e(ks, _sclk(ks, sc), _sclk_num(sclkdp))
+    _sct2e(ks, _sclk(ks, sc), _m_f(sclkdp))
 
 """
     sce2c([ctx,] sc, et) -> Real
@@ -351,7 +382,7 @@ Throws the errors of [`sct2e`](@ref), with `et` in the place of `sclkdp`.
 
 - [NAIF documentation of `sce2c_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/sce2c_c.html)
 """
-sce2c(ks::KernelSet, sc::Integer, et::Real) = _sce2c(ks, _sclk(ks, sc), _sclk_num(et))
+sce2c(ks::KernelSet, sc::Integer, et::Real) = _sce2c(ks, _sclk(ks, sc), _m_f(et))
 
 """
     sce2t([ctx,] sc, et) -> Float64
@@ -604,8 +635,8 @@ end
     _sclk_partitions(clock, rounded = true) -> (pstart, pstop, ptotls)
 
 Partition bounds of `clock` and the rounded running totals of the partition lengths.
-`rounded` rounds the bounds to whole ticks first, as `scencd_` and `scdecd_` do;
-`scpars_` takes them as they are.
+`rounded` rounds the bounds to whole ticks first, as `scencd_` does; `scdecd_` and
+`scpars_` take them as they are.
 """
 function _sclk_partitions(clock::SclkType1, rounded::Bool = true)
     pstart = rounded ? _dnint.(clock.pstart) : copy(clock.pstart)
@@ -735,7 +766,7 @@ Also throws the SCLK kernel errors of [`sct2e`](@ref).
 """
 function scdecd(ks::KernelSet, sc::Integer, sclkdp::Real)
     clock = _sclk(ks, sc)
-    pstart, _, ptotls = _sclk_partitions(clock)
+    pstart, _, ptotls = _sclk_partitions(clock, false)
     nparts = length(pstart)
     ticks = _dnint(Float64(sclkdp))
     part = ticks == ptotls[nparts] ? nparts : searchsortedlast(ptotls, ticks) + 1

@@ -1,36 +1,7 @@
-# Derivative rules for automatic differentiation packages other than ForwardDiff.
-#
-# Every quantity that depends on the epoch reaches it through a few internal functions,
-# the "derivative points": `spk_jet`, `frame_rotation`, `frame_jet`, `_exact_frame_jet`
-# (`pxder`), `abcorr_jet`, `abcorr_position` and `abcorr_state`. The derivative of each
-# with respect to the epoch is known analytically: it is the next order of the same jet,
-# as in `spkder` and `pxder`. `_deltet_eval` (`deltet`) is a derivative point too, with
-# the derivative 0. The package extensions give these derivatives to the AD packages, so
-# that no package differentiates the evaluators themselves:
-#
-# - packages that transform the code (Enzyme, Mooncake, Zygote and the other users of
-#   ChainRulesCore) see a `Float64` epoch and call a rule at a derivative point. The rule
-#   takes the value and the derivative from `_ad_rule`.
-# - packages with a number type of their own (ReverseDiff, Tracker) pass that number as
-#   the epoch. A method of each derivative point for that type evaluates the jet at the
-#   plain epoch and assembles the result from it with `_ad_lift`, as the ForwardDiff
-#   extension does for a `Dual`.
-#
-# Two root solvers run on plain numbers and are constants for the AD packages: the
-# bisection of `nearpt` (`_m_nearpt_plain`, for the multiplier of the near point) and
-# that of `prop2b` (`_prop2b_root`, for the universal variable). The derivative of the
-# root is that of the implicit function, from Newton steps at the converged root in the
-# number type of the arguments (`_m_nearpt`, `_prop2b`). A `Float64` takes one step,
-# through `_ad_pin(a, p)` (`src/spk/types/numeric.jl`), whose value is `p` and whose
-# derivative, in the rules of ChainRulesCore, Enzyme and Mooncake, is that of `a`; so
-# the value is the plain one bit for bit, and a reverse-mode package that differentiates
-# the code after the root gets the derivative of the root.
-#
-# The derivative is that of the function that `spkder` and `pxder` differentiate. For an
-# SPK type with a separate velocity series (type 3), the derivative of the position is
-# the stored velocity. For a frame chain with a CK, dynamic or switch frame, the
-# derivative of a rotation is the exact derivative, and not the rate that `sxform`
-# returns.
+# Derivative rules for automatic differentiation packages other than ForwardDiff; the
+# derivative points are in AGENTS.md ("Automatic differentiation"). For SPK type 3 the
+# derivative of the position is the stored velocity; with a CK, dynamic or switch frame the
+# derivative of a rotation is the exact one.
 
 """
 Functions on the way from a public call to a derivative point whose results do not
@@ -89,9 +60,8 @@ function _ad_rule(
     return spk_jet(ks, targ, et, ref, obs, Val(N)), Base.tail(jet)
 end
 
-# The plans of the prepared queries give the values of `spk_jet`, `frame_rotation` and
-# `frame_jet` to the last bit, so their rules are the rules of these points. An AD
-# package that compiles the rules then does not compile the code of the plans.
+# The plans give the values of `spk_jet`, `frame_rotation` and `frame_jet` to the last
+# bit, so their rules are the rules of these points.
 _ad_rule(::typeof(_spk_plan_jet), p::_SPKPlan, et::Real, v::Val) =
     _ad_rule(spk_jet, p.ks, p.targ, et, p.ref, p.obs, v)
 _ad_rule(::typeof(_plan_rotation), p::_FramePlan, et::Real) =
@@ -147,8 +117,8 @@ function _ad_rule(
     return (s, lt), (vcat(jet[2], jet[3]), _ad_lt_rate(r, jet[2]))
 end
 
-# `deltet` rounds the epoch to a whole second: the derivative is the number 0, not
-# a zero tangent, which Zygote would return as `nothing`.
+# `deltet` rounds the epoch: the derivative is the number 0, because Zygote returns a zero
+# tangent as `nothing`.
 _ad_rule(::typeof(_deltet_eval), ks::KernelSet, et::Real, isutc::Bool) =
     _deltet_eval(ks, et, isutc), 0.0
 
@@ -196,8 +166,8 @@ which CSPICE takes from the norm of the position before the frame change.
     return sqrt(r[1] * r[1] + r[2] * r[2] + r[3] * r[3]) / CLIGHT
 end
 
-# The methods below are what the methods of the derivative points for the number type
-# of an extension call (see `@_ad_epoch_methods`).
+# Called by the methods of the derivative points for the number type of an extension (see
+# `@_ad_epoch_methods`).
 
 function _ad_spk_jet(
         ks::KernelSet, targ::Int32, et::T, ref::Int32, obs::Int32,
@@ -207,20 +177,23 @@ function _ad_spk_jet(
     return _ad_lift_jet(jet, et, v)
 end
 
+# The value is that of the plain call, which differs from order 0 of the series of
+# `rotation_jet` in the last bits for a dynamic frame; the partials are the exact jet.
 function _ad_frame_rotation(ks::KernelSet, from::Int32, to::Int32, et::T) where {T <: Real}
-    jet = rotation_jet(ks, from, to, primal(et), Val(_ad_order(T)))
-    return _ad_lift(0, jet, et)
+    t = primal(et)
+    jet = rotation_jet(ks, from, to, t, Val(_ad_order(T)))
+    return _ad_lift(0, Base.setindex(jet, frame_rotation(ks, from, to, t), 1), et)
 end
 
-# The value of order 1 of `frame_jet` is the rate of `sxform` at the plain epoch (built
-# from the angular velocity of a CK, the blocks of `zzdynfrm_` and `tisbod_`), as for the
-# rules of `_ad_rule`, and not the derivative of the rotation; the derivative parts of
-# both orders are the next orders of the exact jet, as for a corrected state. The other
-# orders of `frame_jet` at a plain epoch are those of `rotation_jet`.
+# Order 0 of `frame_jet` is `frame_rotation`. Order 1 has the `sxform` rate at the plain
+# epoch as value (the angular velocity of a CK, the blocks of `zzdynfrm_` and `tisbod_`);
+# the partials are the next orders of the exact jet. The other orders are those of
+# `rotation_jet`.
 function _ad_frame_jet(
         ks::KernelSet, from::Int32, to::Int32, et::T,
         v::Val{N}
     ) where {T <: Real, N}
+    N == 0 && return (_ad_frame_rotation(ks, from, to, et),)
     t = primal(et)
     jet = rotation_jet(ks, from, to, t, Val(N + _ad_order(T)))
     N == 1 || return _ad_lift_jet(jet, et, v)
@@ -231,8 +204,7 @@ function _ad_frame_jet(
     )
 end
 
-# `_exact_frame_jet` (`pxder`) keeps the exact jet: every order is a derivative of the
-# rotation.
+# `_exact_frame_jet` (`pxder`) keeps the exact jet in every order.
 function _ad_exact_frame_jet(
         ks::KernelSet, from::Int32, to::Int32, et::T,
         v::Val{N}
@@ -254,8 +226,7 @@ function _ad_abcorr_jet(
     return _ad_lift_jet(jet, et, v)
 end
 
-# The value of the corrected position (state) is that of the plain call, as for a
-# `Dual`; see the extension for ForwardDiff.
+# The value is that of the plain call, as for a `Dual`.
 function _ad_abcorr_position(
         ks::KernelSet, targ::Int32, et::T, ref::Int32,
         corr::Aberration, obs::Int32

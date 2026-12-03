@@ -1,23 +1,9 @@
-# Group 11: DAS files and the DLA segment list.
-#
-# CSPICE is the oracle. No DAS file is needed on the machine: the group makes its files
-# with the CSPICE writers and with the Almanac writers in a temporary directory, and
-# each engine reads the files of the other.
-#
-#   (a) a DSK file that CSPICE wrote: file record, summary, comments, and every integer,
-#       double and character, read with both engines;
-#   (b) a generic DAS file that Almanac wrote, read with CSPICE;
-#   (c) updates and comment changes through `dasopw`;
-#   (d) a file that is not segregated (CSPICE closes it with `daswbr_`, `dasllc_`);
-#   (e) files of the other byte order, made in the test by a byte swap of each record;
-#   (f) the DLA segment list in both directions;
-#   (g) every input check, with the error kind of CSPICE where CSPICE has one.
+# Group 11: DAS files and the DLA segment list, against CSPICE. Each engine reads the files
+# that the other writes (in a temporary directory); the group also covers updates, comments,
+# the other byte order and every input check.
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# The default run compiles the test code at `@optlevel 0` (until the end of the file),
+# because compilation is most of its run time.
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -194,8 +180,8 @@ group("11. DAS files and DLA segment lists") do
         @test SPICE.getfat(path) == ("DAS", "TEST") == getfat(path)
         @test neo_das_data(path) == (ints, dps, chars) || bits_equal(neo_das_data(path)[2], dps)
 
-        # A scratch file (`dasops`) holds its data in memory only: it has no path, reads
-        # back what was added, and its close (also through `dasllc`) writes no file.
+        # A scratch file (`dasops`) holds its data in memory: it has no path and its close
+        # writes no file.
         before = Set(readdir(dir))
         hs = dasops()
         @test isopen(hs) && dashfn(hs) == "" && dasrfr(hs)[1] == "DAS/SCR"
@@ -266,9 +252,8 @@ group("11. DAS files and DLA segment lists") do
         c_dascls(ch)
         h = dasopr(path)
         @test dasec(h) == many
-        # (fault fixed: dasopw of a file that a handle had open gave a second handle, and
-        # the close of one handle lost the changes of the other; CSPICE signals
-        # FILEOPENCONFLICT, for a file open for read and for one open for write)
+        # `dasopw` of a file that a handle has open signals FILEOPENCONFLICT, as
+        # CSPICE does.
         @test neo_kind(() -> dasopw(path)) === :fileopenconflict
         dascls(h)
         h = dasopw(path)
@@ -285,7 +270,8 @@ group("11. DAS files and DLA segment lists") do
     uchars = ""
     @apart @testset "(d) a file that is not segregated" begin
         ch = c_dasonw(unseg, "TEST", "not segregated", 1)
-        for _ in 1:120                   # 360 clusters: more than one directory record holds
+        # 360 clusters: more than one directory record holds
+        for _ in 1:120
             a = rand(rng, Cint, rand(rng, 1:600)); append!(uints, a); c_dasadi(ch, a)
             b = randn(rng, rand(rng, 1:300)); append!(udps, b); c_dasadd(ch, b)
             c = randstring(rng, rand(rng, 1:2000)); uchars *= c; c_dasadc(ch, c)
@@ -385,8 +371,8 @@ group("11. DAS files and DLA segment lists") do
         @test SPICE.dlabfs(ch) === nothing
         c_dascls(ch)
         @test dskobj(e) == Int[]
-        # `dlaens` stores the sizes of the data appended since `dlabns`, here two
-        # segments; CSPICE reads the same descriptors from the file.
+        # `dlaens` stores the sizes of the data appended since `dlabns`; CSPICE reads the
+        # same descriptors.
         g = joinpath(dir, "two_segments.dla")
         h = dlaopn(g, "DLA", "two segments", 0)
         for (ni, nd) in ((3, 2), (1, 5))
@@ -475,24 +461,25 @@ group("11. DAS files and DLA segment lists") do
             @test neo_kind(() -> f(h)) === :dasnosuchhandle
         end
         @test neo_kind(() -> dasrdi(h, 1, 1)) === :dasnosuchhandle
-        # (fault fixed: the updates checked the addresses first, against the emptied
-        # address spaces of the closed handle, and gave `invalidaddress`; `dasudd` calls
-        # `daslla` first, which signals DASNOSUCHHANDLE)
+        # The updates on a closed handle signal DASNOSUCHHANDLE, not
+        # `invalidaddress`: `dasudd` calls `daslla` first, which signals it before the
+        # addresses are checked.
         @test neo_kind(() -> dasudd(h, 1, 1, [1.0])) === :dasnosuchhandle
         @test neo_kind(() -> dasudi(h, 1, 1, Cint[1])) === :dasnosuchhandle
         @test neo_kind(() -> dasudc(h, 1, 1, "a")) === :dasnosuchhandle
         @test occursin("closed", sprint(show, h))
 
         @test neo_kind(() -> dasonw(cfile, "TEST", "x", 0)) === :fileopenfail
-        @test isfile(cfile) && getfat(cfile) == ("DAS", "DSK")       # the file is not damaged
+        # The file is not damaged
+        @test isfile(cfile) && getfat(cfile) == ("DAS", "DSK")
         @test neo_kind(() -> dasonw(" ", "TEST", "x", 0)) === :blankfilename
         @test neo_kind(() -> dasonw(joinpath(dir, "n1.das"), " ", "x", 0)) === :blankfiletype
         @test neo_kind(() -> dasonw(joinpath(dir, "n2.das"), "T\x01", "x", 0)) === :illegalcharacter
         @test neo_kind(() -> dasonw(joinpath(dir, "n3.das"), "TEST", "x", -1)) === :invalidcount
         @test neo_kind(() -> dlaopn(joinpath(dir, "n4.das"), "DSK", "x", -1)) === :badrecordcount
         @test !any(isfile, joinpath.(dir, ["n1.das", "n2.das", "n3.das", "n4.das"]))
-        # I/O failures: a directory that does not exist, and the directory of a file open
-        # for writing removed before the close; the handle then stays open.
+        # I/O failures: a missing directory, and the directory of a file open for writing
+        # removed before the close (the handle stays open).
         @test neo_kind(() -> dasonw(joinpath(dir, "nodir", "n5.das"), "TEST", "x", 0)) === :fileopenfail
         gone = mktempdir()
         g = dasonw(joinpath(gone, "g.das"), "TEST", "x", 0)
@@ -508,8 +495,8 @@ group("11. DAS files and DLA segment lists") do
         @test neo_kind(() -> dasac(w, String[])) === :invalidargument
         @test neo_kind(() -> dasac(w, ["tab\there"])) === :illegalcharacter
         @test neo_kind(() -> dasudd(w, 1, 2, [1.0, 2.0])) === :invalidaddress
-        # (fault fixed: `dasadi` appended the values before the one that does not fit in 32
-        # bits and then threw `InexactError`; a call that throws now changes nothing)
+        # `dasadi` of a value that does not fit in 32 bits throws
+        # `:valueoutofrange` and appends none of the values.
         dasadi(w, [7, 8])
         @test neo_kind(() -> dasadi(w, [1, 2^40])) === :valueoutofrange
         @test neo_kind(() -> dasudi(w, 1, 2, [3, 2^40])) === :valueoutofrange
@@ -518,10 +505,9 @@ group("11. DAS files and DLA segment lists") do
         @test occursin("write", sprint(show, w))
         dascls(w)
 
-        # Updates outside the address spaces, against CSPICE. (fault fixed: `dasudd` and
-        # `dasudi` threw `:dasnosuchaddress` and accepted an empty range outside the
-        # file; SPICELIB checks both addresses before the order.) Then the same updates
-        # inside, with `dasudc`, on two copies of one file.
+        # Updates outside the address spaces give the error kinds of CSPICE
+        # (`dasudd`, `dasudi`); then the same inside, with `dasudc`, on two copies of one
+        # file.
         cp(joinpath(dir, "generic.das"), joinpath(dir, "upd_c.das"))
         cp(joinpath(dir, "generic.das"), joinpath(dir, "upd_a.das"))
         ch = c_dasopw(joinpath(dir, "upd_c.das"))
@@ -563,9 +549,9 @@ group("11. DAS files and DLA segment lists") do
         @test c_udi(lasti + 2, lasti + 1) === :invalidaddress
         @test neo_kind(() -> dasudc(h, 1, 3, "ab")) === :badarg
         # The same updates with both libraries give the same file; a longer string is cut.
-        @test c_udc(lastc - 2, lastc, "XYZ") === nothing
+        @test c_udc(lastc - 2, lastc, "XYZ") === :none
         dasudc(h, lastc - 2, lastc, "XYZW")
-        @test c_udi(2, 3) === nothing && c_udd(2, 3) === nothing
+        @test c_udi(2, 3) === :none && c_udd(2, 3) === :none
         dasudi(h, 2, 3, zeros(Int, 4))
         dasudd(h, 2, 3, zeros(4))
         @test dasrdc(h, lastc - 3, lastc)[2:end] == "XYZ"
@@ -577,11 +563,9 @@ group("11. DAS files and DLA segment lists") do
     end
 
     @apart @testset "(h) a closed file can be deleted" begin
-        # Regression (Windows CI, `rm` of a DSK file in group dsk: EACCES): `dascls` of a
-        # read handle kept the memory maps of the file until the garbage collector freed
-        # the handle, and Windows cannot delete a mapped file. The check reads the open
-        # files and maps of the process (`file_held`, Linux only) because the failure is
-        # specific to Windows; `rm` is the check there. No garbage collection here.
+        # `dascls` of a read handle releases the memory maps, because Windows cannot delete
+        # a mapped file. `file_held` (Linux only) reads the open files and maps; on Windows
+        # `rm` is the check.
         path = joinpath(dir, "released.bds")
         dskcls(dskopn(path, "released", 0))
         @test !file_held(path)
@@ -600,9 +584,8 @@ group("11. DAS files and DLA segment lists") do
         @test !ispath(path)
     end
 
-    # Regression: `dascls` moved a new file over the path, which replaced a symbolic
-    # link by a regular file and gave the file the default mode. The file is written in
-    # place, or replaced in the directory of the target while a read handle maps it.
+    # `dascls` writes in place, or replaces beside the target while a read
+    # handle maps it, so a symbolic link and the mode stay.
     @apart @testset "(i) dascls through a symbolic link keeps the link and the mode" begin
         target = joinpath(dir, "link_target.das")
         h = dasonw(target, "TEST", "link", 0)
@@ -645,8 +628,8 @@ group("11. DAS files and DLA segment lists") do
         end
     end
 
-    # Regression: a handle kept the path as given, so `dascls` after a change of the
-    # working directory wrote a file of the same name there and left the file empty.
+    # A handle keeps the resolved path, so `dascls` after a change of the
+    # working directory writes the file that it opened.
     @apart @testset "(j) dascls of a file opened by a relative path, after cd" begin
         top = mktempdir(dir)
         sub = mkdir(joinpath(top, "sub"))
@@ -657,6 +640,26 @@ group("11. DAS files and DLA segment lists") do
         r = dasopr(joinpath(top, "rel.das"))
         @test dasrdd(r, 1, 2) == [1.0, 2.0]
         dascls(r)
+    end
+
+    # The file record and the body come from one handle, so a rename over the path
+    # between the two reads cannot combine two files.
+    @apart @testset "(k) a file replaced by a rename after it was opened" begin
+        path = joinpath(dir, "renamed.das")
+        other = joinpath(dir, "renamed_other.das")
+        for (p, n, ncomr) in ((path, 3, 0), (other, 900, 20))
+            h = dasonw(p, "TEST", "rename", ncomr)
+            dasadd(h, collect(1.0:n))
+            dascls(h)
+        end
+        io = open(path, "r")
+        if !Sys.iswindows()                   # Windows cannot replace an open file
+            mv(other, path; force = true)
+        end
+        h = Almanac._das_load(io, path, "dasopr", false)
+        close(io)
+        @test daslla(h) == (0, 3, 0) && dasrdd(h, 1, 3) == [1.0, 2.0, 3.0]
+        dascls(h)
     end
 end
 

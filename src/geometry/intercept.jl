@@ -1,9 +1,7 @@
-# Surface intercept of a ray: `sincpt` of CSPICE N0067 with `zzsfxcor`, and `srfrec`.
-#
-# The light time is the one between the observer and the intercept point. The steps,
-# the iteration counts and the convergence tests are those of `zzsfxcor`. The function
-# is generic over the epoch number type for an ellipsoid; all discrete decisions use
-# `primal`.
+# Surface intercept of a ray: `sincpt` with `zzsfxcor`, and `srfrec`. The light time is that
+# between the observer and the intercept point; steps, iteration counts and convergence
+# tests are those of `zzsfxcor`. Generic over the epoch number type for an ellipsoid;
+# discrete decisions use `primal`.
 
 @noinline _geo_sub_in_method(method) = throw(
     SpiceError(

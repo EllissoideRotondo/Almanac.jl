@@ -764,10 +764,9 @@ function _normalize_ascii(s::Union{String, SubString{String}})::String
 end
 
 # --- NameTable: lookup of a name without building its normalized form ------------------
-#
-# The hash and the comparison read the bytes that `normalize_name` would make (upper
-# case, blanks trimmed and compressed) from the bytes of the name as given. A key is
-# normalized, so it reads as itself; a name that is not ASCII is normalized first.
+# The hash and the comparison read the bytes that `normalize_name` would make from the
+# bytes of the name as given. A key is already normalized; a name that is not ASCII is
+# normalized first.
 
 """
     _name_hash(cu) -> (h::UInt64, ascii::Bool)
@@ -828,7 +827,7 @@ function NameTable(d::AbstractDict{String, Int32})
     mask = length(slots) - 1
     for (j, h) in enumerate(hashes)
         i = Int(h & mask)
-        while slots[i + 1] != 0     # invariant: slots before `i` on the probe path are taken
+        while slots[i + 1] != 0  # invariant: slots before `i` on the probe path are taken
             i = (i + 1) & mask
         end
         slots[i + 1] = j
@@ -876,7 +875,8 @@ function Base.get(t::NameTable, key::AbstractString, default)
     c = name_lookup(t, key)
     return c === nothing ? default : c
 end
-Base.get(::NameTable, key, default) = default     # no key that is not a string, as for a Dict{String}
+# no key that is not a string, as for a Dict{String}
+Base.get(::NameTable, key, default) = default
 Base.haskey(t::NameTable, key::AbstractString) = name_lookup(t, key) !== nothing
 
 "Return the (name => code, code => name) dictionaries of a (code, name) table; a later entry overrides an earlier one."
@@ -1030,8 +1030,8 @@ function body_name(ks::KernelSet, code::Integer)::Union{String, Nothing}
     n = get(ks.code2name, c, nothing)
     n === nothing || return n
     n = get(BUILTIN_CODE2NAME, c, nothing)
-    # A built-in name that the pool or `boddef` gives to another code no longer names
-    # this code, as in `zzbodc2n` of CSPICE.
-    (n === nothing || haskey(ks.name2code, n)) && return nothing   # the lookup normalizes `n`
+    # A built-in name that the pool or `boddef` gives to another code does not name this
+    # code, as in `zzbodc2n` of CSPICE. The lookup normalizes `n`.
+    (n === nothing || haskey(ks.name2code, n)) && return nothing
     return n
 end

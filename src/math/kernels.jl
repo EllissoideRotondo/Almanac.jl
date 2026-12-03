@@ -1,7 +1,6 @@
-# Private vector and matrix kernels of the files in `src/math/` (prefix `_m_`): input
-# conversion, 3-vector and 3 by 3 matrix arithmetic in the operation order of SPICELIB,
-# rotations and the derivatives of unit vectors. They are included early, so that every
-# file can use them; the public calls are in `math/vectors.jl` and the files after it.
+# Private vector and matrix kernels of `src/math/` (prefix `_m_`): input conversion,
+# 3-vector and 3 by 3 matrix arithmetic in the operation order of SPICELIB, rotations and
+# derivatives of unit vectors. Included early so that every file can use them.
 
 # --- constants of SPICELIB ---------------------------------------------------------
 
@@ -349,14 +348,14 @@ end
 
 "`brcktd_`: `x` bracketed between the two ends `e1` and `e2`, in either order."
 @inline _m_brcktd(x::Float64, e1::Float64, e2::Float64) =
-    e1 < e2 ? max(e1, min(e2, x)) : max(e2, min(e1, x))
+    e1 < e2 ? _f2c_max(e1, _f2c_min(e2, x)) : _f2c_max(e2, _f2c_min(e1, x))
 
 "Distance between two vectors of equal length, as `vdistg_`; the largest difference is taken with the `max` of f2c, which keeps the previous value at a NaN."
 function _m_vdistg(v1::AbstractVector, v2::AbstractVector)
     scale = 0.0
-    @inbounds for i in eachindex(v1, v2)       # invariant: scale bounds the differences seen
+    @inbounds for i in eachindex(v1, v2)  # invariant: scale bounds the differences seen
         d = abs(primal(_m_f(v1[i]) - _m_f(v2[i])))
-        scale = scale >= d ? scale : d
+        scale = _f2c_max(scale, d)
     end
     dist = zero(_m_f(zero(eltype(v1))) - _m_f(zero(eltype(v2)))) / 1.0
     scale == 0.0 && return dist
@@ -620,7 +619,8 @@ end
         return true, convert(typeof(none), positn)  # `vequ_`: keeps the sign of a zero
     end
     t = 1.0 - pmag * pmag
-    scale = primal(t) <= 0.0 ? zero(t) : sqrt(t)  # `sqrt(max(0, t))` of f2c, which keeps a NaN
+    # `sqrt(max(0, t))` of f2c, which keeps a NaN
+    scale = primal(t) <= 0.0 ? zero(t) : sqrt(t)
     q = 1.0 * p + (sign * scale) * ux
     return true, SVector(q[1] * a, q[2] * b, q[3] * c)
 end
@@ -727,9 +727,7 @@ normal `normal` and the constant `constant >= 0`.
     return 1, mscale * (1.0 * sclvtx + scale * udir)
 end
 
-# ---------------------------------------------------------------------------------
-# Integer conversions of C
-# ---------------------------------------------------------------------------------
+# --- Integer conversions of C ---
 
 "`x` cut toward zero as the C cast `(integer) x` on x86; the smallest 32-bit integer for NaN or out of range."
 @inline _cint(x::Float64)::Int =
@@ -744,9 +742,13 @@ end
 "`x` rounded to a whole number, a tie away from zero, as f2c `d_nint`."
 @inline _dnint(x::Float64)::Float64 = x >= 0.0 ? floor(x + 0.5) : -floor(0.5 - x)
 
-# ---------------------------------------------------------------------------------
-# Euler angles and orthonormal columns
-# ---------------------------------------------------------------------------------
+# The `min` and `max` macros of f2c, `a <= b ? a : b` and `a >= b ? a : b`, as
+# selections without branches. Unlike `Base.min`, they do not propagate a NaN and keep
+# the first of two equal zeros. Ported code uses them where CSPICE uses the macros.
+@inline _f2c_min(a::Float64, b::Float64) = ifelse(a <= b, a, b)
+@inline _f2c_max(a::Float64, b::Float64) = ifelse(a >= b, a, b)
+
+# --- Euler angles and orthonormal columns ---
 
 @noinline _m_badaxes(a, b, c) =
     throw(SpiceError(:badaxisnumbers, "axis numbers are $a, $b, $c; each must be 1, 2 or 3"))
@@ -850,4 +852,37 @@ const _M_UNITS = (
 function _m_unit(name::AbstractString)
     s = _ucase(rstrip(name, ' '))
     return something(findfirst(u -> u[1] == s, _M_UNITS), 0)
+end
+
+# --- Shell sort of SPICELIB -------------------------------------------------------------
+
+"""
+    _shellsort!(ord, n, le) -> ord
+
+Sort `ord[1:n]` in place by the Shell sort of SPICELIB (`orderd`, `zzekjsrt`): `le(a, b)`
+tells that item `a` can stay before item `b`. The comparisons and swaps are those of
+CSPICE, so the result is the same also where the sort is not stable.
+"""
+@inline function _shellsort!(ord::AbstractVector, n::Int, le::F) where {F}
+    checkbounds(ord, 1:n)
+    gap = n ÷ 2
+    while gap > 0
+        for i in (gap + 1):n
+            j = i - gap
+            while j > 0   # invariant: ord[j + gap:gap:i] is sorted
+                jg = j + gap
+                oj = @inbounds ord[j]
+                ojg = @inbounds ord[jg]
+                if le(oj, ojg)
+                    j = 0
+                else
+                    @inbounds ord[j] = ojg
+                    @inbounds ord[jg] = oj
+                end
+                j -= gap
+            end
+        end
+        gap ÷= 2
+    end
+    return ord
 end

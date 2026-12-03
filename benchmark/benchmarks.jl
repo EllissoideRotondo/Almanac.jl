@@ -1,18 +1,7 @@
-# The benchmark suite of AirspeedVelocity.jl: `SUITE` times the hot paths of Almanac, and
-# `.github/workflows/benchmark_pr.yml` runs it on a pull request and on `main` and
-# comments the ratios on the pull request. The script of the pull request runs on both
-# revisions, so a benchmark must call only what `main` has too.
-#
-#     julia -e 'using Pkg; Pkg.add("AirspeedVelocity")'
-#     ~/.julia/bin/benchpkg Almanac --rev=main,dirty --path=.        # from the root
-#
-# Each benchmark is a loop over 100 epochs, so one sample takes microseconds and needs
-# no tuning; the times are per loop. The group "cspice" times CSPICE (SPICE.jl), which
-# is the same on both revisions: its ratios show the noise of the runner. The comparison
-# with CSPICE call by call is in the scripts beside this file (`run.jl`).
-#
-# The kernels are those of the tests, in ALMANAC_KERNEL_DIR, or else in a scratch
-# directory of the depot; they are downloaded when missing.
+# The AirspeedVelocity.jl suite of the benchmark workflow, which runs it on both revisions:
+# a benchmark calls only what `main` has. Each loops over 100 epochs; the group "cspice"
+# shows the noise of the runner. Locally, after `Pkg.add("AirspeedVelocity")`:
+#     benchpkg Almanac --rev=main,dirty --path=.
 
 haskey(ENV, "ALMANAC_KERNEL_DIR") ||
     (ENV["ALMANAC_KERNEL_DIR"] = joinpath(first(DEPOT_PATH), "scratchspaces", "almanac-benchmark-kernels"))
@@ -42,7 +31,8 @@ bench(f, xs) = @benchmarkable sumloop($f, $xs) seconds = SECONDS
 const SET = Kernels.full_set()
 const CTX = SpiceContext()
 foreach(p -> furnsh(CTX, p), SET)
-# The script also runs on the base revision, which may lack the constructor `KernelSet(ctx)`.
+# The script also runs on the base revision, which may lack the constructor
+# `KernelSet(ctx)`.
 const KS = isdefined(Almanac, :kernelset) ? Almanac.kernelset(CTX) : Almanac.KernelSet(CTX)
 SPICE.kclear(); foreach(SPICE.furnsh, SET)
 

@@ -1,26 +1,5 @@
-# Almanac.jl verification suite. CSPICE (through SPICE.jl) is the oracle.
-#
-# Run all groups, with threads (group 7 needs more than one):
-#
-#     julia --startup-file=no --threads=8 --project=test test/runtests.jl
-#
-# Run some groups only (names are the file names without `test_` and `.jl`):
-#
-#     julia --startup-file=no --threads=8 --project=test test/runtests.jl states threads
-#
-# Run the groups in several processes, which is faster but needs several GB of memory for
-# each process that compiles an AD backend:
-#
-#     julia --startup-file=no --threads=8 test/parallel.jl
-#
-# ALMANAC_TEST_FULL=1 selects the exhaustive run (large samples, all derivative orders).
-# ALMANAC_TEST_EXCLUDE lists groups, separated by spaces, that a run without group names
-# leaves out (CI runs the AD and static groups on one or two jobs only).
-#
-# The kernels are downloaded into `test/data/` on the first run (about 110 MB); the
-# environment variables of `test/kernels.jl` change their paths and the download. A
-# group whose kernels are missing is skipped with a visible notice, or fails with
-# ALMANAC_REQUIRE_KERNELS=1. ALMANAC_TEST_SEED changes the random samples.
+# Almanac.jl verification suite; CSPICE (through SPICE.jl) is the oracle. Commands and
+# environment variables: AGENTS.md. A group name is a file name without `test_` and `.jl`.
 
 include("helpers.jl")
 Kernels.fetch_kernels()
@@ -49,8 +28,8 @@ isempty(ARGS) && foreach(g -> push!(SKIPPED, (g, "left out by ALMANAC_TEST_EXCLU
 
 println("Almanac tests: Julia ", VERSION, ", ", Threads.nthreads(), " thread(s), seed ", SEED)
 Threads.nthreads() == 1 && printstyled(
-    "NOTE  one thread only: group 7 will be skipped; run " *
-        "with `julia --threads=8 --project=test test/runtests.jl`\n"; color = :yellow, bold = true
+    "NOTE  one thread only: the groups threads, gf_threads and ek_threads will be skipped; " *
+        "run with `julia --threads=8 --project=test test/runtests.jl`\n"; color = :yellow, bold = true
 )
 
 try

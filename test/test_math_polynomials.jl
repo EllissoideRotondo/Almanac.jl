@@ -1,16 +1,7 @@
-# Group 20: Chebyshev expansions, Lagrange and Hermite interpolation, derivatives of a
-# polynomial, the numerical derivative, the roots of a quadratic and the
-# diagonalization of a symmetric 2 by 2 matrix, against CSPICE.
-#
-# The random inputs are expansions of degree 0 to 20 and point sets of 1 to 12 points,
-# with values from 1e-2 to 1e2 and abscissas inside and outside the interval of the
-# data; quadratics with a zero leading coefficient, a zero or a negative discriminant
-# and coefficients of very different magnitudes; and symmetric matrices with a zero
-# off-diagonal element or two equal diagonal elements.
-#
-# Tolerance: 0 for the calls whose arithmetic is the one of CSPICE and has no library
-# function but the square root, which is correctly rounded in both. The measured
-# difference of every call of this group is 0.
+# Group: Chebyshev, Lagrange and Hermite calls, polynomial derivatives, numerical
+# derivative, quadratic roots and 2 by 2 diagonalization against CSPICE. Tolerance 0 where
+# the arithmetic is that of CSPICE and the only library function is the square root,
+# correctly rounded in both.
 
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
@@ -63,8 +54,8 @@ group("20. math: polynomials and interpolation") do
         @test chbigr(cp, x2s, 2.0)[2] == 0.0
         @test throws_kind(() -> chbval(Float64[], x2s, 1.0), :invaliddegree)
         @test throws_kind(() -> chbval(cp, [1.0], 1.0), :badarg)
-        # Regression: chbder threw :badarg for nderiv < 0; chbder_c signals no error and
-        # fills the nderiv + 1 elements of its output, none here, as polyds does.
+        # Regression: chbder with nderiv < 0 signals no error, as chbder_c, and fills the
+        # nderiv + 1 elements of its output, none here, as polyds does.
         @test chbder(cp, x2s, 1.0, -1) == Float64[]
     end
 
@@ -93,6 +84,9 @@ group("20. math: polynomials and interpolation") do
         end
         versus!(t, :lgresp, () -> lgresp(0.0, 1.0, Float64[], 1.0), () -> CS.lgresp(0.0, 1.0, Float64[], 1.0))
         versus!(t, :hrmesp, () -> hrmesp(0.0, 1.0, Float64[], 1.0), () -> CS.hrmesp(0.0, 1.0, Float64[], 1.0))
+        # Regression: lgresp gives the zero of lgresp_c, 0.0 here, where the operations of
+        # lgrint give -0.0.
+        @test lgresp(0.0, 1.0, [1.0e-300, -0.0, -0.0], 1.0) === CS.lgresp(0.0, 1.0, [1.0e-300, -0.0, -0.0], 1.0) === 0.0
         @test throws_kind(() -> lgrint([1.0, 2.0], [1.0], 1.0), :badarg)
         @test throws_kind(() -> hrmint([1.0, 2.0], [1.0, 2.0], 1.0), :badarg)
         @test throws_kind(() -> hrmesp(0.0, 1.0, [1.0, 2.0, 3.0], 1.0), :badarg)
@@ -155,7 +149,7 @@ group("20. math: polynomials and interpolation") do
         @test throws_kind(() -> rquad(0.0, 0.0, 1.0), :degeneratecase)
         @test diags2([3.0 0.0; 7.0 -1.0]) == ([3.0 0.0; 0.0 -1.0], [1.0 0.0; 0.0 1.0])
         @test throws_kind(() -> diags2(ones(3, 3)), :badarg)
-        # Regression: a Float32 matrix threw a `MethodError`.
+        # Regression: a Float32 matrix is accepted.
         @test diags2(Float32[1 2; 2 3]) == diags2([1.0 2.0; 2.0 3.0])
     end
 

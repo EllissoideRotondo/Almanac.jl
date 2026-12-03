@@ -1,18 +1,11 @@
-# Frame kernels that the dynamic-frame and switch-frame groups write for themselves.
-# No kernel with frames of class 5 or class 6 is on this machine, so the tests write one
-# by hand that has every frame family and every kind of defining vector, and then load it
-# with both engines.
+# Frame kernels that the dynamic-frame and switch-frame groups write for themselves:
+# one kernel with every frame family and kind of defining vector, loaded with both engines.
 
 module DynFix
 
-const PATHS = Dict{Symbol, String}()
-const DIR = Ref("")
+import ..fixture_dir
 
-"Directory of the generated kernels (made once per process)."
-function dir()
-    isdir(DIR[]) || (DIR[] = mktempdir())
-    return DIR[]
-end
+const PATHS = Dict{Symbol, String}()
 
 """
 Frames of the kernel of `frame_kernel`, as `(name, family, center)`. `family` is the
@@ -65,11 +58,11 @@ const SWITCH_EDGES = [-6.0e8, -2.0e8, -1.0e8, 1.0e8, 2.5e8, 6.0e8]
     frame_kernel() -> String
 
 Write (once per process) the frame kernel of the dynamic and switch frames `FRAMES` and
-return its path. Postcondition: the file exists.
+return its path.
 """
 function frame_kernel()
     haskey(PATHS, :fk) && return PATHS[:fk]
-    path = joinpath(dir(), "test_dynamic.tf")
+    path = joinpath(fixture_dir(), "test_dynamic.tf")
     write(
         path, raw"""
         KPL/FK
@@ -569,7 +562,7 @@ need more recursion levels than CSPICE has, and return its path. It needs the fr
 """
 function error_kernel()
     haskey(PATHS, :err) && return PATHS[:err]
-    path = joinpath(dir(), "test_dynamic_errors.tf")
+    path = joinpath(fixture_dir(), "test_dynamic_errors.tf")
     velsec(id, frame) = """
            FRAME_$(id)_SEC_AXIS = 'Y'
            FRAME_$(id)_SEC_VECTOR_DEF = 'OBSERVER_TARGET_VELOCITY'
@@ -734,7 +727,7 @@ its CK has pointing, so the selection follows the coverage of the CK segments.
 """
 function switch_ck_kernel()
     haskey(PATHS, :swck) && return PATHS[:swck]
-    path = joinpath(dir(), "test_switch_ck.tf")
+    path = joinpath(fixture_dir(), "test_switch_ck.tf")
     write(
         path, "KPL/FK\n\n\\begindata\n" * head("DT_SWITCH_CK", 1850121, 6) * """
                    FRAME_1850121_ALIGNED_WITH = ( 'IAU_EARTH', 'TESTSC_T3', 'TESTSC_T2' )

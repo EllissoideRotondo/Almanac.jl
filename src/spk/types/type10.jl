@@ -1,15 +1,7 @@
-# SPK type 10: two-line element sets in a generic segment, propagated with SGP4/SDP4
-# and turned from the TEME frame to J2000, as `spkr10.f` and `spke10.f` of CSPICE N0067
-# with the generic-segment readers (`sgmeta.f`, `sgfcon.f`, `sgfrvi.f`, `sgfpkt.f`) and
-# the frame routine `zzteme.f` (`zzeprc76.f`, `zzenut80.f`, `zzwahr.f`, `zzmobliq.f`,
-# `eul2xf`, `zztwovxf.f`).
-#
-# `spke10` initializes the propagator for each of the two element sets at every call,
-# so there is no saved state to reproduce: `_t10_state` does the same. The element
-# epoch is turned to UTC with the leap seconds (`ttrans` in `xxsgp4i`), so this type is
-# the only one that needs a leap-second kernel; the evaluator takes the `LeapSeconds`
-# of the kernel set as an argument and `spk_eval`, which has no kernel set, cannot
-# evaluate it.
+# SPK type 10: two-line element sets in a generic segment, propagated with SGP4/SDP4 and
+# turned from TEME to J2000, as `spkr10.f`, `spke10.f` and `zzteme.f` of CSPICE. This is the
+# only type that needs a leap-second kernel, so `spk_eval`, which has none, cannot evaluate
+# it.
 
 # --- the generic segment ------------------------------------------------------------------
 
@@ -46,7 +38,8 @@ function _t10_record(data::Vector{Float64}, seg::Segment, x::Float64)
     return geophs, _t10_elems(data, lay, from), _t10_elems(data, lay, to)
 end
 
-# --- TEME to J2000 --------------------------------------------------------------------------
+# --- TEME to J2000
+# --------------------------------------------------------------------------
 
 """
     _t10_eul2xf(ang::NTuple{6,T}, a::Int, b::Int, c::Int) -> (r::Mat3{T}, dr::Mat3{T})
@@ -132,7 +125,8 @@ equinox, and the frame is made from the two vectors as `zztwovxf` makes it.
     return x, y, z, dx, dy, dz
 end
 
-# --- evaluation -----------------------------------------------------------------------------
+# --- evaluation
+# -----------------------------------------------------------------------------
 
 """
     _t10_epoch(l::LeapSeconds, et::Float64) -> Float64

@@ -1,19 +1,7 @@
-# Low-level access to DAF files: open for read, the array search, summaries, names,
-# data, the comment area, the file record, and the file architecture (`getfat`).
-#
-# CSPICE keeps a process-wide table of open DAF files and one hidden "current array"
-# per search. Here the opened file is an object, `DAFHandle`, that the caller owns, and
-# the search state lives inside it. The only global state is the table of open files
-# below, under its own lock, so two tasks can work on two handles at the same time. One
-# handle is not safe for concurrent use: a caller that shares a handle between tasks
-# must hold a lock around every call.
-#
-# Rule for kernels that are written: `furnsh` a file only after `dafcls`, `spkcls` or
-# `ckcls` has returned. `furnsh` memory-maps the file and takes its segment
-# descriptors once; the writers never shorten or truncate a file (a new file must not
-# exist, and an existing file only grows), so a map that is already in a `KernelSet`
-# stays valid, but it does not see segments that are added later. Unload a kernel
-# before appending to it, and load it again after the close.
+# Low-level access to DAF files: open for read, array search, summaries, names, data, the
+# comment area and `getfat`. The `DAFHandle` belongs to the caller and is not safe for
+# concurrent use. `furnsh` a written file only after it is closed; a loaded map does not see
+# segments added later.
 
 const _DAF_CRECLEN = 1000                 # characters of a comment record or name record
 const _DAF_NATIVE_LITTLE = ENDIAN_BOM == 0x04030201
@@ -72,9 +60,6 @@ function _open_unregister!(h)
     end
     return nothing
 end
-
-"True if the handle `h` is in the table of open files."
-_open_registered(h) = lock(() -> any(r -> r[1].value === h, _OPEN_FILES), _OPEN_FILES_LOCK)
 
 """
     _rewrite_claim!(id, h; handles, force=false) -> Bool
@@ -142,8 +127,8 @@ call that throws for an invalid input does not change the file.
 """
 mutable struct DAFHandle
     const path::String               # the path as given to the open call
-    const file::String               # the absolute path of the file, links resolved; "" in memory
-    io::Union{IOStream, IOBuffer}    # an `IOBuffer` for a handle in memory (`dafops`); see `_daf_moving`
+    const file::String               # absolute path, links resolved; "" in memory
+    io::Union{IOStream, IOBuffer}    # an `IOBuffer` in memory (`dafops`); see `_daf_moving`
     const writable::Bool
     const swap::Bool                 # the file has the other byte order (read only)
     const nd::Int
@@ -211,9 +196,7 @@ end
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Record input
-# ---------------------------------------------------------------------------------------
+# --- Record input ---
 
 """
     _daf_read_at!(h, buf, offset) -> Int
@@ -292,9 +275,7 @@ _daf_arw(addr::Integer) = ((Int(addr) - 1) ÷ _DAF_RECWORDS + 1, (Int(addr) - 1)
 
 _daf_rwa(recno::Integer) = (Int(recno) - 1) * _DAF_RECWORDS + 1
 
-# ---------------------------------------------------------------------------------------
-# File record and file architecture
-# ---------------------------------------------------------------------------------------
+# --- File record and file architecture ---
 
 # The 32-bit integer at 0-based byte offset `off` of the bytes `raw` of a DAF or DAS file,
 # whose byte order is the other one if `swap`.
@@ -572,11 +553,21 @@ Return the file architecture and the kernel type of the file `path`, as
 
 Results are, for example, `("DAF", "SPK")`, `("DAF", "CK")`, `("DAF", "PCK")`,
 `("DAS", "DSK")` and `("KPL", "LSK")`. The result is `("?", "?")` for a file that is not
-recognized; a text kernel without the `KPL/<type>` first line is one.
+recognized. A text kernel is recognized only when its first line starts with
+`KPL/<type>`, such as `KPL/LSK`, which names its type.
 
-Throws `SpiceError(:emptystring)` if `path` is empty, `:blankfilename` if it holds only
-blanks, `:filenotfound` if the file does not exist, and `:filereadfailed` if the file has
-fewer than 12 bytes and no complete line.
+An *old DAF file* is a DAF file whose ID word, the first eight characters, is
+`NAIF/DAF`: it does not name the type. For such a file, the type is read from the file
+as CSPICE reads it: an SPK or a CK from the sizes of its summaries and its first
+segment, else `"?"`.
+
+Throws `SpiceError`:
+- `:emptystring` if `path` is empty, `:blankfilename` if it holds only blanks;
+- `:filenotfound` if the file does not exist;
+- `:fileopenfailed` if the process may not read the file;
+- `:filereadfailed` if the file has fewer than 12 bytes and no complete line;
+- for an old DAF file, the errors of [`dafopr`](@ref), and `:dafnegaddr` if an address
+  of the first summary is not positive.
 
 # References
 
@@ -585,7 +576,7 @@ fewer than 12 bytes and no complete line.
 function getfat(path::AbstractString)
     _chk_filename("getfat", path)
     _isfile(path) || throw(SpiceError(:filenotfound, "getfat: the kernel file $path does not exist"))
-    head = open(io -> read(io, 12), path, "r")
+    head = _open_read(io -> read(io, 12), path, "getfat")
     # A file of fewer than 12 bytes that has no complete line cannot be read by CSPICE.
     (length(head) < 12 && !(UInt8('\n') in head)) && throw(
         SpiceError(
@@ -621,12 +612,13 @@ function _daf_ckspk(h::DAFHandle)
     dafbfs(h)
     daffna(h) || return "?"
     _, ic = dafus(dafgs(h), 2, 6)
-    return String(_daf_ckspk(a -> dafgda(h, a, a)[1], ic))
+    # dafgda of CSPICE reads a record that the file does not hold in full as zeros.
+    nwords = _daf_size(h) ÷ 8
+    word(a) = (_daf_check_range("dafgda", a, a); _daf_record_held(a, nwords) ? dafgda(h, a, a)[1] : 0.0)
+    return String(_daf_ckspk(word, ic))
 end
 
-# ---------------------------------------------------------------------------------------
-# Summaries
-# ---------------------------------------------------------------------------------------
+# --- Summaries ---
 
 """
     dafps(dc, ic) -> Vector{Float64}
@@ -705,9 +697,7 @@ function dafus(sum::AbstractVector{<:Real}, nd::Integer, ni::Integer)
     return dc, ic
 end
 
-# ---------------------------------------------------------------------------------------
-# Array search
-# ---------------------------------------------------------------------------------------
+# --- Array search ---
 
 "Load summary record `recno` into the search buffer of `h`; throws `SpiceError(:recordnotfound)`."
 function _daf_load_sumrec!(h::DAFHandle, recno::Int, who::AbstractString)
@@ -942,21 +932,7 @@ function dafgn(h::DAFHandle)
     return String(rstrip(String(names[(off + 1):(off + namsiz)]), [' ', '\0']))
 end
 
-# ---------------------------------------------------------------------------------------
-# Data
-# ---------------------------------------------------------------------------------------
-
-"Throws `SpiceError(:dafnegaddr)` if `first < 1` and `:dafbeggtend` if `first > last`."
-function _daf_check_range(who::AbstractString, first::Integer, last::Integer)
-    first <= 0 && throw(SpiceError(:dafnegaddr, "$who: negative value for the first address: $first"))
-    first > last && throw(
-        SpiceError(
-            :dafbeggtend,
-            "$who: beginning address ($first) greater than ending address ($last)"
-        )
-    )
-    return nothing
-end
+# --- Data ---
 
 """
     dafgda(handle, first, last) -> Vector{Float64}
@@ -1029,9 +1005,7 @@ function dafgsr(h::DAFHandle, recno::Integer, first::Integer, last::Integer)
     return rec[first:last]
 end
 
-# ---------------------------------------------------------------------------------------
-# Comment area
-# ---------------------------------------------------------------------------------------
+# --- Comment area ---
 
 """
     _daf_comment_extent(h, fward, who) -> (ncomc, ncomr, notused)
@@ -1044,7 +1018,7 @@ mark is missing from a comment area that is not empty.
 function _daf_comment_extent(h::DAFHandle, fward::Int, who::AbstractString)
     ncomr = fward - 2
     notused = 0
-    while ncomr > 0                      # invariant: reserved records after ncomr are all null
+    while ncomr > 0  # invariant: reserved records after ncomr are all null
         rec, _ = _daf_crec(h, ncomr + 1)
         eocpos = findfirst(==(_DAF_EOC), rec)
         eocpos !== nothing && return (ncomr - 1) * _DAF_CRECLEN + eocpos - 1, ncomr, notused
@@ -1099,7 +1073,7 @@ function dafec(h::DAFHandle)
         )
     )
     start = 1
-    for k in 1:ncomc                     # invariant: lines holds the lines that end before k
+    for k in 1:ncomc  # invariant: lines holds the lines that end before k
         if chars[k] == _DAF_EOL
             push!(lines, String(rstrip(String(chars[start:(k - 1)]))))
             start = k + 1

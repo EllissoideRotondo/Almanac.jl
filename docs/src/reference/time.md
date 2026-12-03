@@ -11,6 +11,10 @@ Its kind is that of the CSPICE routine that fails inside the call:
 
 ## Conversion and formatting
 
+[`str2et`](@ref) is the call for new code. [`utc2et`](@ref) keeps the rules of the older
+CSPICE routine: UTC only, no [`timdef`](@ref) defaults, and no range check of the
+components.
+
 ```@docs
 deltet
 utc2et

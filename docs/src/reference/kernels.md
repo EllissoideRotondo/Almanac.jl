@@ -4,7 +4,7 @@ A call that reads kernels takes an optional [`SpiceContext`](@ref) or
 [`KernelSet`](@ref), written `[ctx,]`, as its first argument. Two kinds of call put it
 later. A call that fills a container takes the container first, as
 `ckcov!(cover, [ctx,] ck, ...)` and [`dskxv!`](@ref). [`add_ephemeris!`](@ref) and
-[`add_frame!`](@ref) take their function first. A call that reads no kernel, such as
+[`add_frame!`](@ref) take their function first, as `add_frame!(f, [ctx,] name, ...)`. A call that reads no kernel, such as
 `vnorm`, takes no context. [Contexts and threads](@ref) shows contexts in use.
 
 These calls take a `SpiceContext` and refuse a `KernelSet`:
@@ -69,15 +69,15 @@ format of [jsonspice](https://github.com/jacobwilliams/jsonspice), which
 [`ldpool`](@ref), [`unload`](@ref), [`kinfo`](@ref) and meta-kernels (text kernels
 that list other kernels to load) accept it;
 CSPICE does not. The extension decides the format: a JSON file with another extension
-is read as a classic text kernel, and loads nothing, because it has no `\begindata`.
+is read as a classic text kernel, and loads no variable and throws no error, because it has no `\begindata`.
 
 ```json
-// probe.json
+// lander.json
 {
-    "+NAIF_BODY_NAME": "MY PROBE",
-    "+NAIF_BODY_CODE": -1000,
-    "BODY-1000_RADII": [0.002, 0.002, 0.001],
-    "MY_PROBE_LAUNCH": "@2026-NOV-11/12:00",
+    "+NAIF_BODY_NAME": "MY LANDER",
+    "+NAIF_BODY_CODE": -1100,
+    "BODY-1100_RADII": [0.002, 0.002, 0.001],
+    "MY_LANDER_LAUNCH": "@2026-NOV-11/12:00",
 }
 ```
 

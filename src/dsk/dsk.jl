@@ -1,13 +1,7 @@
-# Digital shape kernels, type 2 (triangular plates): the geometry of the ray-surface
-# intercept, the volume elements of segments, and the selection of segments.
-#
-# The functions here are ports of the CSPICE routines that the intercept needs. They
-# follow the order of the floating-point operations of CSPICE, so that the result is
-# the same plate and the same point to rounding level. All of them are pure functions
-# of their arguments and none allocates.
-#
-# The vector arithmetic is that of the `_m_` kernels (`math/kernels.jl`), in the
-# operation order of SPICELIB.
+# Digital shape kernels, type 2 (triangular plates): ray-surface intercept geometry, volume
+# elements and segment selection. The functions are ports of CSPICE routines in the
+# operation order of SPICELIB (the `_m_` kernels of `math/kernels.jl`), so the plate and the
+# point are the same to rounding level. All are pure and none allocates.
 
 const _DSK_DPMAX = floatmax(Float64)
 const _DSK_ZAXIS = Vec3{Float64}(0.0, 0.0, 1.0)
@@ -23,9 +17,7 @@ const _DSK_MAXVXL = 50000                 # voxels of one ray that `xdda` accept
 "The tolerances of CSPICE at start, for calls on a `KernelSet` without a context."
 const _DSK_DEFAULT_TOLS = DSKTolerances()
 
-# ---------------------------------------------------------------------------------------
-# Planes, cones and quadratics (for the latitude boundaries of volume elements)
-# ---------------------------------------------------------------------------------------
+# --- Planes, cones and quadratics (for the latitude boundaries of volume elements) ---
 
 """
     _dsk_frame(x) -> (x, y, z)
@@ -385,9 +377,7 @@ end
     return 1, Vec3{Float64}(vertex[1] + s * udir[1], vertex[2] + s * udir[2], vertex[3] + s * udir[3])
 end
 
-# ---------------------------------------------------------------------------------------
-# Spheroids
-# ---------------------------------------------------------------------------------------
+# --- Spheroids ---
 
 "`zzelnaxx`: the x and y intercepts of the normal line of the ellipse `a`, `b` at planetodetic latitude `lat`."
 @inline function _dsk_elnaxx(a::Float64, b::Float64, lat::Float64)
@@ -456,9 +446,7 @@ end
     return r >= xxpt
 end
 
-# ---------------------------------------------------------------------------------------
-# Volume elements: inclusion of a point
-# ---------------------------------------------------------------------------------------
+# --- Volume elements: inclusion of a point ---
 
 """
     _dsk_nrmlon(inmin, inmax, tol) -> (outmin, outmax)
@@ -681,9 +669,7 @@ end
     _throw_spice(:notsupported, "the coordinate system code $corsys is not recognized")
 end
 
-# ---------------------------------------------------------------------------------------
-# Volume elements: intersection with a ray
-# ---------------------------------------------------------------------------------------
+# --- Volume elements: intersection with a ray ---
 
 """
     _dsk_raybox(vertex, raydir, boxori, extent) -> (xpt, found)
@@ -1083,9 +1069,7 @@ error of `zzsegbox` for any other, which comes before that of `zzrytelt`.
     return _dsk_rytpdt(vertex, raydir, b, d.corpar[1], d.corpar[2], margin)
 end
 
-# ---------------------------------------------------------------------------------------
-# Bounding spheres of volume elements
-# ---------------------------------------------------------------------------------------
+# --- Bounding spheres of volume elements ---
 
 "The box center and radius that `zzlatbox` and `zzpdtbox` build from the cylindrical extents."
 @inline function _dsk_cylbox(
@@ -1198,9 +1182,7 @@ function _dsk_segbox(d::DSKDescr)
     _throw_spice(:notsupported, "the coordinate system $(d.corsys) is not supported")
 end
 
-# ---------------------------------------------------------------------------------------
-# Plates
-# ---------------------------------------------------------------------------------------
+# --- Plates ---
 
 "`pltexp` on three vertices: each vertex moves away from the centroid by the fraction `delta`."
 @inline function _dsk_pltexp(v1::Vec3{Float64}, v2::Vec3{Float64}, v3::Vec3{Float64}, delta::Float64)
@@ -1275,9 +1257,7 @@ function _dsk_pltnp(point::Vec3{Float64}, v1::Vec3{Float64}, v2::Vec3{Float64}, 
     return np3, d3
 end
 
-# ---------------------------------------------------------------------------------------
-# Type 2 segments in the DAS arrays
-# ---------------------------------------------------------------------------------------
+# --- Type 2 segments in the DAS arrays ---
 
 "`dskgd` on the double array: the DSK descriptor of the segment `d`; throws `SpiceError(:invalidformat)` if the segment has fewer than 24 doubles."
 function _dsk_descr(dps::Vector{Float64}, d::DLADescr, path::AbstractString)
@@ -1534,9 +1514,7 @@ end
     )
 )
 
-# ---------------------------------------------------------------------------------------
-# Ray-surface intercept in one type 2 segment
-# ---------------------------------------------------------------------------------------
+# --- Ray-surface intercept in one type 2 segment ---
 
 """
     _dsk_x02(ints, dps, seg, tols, vertex, raydir) -> (plid, xpt, found)
@@ -1935,9 +1913,7 @@ function _dsk_xdda_rest(
     return
 end
 
-# ---------------------------------------------------------------------------------------
-# Selection of segments
-# ---------------------------------------------------------------------------------------
+# --- Selection of segments ---
 
 "True if `id` is in `srflst`, or if `srflst` is empty (every surface is accepted)."
 @inline function _dsk_surfok(srflst, id::Int)
@@ -1981,9 +1957,8 @@ end
     :noframedata, "no frame specification was found for frame ID $id"
 )
 
-# `zzdskbss`, which begins every search for DSK segments, signals SPICE(NOLOADEDDSKFILES)
-# when no DSK file is loaded; with a DSK file loaded for another body the search finds
-# no segment, and the caller gives its own error.
+# `zzdskbss` signals SPICE(NOLOADEDDSKFILES) when no DSK file is loaded; with a DSK file
+# loaded for another body the search finds no segment, and the caller gives its own error.
 @noinline _dsk_no_files() = throw(
     SpiceError(
         :noloadeddskfiles, "at least one DSK file " *
@@ -2046,7 +2021,7 @@ function _dsk_segments_ok(ks::KernelSet, segs::Vector{DSKSegment})
     isempty(segs) && return false
     for seg in segs                      # invariant: the segments before `seg` pass
         isnan(seg.boxrad) && return false  # `_dsk_segment` set NaN where `zzsegbox` throws
-        _frame_def_or_nothing(ks, seg.dskdsc.frmcde) === nothing && return false
+        _frame_def_complete(ks, seg.dskdsc.frmcde) === nothing && return false
     end
     return true
 end
@@ -2178,26 +2153,7 @@ is the order in which `zzdskbux` searches segments with equal entry distances.
     for i in 1:n
         @inbounds iorder[i] = i
     end
-    gap = n ÷ 2
-    while gap > 0
-        for i in (gap + 1):n
-            j = i - gap
-            while j > 0
-                jg = j + gap
-                oj = @inbounds iorder[j]
-                ojg = @inbounds iorder[jg]
-                if @inbounds(a[oj]) <= @inbounds(a[ojg])
-                    j = 0
-                else
-                    @inbounds iorder[j] = ojg
-                    @inbounds iorder[jg] = oj
-                end
-                j -= gap
-            end
-        end
-        gap ÷= 2
-    end
-    return iorder
+    return _shellsort!(iorder, n, (oj, ojg) -> @inbounds(a[oj]) <= @inbounds(a[ojg]))
 end
 
 """
@@ -2337,9 +2293,7 @@ function _dsk_bux(
     return _dsk_bux_ray(ks, tols, segs, maxrad, bodyid, srflst, et, fixfid, vertex, raydir)
 end
 
-# ---------------------------------------------------------------------------------------
-# Plate that holds a surface point, and the outward normal there
-# ---------------------------------------------------------------------------------------
+# --- Plate that holds a surface point, and the outward normal there ---
 
 """
     _dsk_ptpl02(ints, dps, seg, tols, point) -> (plid, v1, v2, v3, found)

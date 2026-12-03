@@ -1,17 +1,7 @@
-# SPK writers: `spkopn`, `spkopa`, `spkcls` and the segment writers `spkwNN`. Each
-# writer makes the input checks of the SPICELIB routine in the same order, packs the
-# descriptor as `spkpds` does and writes the data, the directory and the trailer of the
-# segment in the layout of CSPICE, so the data area is equal bit for bit to the one
-# that CSPICE writes from the same input.
-#
-# Argument lists follow SPICE.jl. A table of states or packets is a vector of vectors
-# (the form of SPICE.jl), a matrix with one state in each column, or a flat vector.
-# The reference frame is a frame name, which is resolved against the kernel set of
-# the optional first argument `ctx` (a `SpiceContext` or a `KernelSet`; default: the
-# default context; built-in frames need no kernel), or a frame ID. Each writer has one
-# method that takes `ctx` and one without it that passes `default_context()`. Errors
-# have the short message of CSPICE in lower case as kind, for example
-# `SpiceError(:invaliddegree, …)` for SPICE(INVALIDDEGREE).
+# SPK writers: `spkopn`, `spkopa`, `spkcls` and the segment writers `spkwNN`, with the input
+# checks of the SPICELIB routine in the same order and the layout of CSPICE, so the data
+# area equals that of CSPICE bit for bit. Argument lists follow SPICE.jl; the frame is a
+# name resolved against the kernel set of `ctx`, or an ID.
 
 "Where a segment writer resolves a frame name."
 const SegContext = Union{SpiceContext, KernelSet}
@@ -236,6 +226,7 @@ resolved in `ctx` (default: the default context); built-in frames need no kernel
 address components of the descriptor are zero; [`dafena`](@ref) sets them.
 
 Throws `SpiceError`:
+- `:badarg` if `body`, `center`, a frame ID or `type` is not a 32-bit integer;
 - `:emptystring` if `frame` is an empty string;
 - `:barycenterephem` if `body == 0`;
 - `:bodyandcentersame` if `body == center`;
@@ -251,6 +242,7 @@ function spkpds(
         ctx::SegContext, body::Integer, center::Integer, frame::NameOrID,
         type::Integer, first::Real, last::Real
     )
+    _seg_int32(body => "body", center => "center", frame => "frame", type => "type")
     _chkfstr("spkpds", "string `frame`", frame)       # CHKFSTR of spkpds_c
     body == 0 && throw(
         SpiceError(
@@ -414,9 +406,7 @@ function _seg_epoch_bounds(
     return nothing
 end
 
-# ---------------------------------------------------------------------------------------
-# Open and close
-# ---------------------------------------------------------------------------------------
+# --- Open and close ---
 
 """
     spkopn(path, ifname, ncomch=0) -> DAFHandle
@@ -586,15 +576,14 @@ segment. The handle then stays open; close it with [`dafcls`](@ref).
 """
 spkcls(h::DAFHandle) = _seg_close(h, "SPK")
 
-# ---------------------------------------------------------------------------------------
-# Types 2, 3 and 20: Chebyshev polynomials on equal intervals
-# ---------------------------------------------------------------------------------------
+# --- Types 2, 3 and 20: Chebyshev polynomials on equal intervals ---
 
 "Checks and data that `spkw02` and `spkw03` share; `per` is 3 (positions) or 6 (states)."
 function _spk_cheby(
         who::AbstractString, dtype::Int, per::Int, h::DAFHandle, body, center,
         frame, first, last, segid, intlen, cdata, btime, ctx
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     cd, n, ninrec, first, last, intlen, btime = _seg_cheb_args(
         who, "coordinate", per, h, frame, first, last, segid, intlen, cdata, btime
     )
@@ -711,6 +700,7 @@ Every `spkwNN` writer puts its segment on disk when the call returns, with the d
 CSPICE writes from the same input. A call that throws writes nothing.
 
 Throws `SpiceError`. Every `spkwNN` writer throws:
+- `:badarg` if `body`, `center` or a frame ID is not a 32-bit integer;
 - `:emptystring` if `frame` or `segid` is empty, except `spkw01`, `spkw19` and `spkw21`,
   which have no C function in CSPICE N0067;
 - `:dafnosuchhandle` if the handle is closed, `:dafinvalidaccess` if it is open for
@@ -823,7 +813,9 @@ function spkw20(
         frame::NameOrID, first::Real, last::Real, segid::AbstractString, intlen::Real,
         cdata, dscale::Real, tscale::Real, initjd::Real, initfr::Real
     )
-    frame isa AbstractString && _chkfstr("spkw20", "string `frame`", frame)       # CHKFSTR of spkw20_c
+    _seg_int32(body => "body", center => "center", frame => "frame")
+    # CHKFSTR of spkw20_c
+    frame isa AbstractString && _chkfstr("spkw20", "string `frame`", frame)
     _chkfstr("spkw20", "string `segid`", segid)
     refcod, data = _seg_cheb20(
         "spkw20", "SPK", ctx, h, frame, first, last, segid, intlen, cdata, dscale, tscale,
@@ -889,9 +881,7 @@ end
     initfr::Real
 )
 
-# ---------------------------------------------------------------------------------------
-# Types 5, 8, 9, 12, 13, 18: discrete states
-# ---------------------------------------------------------------------------------------
+# --- Types 5, 8, 9, 12, 13, 18: discrete states ---
 
 """
     spkw05([ctx,] handle, body, center, frame, first, last, segid, gm, states, epochs)
@@ -921,6 +911,7 @@ function spkw05(
         frame::NameOrID, first::Real, last::Real, segid::AbstractString, gm::Real, states,
         epochs
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw05"
     _seg_begin(who, h, frame, segid)
     st, n, _ = _seg_flat(who, "states", states, 6)
@@ -980,6 +971,7 @@ function spkw08(
         frame::NameOrID, first::Real, last::Real, segid::AbstractString, degree::Integer,
         states, epoch1::Real, step::Real
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw08"
     _seg_begin(who, h, frame, segid)
     st, n, _ = _seg_flat(who, "states", states, 6)
@@ -1026,6 +1018,7 @@ function spkw09(
         frame::NameOrID, first::Real, last::Real, segid::AbstractString, degree::Integer,
         states, epochs
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw09"
     _seg_begin(who, h, frame, segid)
     st, n, _ = _seg_flat(who, "states", states, 6)
@@ -1078,6 +1071,7 @@ function spkw12(
         frame::NameOrID, first::Real, last::Real, segid::AbstractString, degree::Integer,
         states, epoch1::Real, step::Real
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw12"
     _seg_begin(who, h, frame, segid)
     st, n, _ = _seg_flat(who, "states", states, 6)
@@ -1126,6 +1120,7 @@ function spkw13(
         frame::NameOrID, first::Real, last::Real, segid::AbstractString, degree::Integer,
         states, epochs
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw13"
     _seg_begin(who, h, frame, segid)
     st, n, _ = _seg_flat(who, "states", states, 6)
@@ -1192,6 +1187,7 @@ function spkw18(
         center::Integer, frame::NameOrID, first::Real, last::Real, segid::AbstractString,
         degree::Integer, packts, epochs
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw18"
     _seg_begin(who, h, frame, segid)
     sub = _spk18_subtype(subtyp)
@@ -1241,9 +1237,7 @@ end
     packts, epochs
 )
 
-# ---------------------------------------------------------------------------------------
-# Types 15 and 17: precessing conic elements
-# ---------------------------------------------------------------------------------------
+# --- Types 15 and 17: precessing conic elements ---
 
 """
     spkw15([ctx,] handle, body, center, frame, first, last, segid, epoch, tp, pa, p, ecc,
@@ -1283,6 +1277,7 @@ function spkw15(
         frame::NameOrID, first::Real, last::Real, segid::AbstractString, epoch::Real, tp,
         pa, p::Real, ecc::Real, j2flg::Real, pv, gm::Real, j2::Real, radius::Real
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw15"
     _seg_begin(who, h, frame, segid)
     tp = _seg_fixed(who, "tp", tp, 3)
@@ -1359,6 +1354,7 @@ function spkw17(
         frame::NameOrID, first::Real, last::Real, segid::AbstractString, epoch::Real, eqel,
         rapol::Real, decpol::Real
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw17"
     _seg_begin(who, h, frame, segid)
     el = _seg_fixed(who, "eqel", eqel, 9)
@@ -1382,9 +1378,7 @@ end
     segid::AbstractString, epoch::Real, eqel, rapol::Real, decpol::Real
 )
 
-# ---------------------------------------------------------------------------------------
-# Types 1 and 21: modified difference arrays
-# ---------------------------------------------------------------------------------------
+# --- Types 1 and 21: modified difference arrays ---
 
 """
     spkw01([ctx,] handle, body, center, frame, first, last, segid, dlines, epochs)
@@ -1414,6 +1408,7 @@ function spkw01(
         ctx::SegContext, h::DAFHandle, body::Integer, center::Integer,
         frame::NameOrID, first::Real, last::Real, segid::AbstractString, dlines, epochs
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw01"
     _daf_check_write(h, who)
     dl, n, _ = _seg_flat(who, "dlines", dlines, 71)
@@ -1471,6 +1466,7 @@ function spkw21(
         ctx::SegContext, h::DAFHandle, body::Integer, center::Integer,
         frame::NameOrID, first::Real, last::Real, segid::AbstractString, dlines, epochs
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw21"
     _daf_check_write(h, who)
     dl, n, dlsize = _seg_flat(who, "dlines", dlines, 0)
@@ -1523,16 +1519,13 @@ end
     segid::AbstractString, dlines, epochs
 )
 
-# ---------------------------------------------------------------------------------------
-# Type 19: mini-segments (ESOC/DDID, piecewise)
-# ---------------------------------------------------------------------------------------
+# --- Type 19: mini-segments (ESOC/DDID, piecewise) ---
 
 const _SPK19_PKTSZS = (12, 6, 6)
 
-# What differs between the mini-segment writers `spkw19` and `ckw06` (`_CK06_MINI` in
-# ck_write.jl), apart from the clock rates and the quaternion checks of `ckw06`: the
-# packet sizes, the largest subtype and degree, the words of the messages, and the
-# bound that the last epoch of a mini-segment is compared with (`ckw06` of SPICELIB
+# What differs between the mini-segment writers `spkw19` and `ckw06` (`_CK06_MINI`),
+# apart from clock rates and quaternion checks: packet sizes, largest subtype and degree,
+# message words, and the bound of the last epoch of a mini-segment (`ckw06` of SPICELIB
 # compares it with the start of the interval, not with its end).
 const _SPK19_MINI = (
     pktszs = _SPK19_PKTSZS, maxsub = 2, maxdeg = 27, endbound = true,
@@ -1744,6 +1737,7 @@ function spkw19(
         npkts::AbstractVector{<:Integer}, subtps::AbstractVector{<:Integer},
         degres::AbstractVector{<:Integer}, packts, epochs, ivlbds, sellst::Bool
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw19"
     _daf_check_write(h, who)
     nintvl = _seg_mini_count(who, npkts, subtps, degres)
@@ -1851,6 +1845,7 @@ function spk14b(
         ctx::SegContext, h::DAFHandle, segid::AbstractString, body::Integer,
         center::Integer, frame::NameOrID, first::Real, last::Real, chbdeg::Integer
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spk14b"
     _seg_begin(who, h, frame, segid)
     chbdeg < 0 && throw(
@@ -1924,7 +1919,7 @@ function _seg_add_cheb_packets!(
     cf = _seg_vec(who, "coeffs", vec(collect(Float64, coeffs)), n * pktsiz)
     ep = _seg_vec(who, "epochs", epochs, n)
     _seg_ordered_refs(who, refs, ep)
-    for i in 1:n                    # invariant: records 1:i-1 are in `packets`, each after its epoch
+    for i in 1:n  # invariant: records 1:i-1 are in `packets`, each after its epoch
         push!(packets, ep[i])
         append!(packets, @view cf[((i - 1) * pktsiz + 1):(i * pktsiz)])
     end
@@ -1950,9 +1945,7 @@ function _seg_cheb_packets(ncoef::Int, packets::Vector{Float64}, refs::Vector{Fl
     _seg_directory!(data, refs, ndir)
     pktbas = 1
     refbas = pktbas + n * (pktsiz + 1)
-    # Meta data of `sgwes` for packets of fixed size with explicit reference values:
-    # CONBAS, NCON, RDRBAS, NRDR, RDRTYP, REFBAS, NREF, PDRBAS, NPDR, PDRTYP, PKTBAS,
-    # NPKT, RSVBAS, NRSV, PKTSZ, PKTOFF, NMETA.
+    # Meta data of `sgwes` for fixed-size packets with explicit reference values.
     append!(
         data, Float64[
             0, 1, refbas + n, ndir, 3, refbas, n, 0, 0, 0, pktbas, n, 0, 0,

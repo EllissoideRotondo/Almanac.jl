@@ -539,24 +539,6 @@ function _tk_key(
 end
 
 """
-    _tk_relative_id(pool, frames, name) -> Union{Int32,Nothing}
-
-ID of the frame called `name`: a frame of `frames` (defined in the pool), a
-`FRAME_<name>` pool variable, a built-in frame of `frames.jl`, or `nothing`.
-"""
-function _tk_relative_id(pool::AbstractDict, frames::AbstractDict, name::AbstractString)
-    key = normalize_name(name)
-    for fd in values(frames)
-        normalize_name(fd.name) == key && return fd.id
-    end
-    # `namfrm_`: `gipool_(FRAME_<name>, 1, 8, ...)`, then the test of one value
-    k = "FRAME_" * key
-    v = _gipool_first(get(pool, k, nothing), k; room = 8, single = true)
-    v === nothing || return v
-    return get(BUILTIN_FRAMENAME2ID, key, nothing)
-end
-
-"""
     _tk_matrix(pool, idkey, namekey, spec) -> Mat3{Float64}
 
 Constant matrix of one TK frame (from the frame to its relative frame) for the
@@ -607,17 +589,18 @@ function _tk_matrix(
 end
 
 """
-    _tk_parse(pool, frames, frcode) -> TKFrame
+    _tk_parse(pool, frames, names, frcode) -> TKFrame
 
 Relative frame and constant matrix of the TK frame with the class ID `frcode`, from the
-`TKFRAME_*` variables of `pool`, as `tkfram_` of CSPICE. The variables keyed by name use
-the name of the frame with the ID `frcode`, as in CSPICE. Throws the `SpiceError` of
-`tkfram_`, in its order: `:zeroframeid`, `:incompleteframe` (no frame has the ID
-`frcode`), `:competingframespec`, the kinds of `badkpv` for `_SPEC` and `_RELATIVE`,
-`:badframespec` (unknown relative frame), `:badframespec2` (relative to itself), and
-the kinds of `_tk_matrix`.
+`TKFRAME_*` variables of `pool`, as `tkfram_` of CSPICE. The variables keyed by name use the
+name of the frame with the ID `frcode`, as in CSPICE. `_frame_name_id` finds the relative
+frame in the frame name table `names`, as `namfrm_` does. Throws the `SpiceError` of
+`tkfram_`, in its order: `:zeroframeid`, `:incompleteframe` (no frame has the ID `frcode`),
+`:competingframespec`, the kinds of `badkpv` for `_SPEC` and `_RELATIVE`, `:badframespec`
+(unknown relative frame), `:badframespec2` (relative to itself), and the kinds of
+`_tk_matrix`.
 """
-function _tk_parse(pool::AbstractDict, frames::AbstractDict, frcode::Integer)
+function _tk_parse(pool::AbstractDict, frames::AbstractDict, names::NameTable, frcode::Integer)
     frcode == 0 && throw(
         SpiceError(
             :zeroframeid,
@@ -638,7 +621,7 @@ function _tk_parse(pool::AbstractDict, frames::AbstractDict, frcode::Integer)
     _badkpv(pool, "TKFRAM", kspec, "=", 1, 1, 'C')
     _badkpv(pool, "TKFRAM", krel, "=", 1, 1, 'C')
     rel = pool[krel][1]
-    relid = _tk_relative_id(pool, frames, rel)
+    relid = _frame_name_id(names, rel)
     (relid === nothing || relid == 0) && throw(
         SpiceError(
             :badframespec, "the frame to " *
@@ -656,20 +639,20 @@ function _tk_parse(pool::AbstractDict, frames::AbstractDict, frcode::Integer)
 end
 
 """
-    build_tk(pool, frames) -> Dict{Int32,TKFrame}
+    build_tk(pool, frames, names) -> Dict{Int32,TKFrame}
 
 Fixed-offset data of every class 4 frame of `frames` and of the built-in table, keyed
 by frame ID, from `_tk_parse` of its class ID. A frame whose definition is missing or
 malformed is left out, so that loading a kernel never fails; a query of the frame
 (`tkfram`, `frame_rotation`) then parses it again and throws the error of CSPICE.
 """
-function build_tk(pool::AbstractDict, frames::AbstractDict)
+function build_tk(pool::AbstractDict, frames::AbstractDict, names::NameTable)
     out = Dict{Int32, TKFrame}()
     builtin = (fd for fd in values(BUILTIN_FRAMES) if !haskey(frames, fd.id))
     for fd in Iterators.flatten((values(frames), builtin))
         fd.class == 4 || continue
         try
-            tk = _tk_parse(pool, frames, fd.classid)
+            tk = _tk_parse(pool, frames, names, fd.classid)
             tk.relative == fd.id && continue      # relative to itself by frame ID
             out[fd.id] = tk
         catch err
@@ -686,7 +669,7 @@ Throw the error of the class 4 frame `fd` that `build_tk` left out: the error of
 `_tk_parse`, or `SpiceError(:framedatanotfound)` if the frame is relative to itself.
 """
 @noinline function _tk_missing(ks::KernelSet, fd::FrameDef)
-    _tk_parse(ks.pool, ks.frames, fd.classid)
+    _tk_parse(ks.pool, ks.frames, ks.framename2id, fd.classid)
     throw(
         SpiceError(
             :framedatanotfound,
@@ -722,7 +705,7 @@ function _frame_step(ks::KernelSet, id::Int32, et::T) where {T <: Real}
     end
     throw(
         SpiceError(
-            :notsupported,
+            :unknownframetype,
             "frame $id has class $class; only classes 1 to 6 are supported"
         )
     )
@@ -750,7 +733,7 @@ function _frame_parent(ks::KernelSet, id::Int32)
     end
     throw(
         SpiceError(
-            :notsupported,
+            :unknownframetype,
             "frame $id has class $class; only classes 1 to 6 are supported"
         )
     )

@@ -1,54 +1,24 @@
-# The query parser of the E-kernel (EK) subsystem: the part of `ekfind_c` that runs
-# before the search, and `ekpsel_c`.
-#
-# A query has the form
-#
-#     SELECT <column>, ... FROM <table> [<alias>], ... [WHERE <constraints>]
-#                                                       [ORDER BY <column> [ASC|DESC], ...]
-#
-# and CSPICE turns it into an "encoded query" in six steps, which this file ports in
-# the same order and with the same rules:
-#
-# 1. `zzekscan`: the scanner splits the string into tokens (keywords, identifiers,
-#    integers, doubles, quoted strings and special characters);
-# 2. `zzekpars`: the parser reads the FROM clause, then the WHERE clause, then the
-#    ORDER BY clause and at last the SELECT clause, and it finds each clause by the
-#    first occurrence of its keyword;
-# 3. `zzeknrml`: the WHERE clause becomes a disjunction of conjunctions of relations
-#    ("normalization"): BETWEEN and NOT BETWEEN expand to two conjunctions, NOT is
-#    pushed down to the relations by the rules of De Morgan, and AND is distributed
-#    over OR;
-# 4. `zzeknres`: name resolution gives each table and each column its position;
-# 5. `zzektres`: time resolution converts the strings that are compared with a column
-#    of type TIME into ephemeris time (TDB seconds past J2000);
-# 6. `zzeksemc`: the semantic check tests the data types and the column sizes.
-#
-# The encoded query of CSPICE is an integer cell, a character buffer and a double
-# buffer. This port keeps that layout internally (`_EKQEnc`), because the layout fixes
-# the limits and the order of all items, and it then decodes the result into the plain
-# structure `_EKQuery`. Positions in a query are 1-based byte positions. Nothing here
-# has global state: every function is a pure function of its arguments.
-#
-# Known differences from CSPICE are listed at `_ek_encode_query`.
+# The query parser of the EK subsystem: the part of `ekfind_c` that runs before the search,
+# and `ekpsel_c`, in the six steps of CSPICE (`zzekscan` to `zzeksemc`). The encoded query
+# keeps the layout of CSPICE (`_EKQEnc`), which fixes the limits and the item order;
+# differences are listed at `_ek_encode_query`.
 
-# ---------------------------------------------------------------------------------
-# Limits and codes
-# ---------------------------------------------------------------------------------
+# --- Limits and codes ---
 
 const _EKQ_MAXQRY = 2000    # Largest number of characters of a query (`MAXQRY`)
 const _EKQ_MAXTOK = 500     # Largest number of tokens of a query (`MAXTOK`)
-const _EKQ_MAXNUM = 100     # Largest number of numeric tokens of a query (`MAXNUM`), and the size of the double buffer
+const _EKQ_MAXNUM = 100     # Most numeric tokens (`MAXNUM`), size of the double buffer
 const _EKQ_MAXTAB = 10      # Largest number of tables in a FROM clause (`MAXTAB`)
 const _EKQ_MAXORD = 10      # Largest number of order-by columns (`MAXORD`)
 const _EKQ_MAXSEL = 50      # Largest number of SELECT columns (`MAXSEL`)
 const _EKQ_ISIZE = 27869    # Size of the integer cell of an encoded query (`EQIMIN`)
 const _EKQ_CSIZE = 2000     # Size of the character buffer of an encoded query (`MAXCLN`)
-const _EKQ_TIMLEN = 32      # Length of the time string that time resolution converts (`TIMLEN` of `zzektres`)
-const _EKQ_NPOOL = 5000     # Size of the relation, conjunction and disjunction tables of the normalizer
-const _EKQ_MAXCNJ = 1000    # Largest number of conjunctions that the normalizer can count (`MAXCNJ`)
+const _EKQ_TIMLEN = 32      # Length of a time string to resolve (`TIMLEN` of `zzektres`)
+const _EKQ_NPOOL = 5000     # Size of the relation, conjunction and disjunction tables
+const _EKQ_MAXCNJ = 1000    # Largest number of conjunctions of the normalizer (`MAXCNJ`)
 
 # Token codes of `ektokn.inc`.
-const _EKQ_TKKEY = 1        # keyword, or a comparison operator written with special characters
+const _EKQ_TKKEY = 1        # keyword, or a comparison operator of special characters
 const _EKQ_TKID = 2         # identifier
 const _EKQ_TKINT = 3        # integer
 const _EKQ_TKDP = 4         # double
@@ -132,9 +102,7 @@ const _EKQ_MOR = -11
 const _EKQ_MNOT = -12
 const _EKQ_MEXPR = -13      # a logical expression in normal form
 
-# ---------------------------------------------------------------------------------
-# Result types
-# ---------------------------------------------------------------------------------
+# --- Result types ---
 
 """
     _EKQCol
@@ -188,18 +156,16 @@ _EKQConstraint(cnstyp, lhs, opcode, rhs, dtype, cval, dval, ival) =
 """
     _EKQuery
 
-A parsed, resolved and checked query. `tables` and `aliases` are those of the FROM
-clause (upper case, cut to 64 characters, alias `""` if none) and `tabcat[i]` is the
-index of table `i` in the catalog of loaded tables. The WHERE clause is the
-disjunction of `length(conjsizes)` conjunctions; conjunction `k` holds `conjsizes[k]`
-constraints, and `constraints` lists them conjunction after conjunction. Invariant:
-`sum(conjsizes) == length(constraints)`. A query without a WHERE clause has no
-conjunction and no constraint, and it selects all rows. `orderby` holds each order-by
-column with its sense (0 ascending, 1 descending).
+A parsed, resolved and checked query. `tables` are those of the FROM clause (upper
+case, cut to 64 characters) and `tabcat[i]` is the index of table `i` in the catalog of
+loaded tables. The WHERE clause is the disjunction of `length(conjsizes)` conjunctions;
+conjunction `k` holds `conjsizes[k]` constraints, and `constraints` lists them
+conjunction after conjunction. Invariant: `sum(conjsizes) == length(constraints)`. A
+query without a WHERE clause has no conjunction and no constraint, and it selects all
+rows. `orderby` holds each order-by column with its sense (0 ascending, 1 descending).
 """
 struct _EKQuery
     tables::Vector{String}
-    aliases::Vector{String}
     tabcat::Vector{Int}
     conjsizes::Vector{Int}
     constraints::Vector{_EKQConstraint}
@@ -207,9 +173,7 @@ struct _EKQuery
     select::Vector{_EKQCol}
 end
 
-# ---------------------------------------------------------------------------------
-# Messages: REPMC, REPMI
-# ---------------------------------------------------------------------------------
+# --- Messages: REPMC, REPMI ---
 
 _ek_qlex(qb::AbstractVector{UInt8}, b::Int, e::Int) = String(qb[b:min(e, length(qb))])
 
@@ -218,9 +182,7 @@ function _ek_qlexmsg(template::String, qb, lxb::Int, lxe::Int, locfirst::Bool)
     return _repmc(_repmc(template, _ek_qlex(qb, lxb, lxe)), lxb)
 end
 
-# ---------------------------------------------------------------------------------
-# The encoded query: ZZEKQINI, ZZEKINQC, ZZEKINQN
-# ---------------------------------------------------------------------------------
+# --- The encoded query: ZZEKQINI, ZZEKINQC, ZZEKINQN ---
 
 """
     _EKQEnc
@@ -263,11 +225,10 @@ function _ek_qini()
     )
 end
 
-# The functions of f2c index the cell from its control area: C element `k` is the cell
-# element `k - 5`. The two accessors below keep the indices of the C source. An element
-# past the cardinality reads as 0 (CSPICE reads memory that it never set there, which
-# can only happen after its read of one token past a WHERE clause that ends with NOT,
-# zzeknrml.c line 1426; see `tokat` in `_ek_qnrml!`).
+# The f2c functions index the cell from its control area: C element `k` is cell element
+# `k - 5`, and the accessors below keep the C indices. An element past the cardinality
+# reads as 0 (CSPICE reads memory that it never set, after its read of one token past a
+# WHERE clause that ends with NOT, zzeknrml.c line 1426; see `tokat` in `_ek_qnrml!`).
 @inline _ek_qget(q::_EKQEnc, k::Int) = k - 5 <= length(q.i) ? Int(@inbounds q.i[k - 5]) : 0
 @inline _ek_qput!(q::_EKQEnc, k::Int, v::Integer) = (@inbounds q.i[k - 5] = Int32(v); nothing)
 
@@ -337,9 +298,7 @@ end
 
 _ek_qstr(q::_EKQEnc, b::Int, e::Int) = String(q.c[b:e])
 
-# ---------------------------------------------------------------------------------
-# Scanner: ZZEKSCAN with LXQSTR, PARSQS, LX4NUM, LXIDNT, BEINT
-# ---------------------------------------------------------------------------------
+# --- Scanner: ZZEKSCAN with LXQSTR, PARSQS, LX4NUM, LXIDNT, BEINT ---
 
 """
     _EKQTokens
@@ -736,9 +695,7 @@ end
     return view(tk.chrbuf, tk.chbegs[v]:tk.chends[v])
 end
 
-# ---------------------------------------------------------------------------------
-# Doubly linked list pools: LNKINI, LNKAN, LNKILA, LNKILB, LNKFSL, LNKHL, LNKTL, ...
-# ---------------------------------------------------------------------------------
+# --- Doubly linked list pools: LNKINI, LNKAN, LNKILA, LNKILB, LNKFSL, LNKHL, LNKTL, ... ---
 
 """
     _EKQPool
@@ -884,9 +841,7 @@ function _ek_qlnkfsl!(head::Int, tail::Int, p::_EKQPool)
     return nothing
 end
 
-# ---------------------------------------------------------------------------------
-# WHERE clause: ZZEKNRML
-# ---------------------------------------------------------------------------------
+# --- WHERE clause: ZZEKNRML ---
 
 """
     _ek_qnrml!(q, qb, tk) -> Union{Nothing,String}
@@ -944,7 +899,7 @@ function _ek_qnrml!(q::_EKQEnc, qb::AbstractVector{UInt8}, tk::_EKQTokens)
     nmeta = 0
     tail = 0
     i = whrbeg
-    while i <= whrend       # invariant: the meta-tokens of tokens whrbeg:i-1 are in the list
+    while i <= whrend  # invariant: the meta-tokens of tokens whrbeg:i-1 are in the list
         node = _ek_qlnkan!(mtpool)
         _ek_qlnkila!(tail, node, mtpool)
         tail = node
@@ -1029,7 +984,6 @@ function _ek_qnrml!(q::_EKQEnc, qb::AbstractVector{UInt8}, tk::_EKQTokens)
         nmeta += 1
     end
 
-    # Remove the parentheses around a single value.
     metahd = _ek_qlnkhl(tail, mtpool)
     node = metahd
     while node > 0
@@ -1254,7 +1208,6 @@ function _ek_qnrml!(q::_EKQEnc, qb::AbstractVector{UInt8}, tk::_EKQTokens)
                         end
                         dj1 = _ek_qlnknxt(dj1, djpool)
                     end
-                    # Free the two old expressions.
                     _ek_qlnkilb!(mtexpr[first], mtexpr[third], djpool)
                     djnode = mtexpr[first]
                     while djnode > 0
@@ -1302,7 +1255,8 @@ function _ek_qnrml!(q::_EKQEnc, qb::AbstractVector{UInt8}, tk::_EKQTokens)
                     exprhd = _ek_qlnkhl(tl, djpool)
                     djnode = _ek_qlnknxt(djnode, djpool)
                     while djnode > 0
-                        # invariant: exprhd is the product for the conjunctions before djnode
+                        # invariant: exprhd is the product for the conjunctions before
+                        # djnode
                         dj1 = exprhd
                         djtail = 0
                         while dj1 > 0
@@ -1387,7 +1341,6 @@ function _ek_qnrml!(q::_EKQEnc, qb::AbstractVector{UInt8}, tk::_EKQTokens)
         else
             level > 1 || return "Syntax error:  badly formed WHERE clause."
             if popcnd[level] == 2
-                # Remove the parentheses around the expression.
                 prev = _ek_qlnkprv(first, mtpool)
                 mstart[level - 1] == prev && (mstart[level - 1] = first)
                 metahd == prev && (metahd = first)
@@ -1400,9 +1353,9 @@ function _ek_qnrml!(q::_EKQEnc, qb::AbstractVector{UInt8}, tk::_EKQTokens)
         end
     end
 
-    # Write the constraints, conjunction after conjunction, and then the sizes.
-    # CSPICE counts the conjunctions in an array of 1000 elements while it writes them
-    # and goes on after a full cell, so it stops the program at conjunction 1001.
+    # Write the constraints, conjunction after conjunction, then the sizes. CSPICE counts
+    # the conjunctions in an array of 1000 elements and goes on after a full cell, so it
+    # stops the program at conjunction 1001.
     nconj = 0
     djnode = mtexpr[first]
     while djnode > 0
@@ -1465,9 +1418,7 @@ function _ek_qnrml!(q::_EKQEnc, qb::AbstractVector{UInt8}, tk::_EKQTokens)
     return nothing
 end
 
-# ---------------------------------------------------------------------------------
-# Parser: ZZEKPARS
-# ---------------------------------------------------------------------------------
+# --- Parser: ZZEKPARS ---
 
 """
     _ek_qpars!(q, qb, tk) -> Union{Nothing,String}
@@ -1742,9 +1693,7 @@ function _ek_qpars!(q::_EKQEnc, qb::AbstractVector{UInt8}, tk::_EKQTokens)
     return _ek_qlexmsg(template, qb, tk.lxbegs[toknum], tk.lxends[toknum], true)
 end
 
-# ---------------------------------------------------------------------------------
-# Name resolution: ZZEKNRES, ZZEKCCHK
-# ---------------------------------------------------------------------------------
+# --- Name resolution: ZZEKNRES, ZZEKCCHK ---
 
 "The name and the alias (`\"\"` if none) of table `n` of the FROM clause, cut to 64 characters (`zzekqtab_`)."
 function _ek_qtab(q::_EKQEnc, n::Int)
@@ -1888,9 +1837,7 @@ function _ek_qnres!(q::_EKQEnc, qb::AbstractVector{UInt8}, tables::Vector{EKTabl
     return tabcat, nothing
 end
 
-# ---------------------------------------------------------------------------------
-# Time resolution: ZZEKTRES, ZZEKTCNV with SCN2ID, SCPARS, SCPS01
-# ---------------------------------------------------------------------------------
+# --- Time resolution: ZZEKTRES, ZZEKTCNV with SCN2ID, SCPARS, SCPS01 ---
 
 """
     _ek_qtcnv(ks, td, timstr) -> (et, error)
@@ -1993,9 +1940,7 @@ function _ek_qtres!(
     return nothing
 end
 
-# ---------------------------------------------------------------------------------
-# Semantic check: ZZEKSEMC
-# ---------------------------------------------------------------------------------
+# --- Semantic check: ZZEKSEMC ---
 
 """
     _ek_qsemc!(q, qb, tables, tabcat) -> Union{Nothing,String}
@@ -2086,9 +2031,7 @@ function _ek_qsemc!(
     return nothing
 end
 
-# ---------------------------------------------------------------------------------
-# The pipeline and the decoded query: ZZEKENCD, ZZEKQCON, ZZEKQORD, ZZEKQSEL
-# ---------------------------------------------------------------------------------
+# --- The pipeline and the decoded query: ZZEKENCD, ZZEKQCON, ZZEKQORD, ZZEKQSEL ---
 
 """
     _ek_qencode(tables, ks, td, query) -> (q, tabcat, error, errmsg)
@@ -2187,7 +2130,7 @@ function _ek_qdecode(q::_EKQEnc, tabcat::Vector{Int})
     sbase = obase + nord * 13
     select = [_ek_qcol(q, sbase + (n - 1) * 12) for n in 1:nsel]
     return _EKQuery(
-        first.(names), last.(names), copy(tabcat), conjsizes, constraints,
+        first.(names), copy(tabcat), conjsizes, constraints,
         orderby, select
     )
 end

@@ -1,22 +1,6 @@
-# Geometry finder, illumination angles at a surface point: `gfilum` against `gfilum_c`,
-# and the quantity `ILLUMINATION ANGLE` of `gfevnt`.
-#
-# Three target, source and observer triples (a point of the Moon seen from the Earth
-# with the Sun as source, a point of the Earth seen from the Moon with the Sun as
-# source, a point of the Earth seen from the Sun with the Moon as source), two random
-# surface points for each, the three angles, the seven relations and the two absolute
-# extrema with an adjust value, a random correction among `NONE` and the four reception
-# corrections, and confinement windows of one and of several intervals.
-#
-# Tolerance: the convergence tolerance of every search is the default of CSPICE,
-# 1e-6 s. The number of intervals must be equal and each end point must agree within
-# 2e-6 s, twice the convergence tolerance. A root or an extremum where the angle is
-# almost stationary is accepted with a larger difference, up to 1 s, if the angle has
-# the same value at the two epochs within 1e-12 rad.
-#
-# The default run compares one case in four of the product of options (`gf_pick`) and
-# does not make the table of search times; the exhaustive run (`ALMANAC_TEST_FULL=1`)
-# compares every case and makes the table.
+# Group: `gfilum` against CSPICE, and the `ILLUMINATION ANGLE` quantity of `gfevnt`. End
+# points agree within 2e-6 s, or within 1 s where the angle is almost stationary and has the
+# same value within 1e-12 rad.
 
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")
 isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
@@ -32,11 +16,6 @@ const GFI_ANGLES = ("PHASE", "INCIDENCE", "EMISSION")
     rng = MersenneTwister(SEED + 6600)
     day = 86400.0
     hour = 3600.0
-    start_epoch() = -3.0e8 + 9.0e8 * rand(rng)
-    function confinement(span)
-        t0 = start_epoch()
-        return rand(rng) < 0.7 ? Window([t0, t0 + span]) : gf_random_window(rng, 3, t0, t0 + span)
-    end
     surface_point(body) = g_srfrec(GEO_IDS[body], 2pi * rand(rng) - pi, 1.2 * (rand(rng) - 0.5))
 
     @testset "every angle and relation against CSPICE" begin
@@ -56,7 +35,7 @@ const GFI_ANGLES = ("PHASE", "INCIDENCE", "EMISSION")
             corr = rand(rng, GFI_CORRS)
             step = rand(rng, steps)
             sp = surface_point(targ)
-            cn = confinement(span)
+            cn = gf_confinement(rng, span)
             q = Almanac.GFIllumination(ks, "Ellipsoid", ang, targ, src, fix, corr, obs, sp)
             refval, adjust = gf_reference(rng, q, cn, rel, wadj)
             w = gfilum(ctx, "Ellipsoid", ang, targ, src, fix, corr, obs, sp, rel, refval, adjust, step, cn)
@@ -193,7 +172,7 @@ const GFI_ANGLES = ("PHASE", "INCIDENCE", "EMISSION")
         sp = g_srfrec(301, 0.3, 0.2)
         cn = Window([0.0, 30 * day])
         c = collect(cn)
-        both(kind, neo, ora) = (@test gf_kind(neo) === kind; @test GFO.kind(ora) === kind)
+        both(kind, neo, ora) = (@test neo_kind(neo) === kind; @test GFO.kind(ora) === kind)
         # method, angtyp, target, illmn, fixref, abcorr, obsrvr, spoint, relate, refval,
         # adjust, step
         good = ("ELLIPSOID", "PHASE", "MOON", "SUN", "IAU_MOON", "LT+S", "EARTH", sp, "<", 1.2, 0.0, day)

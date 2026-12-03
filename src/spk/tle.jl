@@ -1,17 +1,7 @@
-# Two-line element sets: `getelm` (parse a pair of lines, as `getelm.f` and
-# `zzgetelm.f`), `evsgp4` (state in the TEME frame from one element set, as
-# `evsgp4.f`) and `spkw10` (write an SPK segment of type 10, as `spkw10.f` with the
-# generic-segment writer of `sgseqw.f`).
-#
-# The geophysical constants have the convention of CSPICE: a vector of eight numbers
-# in the order J2, J3, J4, KE, QO, SO, ER, AE. The kernel `geophysical.ker` of the
-# toolkit gives them as `BODY399_J2` ... `BODY399_AE`, so that
-#
-#     geophs = [bodvrd(399, name)[1] for name in ("J2", "J3", "J4", "KE", "QO", "SO", "ER", "AE")]
-#
-# reads them, as the example of `evsgp4_c` does with `bodvcd_c`.
-#
-# `getelm` and `evsgp4` need the leap seconds of a kernel set, as in CSPICE.
+# Two-line element sets: `getelm`, `evsgp4` (state in TEME) and `spkw10` (SPK type 10
+# segment), as in CSPICE. `geophs` is the vector J2, J3, J4, KE, QO, SO, ER, AE, which
+# `bodvrd(399, name)` gives for each name. `getelm` and `evsgp4` need the leap seconds of a
+# kernel set.
 
 "The terms of a two-line element set in the order in which `zzgetelm` parses them: name, line, first and last character."
 const _TLE_TERMS = (
@@ -50,7 +40,7 @@ function _tle_number(text::AbstractString, term::Int, integer::Bool)
 end
 
 """
-    getelm([ctx | ks,] frstyr, lines) -> (epoch::Float64, elems::SVector{10,Float64})
+    getelm([ctx,] frstyr, lines) -> (epoch::Float64, elems::SVector{10,Float64})
 
 Parse the two lines `lines` of a two-line element set, as
 `getelm_c`, and return the epoch
@@ -72,8 +62,16 @@ The context `ctx` (default: the default context) or the kernel set `ks` must hol
 leap-second kernel. As in CSPICE N0067, the checksum in column 69 and the line numbers in
 column 1 are not read.
 
+CSPICE computes the year and the day number of the epoch in 32-bit integers. Two
+inputs take them outside that range, and they then wrap as in CSPICE, so the epoch has
+no meaning:
+- a `frstyr` within 100 of `typemax(Int32)`;
+- a day field (columns 21 to 32 of the first line) of many digits, such as
+  `999999999999`.
+
 Throws `SpiceError`:
-- `:badarg` unless `lines` holds two lines;
+- `:badarg` if `frstyr` is outside the 32-bit integers or `lines` does not hold two
+  lines;
 - `:badtle`, as CSPICE, in each of these cases:
   - the satellite numbers of the two lines differ;
   - a line does not have 68 or 69 characters (blanks at the end are not counted);
@@ -101,6 +99,7 @@ See also [`evsgp4`](@ref), [`spkw10`](@ref).
 - [NAIF documentation of `getelm_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/getelm_c.html)
 """
 function getelm(ks::KernelSet, frstyr::Integer, lines)
+    first = Int(_int32_arg(frstyr, "first year"))
     length(lines) == 2 || throw(
         SpiceError(
             :badarg,
@@ -161,12 +160,12 @@ function getelm(ks::KernelSet, frstyr::Integer, lines)
     ndt20 = ndt20 * pi2 / 1440.0 / 1440.0
     ndd60 = ndd60 * pi2 / 1440.0 / 1440.0 / 1440.0
     # The year of the 100-year interval that starts at FRSTYR.
-    first = Int(frstyr)
-    year = div(first, 100) * 100 + Int(yr)
-    year < first && (year += 100)
+    year = _wrap32(div(first, 100) * 100 + Int(yr))
+    year < first && (year = _wrap32(year + 100))
     # The leap seconds are needed only now, as in zzgetelm_, after all the checks.
     l = _lsk(ks)
-    epoch = _ttrans(l, _TT_YDD, _TT_TDB, _tvec(year, day))[1]
+    # A year or day outside the 32-bit integers wraps, as in CSPICE.
+    epoch = _ttrans(l, _TT_YDD, _TT_TDB, _tvec(year, day), Val(true))[1]
     return epoch, SVector{10, Float64}(ndt20, ndd60, bstar, incl, node0, ecc, omega, mo, no, epoch)
 end
 @_context_forms getelm(frstyr::Integer, lines)
@@ -182,7 +181,7 @@ end
 end
 
 """
-    evsgp4([ctx | ks,] et, geophs, elems) -> SVector{6}
+    evsgp4([ctx,] et, geophs, elems) -> SVector{6}
 
 Return the state (km, km/s) in the TEME frame (true equator, mean equinox), at the epoch
 `et` (seconds past J2000 TDB), of the two-line element set `elems`, as
@@ -260,6 +259,7 @@ function spkw10(
         frame::NameOrID, first::Real, last::Real, segid::AbstractString, consts, elems,
         epochs
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw10"
     _seg_begin(who, h, frame, segid)
     con = _seg_fixed(who, "consts", consts, 8)
@@ -314,8 +314,7 @@ function _t10_data(
     for i in 1:((n - 1) ÷ 100)
         push!(data, refs[100i])
     end
-    # Meta data: CONBAS, NCON, RDRBAS, NRDR, RDRTYP, REFBAS, NREF, PDRBAS, NPDR, PDRTYP,
-    # PKTBAS, NPKT, RSVBAS, NRSV, PKTSZ, PKTOFF, NMETA.
+    # Meta data of `sgwes`.
     refbas = 8 + 15 * n
     append!(
         data, Float64[

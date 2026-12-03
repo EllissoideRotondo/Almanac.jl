@@ -1,7 +1,5 @@
-# ASCII string helpers of SPICELIB: upper and lower case of a byte (`ucase`, `lcase`),
-# comparison without regard to case and blanks (`eqstr`) and the template match of
-# `matchi`. They read the code units of a string and do not allocate, except
-# `_squeeze`, which returns a new string.
+# ASCII string helpers of SPICELIB: `ucase`, `lcase`, `eqstr` and `matchi`. They read code
+# units and do not allocate, except `_squeeze`.
 
 @inline _upper(c::UInt8) = (UInt8('a') <= c <= UInt8('z')) ? c - 0x20 : c
 @inline _lower(c::UInt8) = (UInt8('A') <= c <= UInt8('Z')) ? c + 0x20 : c
@@ -77,7 +75,7 @@ function _eqstr(a::AbstractString, b::AbstractString)
     cb = codeunits(b)
     i = 1
     j = 1
-    while true                           # invariant: the non-blank characters before i and j agree
+    while true  # invariant: the non-blank characters before i and j agree
         while i <= length(ca) && ca[i] == UInt8(' ')
             i += 1
         end

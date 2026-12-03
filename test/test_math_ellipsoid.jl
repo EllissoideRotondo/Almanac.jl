@@ -1,16 +1,7 @@
-# Group 15: ellipsoid, plane and ellipse geometry against CSPICE.
-#
-# The ellipsoids have a random size from 1e-10 to 1e10 and axis ratios up to 10; some
-# are spheres or spheroids and a few have a semi-axis that is zero or negative. The
-# points are outside, inside, on the surface, on the axes, in the principal planes and
-# at the center. The planes and the ellipses include the degenerate ones: a plane
-# through the origin, an ellipse that is a segment or a point, a ray parallel to a plane.
+# Group: ellipsoid, plane and ellipse geometry against CSPICE.
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# Compile time: in the default run the test code is compiled without optimization
+# (`@optlevel 0` until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -282,14 +273,10 @@ group("15. math: ellipsoids, planes and ellipses", Kernels.FULL_SET_FILES...) do
             pl = rplane()
             versus!(t, :el2cgv, () -> el2cgv(el), () -> CS.el2cgv(flat(el)))
             versus!(t, :pjelpl, () -> pjelpl(el, pl), () -> CS.pjelpl(flat(el), flat(pl)))
-            # The size of the ellipse is a part of both results, so that the difference
-            # is relative to the larger of the points and the semi-axes. The angles of
-            # the two points differ by a few `eps()` between the engines (arccosine,
-            # arctangent, sine and cosine of the C library against those of Julia), and
-            # a point is the center plus the semi-axes times a cosine and a sine: the
-            # difference is a few `eps()` times the semi-axes, for a point of any size.
-            # Measured on 600000 pairs (2026-10-12): 4.2 `eps()` at most with the size,
-            # 24 `eps()` without it.
+            # The size of the ellipse is part of both results, so the difference is relative
+            # to the larger of the points and the semi-axes; the engines differ by a few
+            # `eps()` in sine, cosine and arc functions. Measured on 600000 pairs: 4.2
+            # `eps()` at most with the size, 24 without it.
             sz = vnorm(el.semimajor) + vnorm(el.semiminor)
             versus!(t, :inelpl, () -> (pts(inelpl(el, pl), 1), sz), () -> (pts(CS.inelpl(flat(el), flat(pl)), 1), sz))
             p = rand(rng) < 0.1 ? el.center : 2.0 * r3()
@@ -400,7 +387,8 @@ group("15. math: ellipsoids, planes and ellipses", Kernels.FULL_SET_FILES...) do
         @test throws_kind(() -> edterm(ctx, "SHADOW", "SUN", "MOON", 0.0, "IAU_MOON", "NONE", "EARTH", 3), :notsupported)
         @test throws_kind(() -> edterm(ctx, "UMBRAL", "SUN", "MOON", 0.0, "IAU_EARTH", "NONE", "EARTH", 3), :invalidfixref)
         @test throws_kind(() -> edterm(ctx, "UMBRAL", "SUN", "MOON", 0.0, "IAU_MOON", "NONE", "EARTH", 0), :invalidsize)
-        # Regression: an empty string is SPICE(EMPTYSTRING) of edterm_c, before any other check.
+        # An empty string is SPICE(EMPTYSTRING) of edterm_c, before any other
+        # check.
         let args = ("UMBRAL", "SUN", "MOON", 0.0, "IAU_MOON", "NONE", "EARTH", 0)
             for i in (1, 2, 3, 5, 6, 7)
                 @test throws_kind(() -> edterm(ctx, Base.setindex(args, "", i)...), :emptystring)

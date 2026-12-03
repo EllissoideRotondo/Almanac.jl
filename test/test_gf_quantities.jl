@@ -1,43 +1,11 @@
-# Geometry finder, quantities from states: `gfdist`, `gfrr`, `gfsep`, `gfpa` and the
-# general entry `gfevnt`, against the same calls of CSPICE. For each quantity: every
-# relation, several target and observer pairs, every aberration correction that CSPICE
-# allows, several steps and adjust values, confinement windows of one and of several
-# intervals, searches with no result and searches whose events are on the end points of
-# the confinement window. The number of intervals must be equal and each end point must
-# agree within 2e-6 s (twice the tolerance); the largest difference is reported for
-# each quantity and family of relations.
-#
-# The default run compares one case in ten of each product of options (`gf_pick`) and
-# does not make the table of search times; the exhaustive run (`ALMANAC_TEST_FULL=1`)
-# compares every case and makes the table.
-#
-# An event can be ill conditioned, and then the two libraries cannot agree to the
-# tolerance, because their states differ by rounding. The epoch of an extremum is the
-# root of the test "is decreasing", and CSPICE computes that test from numerical
-# derivatives whose rounding noise can be large against the slope of the derivative:
-#
-# - range rate: the acceleration is a difference of two velocities two seconds apart, so
-#   the sign of the derivative of the range rate is noise in an interval of up to some
-#   hundredths of a second around the extremum (slow bodies have the widest interval);
-# - angular separation with stellar aberration: the velocity of the corrected position
-#   holds the acceleration of the observer, which CSPICE takes from a difference of
-#   velocities too.
-#
-# Inside that interval the bisection of CSPICE follows its own rounding and the one of
-# Almanac follows its own. For these two quantities an end point that differs by more
-# than 2e-6 s is accepted only if the quantity has the same value at the two epochs, to
-# the rounding of the states (`gf_compare` with `value`).
+# Group: `gfdist`, `gfrr`, `gfsep`, `gfpa` and `gfevnt` against CSPICE. End points agree
+# within 2e-6 s. For range rate, and separation with stellar aberration, CSPICE decides "is
+# decreasing" from differences of velocities, so near an extremum an end point may differ
+# where the quantity has the same value at both epochs.
 
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")
 
 const GF_DAY = 86400.0
-
-"Random confinement window of `n` intervals in a span of `span` seconds that starts between 1990 and 2035."
-function gf_confinement(rng::AbstractRNG, n::Integer, span::Real)
-    t0 = -3.0e8 + 1.4e9 * rand(rng)
-    n == 1 && return Window([t0, t0 + span])
-    return gf_random_window(rng, n, t0, t0 + span)
-end
 
 @gf_light group("gf quantities: distance, range rate, separation, phase angle", Kernels.FULL_SET_FILES...) do
     oracle_load(Kernels.full_set())
@@ -59,7 +27,7 @@ end
         i = 0
         for (targ, obs, steps, span) in pairs, abcorr in GF_ABCORRS, (rel, wadj) in GF_VARIANTS
             gf_pick(i += 1, 10) || continue
-            cn = gf_confinement(rng, rand(rng, (1, 1, 3)), span)
+            cn = gf_confinement(rng, span; spread = 1.4e9, n = rand(rng, (1, 1, 3)))
             step = rand(rng, steps)
             q = Almanac.GFDistance(ks, targ, abcorr, obs)
             refval, adjust = gf_reference(rng, q, cn, rel, wadj)
@@ -67,7 +35,8 @@ end
             ref = GFO.gfdist(targ, abcorr, obs, rel, refval, adjust, step, collect(cn))
             @test gf_compare("gfdist " * gf_family(rel, adjust), w, ref)
         end
-        # integer IDs, an `Aberration` value, the form on a snapshot and on the default context
+        # integer IDs, an `Aberration` value, the form on a snapshot and on the default
+        # context
         cn = Window([et("2024 JAN 01"), et("2024 JUL 01")])
         a = gfdist(ctx, "MOON", "LT+S", "EARTH", "=", 3.9e5, 0.0, GF_DAY, cn)
         @test gfdist(ctx, 301, Aberration("LT+S"), 399, "=", 3.9e5, 0.0, GF_DAY, cn) == a
@@ -79,7 +48,7 @@ end
         i = 0
         for (targ, obs, steps, span) in pairs, abcorr in GF_ABCORRS, (rel, wadj) in GF_VARIANTS
             gf_pick(i += 1, 10) || continue
-            cn = gf_confinement(rng, rand(rng, (1, 1, 3)), span)
+            cn = gf_confinement(rng, span; spread = 1.4e9, n = rand(rng, (1, 1, 3)))
             step = rand(rng, steps)
             q = Almanac.GFRangeRate(ks, targ, abcorr, obs)
             refval, adjust = gf_reference(rng, q, cn, rel, wadj)
@@ -106,7 +75,7 @@ end
                 (rel, wadj) in GF_VARIANTS
 
             gf_pick(i += 1, 10) || continue
-            cn = gf_confinement(rng, rand(rng, (1, 1, 3)), span)
+            cn = gf_confinement(rng, span; spread = 1.4e9, n = rand(rng, (1, 1, 3)))
             step = rand(rng, steps)
             q = Almanac.GFSeparation(ks, t1, s1, f1, t2, s2, f2, abcorr, obs)
             refval, adjust = gf_reference(rng, q, cn, rel, wadj)
@@ -132,7 +101,7 @@ end
                 (rel, wadj) in GF_VARIANTS, trial in 1:2
 
             gf_pick(i += 1, 11) || continue
-            cn = gf_confinement(rng, rand(rng, (1, 1, 3)), span)
+            cn = gf_confinement(rng, span; spread = 1.4e9, n = rand(rng, (1, 1, 3)))
             step = rand(rng, steps)
             q = Almanac.GFPhase(ks, targ, illum, abcorr, obs)
             refval, adjust = gf_reference(rng, q, cn, rel, wadj)
@@ -141,7 +110,8 @@ end
             @test gf_compare("gfpa " * gf_family(rel, adjust), w, ref)
         end
         cn = Window([0.0, 100 * GF_DAY])
-        # a transmission correction (one branch of the code: the flag of the parsed correction)
+        # a transmission correction (one branch of the code: the flag of the parsed
+        # correction)
         @test throws_kind(
             () -> gfpa(ctx, "MOON", "SUN", "XLT+S", "EARTH", "=", 1.0, 0.0, GF_DAY, cn),
             :invalidoption
@@ -230,7 +200,8 @@ end
         @test all(t -> dist(t) >= dist(t - 60.0) && dist(t) >= dist(t + 60.0), apo[1:2:end])
         near = gfdist(ctx, "MOON", "NONE", "EARTH", "ABSMIN", 0.0, 0.0, GF_DAY, year)
         @test wncard(near) == 1 && dist(near[1]) == minimum(dist, peri[1:2:end])
-        @test abs(near[1] - et("2025 NOV 05 22:30 UTC")) < 3600.0      # perigee of 5 November 2025
+        # Perigee of 5 November 2025
+        @test abs(near[1] - et("2025 NOV 05 22:30 UTC")) < 3600.0
 
         # Moon and Sun seen from the Earth: smallest separation at new Moon, largest at
         # full Moon.
@@ -249,8 +220,10 @@ end
         @test wncard(newm) in (12, 13) && wncard(fullm) in (12, 13)
         @test all(t -> sep(t) < deg2rad(5.4), newm[1:2:end])
         @test all(t -> sep(t) > deg2rad(174.6), fullm[1:2:end])
-        @test abs(newm[1] - et("2025 JAN 29 12:36 UTC")) < 3 * 3600.0  # new Moon of 29 January 2025
-        @test abs(fullm[1] - et("2025 JAN 13 22:27 UTC")) < 3 * 3600.0 # full Moon of 13 January 2025
+        # New Moon of 29 January 2025
+        @test abs(newm[1] - et("2025 JAN 29 12:36 UTC")) < 3 * 3600.0
+        # Full Moon of 13 January 2025
+        @test abs(fullm[1] - et("2025 JAN 13 22:27 UTC")) < 3 * 3600.0
         # The phase angle of the Moon is near 180 degrees at new Moon.
         pa = gfpa(ctx, "MOON", "SUN", "LT+S", "EARTH", "LOCMAX", 0.0, 0.0, GF_DAY, year)
         @test wncard(pa) == wncard(newm)
@@ -279,10 +252,8 @@ end
             "TARGET", "OBSERVER", "ABCORR", "COORDINATE SYSTEM", "COORDINATE", "REFERENCE FRAME",
             "VECTOR DEFINITION", "METHOD", "DVEC", "DREF",
         ]
-        # `gfevnt` selects the quantity by its name and gives the relation to the same
-        # search for every quantity, so the default run takes each relation once and the
-        # quantities in turn (each quantity once at least); the exhaustive run takes the
-        # product.
+        # The default run takes each relation once and the quantities in turn; the
+        # exhaustive run takes the product.
         nev = 0
         for (iv, (rel, wadj)) in enumerate(GF_VARIANTS), iq in 1:5
             FULL || iq == mod1(iv, 5) || continue
@@ -382,10 +353,9 @@ end
         )
         cvals(vd) = ["MOON", "EARTH", "NONE", "LATITUDINAL", "LATITUDE", "IAU_EARTH", vd, " ", " ", " "]
         @test throws_kind(() -> ev("COORDINATE", cnames, cvals("VELOCITY")), :notsupported)
-        # `gfevnt` leaves the tolerance to `zzgfsolvx`, after the quantity, `adjust` and
-        # the empty window (`zzgfrelx`); for a coordinate `zzgfcslv` checks `adjust`
-        # and then the tolerance (VALUEOUTOFRANGE) before the quantity. CSPICE reads a
-        # blank quantity name as one of its two blank entries and does nothing.
+        # `gfevnt` checks the tolerance after the quantity, `adjust` and the empty window
+        # (`zzgfrelx`); for a coordinate `zzgfcslv` checks `adjust`, then the tolerance
+        # (VALUEOUTOFRANGE). CSPICE does nothing for a blank quantity name.
         evt(q, names, vals, tol, adjust, w; op = "=") = gfevnt(
             ctx, GF_DAY, gfrefn, q, names, vals, nod, noi, nol, op, 1.0, tol, adjust, w
         )
@@ -396,12 +366,17 @@ end
         @test throws_kind(() -> evt("COORDINATE", cnames, cvals("POSITION"), 0.0, 0.0, cn), :valueoutofrange)
         @test throws_kind(() -> evt("COORDINATE", cnames, cvals("VELOCITY"), 1.0e-6, -1.0, cn; op = "ABSMAX"), :valueoutofrange)
         @test throws_kind(() -> evt(" ", tpar..., 1.0e-6, 0.0, cn), :notrecognized)
+        # A NaN tolerance fails where CSPICE refuses `tol <= 0`, with its kind (CSPICE
+        # takes the NaN), also for COORDINATE.
+        @test throws_kind(() -> evt("DISTANCE", tpar..., NaN, 0.0, cn), :invalidtolerance)
+        @test isempty(evt("DISTANCE", tpar..., NaN, 0.0, Window()))
+        @test throws_kind(() -> evt("COORDINATE", cnames, cvals("POSITION"), NaN, 0.0, cn), :valueoutofrange)
     end
 
     @testset "errors, with the kinds of CSPICE" begin
         cn = Window([0.0, 30 * GF_DAY])
         c = collect(cn)
-        both(kind, neo, ora) = (@test gf_kind(neo) === kind; @test GFO.kind(ora) === kind)
+        both(kind, neo, ora) = (@test neo_kind(neo) === kind; @test GFO.kind(ora) === kind)
         both(
             :idcodenotfound, () -> gfdist(ctx, "NOSUCHBODY", "NONE", "EARTH", "=", 1.0, 0.0, GF_DAY, cn),
             () -> GFO.gfdist("NOSUCHBODY", "NONE", "EARTH", "=", 1.0, 0.0, GF_DAY, c)

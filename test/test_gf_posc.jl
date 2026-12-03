@@ -1,17 +1,6 @@
-# Geometry finder, coordinates of a position vector: `gfposc` against `gfposc_c`, for
-# every coordinate system and coordinate, every relation, several targets, frames,
-# aberration corrections, steps and adjust values, and confinement windows of one and of
-# several intervals. Longitude and right ascension are searched across the branch cut
-# (at pi, and at 0 and 2 pi), with reference values on the cut and next to it. The
-# number of intervals must be equal and each end point must agree within 2e-6 s (a root
-# where the coordinate is almost stationary is accepted with a larger difference if the
-# coordinate has the same value at the two epochs, to rounding); an inequality window is
-# also checked against the value of the coordinate at random epochs, which does not
-# depend on CSPICE.
-#
-# The default run compares one case in ten of the product of options and one case in
-# thirteen at the branch cut (`gf_pick`), and does not make the table of search times;
-# the exhaustive run (`ALMANAC_TEST_FULL=1`) compares every case and makes the table.
+# Group: `gfposc` against CSPICE, with the branch cut of longitude and right ascension. End
+# points agree within 2e-6 s, or more where the coordinate is almost stationary and has the
+# same value at both epochs.
 
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")
 
@@ -61,15 +50,6 @@ end
         ("SUN", "EARTH", "IAU_MARS", ("NONE",), (2 * 3600.0,), 3 * day, true),
     )
 
-    function start_epoch()
-        return -3.0e8 + 1.4e9 * rand(rng)
-    end
-    function confinement(span)
-        t0 = start_epoch()
-        return rand(rng) < 0.7 ? Window([t0, t0 + span]) :
-            gf_random_window(rng, 3, t0, t0 + span)
-    end
-
     @testset "the planetographic longitude of Mars is positive west" begin
         q = Almanac._gf_position_coordinate(
             ks, "SUN", "IAU_MARS", "NONE", "EARTH",
@@ -91,17 +71,17 @@ end
                 (sys, crds) in GF_SYSTEMS, crd in crds, (rel, wadj) in GF_VARIANTS
 
             i += 1
-            # (in every run: the error cases, and each relation on the longitude that is
-            # positive west, which has a branch of its own for each relation)
+            # (every run: the error cases, and each relation on the longitude positive west,
+            # which has its own branch)
             gf_pick(i, 10) || (!hasradii && sys in ("GEODETIC", "PLANETOGRAPHIC")) ||
                 (frame == "IAU_MARS" && sys == "PLANETOGRAPHIC" && crd == "LONGITUDE") || continue
             abcorr = rand(rng, abcorrs)
             step = rand(rng, steps)
-            cn = confinement(span)
+            cn = gf_confinement(rng, span; spread = 1.4e9)
             if !hasradii && sys in ("GEODETIC", "PLANETOGRAPHIC")
                 # the center of the frame is not a body with radii
                 rel == "<" || continue
-                @test gf_kind(
+                @test neo_kind(
                     () -> gfposc(
                         ctx, targ, frame, abcorr, obs, sys, crd, rel, 0.0, 0.0,
                         step, cn
@@ -146,7 +126,7 @@ end
             (!hasradii && sys in ("GEODETIC", "PLANETOGRAPHIC")) && continue
             abcorr = first(abcorrs)
             step = first(steps)
-            t0 = start_epoch()
+            t0 = gf_start_epoch(rng, 1.4e9)
             cn = Window([t0, t0 + span])
             q = Almanac._gf_position_coordinate(ks, targ, frame, abcorr, obs, sys, crd)
             for refval in refs, rel in ("<", "=", ">")
@@ -211,7 +191,8 @@ end
             @test wncard(w) in (4, 5)
             @test all(t -> abs(ra(t) - refval) < 1.0e-9, w[1:2:end])
         end
-        # The same events as a longitude: RA = 3 is longitude = 3, RA = 4 is longitude 4 - 2 pi.
+        # The same events as a longitude: RA = 3 is longitude = 3, RA = 4 is longitude 4 - 2
+        # pi.
         for refval in (3.0, 4.0)
             a = gfposc(
                 ctx, "MOON", "J2000", "NONE", "EARTH", "RA/DEC", "RIGHT ASCENSION", "=",
@@ -237,12 +218,10 @@ end
     end
 
     @testset "ABSMIN and ABSMAX of longitude with adjust and no extremum" begin
-        # Regression for a defect of CSPICE N0067 (`zzgflong`): when no region holds an
-        # extremum, CSPICE reads the first interval of the empty window to apply the
-        # adjust value, so it is not called. At this epoch (a root of y found by bisection)
-        # the Moon seen from the Earth is on the negative x axis of J2000 to 1e-14 rad, so
-        # the epoch is in none of the regions where the extrema are searched (a sine
-        # above sin(1e-11) or below its negative, or a positive cosine).
+        # A defect of CSPICE N0067 (`zzgflong`): when no region holds an
+        # extremum, CSPICE reads the first interval of the empty window to apply the adjust
+        # value, so it is not called. At this epoch the Moon seen from the Earth is on the
+        # negative x axis of J2000, in none of the regions where extrema are searched.
         t = 1.0125953371533352e8
         p = spkpos(ctx, "MOON", t, "J2000", "NONE", "EARTH")[1]
         @test p[1] < 0 && abs(p[2] / p[1]) < 1.0e-12
@@ -253,16 +232,10 @@ end
     end
 
     @testset "longitude and right ascension of reclat_, as zzgfcoq" begin
-        # Regression: `zzgfcoq` and the cosine and sine proxies of `zzgflong` take the
-        # longitude and the right ascension from the Fortran `reclat_` and `recrad_`,
-        # the arc tangent of the components as they are. Almanac took them from
-        # `reclat_c` and `recrad_c`, which divide the components by the largest one
-        # first, and so gave another last bit for about one vector in sixteen. Julia's
-        # `atan` can differ in the last bit from the `atan2` of the C library, so a
-        # random vector is compared with the formula of `reclat_` bit for bit and with
-        # the library within 4 ulps; the vectors with denormal x and y, whose longitude
-        # is 0 in `reclat_c`, are compared with the library bit for bit. Own random
-        # stream.
+        # `zzgfcoq` and `zzgflong` take the azimuth from the Fortran `reclat_`
+        # and `recrad_` (arc tangent of the raw components), not from `reclat_c` and
+        # `recrad_c`. Random vectors match `reclat_` bit for bit and the library within 4
+        # ulps; denormal x and y match the library bit for bit.
         r2 = MersenneTwister(SEED + 6301)
         qlon = Almanac._gf_position_coordinate(
             ks, "MOON", "J2000", "LT+S", "EARTH", "LATITUDINAL", "LONGITUDE"
@@ -298,11 +271,9 @@ end
     end
 
     @testset "planetographic coordinates without a lookup in the kernel pool" begin
-        # Regression: each evaluation of a planetographic coordinate called `recpgr`,
-        # which reads the sense of the longitude from the kernel pool (two lookups, each
-        # with a new key string) although the sense is fixed for the search. The
-        # coordinates are those of `recpgr`, bit for bit, and the conversion does not
-        # allocate. Own random stream.
+        # The coordinates of a planetographic longitude equal those of `recpgr`
+        # bit for bit, and the conversion does not allocate. `recpgr` reads the sense of the
+        # longitude from the pool at each evaluation.
         r3 = MersenneTwister(SEED + 6302)
         for (targ, frame) in (("SUN", "IAU_MARS"), ("MOON", "IAU_EARTH"))
             q = Almanac._gf_position_coordinate(
@@ -321,7 +292,7 @@ end
     @testset "errors, with the kinds of CSPICE" begin
         cn = Window([0.0, 30 * day])
         c = collect(cn)
-        neo(a...) = gf_kind(() -> gfposc(ctx, a..., cn))
+        neo(a...) = neo_kind(() -> gfposc(ctx, a..., cn))
         ora(a...) = GFO.kind(() -> GFO.gfposc(a..., c))
         for (kind, a) in (
                 (:notsupported, ("MOON", "J2000", "NONE", "EARTH", "POLAR", "RADIUS", "=", 1.0, 0.0, day)),
@@ -346,12 +317,11 @@ end
             @test neo(a...) === kind
             @test ora(a...) === kind
         end
-        # Regression: a NaN reference value is `:invalidvalue` for a longitude and a right
-        # ascension too (`_gf_long`, `zzgflong`), as for the other coordinates
-        # (`_gf_relx`), before the test for an empty window. CSPICE takes the NaN.
+        # A NaN reference value is `:invalidvalue` for longitude and right
+        # ascension too (CSPICE takes the NaN).
         for (sys, crd) in (("LATITUDINAL", "LONGITUDE"), ("RA/DEC", "RIGHT ASCENSION"), ("RECTANGULAR", "X")),
                 rel in ("<", "="), w in (cn, Window())
-            @test gf_kind(
+            @test neo_kind(
                 () -> gfposc(ctx, "MOON", "J2000", "NONE", "EARTH", sys, crd, rel, NaN, 0.0, day, w)
             ) === :invalidvalue
         end

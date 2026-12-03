@@ -1,17 +1,7 @@
-# The verification suite in several processes.
-#
+# The test suite in several processes:
 #     julia --startup-file=no --threads=8 test/parallel.jl [groups...]
-#
-# Most of the run time of the suite is compilation of test code, which one process
-# cannot share between threads. This driver gives the groups to ALMANAC_TEST_JOBS
-# processes (default: a quarter of the CPU threads, 8 at most), each of which runs `runtests.jl` with a part of the groups and
-# with the thread count of the driver. The driver prints the output of each process
-# when it ends, then the time of each group and the wall time of the whole run, and it
-# exits with status 1 if a process failed.
-#
-# The driver balances the processes with the group times of the last run, which it
-# keeps in `test/.group_seconds` (not under version control). Without that file all
-# groups have the same weight, so the second run is faster than the first.
+# ALMANAC_TEST_JOBS processes (default: a quarter of the threads, 8 at most), balanced by
+# the group times of the last run in `test/.group_seconds`.
 
 const TESTDIR = @__DIR__
 include(joinpath(TESTDIR, "kernels.jl"))
@@ -28,7 +18,7 @@ function all_groups()
     return groups
 end
 
-"Group times from `text` (the table that `runtests.jl` prints). Postcondition: all times >= 0."
+"Group times from `text` (the table that `runtests.jl` prints)."
 function parse_times(text::AbstractString)
     times = Dict{String, Float64}()
     at = findfirst(TIMES_HEADER, text)
@@ -46,8 +36,8 @@ end
     partition(groups, weight, njobs)
 
 Give each group to one of `njobs` lists, the heaviest group first to the lightest list.
-Each group can run alone, so any division is valid. Postcondition: the lists hold each
-group once, each in the order of `groups`.
+Each group can run alone, so any division is valid. The lists hold each group once, each
+in the order of `groups`.
 """
 function partition(groups::Vector{String}, weight, njobs::Integer)
     @assert njobs >= 1
@@ -77,7 +67,8 @@ function main(args)
     mean = isempty(known) ? 1.0 : sum(values(known)) / length(known)
     jobs = partition(selected, g -> get(known, g, mean), njobs)
 
-    Kernels.fetch_kernels()     # once here, so that the processes do not download in parallel
+    # Once here, so that the processes do not download in parallel
+    Kernels.fetch_kernels()
     logdir = mktempdir()
     julia = `$(Base.julia_cmd()) --startup-file=no --threads=$(Threads.nthreads())
         --project=$TESTDIR $(joinpath(TESTDIR, "runtests.jl"))`

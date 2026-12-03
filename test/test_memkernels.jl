@@ -1,11 +1,6 @@
 # Group: kernels built in memory (`dafops`, `spkops`, `ckops`, `pckops`, `furnsh` of a
-# handle, names of a kernel, `load_samples!`, `load_function!`; src/files/daf_write.jl,
-# src/kernels/memkernels.jl).
-#
-# Invariant layer: the writers write the same bytes to a handle in memory as to a file
-# (group `dafwrite` compares the files with CSPICE), so a kernel loaded from a handle
-# must give the queries of the same file to the last bit. No kernel file of NAIF is
-# needed.
+# handle, `load_samples!`, `load_function!`). A kernel loaded from a handle must give the
+# queries of the same file to the last bit.
 
 FULL || @eval Base.Experimental.@optlevel 0
 
@@ -80,7 +75,7 @@ end
 
     @testset "close and the table of open files" begin
         a, b = spkops(), spkops()
-        @test !Almanac._open_registered(a)
+        @test !lock(() -> any(r -> r[1].value === a, Almanac._OPEN_FILES), Almanac._OPEN_FILES_LOCK)
         @test isopen(a) && isopen(b)
         @test throws_kind(() -> spkcls(a), :nosegmentsfound)
         mem_spk!(b)
@@ -340,7 +335,7 @@ end
         end
         @test throws_kind(() -> load_samples!(ctx, "bad", -1000, 399, "J2000", Float64[], states), :toofewstates)
         @test throws_kind(() -> load_samples!(ctx, "bad", "NOBODY", 399, "J2000", ets, states), :idcodenotfound)
-        # Regression: a code outside 32 bits threw an `InexactError`.
+        # A code outside 32 bits is `:badarg`.
         @test throws_kind(() -> load_samples!(ctx, "bad", 2^40, 399, "J2000", ets, states), :badarg)
         @test ktotal(ctx) == 1
     end

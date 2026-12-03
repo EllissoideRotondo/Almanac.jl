@@ -1,12 +1,8 @@
-# The DSK type 2 writer: `dskopn`, the spatial index (`dskmi2`), the bounds of the third
-# coordinate (`dskrb2`), the segment writer (`dskw02`) and `dskcls`.
-#
-# The spatial index has the layout of CSPICE. `spaixd` holds the vertex bounds (1:6),
-# the voxel grid origin (7:9) and the voxel size (10). `spaixi` holds the voxel grid
-# extents (1:3), the coarse voxel scale (4), the sizes of the voxel-plate pointer array
-# (5), of the voxel-plate list (6) and of the vertex-plate list (7), the coarse voxel grid
-# (8:100007), and then the voxel-plate pointers, the voxel-plate list, the vertex-plate
-# pointers and the vertex-plate list, one directly after the other.
+# The DSK type 2 writer: `dskopn`, `dskmi2`, `dskrb2`, `dskw02` and `dskcls`. The spatial
+# index has the layout of CSPICE: `spaixd` holds the vertex bounds (1:6), the voxel grid
+# origin (7:9) and the voxel size (10); `spaixi` holds the grid extents (1:3), the coarse
+# voxel scale (4), the sizes of the voxel-plate pointer array (5), voxel-plate list (6) and
+# vertex-plate list (7), the coarse grid (8:100007), then the pointers and lists in order.
 
 const _DSK_IXIFIX = _DSK_MAXCGR + 7       # size of the fixed part of the integer index
 
@@ -56,9 +52,7 @@ open.
 """
 dskcls(h::DASHandle, optmiz::Bool = true) = dascls(h)
 
-# ---------------------------------------------------------------------------------------
-# Linked cells (zzinilnk, zzaddlnk, zztrvlnk, zzuntngl)
-# ---------------------------------------------------------------------------------------
+# --- Linked cells (zzinilnk, zzaddlnk, zztrvlnk, zzuntngl) ---
 
 "`zzinilnk`: all `maxp` pointers of `a[poff+1:...]` become -1 and the cell count 0."
 function _dsk_inilnk!(a::Vector{Int}, poff::Int, maxp::Int, maxc::Int)
@@ -150,9 +144,7 @@ function _dsk_untngl!(
     return ptrdex
 end
 
-# ---------------------------------------------------------------------------------------
-# The spatial index
-# ---------------------------------------------------------------------------------------
+# --- The spatial index ---
 
 "`zzgetvox`: the voxel (1-based) of the point `(x, y, z)`, or `nothing` if it is outside of the grid."
 @inline function _dsk_getvox(
@@ -166,10 +158,9 @@ end
     (t2 < 0.0 || t2 > nvox[2]) && return nothing
     t3 = (xyz[3] - voxori[3]) / voxsiz
     (t3 < 0.0 || t3 > nvox[3]) && return nothing
-    return (
-        min(unsafe_trunc(Int, t1) + 1, nvox[1]), min(unsafe_trunc(Int, t2) + 1, nvox[2]),
-        min(unsafe_trunc(Int, t3) + 1, nvox[3]),
-    )
+    # A NaN term passes the tests above and is cast as C casts it, as in CSPICE.
+    v(t, n) = (c = _cint(t); c < n ? c + 1 : n)
+    return (v(t1, nvox[1]), v(t2, nvox[2]), v(t3, nvox[3]))
 end
 
 """
@@ -195,22 +186,26 @@ function _dsk_mkspin!(
     avext = 0.0
     xmin = ymin = zmin = _DSK_DPMAX
     xmax = ymax = zmax = -_DSK_DPMAX
+    # The `min` and `max` of f2c, in the order of `zzmkspin`, so that a NaN vertex
+    # coordinate gives the extents of CSPICE.
     for i in 1:np                        # invariant: the extents cover the plates 1 .. i-1
-        k1 = 3 * pf[3i - 2]
-        k2 = 3 * pf[3i - 1]
-        k3 = 3 * pf[3i]
-        bxmin = min(vf[k1 - 2], vf[k2 - 2], vf[k3 - 2])
-        bxmax = max(vf[k1 - 2], vf[k2 - 2], vf[k3 - 2])
-        bymin = min(vf[k1 - 1], vf[k2 - 1], vf[k3 - 1])
-        bymax = max(vf[k1 - 1], vf[k2 - 1], vf[k3 - 1])
-        bzmin = min(vf[k1], vf[k2], vf[k3])
-        bzmax = max(vf[k1], vf[k2], vf[k3])
-        xmin = min(xmin, bxmin)
-        xmax = max(xmax, bxmax)
-        ymin = min(ymin, bymin)
-        ymax = max(ymax, bymax)
-        zmin = min(zmin, bzmin)
-        zmax = max(zmax, bzmax)
+        bxmin = bymin = bzmin = _DSK_DPMAX
+        bxmax = bymax = bzmax = -_DSK_DPMAX
+        for j in 1:3
+            k = 3 * pf[3i - 3 + j]
+            bxmin = _f2c_min(bxmin, vf[k - 2])
+            bxmax = _f2c_max(bxmax, vf[k - 2])
+            bymin = _f2c_min(bymin, vf[k - 1])
+            bymax = _f2c_max(bymax, vf[k - 1])
+            bzmin = _f2c_min(bzmin, vf[k])
+            bzmax = _f2c_max(bzmax, vf[k])
+            xmin = _f2c_min(xmin, bxmin)
+            xmax = _f2c_max(xmax, bxmax)
+            ymin = _f2c_min(ymin, bymin)
+            ymax = _f2c_max(ymax, bymax)
+            zmin = _f2c_min(zmin, bzmin)
+            zmax = _f2c_max(zmax, bzmax)
+        end
         avext = avext + abs(bxmax - bxmin) + abs(bymax - bymin) + abs(bzmax - bzmin)
     end
     extent = (xmin, xmax, ymin, ymax, zmin, zmax)
@@ -272,12 +267,14 @@ function _dsk_mkspin!(
         k1 = 3 * pf[3i - 2]
         k2 = 3 * pf[3i - 1]
         k3 = 3 * pf[3i]
-        bxmin = _m_brcktd(min(min(vf[k1 - 2], vf[k2 - 2]), vf[k3 - 2]) - mdltol, xe[1], xe[2])
-        bxmax = _m_brcktd(max(max(vf[k1 - 2], vf[k2 - 2]), vf[k3 - 2]) + mdltol, xe[1], xe[2])
-        bymin = _m_brcktd(min(min(vf[k1 - 1], vf[k2 - 1]), vf[k3 - 1]) - mdltol, xe[3], xe[4])
-        bymax = _m_brcktd(max(max(vf[k1 - 1], vf[k2 - 1]), vf[k3 - 1]) + mdltol, xe[3], xe[4])
-        bzmin = _m_brcktd(min(min(vf[k1], vf[k2]), vf[k3]) - mdltol, xe[5], xe[6])
-        bzmax = _m_brcktd(max(max(vf[k1], vf[k2]), vf[k3]) + mdltol, xe[5], xe[6])
+        mn3(a, b, c) = _f2c_min(_f2c_min(a, b), c)
+        mx3(a, b, c) = _f2c_max(_f2c_max(a, b), c)
+        bxmin = _m_brcktd(mn3(vf[k1 - 2], vf[k2 - 2], vf[k3 - 2]) - mdltol, xe[1], xe[2])
+        bxmax = _m_brcktd(mx3(vf[k1 - 2], vf[k2 - 2], vf[k3 - 2]) + mdltol, xe[1], xe[2])
+        bymin = _m_brcktd(mn3(vf[k1 - 1], vf[k2 - 1], vf[k3 - 1]) - mdltol, xe[3], xe[4])
+        bymax = _m_brcktd(mx3(vf[k1 - 1], vf[k2 - 1], vf[k3 - 1]) + mdltol, xe[3], xe[4])
+        bzmin = _m_brcktd(mn3(vf[k1], vf[k2], vf[k3]) - mdltol, xe[5], xe[6])
+        bzmax = _m_brcktd(mx3(vf[k1], vf[k2], vf[k3]) + mdltol, xe[5], xe[6])
         gmin = _dsk_getvox(voxsiz, voxori, nvox, (bxmin, bymin, bzmin))
         gmax = _dsk_getvox(voxsiz, voxori, nvox, (bxmax, bymax, bzmax))
         (gmin === nothing || gmax === nothing) && _throw_spice(
@@ -285,6 +282,9 @@ function _dsk_mkspin!(
             "a plate of the model is outside of the voxel grid"
         )
         for iz in gmin[3]:gmax[3], iy in gmin[2]:gmax[2], ix in gmin[1]:gmax[1]
+            # The check of `zzvoxcvo`; it fails only for a grid made from a NaN.
+            (1 <= ix <= nx && 1 <= iy <= ny && 1 <= iz <= nz) ||
+                _throw_voxel_outside(ix, iy, iz, nx, ny, nz)
             c1 = (ix - 1) ÷ cgscal + 1
             c2 = (iy - 1) ÷ cgscal + 1
             c3 = (iz - 1) ÷ cgscal + 1
@@ -305,9 +305,17 @@ function _dsk_mkspin!(
     return nvxtot
 end
 
+# The message is joined from two short `string` calls: one call with twelve arguments
+# goes through `print_to_string(::Vararg{Any})`, which `juliac --trim=safe` refuses.
+@noinline function _throw_voxel_outside(ix::Int, iy::Int, iz::Int, nx::Int, ny::Int, nz::Int)
+    msg = "the voxel grid coordinates (" * string(ix, ", ", iy, ", ", iz) *
+        ") are outside the grid of dimensions " * string(nx, ", ", ny, ", ", nz)
+    return _throw_spice(:valueoutofrange, msg)
+end
+
 "Throws `:badvertexindex` at the first vertex number of `plates` that is not in `1:nv`."
 function _dsk_check_plates(plates, nv::Int)
-    for i in 1:_dsk_count3(plates), k in _dsk_plate3(plates, i)
+    for i in 1:_dsk_count(plates, 3), k in _dsk_plate3(plates, i)
         # invariant: the vertex numbers before k are valid
         (1 <= k <= nv) || _throw_spice(
             :badvertexindex,
@@ -368,8 +376,8 @@ function dskmi2(
         vrtces, plates, finscl::Real, corscl::Integer, worksz::Integer,
         voxpsz::Integer, voxlsz::Integer, makvtl::Bool, spxisz::Integer
     )
-    nv = _dsk_count3(vrtces)
-    np = _dsk_count3(plates)
+    nv = _dsk_count(vrtces, 3)
+    np = _dsk_count(plates, 3)
     finscl <= 0.0 && _throw_spice(:badfinevoxelscale, "the fine voxel scale = $finscl; the scale must be positive")
     corscl < 1 && _throw_spice(:badcoarsevoxscale, "the coarse voxel scale = $corscl; the scale must be >= 1")
     (nv < 3 || nv > _DSK_MAXVRT) && _throw_spice(
@@ -442,9 +450,7 @@ function dskmi2(
     return spaixd, spaixi
 end
 
-# ---------------------------------------------------------------------------------------
-# Altitude above a spheroid, for the altitude bounds of `dskrb2`
-# ---------------------------------------------------------------------------------------
+# --- Altitude above a spheroid, for the altitude bounds of `dskrb2` ---
 
 "`recgeo`: the altitude of `rectan` above the spheroid with the equatorial radius `re` and the flattening `f`."
 function _dsk_altitude(rectan::Vec3{Float64}, re::Float64, f::Float64)
@@ -471,18 +477,23 @@ Throws `SpiceError(:notsupported)` if `corsys` is not 1, 3 or 4, `:badvertexinde
 a vertex number is not in `1:nv`, and for the planetodetic system `:valueoutofrange`
 unless the radius is positive and the flattening is less than 1.
 
+!!! warning "Difference from CSPICE"
+    For the planetodetic system, a radius or a flattening that is NaN or infinite, or
+    that makes the polar radius NaN, throws `SpiceError(:badaxislength)`. CSPICE returns
+    NaN bounds.
+
 # References
 
 - [NAIF documentation of `dskrb2_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dskrb2_c.html)
 """
 function dskrb2(vrtces, plates, corsys::Integer, corpar)
-    nv = _dsk_count3(vrtces)
-    np = _dsk_count3(plates)
+    nv = _dsk_count(vrtces, 3)
+    np = _dsk_count(plates, 3)
     _dsk_check_plates(plates, nv)
     if corsys == 1
         mx = 0.0
         for i in 1:nv                    # invariant: mx is the largest norm of the vertices 1 .. i-1
-            mx = max(_m_norm(_dsk_get3(vrtces, i)), mx)
+            mx = _f2c_max(_m_norm(_dsk_get3(vrtces, i)), mx)
         end
         mn = _DSK_DPMAX
         for i in 1:np                    # invariant: mn is the least distance of the plates 1 .. i-1
@@ -491,7 +502,7 @@ function dskrb2(vrtces, plates, corsys::Integer, corpar)
                 _DSK_ORIGIN, _dsk_get3(vrtces, i1), _dsk_get3(vrtces, i2),
                 _dsk_get3(vrtces, i3)
             )
-            mn = min(dist, mn)
+            mn = _f2c_min(dist, mn)
         end
         return mn, mx
     elseif corsys == 3
@@ -499,8 +510,8 @@ function dskrb2(vrtces, plates, corsys::Integer, corpar)
         mx = -_DSK_DPMAX
         for i in 1:nv
             z = _dsk_get3(vrtces, i)[3]
-            mn = min(mn, z)
-            mx = max(mx, z)
+            mn = _f2c_min(mn, z)
+            mx = _f2c_max(mx, z)
         end
         return mn, mx
     elseif corsys == 4
@@ -509,7 +520,7 @@ function dskrb2(vrtces, plates, corsys::Integer, corpar)
         mx = -_DSK_DPMAX
         mn = _DSK_DPMAX
         for i in 1:nv
-            mx = max(mx, _dsk_altitude(_dsk_get3(vrtces, i), re, f))
+            mx = _f2c_max(mx, _dsk_altitude(_dsk_get3(vrtces, i), re, f))
         end
         third = 0.33333333333333331
         for i in 1:np
@@ -518,17 +529,15 @@ function dskrb2(vrtces, plates, corsys::Integer, corpar)
             v2 = _dsk_get3(vrtces, i2)
             v3 = _dsk_get3(vrtces, i3)
             center = third * v1 + third * v2 + third * v3
-            maxd = max(max(_m_norm(v1 - center), _m_norm(v2 - center)), _m_norm(v3 - center))
-            mn = min(mn, _dsk_altitude(center, re, f) - maxd)
+            maxd = _f2c_max(_f2c_max(_m_norm(v1 - center), _m_norm(v2 - center)), _m_norm(v3 - center))
+            mn = _f2c_min(mn, _dsk_altitude(center, re, f) - maxd)
         end
         return mn, mx
     end
     _throw_spice(:notsupported, "the coordinate system code $corsys is not recognized")
 end
 
-# ---------------------------------------------------------------------------------------
-# The segment writer
-# ---------------------------------------------------------------------------------------
+# --- The segment writer ---
 
 """
     dskw02([ctx,] handle, center, surfid, dclass, frame, corsys, corpar, mncor1, mxcor1,
@@ -559,6 +568,7 @@ The segment becomes the last one of the file. It is on disk after [`dskcls`](@re
 call that throws adds nothing to the file.
 
 Throws `SpiceError`, with the kinds of CSPICE:
+- `:badarg` if `center`, `surfid`, `dclass`, a frame ID or `corsys` is not a 32-bit integer;
 - `:emptystring` if `frame` is an empty string;
 - `:frameidnotfound` if the frame is not known;
 - `:timesoutoforder` unless `first < last`;
@@ -632,6 +642,10 @@ function dskw02(
         dclass::Integer, frame::NameOrID, corsys::Integer, corpar, mncor1::Real, mxcor1::Real,
         mncor2::Real, mxcor2::Real, mncor3::Real, mxcor3::Real, first::Real, last::Real,
         vrtces, plates, spaixd, spaixi
+    )
+    _seg_int32(
+        center => "center", surfid => "surface ID", dclass => "data class", frame => "frame",
+        corsys => "coordinate system"
     )
     _chkfstr("dskw02", "string `frame`", frame)       # CHKFSTR of dskw02_c
     frmcde = frame isa Integer ? Int(frame) : _namfrm(ks, frame)
@@ -712,8 +726,8 @@ function dskw02(
         _throw_spice(:notsupported, "the coordinate system code $corsys is not recognized")
     end
     (dclass < 1 || dclass > 2) && _throw_spice(:notsupported, "the data class code $dclass is not recognized")
-    nv = _dsk_count3(vrtces)
-    np = _dsk_count3(plates)
+    nv = _dsk_count(vrtces, 3)
+    np = _dsk_count(plates, 3)
     (nv < 1 || nv > _DSK_MAXVRT) && _throw_spice(
         :valueoutofrange,
         "the vertex count NV = $nv; the count must be in the range 1:$_DSK_MAXVRT"
@@ -775,9 +789,9 @@ function dskw02(
     pvoxpl = pvoxpt + voxnpt
     pvtxpt = pvoxpl + voxnpl
     pvtxpl = pvtxpt + nv
-    # every integer fits in 32 bits before the first word is written, so that an error
-    # leaves no partial segment; `dlabns` makes the check of the handle (`dassih`), after
-    # the checks of the inputs as in SPICELIB
+    # every integer fits in 32 bits before the first word is written, so an error leaves no
+    # partial segment; `dlabns` checks the handle (`dassih`) after the input checks, as in
+    # SPICELIB
     _das_check_int32("dskw02", (voxnpt, voxnpl, vtxnpl))
     for (p, n) in ((pvoxpt, voxnpt), (pvoxpl, voxnpl), (pvtxpt, nv), (pvtxpl, vtxnpl), (ix0 + 7, ncgr))
         _das_check_int32("dskw02", view(spaixi, (p + 1):(p + n)))

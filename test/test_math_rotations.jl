@@ -1,16 +1,8 @@
-# Group 13: rotation calls (Euler angles, axis and angle, quaternions, state
-# transformations) against CSPICE.
-#
-# The random rotations come from Euler angles over the whole circle. The degenerate
-# inputs are the identity, the half turns about each axis, Euler sequences with the
-# middle angle at an end of its range, matrices that are not rotations, and axis numbers
-# outside 1:3.
+# Group: rotation calls (Euler angles, axis and angle, quaternions, state transformations)
+# against CSPICE.
 
-# Compile time. In the default run the test code of this group is compiled without
-# optimization (`@optlevel 0` for `Main`, until the end of this file), because the
-# compilation of the test code is the larger part of the run time of the group. The
-# methods of Almanac keep their own optimization level, except where the compiler
-# inlines one into test code. The exhaustive run (`ALMANAC_TEST_FULL=1`) is not changed.
+# Compile time: in the default run the test code is compiled without optimization
+# (`@optlevel 0` until the end of the file).
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
@@ -104,9 +96,8 @@ group("13. math: rotations") do
             versus!(t, :xf2eul, () -> xf2eul(xr, ax...), () -> CS.xf2eul(xr, ax...))
         end
         @test isempty(fails)
-        # Fixed cases of the round trip near the degenerate middle angle (see
-        # `euler_roundtrip_limit`): the error is far above rounding, it is inside the
-        # limit, and CSPICE has the same error.
+        # Fixed cases near the degenerate middle angle (see `euler_roundtrip_limit`): the
+        # error is far above rounding but inside the limit, and CSPICE has the same error.
         for (e, ax) in (
                 ((2.072415747618665, 3.141592674250949, -3.121188829648567), (1, 3, 1)),
                 ((-2.0000268387200544, 1.570796306753901, -0.028901714353209762), (2, 3, 1)),
@@ -191,10 +182,9 @@ group("13. math: rotations") do
     end
 
     @apart @testset "differences against CSPICE" begin
-        # The sine, cosine, arcsine and arctangent of Julia and of the C library differ
-        # by one unit of rounding for some arguments, and a matrix product carries that
-        # on. An Euler angle near a degenerate case has the error of the matrix divided
-        # by the sine of the middle angle.
+        # Sine, cosine, arcsine and arctangent of Julia and of the C library differ by one
+        # rounding for some arguments; an Euler angle near a degenerate case has the matrix
+        # error divided by the sine of the middle angle.
         report!(
             t, "rotations"; tol = 0.0, tols = Dict(
                 :eul2m => 1.0e-15, :m2eul => 4.0e-15, :eul2xf => 4.0e-15,
@@ -223,7 +213,8 @@ group("13. math: rotations") do
         # angular velocity: the quaternion rate of a rotation about a fixed axis
         axis = vhat([0.3, -0.5, 0.8])
         rate = 0.37
-        qf(τ) = m2q(xpose(axisar(axis, 0.6 + rate * τ)))      # frame rotation: the transpose
+        # Frame rotation: the transpose
+        qf(τ) = m2q(xpose(axisar(axis, 0.6 + rate * τ)))
         q0 = qf(0.0)
         dq = ForwardDiff.derivative(qf, 0.0)
         @test qdq2av(q0, dq) ≈ rate * axis rtol = 1.0e-13

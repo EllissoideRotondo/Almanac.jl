@@ -1,12 +1,6 @@
-# Fixtures of the EK groups: direct calls into CSPICE and EK files that the tests generate
-# (no EK file is needed on the machine).
-#
-# A logical model (`EKSegSpec`: one segment with its column declarations and its rows)
-# is written by CSPICE (`c_ek_write`) or by Almanac (`neo_ek_write`) with the same
-# sequence of calls. CSPICE is called from the main task only.
-#
-# The C interface of CSPICE numbers segments, rows and elements from 0; the wrappers
-# here take and return numbers from 1, as Almanac and SPICE.jl do.
+# Fixtures of the EK groups: direct calls into CSPICE (from the main task only) and
+# generated EK files. A model (`EKSegSpec`) is written by CSPICE or by Almanac with the same
+# calls. The C interface numbers segments, rows and elements from 0; the wrappers use 1.
 
 isdefined(@__MODULE__, :DSKLIB) || include("dskfixtures.jl")
 
@@ -155,9 +149,10 @@ function c_ekifld(h, table, nrows, cnames, decls)
     c_check()
     return segno[] + 1, rcptrs
 end
-function c_ekaclc(h, segno, column, vals, entszs, nlflgs, rcptrs)
-    # CSPICE signals INVALIDSIZE if the strings are shorter than the string length of the column.
-    len = max(c_vallen(vals), 101)
+function c_ekaclc(h, segno, column, vals, entszs, nlflgs, rcptrs; minlen = 101)
+    # CSPICE signals INVALIDSIZE if the strings are shorter than the string length of the
+    # column.
+    len = max(c_vallen(vals), minlen)
     wk = zeros(Cint, length(rcptrs))
     ccall(
         (:ekaclc_c, EKLIB), Cvoid, (
@@ -212,7 +207,7 @@ function c_ekrcec(h, segno, recno, column; maxn = 1100, maxlen = 2100)
     isnull[] != 0 && return String[], true
     out = Vector{String}(undef, n[])
     for i in 1:n[]
-        # The C interface returns each string padded with blanks to `maxlen - 1` characters.
+        # The C interface pads each string with blanks to `maxlen - 1` characters.
         first = (i - 1) * maxlen + 1
         last = something(findnext(==(0x00), buf, first), first + maxlen) - 1
         out[i] = String(rstrip(String(buf[first:last]), ' '))
@@ -277,9 +272,7 @@ function c_ekssum(h, segno)
     )
 end
 
-# ---------------------------------------------------------------------------------------
 # Writing a model with either engine
-# ---------------------------------------------------------------------------------------
 
 "Flat values, entry sizes and null flags of column `c` of `seg`, as the fast writers take them."
 function ek_flat_column(seg::EKSegSpec, c::Int)
@@ -305,47 +298,50 @@ function ek_flat_column(seg::EKSegSpec, c::Int)
     return vals, entszs, nlflgs
 end
 
-"""
-Write `segs` to the new EK file `path` with the writers `w` (a NamedTuple of functions with
-the signatures of the `c_ek*` wrappers above). The call sequence is the same for both engines.
-"""
-function ek_write_model(w, path, segs::Vector{EKSegSpec})
-    h = w.ekopn(path, "EK_TEST", 0)
-    for seg in segs
-        cnames = [c.name for c in seg.cols]
-        decls = [ekdecl(c) for c in seg.cols]
-        if seg.fast
-            segno, rcptrs = w.ekifld(h, seg.table, length(seg.rows), cnames, decls)
-            for (c, col) in enumerate(seg.cols)
-                vals, entszs, nlflgs = ek_flat_column(seg, c)
-                f = col.dtype === :CHR ? w.ekaclc : col.dtype === :INT ? w.ekacli : w.ekacld
-                f(h, segno, col.name, vals, entszs, nlflgs, rcptrs)
-            end
-            w.ekffld(h, segno, rcptrs)
-        else
-            segno = w.ekbseg(h, seg.table, cnames, decls)
-            for row in seg.rows
-                recno = w.ekappr(h, segno)
-                for (c, col) in enumerate(seg.cols)
-                    e = row[c]
-                    f = col.dtype === :CHR ? w.ekacec : col.dtype === :INT ? w.ekacei : w.ekaced
-                    if e === nothing
-                        n = col.size == -1 ? 1 : col.size
-                        f(
-                            h, segno, recno, col.name, fill(
-                                col.dtype === :CHR ? " " :
-                                    col.dtype === :INT ? 0 : 0.0, n
-                            ), true
-                        )
-                    else
-                        f(h, segno, recno, col.name, e, false)
-                    end
-                end
-            end
+"The entry `e` (`nothing` for null) as the (values, isnull) arguments of an `ekace*` call."
+function ekw_args(col::EKColSpec, e)
+    e === nothing || return e, false
+    n = col.size == -1 ? 1 : col.size
+    return fill(col.dtype === :CHR ? " " : col.dtype === :INT ? 0 : 0.0, n), true
+end
+
+"Write the segment `seg` to the open file `h` with the writers `w`; returns its number."
+function ekw_write_segment(w, h, seg::EKSegSpec)
+    cnames = [c.name for c in seg.cols]
+    decls = [ekdecl(c) for c in seg.cols]
+    if seg.fast
+        segno, rcptrs = w.ekifld(h, seg.table, length(seg.rows), cnames, decls)
+        for (c, col) in enumerate(seg.cols)
+            vals, entszs, nlflgs = ek_flat_column(seg, c)
+            f = col.dtype === :CHR ? w.ekaclc : col.dtype === :INT ? w.ekacli : w.ekacld
+            f(h, segno, col.name, vals, entszs, nlflgs, rcptrs)
         end
+        w.ekffld(h, segno, rcptrs)
+        return segno
     end
+    segno = w.ekbseg(h, seg.table, cnames, decls)
+    for row in seg.rows
+        ekw_fill(w, h, segno, w.ekappr(h, segno), seg.cols, row)
+    end
+    return segno
+end
+
+"Write `segs` to the new EK file `path` with the writers `w`: a NamedTuple of functions with the signatures of the `c_ek*` wrappers above."
+function ekw_write(w, path, segs::Vector{EKSegSpec})
+    h = w.ekopn(path, "EK_TEST", 0)
+    foreach(seg -> ekw_write_segment(w, h, seg), segs)
     w.ekcls(h)
     return path
+end
+
+"Add all entries of `row` to the new record `recno`."
+function ekw_fill(w, h, segno, recno, cols, row)
+    for (c, col) in enumerate(cols)
+        f = col.dtype === :CHR ? w.ekacec : col.dtype === :INT ? w.ekacei : w.ekaced
+        vals, isnull = ekw_args(col, row[c])
+        f(h, segno, recno, col.name, vals, isnull)
+    end
+    return
 end
 
 const C_EK_WRITERS = (
@@ -354,11 +350,9 @@ const C_EK_WRITERS = (
     ekacld = c_ekacld, ekacli = c_ekacli, ekffld = c_ekffld,
 )
 
-c_ek_write(path, segs) = ek_write_model(C_EK_WRITERS, path, segs)
+c_ek_write(path, segs) = ekw_write(C_EK_WRITERS, path, segs)
 
-# ---------------------------------------------------------------------------------------
 # Random models
-# ---------------------------------------------------------------------------------------
 
 const EK_WORDS = [
     "alpha", "Alpha", "ALPHA", "beta", "Beta gamma", "gamma", "delta", "DELTA",
@@ -471,7 +465,7 @@ closures, so Julia compiles each part as a function of its own. The time of the 
 grows faster than the length of a function: the body of the group `ek_query` took 3.0 s
 to compile as one function with nine `@testset` blocks, and 0.7 s to 0.9 s less without
 any one of them. `ek_part` does not specialize on `body`, so it is compiled once.
-Postcondition: every test of `body` is recorded in the test set `name`.
+Every test of `body` is recorded in the test set `name`.
 """
 function ek_part(@nospecialize(body), name::AbstractString)
     @testset "$name" begin
@@ -490,7 +484,6 @@ The standard model `ek_standard_model(seed; scale)` and the paths of its EK file
 CSPICE writes (`c_ek_write`) at the first call for a (seed, scale) pair. Later calls
 give the same files, so the groups that read the same model do not write it again.
 Call it from the main task only. The caller must not change the files.
-Postcondition: `length(paths) == length(model)` and every path is a file.
 """
 function ek_standard_files(seed::Int; scale::Float64 = 1.0)
     model, paths = get!(EK_STANDARD_FILES, (seed, scale)) do
@@ -514,9 +507,7 @@ function ek_entry_equal(col::EKColSpec, e, got)
     return all(a == b for (a, b) in zip(e, vals))
 end
 
-# ---------------------------------------------------------------------------------------
 # Loaded EK data and queries in CSPICE (direct calls; rows, columns, elements from 1)
-# ---------------------------------------------------------------------------------------
 
 "The C string in `buf` (up to the first NUL)."
 c_string(buf::AbstractVector{UInt8}) = String(buf[1:(something(findfirst(iszero, buf), length(buf) + 1) - 1)])

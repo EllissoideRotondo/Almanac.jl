@@ -14,16 +14,14 @@ const _GRID = -1
 @inline _abscissa(data::Vector{Float64}, xbase::Int, i::Int) =
     xbase < 0 ? Float64(i) : @inbounds data[xbase + i]
 
-# --- interpolation kernels, shared with `ck.jl` and `math/polynomials.jl` -------------
-#
-# Each kernel works in place on a work vector that the caller has filled with the values
-# at the abscissas, and takes the abscissas as a function `xa(i)` and the reaction to
-# two equal abscissas as a function `onequal(i, j)`, so that the SPK and CK evaluators
-# keep their data layout and their error kinds. With the kernels inlined, a static work
-# vector of the caller stays on the stack.
+# --- interpolation kernels, shared with `ck.jl` and `math/polynomials.jl` --- Each kernel
+# works in place on a work vector that the caller has filled, and takes the abscissas as
+# `xa(i)` and the reaction to equal abscissas as `onequal(i, j)`, so the SPK and CK
+# evaluators keep their layout and error kinds. With the kernels inlined, a static work
+# vector stays on the stack.
 
 "`onequal` of a kernel whose caller makes no check of equal abscissas (`cke05_`, or the
-grid 1, 2, 3, ... of `lgresp` and `hrmesp`)."
+grid 1, 2, 3, ... of `hrmesp`)."
 @inline _ignore_equal(_, _) = nothing
 
 """
@@ -45,6 +43,26 @@ division by `xa(i) - xa(j)` when that difference is zero.
             c1 = x - xij
             c2 = xi - x
             w[i] = (c1 * w[i] + c2 * w[i + 1]) / denom
+        end
+    end
+    return @inbounds w[1]
+end
+
+"""
+    _neville_grid!(w, n, x) -> w[1]
+
+Value at `x` of the polynomial through the `n` points `(i, w[i])`, by the Neville
+recurrence of `lgresp`; `w` is overwritten. The operations are those of `lgresp`, not
+those of `_neville!` on the grid `1:n`, which give `-0.0` where `lgresp` gives `0.0`.
+"""
+@inline function _neville_grid!(w::AbstractVector, n::Int, x)
+    # invariant: after pass j, w[i] is the value at x of the polynomial through the
+    # points i .. i+j, for i = 1 .. n-j
+    @inbounds for j in 1:(n - 1)
+        for i in 1:(n - j)
+            c1 = Float64(i + j) - x
+            c2 = x - Float64(i)
+            w[i] = (c1 * w[i] + c2 * w[i + 1]) / Float64(j)
         end
     end
     return @inbounds w[1]
@@ -158,6 +176,7 @@ function _lagrange(
         a = pbase + 6 * (i - 1)
         work[i] = SVector{6, T}(data[a + 1], data[a + 2], data[a + 3], data[a + 4], data[a + 5], data[a + 6])
     end
+    xbase == _GRID && return _neville_grid!(work, n, x)
     return _neville!(work, n, i -> _abscissa(data, xbase, i), x, (_, _) -> _equal_epochs(seg))
 end
 

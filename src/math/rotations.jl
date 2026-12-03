@@ -1,10 +1,7 @@
-# Rotation calls of CSPICE: Euler angles, axis and angle, quaternions, angular velocity
-# and state transformations.
-#
-# A matrix argument or result has the mathematical index order (`m[i, j]` is row `i`,
-# column `j`), which is the order of the CSPICE C interface. The f2c sources index a
-# matrix by one number in column-major order; a comment gives that index where the
-# branch logic of CSPICE reads single elements.
+# Rotation calls: Euler angles, axis and angle, quaternions, angular velocity and state
+# transformations. A matrix has the mathematical index order (`m[i, j]` is row `i`, column
+# `j`), as in the CSPICE C interface; where the branch logic of CSPICE reads single
+# elements, a comment gives the f2c column-major index.
 
 "`acos` that returns NaN outside [-1, 1], as the C library does."
 @inline _m_acos(x::Real) = abs(primal(x)) > 1.0 ? x * NaN : acos(x)
