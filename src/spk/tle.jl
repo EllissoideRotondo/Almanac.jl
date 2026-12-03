@@ -259,6 +259,7 @@ function spkw10(
         frame::NameOrID, first::Real, last::Real, segid::AbstractString, consts, elems,
         epochs
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw10"
     _seg_begin(who, h, frame, segid)
     con = _seg_fixed(who, "consts", consts, 8)

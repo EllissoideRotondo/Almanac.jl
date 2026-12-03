@@ -236,9 +236,8 @@ Throws `SpiceError`:
 - `:idcodenotfound` for an unknown body or center name;
 - `:unknownframe` for an unknown frame;
 - `:baddescrtimes` if `t1 < t0`;
-- `:barycenterephem` if `body` and `center` are the same body. CSPICE gives this kind to
-  an SPK segment of body 0, and `:bodyandcentersame` to a segment of a body relative
-  to itself.
+- `:barycenterephem` if `body` is the solar system barycenter (0);
+- `:bodyandcentersame` if `body` and `center` are the same body.
 
 A call that reaches the body throws `SpiceError(:badarraysize)` if `f` returns
 something other than six numbers.
@@ -275,9 +274,16 @@ function add_ephemeris!(
         ks = KernelSet(ctx)
         b, c = _resolve_body(ks, body, kb), _resolve_body(ks, center, kb)
         fr = frame_id(ks, frame)
-        b == c && throw(
+        # The checks of an SPK segment in `spkpds`.
+        b == 0 && throw(
             SpiceError(
                 :barycenterephem,
+                "add_ephemeris!: the solar system barycenter cannot have an ephemeris"
+            )
+        )
+        b == c && throw(
+            SpiceError(
+                :bodyandcentersame,
                 "add_ephemeris!: body $b cannot be its own center"
             )
         )

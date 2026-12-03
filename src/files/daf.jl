@@ -335,7 +335,8 @@ function _daf_ckspk(word::F, ic) where {F}
     ck2ok, nck2 = _daf_sizeok(size, 10, 100, 1)
     ck2ok || return :SPK
     if nck2 < 201
-        return word(first + (nspk - 1) * 71) > word(last - nspk) ? :SPK : :CK
+        frsttm = word(last - nspk)                        # read first, as zzckspk_
+        return word(first + (nspk - 1) * 71) > frsttm ? :SPK : :CK
     end
     from = last - (nck2 - 1) ÷ 100
     return word(from) > word(from + 1) ? :CK : :SPK

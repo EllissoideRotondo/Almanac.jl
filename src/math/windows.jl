@@ -137,8 +137,9 @@ function wninsd!(w::Window, left::Real, right::Real)
         splice!(d, (i - 1):(i - 2), (l, r))
         return w
     end
-    d[i - 1] = min(l, d[i - 1])
-    d[i] = max(r, d[i])
+    # The `min` and `max` of f2c, which differ from Julia's on a NaN and on signed zeros.
+    d[i - 1] = _f2c_min(l, d[i - 1])
+    d[i] = _f2c_max(r, d[i])
     j = i + 2
     while j <= card && d[j] <= d[i]      # invariant: intervals i+2 .. j-2 are swallowed
         j += 2
@@ -236,11 +237,19 @@ function wnunid(a::Window, b::Window)
     ap = 1
     bp = 1
     stop = -Inf
+    usea = false
     while ap < acard || bp < bcard       # invariant: c is the union of the intervals taken
-        usea = bp > bcard || (ap <= acard && A[ap] < B[bp])
+        # As `wnunid_`: a NaN endpoint fails both tests and keeps the previous choice.
+        if ap > acard || bp > bcard
+            usea = bp > bcard
+        elseif A[ap] < B[bp]
+            usea = true
+        elseif B[bp] <= A[ap]
+            usea = false
+        end
         lo, hi = usea ? (A[ap], A[ap + 1]) : (B[bp], B[bp + 1])
         if lo <= stop && !isempty(c)
-            c[end] = max(c[end], hi)
+            c[end] = _f2c_max(c[end], hi)
         else
             push!(c, lo, hi)
         end
@@ -270,12 +279,19 @@ function wnintd(a::Window, b::Window)
     c = Float64[]
     ap = 1
     bp = 1
+    usea = false
     while ap < acard && bp < bcard       # invariant: c holds the common parts found so far
+        # As `wnintd_`: a NaN endpoint fails both tests and keeps the previous choice.
         if A[ap + 1] < B[bp + 1]
-            A[ap + 1] >= B[bp] && push!(c, max(B[bp], A[ap]), A[ap + 1])
+            usea = true
+        elseif B[bp + 1] <= A[ap + 1]
+            usea = false
+        end
+        if usea
+            A[ap + 1] >= B[bp] && push!(c, _f2c_max(B[bp], A[ap]), A[ap + 1])
             ap += 2
         else
-            B[bp + 1] >= A[ap] && push!(c, max(A[ap], B[bp]), B[bp + 1])
+            B[bp + 1] >= A[ap] && push!(c, _f2c_max(A[ap], B[bp]), B[bp + 1])
             bp += 2
         end
     end

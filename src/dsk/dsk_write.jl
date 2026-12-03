@@ -158,10 +158,9 @@ end
     (t2 < 0.0 || t2 > nvox[2]) && return nothing
     t3 = (xyz[3] - voxori[3]) / voxsiz
     (t3 < 0.0 || t3 > nvox[3]) && return nothing
-    return (
-        min(unsafe_trunc(Int, t1) + 1, nvox[1]), min(unsafe_trunc(Int, t2) + 1, nvox[2]),
-        min(unsafe_trunc(Int, t3) + 1, nvox[3]),
-    )
+    # A NaN term passes the tests above and is cast as C casts it, as in CSPICE.
+    v(t, n) = (c = _cint(t); c < n ? c + 1 : n)
+    return (v(t1, nvox[1]), v(t2, nvox[2]), v(t3, nvox[3]))
 end
 
 """
@@ -187,22 +186,26 @@ function _dsk_mkspin!(
     avext = 0.0
     xmin = ymin = zmin = _DSK_DPMAX
     xmax = ymax = zmax = -_DSK_DPMAX
+    # The `min` and `max` of f2c, in the order of `zzmkspin`, so that a NaN vertex
+    # coordinate gives the extents of CSPICE.
     for i in 1:np                        # invariant: the extents cover the plates 1 .. i-1
-        k1 = 3 * pf[3i - 2]
-        k2 = 3 * pf[3i - 1]
-        k3 = 3 * pf[3i]
-        bxmin = min(vf[k1 - 2], vf[k2 - 2], vf[k3 - 2])
-        bxmax = max(vf[k1 - 2], vf[k2 - 2], vf[k3 - 2])
-        bymin = min(vf[k1 - 1], vf[k2 - 1], vf[k3 - 1])
-        bymax = max(vf[k1 - 1], vf[k2 - 1], vf[k3 - 1])
-        bzmin = min(vf[k1], vf[k2], vf[k3])
-        bzmax = max(vf[k1], vf[k2], vf[k3])
-        xmin = min(xmin, bxmin)
-        xmax = max(xmax, bxmax)
-        ymin = min(ymin, bymin)
-        ymax = max(ymax, bymax)
-        zmin = min(zmin, bzmin)
-        zmax = max(zmax, bzmax)
+        bxmin = bymin = bzmin = _DSK_DPMAX
+        bxmax = bymax = bzmax = -_DSK_DPMAX
+        for j in 1:3
+            k = 3 * pf[3i - 3 + j]
+            bxmin = _f2c_min(bxmin, vf[k - 2])
+            bxmax = _f2c_max(bxmax, vf[k - 2])
+            bymin = _f2c_min(bymin, vf[k - 1])
+            bymax = _f2c_max(bymax, vf[k - 1])
+            bzmin = _f2c_min(bzmin, vf[k])
+            bzmax = _f2c_max(bzmax, vf[k])
+            xmin = _f2c_min(xmin, bxmin)
+            xmax = _f2c_max(xmax, bxmax)
+            ymin = _f2c_min(ymin, bymin)
+            ymax = _f2c_max(ymax, bymax)
+            zmin = _f2c_min(zmin, bzmin)
+            zmax = _f2c_max(zmax, bzmax)
+        end
         avext = avext + abs(bxmax - bxmin) + abs(bymax - bymin) + abs(bzmax - bzmin)
     end
     extent = (xmin, xmax, ymin, ymax, zmin, zmax)
@@ -264,12 +267,14 @@ function _dsk_mkspin!(
         k1 = 3 * pf[3i - 2]
         k2 = 3 * pf[3i - 1]
         k3 = 3 * pf[3i]
-        bxmin = _m_brcktd(min(min(vf[k1 - 2], vf[k2 - 2]), vf[k3 - 2]) - mdltol, xe[1], xe[2])
-        bxmax = _m_brcktd(max(max(vf[k1 - 2], vf[k2 - 2]), vf[k3 - 2]) + mdltol, xe[1], xe[2])
-        bymin = _m_brcktd(min(min(vf[k1 - 1], vf[k2 - 1]), vf[k3 - 1]) - mdltol, xe[3], xe[4])
-        bymax = _m_brcktd(max(max(vf[k1 - 1], vf[k2 - 1]), vf[k3 - 1]) + mdltol, xe[3], xe[4])
-        bzmin = _m_brcktd(min(min(vf[k1], vf[k2]), vf[k3]) - mdltol, xe[5], xe[6])
-        bzmax = _m_brcktd(max(max(vf[k1], vf[k2]), vf[k3]) + mdltol, xe[5], xe[6])
+        mn3(a, b, c) = _f2c_min(_f2c_min(a, b), c)
+        mx3(a, b, c) = _f2c_max(_f2c_max(a, b), c)
+        bxmin = _m_brcktd(mn3(vf[k1 - 2], vf[k2 - 2], vf[k3 - 2]) - mdltol, xe[1], xe[2])
+        bxmax = _m_brcktd(mx3(vf[k1 - 2], vf[k2 - 2], vf[k3 - 2]) + mdltol, xe[1], xe[2])
+        bymin = _m_brcktd(mn3(vf[k1 - 1], vf[k2 - 1], vf[k3 - 1]) - mdltol, xe[3], xe[4])
+        bymax = _m_brcktd(mx3(vf[k1 - 1], vf[k2 - 1], vf[k3 - 1]) + mdltol, xe[3], xe[4])
+        bzmin = _m_brcktd(mn3(vf[k1], vf[k2], vf[k3]) - mdltol, xe[5], xe[6])
+        bzmax = _m_brcktd(mx3(vf[k1], vf[k2], vf[k3]) + mdltol, xe[5], xe[6])
         gmin = _dsk_getvox(voxsiz, voxori, nvox, (bxmin, bymin, bzmin))
         gmax = _dsk_getvox(voxsiz, voxori, nvox, (bxmax, bymax, bzmax))
         (gmin === nothing || gmax === nothing) && _throw_spice(
@@ -277,6 +282,11 @@ function _dsk_mkspin!(
             "a plate of the model is outside of the voxel grid"
         )
         for iz in gmin[3]:gmax[3], iy in gmin[2]:gmax[2], ix in gmin[1]:gmax[1]
+            # The check of `zzvoxcvo`; it fails only for a grid made from a NaN.
+            (1 <= ix <= nx && 1 <= iy <= ny && 1 <= iz <= nz) || _throw_spice(
+                :valueoutofrange,
+                "the voxel grid coordinates ($ix, $iy, $iz) are outside the grid of dimensions $nx, $ny, $nz"
+            )
             c1 = (ix - 1) ÷ cgscal + 1
             c2 = (iy - 1) ÷ cgscal + 1
             c3 = (iz - 1) ÷ cgscal + 1
@@ -461,6 +471,11 @@ Throws `SpiceError(:notsupported)` if `corsys` is not 1, 3 or 4, `:badvertexinde
 a vertex number is not in `1:nv`, and for the planetodetic system `:valueoutofrange`
 unless the radius is positive and the flattening is less than 1.
 
+!!! warning "Difference from CSPICE"
+    For the planetodetic system, a radius or a flattening that is NaN or infinite, or
+    that makes the polar radius NaN, throws `SpiceError(:badaxislength)`. CSPICE returns
+    NaN bounds.
+
 # References
 
 - [NAIF documentation of `dskrb2_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dskrb2_c.html)
@@ -472,7 +487,7 @@ function dskrb2(vrtces, plates, corsys::Integer, corpar)
     if corsys == 1
         mx = 0.0
         for i in 1:nv                    # invariant: mx is the largest norm of the vertices 1 .. i-1
-            mx = max(_m_norm(_dsk_get3(vrtces, i)), mx)
+            mx = _f2c_max(_m_norm(_dsk_get3(vrtces, i)), mx)
         end
         mn = _DSK_DPMAX
         for i in 1:np                    # invariant: mn is the least distance of the plates 1 .. i-1
@@ -481,7 +496,7 @@ function dskrb2(vrtces, plates, corsys::Integer, corpar)
                 _DSK_ORIGIN, _dsk_get3(vrtces, i1), _dsk_get3(vrtces, i2),
                 _dsk_get3(vrtces, i3)
             )
-            mn = min(dist, mn)
+            mn = _f2c_min(dist, mn)
         end
         return mn, mx
     elseif corsys == 3
@@ -489,8 +504,8 @@ function dskrb2(vrtces, plates, corsys::Integer, corpar)
         mx = -_DSK_DPMAX
         for i in 1:nv
             z = _dsk_get3(vrtces, i)[3]
-            mn = min(mn, z)
-            mx = max(mx, z)
+            mn = _f2c_min(mn, z)
+            mx = _f2c_max(mx, z)
         end
         return mn, mx
     elseif corsys == 4
@@ -499,7 +514,7 @@ function dskrb2(vrtces, plates, corsys::Integer, corpar)
         mx = -_DSK_DPMAX
         mn = _DSK_DPMAX
         for i in 1:nv
-            mx = max(mx, _dsk_altitude(_dsk_get3(vrtces, i), re, f))
+            mx = _f2c_max(mx, _dsk_altitude(_dsk_get3(vrtces, i), re, f))
         end
         third = 0.33333333333333331
         for i in 1:np
@@ -508,8 +523,8 @@ function dskrb2(vrtces, plates, corsys::Integer, corpar)
             v2 = _dsk_get3(vrtces, i2)
             v3 = _dsk_get3(vrtces, i3)
             center = third * v1 + third * v2 + third * v3
-            maxd = max(max(_m_norm(v1 - center), _m_norm(v2 - center)), _m_norm(v3 - center))
-            mn = min(mn, _dsk_altitude(center, re, f) - maxd)
+            maxd = _f2c_max(_f2c_max(_m_norm(v1 - center), _m_norm(v2 - center)), _m_norm(v3 - center))
+            mn = _f2c_min(mn, _dsk_altitude(center, re, f) - maxd)
         end
         return mn, mx
     end

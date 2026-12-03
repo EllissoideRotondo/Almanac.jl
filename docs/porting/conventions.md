@@ -73,6 +73,9 @@ calls that change a context or set or read one of its settings take only a conte
 - An epoch that is NaN or infinite throws `SpiceError(:badarg)` in the state, rotation
   and geometry calls ([`spkezr`](@ref), [`pxform`](@ref), [`spkcvo`](@ref), ...), where
   CSPICE has no check.
+- A semi-axis of an ellipsoid that is NaN throws `SpiceError(:badaxislength)` in the
+  ellipsoid calls ([`nearpt`](@ref), [`surfpt`](@ref), ...) and in [`dskrb2`](@ref) for
+  the planetodetic system, where CSPICE tests only `<= 0` and returns NaN results.
 - An integer argument that CSPICE takes as a 32-bit `SpiceInt` (a body, frame,
   instrument, clock or surface ID, a frame class, the count of comment characters or
   reserved records of a new file) throws `SpiceError(:badarg)` outside the range of
@@ -83,7 +86,7 @@ calls that change a context or set or read one of its settings take only a conte
 - A malformed assignment in [`ldpool`](@ref) or [`lmpool`](@ref) leaves the pool
   unchanged. CSPICE keeps the assignments of the lines before the malformed one.
 - CSPICE loads at most 5300 files in all (`SPICE(NOMOREROOM)`). Almanac has no such
-  limit; only a meta-kernel that would load 5300 files or more with itself throws
+  limit; only a meta-kernel that would load more than 5300 files with itself throws
   `SpiceError(:nomoreroom)`, which ends a list that its own files extend.
 - [`furnsh`](@ref) checks the segment addresses of an SPK, PCK or CK file at the load
   and throws `SpiceError(:baddaf)` for addresses that are reversed or outside the file.

@@ -43,6 +43,17 @@ function _seg_begin(
 end
 
 """
+    _seg_int32(x => what, ...) -> Nothing
+
+Throws `SpiceError(:badarg)` for the first integer `x` that is not a 32-bit integer, as
+every call that passes a `SpiceInt` to CSPICE does. A name in place of an ID is skipped.
+"""
+@inline function _seg_int32(args::Pair...)
+    foreach(p -> p.first isa Integer && _int32_arg(p.first, p.second), args)
+    return nothing
+end
+
+"""
     _seg_descr_times(who, first, last, strict) -> Nothing
 
 Throws `SpiceError(:baddescrtimes)` if the segment start time `first` is greater than
@@ -226,6 +237,7 @@ resolved in `ctx` (default: the default context); built-in frames need no kernel
 address components of the descriptor are zero; [`dafena`](@ref) sets them.
 
 Throws `SpiceError`:
+- `:badarg` if `body`, `center` or a frame ID is not a 32-bit integer;
 - `:emptystring` if `frame` is an empty string;
 - `:barycenterephem` if `body == 0`;
 - `:bodyandcentersame` if `body == center`;
@@ -241,6 +253,7 @@ function spkpds(
         ctx::SegContext, body::Integer, center::Integer, frame::NameOrID,
         type::Integer, first::Real, last::Real
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     _chkfstr("spkpds", "string `frame`", frame)       # CHKFSTR of spkpds_c
     body == 0 && throw(
         SpiceError(
@@ -581,6 +594,7 @@ function _spk_cheby(
         who::AbstractString, dtype::Int, per::Int, h::DAFHandle, body, center,
         frame, first, last, segid, intlen, cdata, btime, ctx
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     cd, n, ninrec, first, last, intlen, btime = _seg_cheb_args(
         who, "coordinate", per, h, frame, first, last, segid, intlen, cdata, btime
     )
@@ -697,6 +711,7 @@ Every `spkwNN` writer puts its segment on disk when the call returns, with the d
 CSPICE writes from the same input. A call that throws writes nothing.
 
 Throws `SpiceError`. Every `spkwNN` writer throws:
+- `:badarg` if `body`, `center` or a frame ID is not a 32-bit integer;
 - `:emptystring` if `frame` or `segid` is empty, except `spkw01`, `spkw19` and `spkw21`,
   which have no C function in CSPICE N0067;
 - `:dafnosuchhandle` if the handle is closed, `:dafinvalidaccess` if it is open for
@@ -809,6 +824,7 @@ function spkw20(
         frame::NameOrID, first::Real, last::Real, segid::AbstractString, intlen::Real,
         cdata, dscale::Real, tscale::Real, initjd::Real, initfr::Real
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     frame isa AbstractString && _chkfstr("spkw20", "string `frame`", frame)       # CHKFSTR of spkw20_c
     _chkfstr("spkw20", "string `segid`", segid)
     refcod, data = _seg_cheb20(
@@ -905,6 +921,7 @@ function spkw05(
         frame::NameOrID, first::Real, last::Real, segid::AbstractString, gm::Real, states,
         epochs
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw05"
     _seg_begin(who, h, frame, segid)
     st, n, _ = _seg_flat(who, "states", states, 6)
@@ -964,6 +981,7 @@ function spkw08(
         frame::NameOrID, first::Real, last::Real, segid::AbstractString, degree::Integer,
         states, epoch1::Real, step::Real
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw08"
     _seg_begin(who, h, frame, segid)
     st, n, _ = _seg_flat(who, "states", states, 6)
@@ -1010,6 +1028,7 @@ function spkw09(
         frame::NameOrID, first::Real, last::Real, segid::AbstractString, degree::Integer,
         states, epochs
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw09"
     _seg_begin(who, h, frame, segid)
     st, n, _ = _seg_flat(who, "states", states, 6)
@@ -1062,6 +1081,7 @@ function spkw12(
         frame::NameOrID, first::Real, last::Real, segid::AbstractString, degree::Integer,
         states, epoch1::Real, step::Real
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw12"
     _seg_begin(who, h, frame, segid)
     st, n, _ = _seg_flat(who, "states", states, 6)
@@ -1110,6 +1130,7 @@ function spkw13(
         frame::NameOrID, first::Real, last::Real, segid::AbstractString, degree::Integer,
         states, epochs
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw13"
     _seg_begin(who, h, frame, segid)
     st, n, _ = _seg_flat(who, "states", states, 6)
@@ -1176,6 +1197,7 @@ function spkw18(
         center::Integer, frame::NameOrID, first::Real, last::Real, segid::AbstractString,
         degree::Integer, packts, epochs
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw18"
     _seg_begin(who, h, frame, segid)
     sub = _spk18_subtype(subtyp)
@@ -1265,6 +1287,7 @@ function spkw15(
         frame::NameOrID, first::Real, last::Real, segid::AbstractString, epoch::Real, tp,
         pa, p::Real, ecc::Real, j2flg::Real, pv, gm::Real, j2::Real, radius::Real
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw15"
     _seg_begin(who, h, frame, segid)
     tp = _seg_fixed(who, "tp", tp, 3)
@@ -1341,6 +1364,7 @@ function spkw17(
         frame::NameOrID, first::Real, last::Real, segid::AbstractString, epoch::Real, eqel,
         rapol::Real, decpol::Real
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw17"
     _seg_begin(who, h, frame, segid)
     el = _seg_fixed(who, "eqel", eqel, 9)
@@ -1394,6 +1418,7 @@ function spkw01(
         ctx::SegContext, h::DAFHandle, body::Integer, center::Integer,
         frame::NameOrID, first::Real, last::Real, segid::AbstractString, dlines, epochs
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw01"
     _daf_check_write(h, who)
     dl, n, _ = _seg_flat(who, "dlines", dlines, 71)
@@ -1451,6 +1476,7 @@ function spkw21(
         ctx::SegContext, h::DAFHandle, body::Integer, center::Integer,
         frame::NameOrID, first::Real, last::Real, segid::AbstractString, dlines, epochs
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw21"
     _daf_check_write(h, who)
     dl, n, dlsize = _seg_flat(who, "dlines", dlines, 0)
@@ -1722,6 +1748,7 @@ function spkw19(
         npkts::AbstractVector{<:Integer}, subtps::AbstractVector{<:Integer},
         degres::AbstractVector{<:Integer}, packts, epochs, ivlbds, sellst::Bool
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw19"
     _daf_check_write(h, who)
     nintvl = _seg_mini_count(who, npkts, subtps, degres)
@@ -1829,6 +1856,7 @@ function spk14b(
         ctx::SegContext, h::DAFHandle, segid::AbstractString, body::Integer,
         center::Integer, frame::NameOrID, first::Real, last::Real, chbdeg::Integer
     )
+    _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spk14b"
     _seg_begin(who, h, frame, segid)
     chbdeg < 0 && throw(

@@ -348,7 +348,7 @@ end
 
 "`brcktd_`: `x` bracketed between the two ends `e1` and `e2`, in either order."
 @inline _m_brcktd(x::Float64, e1::Float64, e2::Float64) =
-    e1 < e2 ? max(e1, min(e2, x)) : max(e2, min(e1, x))
+    e1 < e2 ? _f2c_max(e1, _f2c_min(e2, x)) : _f2c_max(e2, _f2c_min(e1, x))
 
 "Distance between two vectors of equal length, as `vdistg_`; the largest difference is taken with the `max` of f2c, which keeps the previous value at a NaN."
 function _m_vdistg(v1::AbstractVector, v2::AbstractVector)
@@ -740,6 +740,12 @@ end
 
 "`x` rounded to a whole number, a tie away from zero, as f2c `d_nint`."
 @inline _dnint(x::Float64)::Float64 = x >= 0.0 ? floor(x + 0.5) : -floor(0.5 - x)
+
+# The `min` and `max` macros of f2c, `a <= b ? a : b` and `a >= b ? a : b`, as
+# selections without branches. Unlike `Base.min`, they do not propagate a NaN and keep
+# the first of two equal zeros. Ported code uses them where CSPICE uses the macros.
+@inline _f2c_min(a::Float64, b::Float64) = ifelse(a <= b, a, b)
+@inline _f2c_max(a::Float64, b::Float64) = ifelse(a >= b, a, b)
 
 # --- Euler angles and orthonormal columns ---
 

@@ -935,6 +935,10 @@ function _et2utc_format(format::AbstractString)
     return 0
 end
 
+# A field of the time of day that is NaN (at et = ±floatmax()) is the smallest 32-bit
+# integer after `i_dnnt`; et2utc then writes no digit and leaves the 00 of its template.
+_et2utc_field(buf, n::Int) = n == typemin(Int32) ? _puts(buf, "00") : _putint(buf, n, 2)
+
 @noinline _et2utc_nonfinite(x) =
     throw(SpiceError(:valueoutofrange, "et2utc: the epoch $x is not finite"))
 
@@ -973,7 +977,9 @@ Throws `SpiceError`:
 - `:yearoutofrange` if the year is before 1 A.D. in an ISO format.
 
 For `abs(et)` above about 1.855e14 s, the string is that of a wrapped day number, as in
-CSPICE: `et2utc(1e15, "C", 0)` gives `"5877595 B.C. JUN 23 13:45:31"`.
+CSPICE: `et2utc(1e15, "C", 0)` gives `"5877595 B.C. JUN 23 13:45:31"`. At
+`et = ±floatmax()` the time of day overflows and is written `00:00:00`, and the Julian
+date `JD 0.000000`, as in CSPICE on x86.
 
 !!! warning "Difference from CSPICE"
     CSPICE returns a string of an arbitrary epoch for an infinite or NaN `et`, such as
@@ -1009,6 +1015,9 @@ function et2utc(ks::KernelSet, et::Real, format::AbstractString, prec::Integer):
     buf = _ByteBuf()
     if fmt == 3                                            # J
         jd = _ttrans(l, _TT_TDB, _TT_JDUTC, _tvec(x))[1]
+        # At et = ±floatmax() the date overflows to NaN, which `dpstrf` writes as
+        # 0 with one decimal fewer than a zero.
+        isnan(jd) && return _inline(_putn(_puts(buf, "JD 0."), UInt8('0'), min(p + 7, 14) - 1))
         return _inline(_dpstrf(_puts(buf, "JD"), jd, p + 7))
     end
     tai = _unitim(l, x, _US_TDB, _US_TAI)
@@ -1065,11 +1074,9 @@ function et2utc(ks::KernelSet, et::Real, format::AbstractString, prec::Integer):
         buf = _putint(buf, day, 3)
         buf = _bpush(buf, UInt8('T'))
     end
-    buf = _putint(buf, hh, 2)
-    buf = _bpush(buf, UInt8(':'))
-    buf = _putint(buf, mi, 2)
-    buf = _bpush(buf, UInt8(':'))
-    buf = _putint(buf, sc, 2)
+    buf = _bpush(_et2utc_field(buf, hh), UInt8(':'))
+    buf = _bpush(_et2utc_field(buf, mi), UInt8(':'))
+    buf = _et2utc_field(buf, sc)
     if p > 0
         # CSPICE writes `1 + fraction` with `dpstrf` and keeps the decimal point and the
         # `p` digits after it, so at most 13 places exist.

@@ -111,6 +111,7 @@ intervals of equal length) to the file of `handle`, as
 The segment is on disk when the call returns. A call that throws writes nothing.
 
 Throws `SpiceError`:
+- `:badarg` if `clssid` or a frame ID is not a 32-bit integer;
 - `:emptystring` if `frame` or `segid` is empty;
 - `:dafnosuchhandle` if the handle is closed, `:dafinvalidaccess` if it is open for
   reading;
@@ -134,6 +135,7 @@ function pckw02(
         h::DAFHandle, clssid::Integer, frame::NameOrID, first::Real, last::Real,
         segid::AbstractString, intlen::Real, cdata, btime::Real
     )
+    _seg_int32(clssid => "frame class ID", frame => "frame")
     who = "pckw02"
     cd, n, ninrec, first, last, intlen, btime = _seg_cheb_args(
         who, "Euler angle", 3, h, frame, first, last, segid, intlen, cdata, btime
@@ -202,6 +204,7 @@ polynomials. Add records with [`pck03a`](@ref) and end the segment with
 [`pck03e`](@ref).
 
 Throws `SpiceError`:
+- `:badarg` if `body` or a frame ID is not a 32-bit integer;
 - `:invalidargument` if `chbdeg < 0`;
 - `:barycenteridcode` if `0 <= body <= 9`;
 - `:invalidrefframe` if `frame` is not a built-in inertial frame;
@@ -246,6 +249,7 @@ function pck03b(
         h::DAFHandle, segid::AbstractString, body::Integer, frame::NameOrID, first::Real,
         last::Real, chbdeg::Integer
     )
+    _seg_int32(body => "frame class ID", frame => "frame")
     who = "pck03b"
     chbdeg < 0 && throw(
         SpiceError(
@@ -358,6 +362,7 @@ arguments.
 The segment is on disk when the call returns. A call that throws writes nothing.
 
 Throws `SpiceError`:
+- `:badarg` if `clssid` or a frame ID is not a 32-bit integer;
 - `:dafnosuchhandle` if the handle is closed, `:dafinvalidaccess` if it is open for
   reading;
 - `:invalidcount` if `cdata` has no record;
@@ -380,6 +385,7 @@ function pckw20(
         last::Real, segid::AbstractString, intlen::Real, cdata, ascale::Real, tscale::Real,
         initjd::Real, initfr::Real
     )
+    _seg_int32(clssid => "frame class ID", frame => "frame")
     refcod, data = _seg_cheb20(
         "pckw20", "PCK", ctx, h, frame, first, last, segid, intlen, cdata, ascale, tscale,
         initjd, initfr

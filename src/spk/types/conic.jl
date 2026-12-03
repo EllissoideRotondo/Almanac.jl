@@ -52,12 +52,6 @@ end
 @inline _kfun_grouped(x, br0, b2rv, bq, c1, c2, c3) = x * (br0 * c1 + x * (b2rv * c2 + x * (bq * c3)))
 @inline _kfun_chained(x, br0, b2rv, bq, c1, c2, c3) = x * (br0 * c1 + x * (b2rv * c2 + x * bq * c3))
 
-# The `min` and `max` macros of f2c, `a <= b ? a : b` and `a >= b ? a : b`, as
-# selections without branches. Unlike `Base.min`, they do not propagate a NaN and keep
-# the first of two equal zeros. The bisection of `_prop2b_root` and `spksub` use them.
-@inline _f2c_min(a::Float64, b::Float64) = ifelse(a <= b, a, b)
-@inline _f2c_max(a::Float64, b::Float64) = ifelse(a >= b, a, b)
-
 """
     _prop2b(gm, pos, vel, dt::T, kind=:dtoutofrange) -> (pos::Vec3{T}, vel::Vec3{T})
 

@@ -446,6 +446,10 @@ function bad_ids(
         ("empty frame", merge(a, NamedTuple{(fname,)}(("",))), cwrapper ? :emptystring : :invalidrefframe, true),
     ]
     cwrapper && push!(out, ("empty identifier", merge(a, (segid = "",)), :emptystring, true))
+    # Regression: an ID outside 32 bits is :badarg in every writer, not :dafinvalidparams.
+    for id in (fname, :body, :center, :inst, :clssid)
+        hasproperty(a, id) && push!(out, ("$id outside 32 bits", merge(a, NamedTuple{(id,)}((2^31,))), :badarg, false))
+    end
     return out
 end
 
@@ -2587,6 +2591,26 @@ group("9. DAF access, SPK and CK writers") do
         @test throws_kind(() -> Almanac._daf_ckspk(zeros(nwords), c, nwords), :dafnegaddr)
         @test throws_kind(() -> getfat(p), :dafnegaddr)
         @test_throws SPICE.SpiceError SPICE.getfat(p)
+        # Regression: of the two addresses of the CK type 2 test (0 and -71 here), the
+        # error names the one that `zzckspk_` reads first.
+        b = copy(bytes)
+        c = copy(ic)
+        c[2], c[3], c[5], c[6] = 3, 2, -1065, 15
+        b[(off + 1):(off + 24)] = reinterpret(UInt8, c)
+        b[113:120] = reinterpret(UInt8, [15.0])     # the double at `last` is `nspk`
+        p2 = joinpath(dir, "old_nspk.bin")              # a new name: CSPICE buffers records of `p`
+        write(p2, b)
+        msg = try
+            getfat(p2)
+        catch e
+            e.msg
+        end
+        cmsg = try
+            SPICE.getfat(p2)
+        catch e
+            e.msg
+        end
+        @test endswith(msg, ": 0") && endswith(cmsg, ": 0")
         # Without the string, a DAF without summaries has no byte order.
         pe = joinpath(dir, "no_bff_empty.bsp")
         dafcls(spkopn(pe, "EMPTY", 0))

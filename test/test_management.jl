@@ -231,6 +231,8 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
                 # the files after it, as the loop of `furnsh` reads the live pool.
                 mk("m6.tm", "KERNELS_TO_LOAD = ('$tk', '$tmp/naif0012.tls')"),
                 mk("m8.tm", "PATH_SYMBOLS = ('D')\nPATH_VALUES = ('$tmp')\nKERNELS_TO_LOAD = ('\$D/tv.tpc', '\$D/naif0012.tls')"),
+                # Regression: a blank file name in the list is :blankfilename, as in getfat.
+                mk("blankname.tm", "KERNELS_TO_LOAD = ('$tmp/naif0012.tls', '  ')"),
             ]
             for p in cases
                 ctx = SpiceContext()
@@ -255,6 +257,16 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
             @test ktotal(ctx) == 0 && SPICE.ktotal("ALL") == 2
             @test SPICE.gcpool("KERNELS_TO_LOAD") !== nothing
             @test throws_kind(() -> gcpool(ctx, "KERNELS_TO_LOAD"), :kernelvarnotfound)
+            # A meta-kernel loads 5300 files with itself, as CSPICE; one more is :nomoreroom.
+            t = raw("x.tpc", "KPL/PCK\n\\begindata\nX = 1\n")
+            for (n, want) in ((5299, :none), (5300, :nomoreroom))
+                p = mk("m$n.tm", "KERNELS_TO_LOAD = (\n" * join(fill("'$t'", n), "\n") * " )")
+                ctx = SpiceContext()
+                SPICE.kclear()
+                @test nfurnsh(ctx, p) === want === cfurnsh(p)
+                @test ktotal(ctx) == (want === :none ? 5300 : 0)
+            end
+            SPICE.kclear()
         end
     end
 

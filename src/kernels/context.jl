@@ -226,6 +226,7 @@ function _metakernel_entries!(
             )
         )
         file, last = _metakernel_substitute(name, pool, npaths, last)
+        _chk_blankname("furnsh", file)                     # getfat in zzldker
         sub = read_kernel(file, yearbound, check)
         push!(entries, Loaded(file, tk.path, sub))
         if sub isa TextKernel
@@ -292,7 +293,8 @@ CSPICE.
     [`ldpool`](@ref).
 
 Throws `SpiceError`:
-- `:emptystring` if `path` is empty, `:blankfilename` if it holds only blanks;
+- `:emptystring` if `path` is empty, `:blankfilename` if it, or a file name that a
+  meta-kernel lists, holds only blanks;
 - `:nosuchfile` if the file, or a file that a meta-kernel lists, does not exist;
 - `:recursiveloading` if a meta-kernel lists a meta-kernel;
 - `:filereadfailed` for a file of fewer than 12 bytes and no complete line;
@@ -308,7 +310,7 @@ Throws `SpiceError`:
 - the kinds that [`ldpool`](@ref) lists, for a malformed assignment in a text kernel;
 - `:pathmismatch` for a meta-kernel whose numbers of `PATH_SYMBOLS` and `PATH_VALUES`
   differ;
-- `:nomoreroom` for a meta-kernel that would load 5300 files or more with itself.
+- `:nomoreroom` for a meta-kernel that would load more than 5300 files with itself.
   Unlike CSPICE, which loads at most 5300 files in all, this is the only limit.
 
 # Examples

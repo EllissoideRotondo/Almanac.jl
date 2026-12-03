@@ -859,6 +859,13 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         for (x, p) in ((NaN, "HR:MN:SC"), (Inf, "YYYY"), (-Inf, "JULIAND.### ::TDB"), (floatmax(), "SP2000"))
             @test throws_kind(() -> timout(ctx, x, p), :valueoutofrange)
         end
+        # Regression: at et = ±floatmax() the time of day and the Julian date overflow to
+        # NaN; et2utc writes them as CSPICE on x86 does, and the ISO formats throw.
+        if Sys.ARCH === :x86_64
+            cases = [(s * floatmax(), f, p) for s in (1.0, -1.0) for f in ("C", "D", "J", "ISOC", "ISOD") for p in (0, 3, 14)]
+            r = compare_outcomes("et2utc at ±floatmax", cases, c -> oracle_et2utc(c...), c -> et2utc(ctx, c...))
+            @test r.mixed == 0 && r.unequal == 0 && r.both == 18
+        end
         # Beyond the 32-bit day numbers `timout` writes the date of the wrapped day number,
         # as CSPICE on x86, in every time system. CSPICE takes the day number from a C cast
         # of a double, whose result depends on the processor.

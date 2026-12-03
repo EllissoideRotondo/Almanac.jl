@@ -1174,8 +1174,22 @@ function dsk_part_12(env)
             (spxisz = 1000,), (corscl = 7,), (corscl = 100,), (finscl = 1.0e-3,), (voxpsz = 100,),
             (worksz = length(s.plates) + 1, voxpsz = 10), (voxlsz = length(s.plates) + 1,),
             (finscl = 0.3, corscl = 1),
+            # Regression: a voxel grid made from a NaN is :valueoutofrange, not a BoundsError.
+            (finscl = Inf,), (finscl = NaN,),
         )
-        @test (kw, nmi2(; kw...)) == (kw, cmi2(; kw...))
+        @test isequal((kw, nmi2(; kw...)), (kw, cmi2(; kw...)))
+    end
+    # Regression: a NaN vertex coordinate gives the extents of the `min` and `max` of f2c,
+    # so the index equals that of CSPICE.
+    let v = copy(s.verts)
+        v[1] = setindex(v[1], NaN, 1)
+        sn = DskSpec(s.center, s.surfid, s.dclass, s.frame, s.corsys, s.corpar, s.bounds, s.first, s.last, s.finscl, s.corscl, v, s.plates)
+        cd, ci = c_dskmi2(sn)
+        nd, ni = dskmi2(v, s.plates, s.finscl, s.corscl, z.worksz, z.voxpsz, z.voxlsz, true, index_spxisz(s))
+        @test isequal(nd, cd) && ni == ci
+        # At this pole vertex `nearpt` of both stops on a zero denominator.
+        @test neo_kind(() -> dskrb2(v, s.plates, 4, [3.0, 0.1])) ===
+            c_kind(() -> c_dskrb2(v, s.plates, 4, [3.0, 0.1, zeros(8)...])) === :bug
     end
     @test nmi2(verts = s.verts[1:2], plates = [P3(1, 2, 1)]) === :badvertexcount
     @test nmi2(plates = P3[]) === :badplatecount

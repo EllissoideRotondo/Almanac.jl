@@ -98,7 +98,9 @@ import Random
         @test kind(() -> add_ephemeris!(ok, ctx, "NO SUCH BODY", 399, "J2000", 0, 1)) === :idcodenotfound
         @test kind(() -> add_ephemeris!(ok, ctx, -1000, 399, "NO_FRAME", 0, 1)) === :unknownframe
         @test kind(() -> add_ephemeris!(ok, ctx, -1000, 399, "J2000", 1, 0)) === :baddescrtimes
-        @test kind(() -> add_ephemeris!(ok, ctx, 399, "EARTH", "J2000", 0, 1)) === :barycenterephem
+        # Regression: the kinds of `spkpds`, for body 0 and for a body that is its own center.
+        @test kind(() -> add_ephemeris!(ok, ctx, 399, "EARTH", "J2000", 0, 1)) === :bodyandcentersame
+        @test kind(() -> add_ephemeris!(ok, ctx, "SSB", 399, "J2000", 0, 1)) === :barycenterephem
         # Regression: a code outside 32 bits is `:badarg`.
         @test kind(() -> add_ephemeris!(ok, ctx, 2^40, 399, "J2000", 0, 1)) === :badarg
         @test ktotal(ctx) == 0

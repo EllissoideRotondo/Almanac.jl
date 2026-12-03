@@ -203,6 +203,7 @@ Every `ckwNN` writer puts its segment on disk when the call returns, with the da
 CSPICE writes from the same input. A call that throws writes nothing.
 
 Throws `SpiceError`. Every `ckwNN` writer throws:
+- `:badarg` if `inst` or a frame ID is not a 32-bit integer;
 - `:emptystring` if `ref` or `segid` is empty, except `ckw06`, which has no C function in
   CSPICE N0067;
 - `:dafnosuchhandle` if the handle is closed, `:dafinvalidaccess` if it is open for
@@ -228,6 +229,7 @@ function ckw01(
         ctx::SegContext, h::DAFHandle, begtim::Real, endtim::Real, inst::Integer,
         ref::NameOrID, segid::AbstractString, sclkdp, quats, avvs
     )
+    _seg_int32(inst => "instrument", ref => "frame")
     who = "ckw01"
     _seg_begin(who, h, ref, segid, "string `ref`")
     t = _seg_vec(who, "sclkdp", sclkdp, -1)
@@ -296,6 +298,7 @@ function ckw02(
         ctx::SegContext, h::DAFHandle, begtim::Real, endtim::Real, inst::Integer,
         ref::NameOrID, segid::AbstractString, start, stop, quats, avvs, rates
     )
+    _seg_int32(inst => "instrument", ref => "frame")
     who = "ckw02"
     _seg_begin(who, h, ref, segid, "string `ref`")
     t0 = _seg_vec(who, "start", start, -1)
@@ -405,6 +408,7 @@ function ckw03(
         ctx::SegContext, h::DAFHandle, begtim::Real, endtim::Real, inst::Integer,
         ref::NameOrID, segid::AbstractString, sclkdp, quats, avvs, starts
     )
+    _seg_int32(inst => "instrument", ref => "frame")
     who = "ckw03"
     _seg_begin(who, h, ref, segid, "string `ref`")
     t = _seg_vec(who, "sclkdp", sclkdp, -1)
@@ -553,6 +557,7 @@ function ckw04b(
         ctx::SegContext, h::DAFHandle, begtim::Real, inst::Integer, ref::NameOrID,
         avflag::Bool, segid::AbstractString
     )
+    _seg_int32(inst => "instrument", ref => "frame")
     who = "ckw04b"
     refcod = _seg_refcode(who, ctx, ref)
     _seg_idchars(who, segid)
@@ -771,6 +776,7 @@ function ckw05(
         begtim::Real, endtim::Real, inst::Integer, ref::NameOrID, avflag::Bool,
         segid::AbstractString, sclkdp, packts, rate::Real, nints::Integer, starts
     )
+    _seg_int32(inst => "instrument", ref => "frame")
     who = "ckw05"
     _seg_begin(who, h, ref, segid, "string `ref`")
     t = _seg_vec(who, "sclkdp", sclkdp, -1)
@@ -952,6 +958,7 @@ function ckw06(
         subtps::AbstractVector{<:Integer}, degres::AbstractVector{<:Integer}, packts, rates,
         sclkdp, ivlbds, sellst::Bool
     )
+    _seg_int32(inst => "instrument", ref => "frame")
     who = "ckw06"
     _daf_check_write(h, who)
     nmini = _seg_mini_count(who, npkts, subtps, degres)
