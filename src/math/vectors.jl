@@ -1377,7 +1377,9 @@ method of [`vsep`](@ref). The result is 0 if a vector is zero.
 
 !!! warning "Difference from CSPICE"
     `vsepg_c` of CSPICE N0067 can lose up to half of the digits near 0 and pi, so the
-    results of the two differ there.
+    results of the two differ there. It also takes the branch on the dot product of the
+    vectors as given, which underflows for tiny vectors: `vsepg_c` gives pi/2 for two
+    equal vectors of norm 1e-200, and `vsepg` gives 0.
 
 Throws `SpiceError(:badarg)` if the lengths differ.
 
@@ -1390,11 +1392,16 @@ function vsepg(v1::AbstractVector, v2::AbstractVector)
     mag1 = vnormg(v1)
     mag2 = vnormg(v2)
     (primal(mag1) == 0.0 || primal(mag2) == 0.0) && return zero(asin(zero(mag1 * mag2)))
-    d = primal(vdotg(v1, v2))
+    o1, o2 = firstindex(v1) - 1, firstindex(v2) - 1
+    # The branch on the dot product of the unit vectors: that of `v1` and `v2` can
+    # underflow to 0 or overflow to NaN.
+    d = 0.0
+    @inbounds for i in 1:length(v1)            # invariant: d is the sum of the products seen
+        d += (primal(_m_f(v1[o1 + i])) / primal(mag1)) * (primal(_m_f(v2[o2 + i])) / primal(mag2))
+    end
     d == 0.0 && return Float64(pi) / 2 - zero(asin(zero(mag1 * mag2)))
     sgn = d > 0.0 ? -1.0 : 1.0
     acc = zero(mag1 * mag2)
-    o1, o2 = firstindex(v1) - 1, firstindex(v2) - 1
     # Unit components by division, as `unorm_`: the reciprocal of a subnormal norm is Inf
     @inbounds for i in 1:length(v1)            # invariant: acc is the sum of squares seen
         t = _m_f(v1[o1 + i]) / mag1 + sgn * (_m_f(v2[o2 + i]) / mag2)

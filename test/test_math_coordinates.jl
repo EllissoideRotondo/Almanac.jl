@@ -64,6 +64,14 @@ group("14. math: coordinates", Kernels.PCK11) do
             within!(fails, vdist(sphrec(latsph(reclat(p)...)...), p), 2tol, "sphrec of latsph of reclat = p", p)
         end
         @test isempty(fails)
+        # Regression: a NaN component gave zeros where the f2c `max` of CSPICE gives NaN.
+        for p in ([NaN, 1.0, 0.0], [1.0, NaN, 0.0], [1.0, 0.0, NaN])
+            @test isequal(collect(recsph(p)), collect(CS.recsph(p)))
+        end
+        for (r, z) in ((NaN, 1.0), (1.0, NaN), (0.0, NaN))
+            @test isequal(collect(cyllat(r, 0.5, z)), collect(CS.cyllat(r, 0.5, z)))
+            @test isequal(collect(cylsph(r, 0.5, z)), collect(CS.cylsph(r, 0.5, z)))
+        end
         # ranges and branch cuts
         @test reclat([0.0, 0.0, 0.0]) == (0.0, 0.0, 0.0)
         @test reclat([0.0, 0.0, 2.0]) == (2.0, 0.0, pi / 2)

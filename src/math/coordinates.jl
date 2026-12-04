@@ -99,7 +99,11 @@ radrec(range::Real, ra::Real, dec::Real) = _m_latrec(_m_f(range), _m_f(ra), _m_f
 # --- spherical ------------------------------------------------------------------------
 
 @inline function _m_recsph(v::SVector{3})
-    big = _m_maxabs(v)
+    # The largest magnitude as the CSPICE library computes it for a NaN: the first
+    # `max` ignores a NaN, the second is that of f2c (measured against `recsph_c`).
+    a1, a2 = abs(primal(v[1])), abs(primal(v[2]))
+    m12 = isnan(a1) ? a2 : isnan(a2) ? a1 : _f2c_max(a1, a2)
+    big = _f2c_max(m12, abs(primal(v[3])))
     z0 = zero(atan(v[1] / 1.0))
     big > 0.0 || return z0, z0, z0
     x = v[1] / big
@@ -213,10 +217,14 @@ See also [`reccyl`](@ref), [`drdcyl`](@ref).
 """
 cylrec(r::Real, clon::Real, z::Real) = _m_cylrec(_m_f(r), _m_f(clon), _m_f(z))
 
-"Radius of the point (r, z) with the scaling of `cyllat_c`; zero at the origin."
-@inline function _m_hypot(r, z)
-    big = max(abs(primal(r)), abs(primal(z)))
-    big > 0.0 || return zero(sqrt(one(r) * one(z)))
+"""
+Radius of the point (r, z) with the scaling of `cyllat_c` and `cylsph_c`; zero at the origin.
+The largest magnitude is the f2c `max`, which drops a NaN in second place; `cyllat_` then
+tests `big > 0` and `cylsph_` tests `big == 0`, which differ for a NaN (`positive`).
+"""
+@inline function _m_hypot(r, z, positive::Bool)
+    big = _f2c_max(abs(primal(r)), abs(primal(z)))
+    (positive ? !(big > 0.0) : big == 0.0) && return zero(sqrt(one(r) * one(z)))
     x = r / big
     y = z / big
     return big * sqrt(x * x + y * y)
@@ -238,7 +246,7 @@ See also [`latcyl`](@ref), [`reclat`](@ref), [`reccyl`](@ref).
 """
 function cyllat(r::Real, clon::Real, z::Real)
     r, clon, z = promote(_m_f(r), _m_f(clon), _m_f(z))
-    rho = _m_hypot(r, z)
+    rho = _m_hypot(r, z, true)
     lat = primal(rho) == 0.0 ? zero(atan(z, r)) : atan(z, r)
     return rho - zero(lat), clon - zero(lat), lat
 end
@@ -279,7 +287,7 @@ See also [`sphcyl`](@ref), [`recsph`](@ref).
 """
 function cylsph(r::Real, clon::Real, z::Real)
     r, clon, z = promote(_m_f(r), _m_f(clon), _m_f(z))
-    rh = _m_hypot(r, z)
+    rh = _m_hypot(r, z, false)
     th = primal(rh) == 0.0 ? zero(atan(r, z)) : atan(r, z)
     return rh - zero(th), th, clon - zero(th)
 end

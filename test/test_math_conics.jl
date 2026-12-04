@@ -164,6 +164,10 @@ group("16. math: conics") do
         # Regression: an infinite GM gives the NaN of the C sine, not a DomainError.
         sinf = [-3.0, 100.0, -50.0, 0.1, 7.5, 0.5]
         @test isequal(prop2b(Inf, sinf, 1.0e12), CS.prop2b(Inf, sinf, 1.0e12))
+        # Regression: a GM past floatmax/2 makes the bracket of `brcktd_` reversed, which
+        # `clamp` did not swap.
+        shyp = [4.393577064770583, 1.4226503402128958, 1.0e154, 0.00028475815506696304, 0.0028158644205402957, -0.009077742880494047]
+        @test isequal(prop2b(0.002649033544932605, shyp, 1.0), CS.prop2b(0.002649033544932605, shyp, 1.0))
         # the derivative with respect to the time is the velocity and the acceleration
         for dt in (-9000.0, 0.0, 10.0, 3.0e4)
             q = prop2b(mu, s, dt)
@@ -217,6 +221,9 @@ group("16. math: conics") do
     end
 
     @apart @testset "elements from a state" begin
+        # Regression: ecc < 1 with a positive energy gave a DomainError for tau; CSPICE gives NaN.
+        sneg = [0.0, 0, 1.0e17, 0, 1.0e-18, 1]
+        @test isequal(collect(oscltx(sneg, 0.0, 1.0)), collect(CS.oscltx(sneg, 0.0, 1.0)))
         fails = Failures()
         for _ in 1:2n
             mu = rmu()

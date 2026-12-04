@@ -865,7 +865,11 @@ function stpool(ks::KernelSet, item::AbstractString, nth::Integer, contin::Abstr
     v isa Vector{String} || return nothing
     mark = rstrip(contin, ' ')
     # A blank marker is one blank (RTRIM), which only a blank element ends in.
-    return pool_string_joined(v, nth, isempty(mark) ? " " : mark)
+    s = pool_string_joined(v, nth, isempty(mark) ? " " : mark)
+    s === nothing && return nothing
+    # `stpool_c` drops the trailing blanks, and returns one blank for a blank string.
+    r = rstrip(s, ' ')
+    return isempty(r) ? " " : String(r)
 end
 
 # --- Watchers ---

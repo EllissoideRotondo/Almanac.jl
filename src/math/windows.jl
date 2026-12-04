@@ -432,8 +432,9 @@ See also [`wnincd`](@ref).
 """
 function wnelmd(w::Window, point::Real)
     d = w.data
+    p = Float64(point)          # a double of `wnelmd_c`, as the stored end points
     for i in 1:2:(length(d) - 1)
-        d[i] <= point <= d[i + 1] && return true
+        d[i] <= p <= d[i + 1] && return true
     end
     return false
 end
@@ -454,8 +455,9 @@ See also [`wnelmd`](@ref).
 """
 function wnincd(w::Window, left::Real, right::Real)
     d = w.data
+    l, r = Float64(left), Float64(right)     # doubles of `wnincd_c`, as the stored end points
     for i in 1:2:(length(d) - 1)
-        (left >= d[i] && right <= d[i + 1]) && return true
+        (l >= d[i] && r <= d[i + 1]) && return true
     end
     return false
 end

@@ -333,6 +333,9 @@ group(
         pw_both(() -> SPICE.pcpool("PW_BLANKS", ["ab  ", "  c", " ", "d"]), () -> pcpool(ctx, "PW_BLANKS", ["ab  ", "  c", " ", "d"]))
         @test gcpool(ctx, "PW_BLANKS") == SPICE.gcpool("PW_BLANKS") == ["ab", "  c", "", "d"]
         @test [stpool(ctx, "PW_BLANKS", n, " ") for n in 1:3] == [SPICE.stpool("PW_BLANKS", n, " ") for n in 1:3]
+        # Regression: a blank string and the blank before a removed marker.
+        pw_both(() -> SPICE.pcpool("PW_PLUS", [" ", "ab +", " "]), () -> pcpool(ctx, "PW_PLUS", [" ", "ab +", " "]))
+        @test [stpool(ctx, "PW_PLUS", n, "+") for n in 1:2] == [SPICE.stpool("PW_PLUS", n, "+") for n in 1:2] == [" ", "ab"]
         pcpool(ctx, "PW_WIDE", ["é"^60])
         @test ncodeunits(only(gcpool(ctx, "PW_WIDE"))) == 80
         # Regression: a frame variable with a character of two bytes gave a StringIndexError.

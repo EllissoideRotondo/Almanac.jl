@@ -360,7 +360,9 @@ function oscltx(state::AbstractVector, et::Real, mu::Real)
                 b = (limit / _TWOPI)^0.66666666666666663
                 mucubr = mu^0.33333333333333331
                 cmptau = primal(mu) >= 1.0 ? primal(a / mucubr) < b : primal(a) < b * primal(mucubr)
-                cmptau && (tau = _TWOPI * (a / mucubr)^1.5 - zero(T))
+                # `pow_dd` of a negative base is NaN, where `^` throws a DomainError
+                q = a / mucubr
+                cmptau && (tau = primal(q) < 0.0 ? zero(T) + NaN : _TWOPI * q^1.5 - zero(T))
             end
         end
     end

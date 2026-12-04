@@ -124,6 +124,10 @@ group("10. windows") do
         end
         @test bad == 0
         measured(@sprintf("  %-58s trials=%d mismatches=%d", "windows: wnelmd/wnincd/wnfetd/wnsumd vs CSPICE", ntrial, bad))
+        # Regression: a point of another Real type was compared exactly, not as a double.
+        w = Window()
+        wninsd!(w, 1 // 3, 1 // 3)
+        @test wnelmd(w, 1 // 3) && wnincd(w, 1 // 3, 1 // 3)
     end
 
     @apart @testset "changes in place and wnreld are equal to CSPICE" begin
