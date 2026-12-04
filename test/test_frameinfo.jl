@@ -575,6 +575,18 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         pdpool(c2, "BODY123456_PM", [10.0, 1.0])
         pdpool(c2, "BODY123456_POLE_DEC", [80.0])
         @test throws_kind(() -> tisbod(c2, "J2000", 123456, 0.0), :kernelvarnotfound)
+        # Regression: an angle that overflows to Inf gave a DomainError of sincos; CSPICE gives NaN.
+        @test all(isnan, tipbod(ctx, "J2000", 499, 1.0e308))
+        # Regressions: a fourth PM term was used by tipbod only (`bodvcd_` refuses it), and
+        # BODY0123456_PM was read as BODY123456_PM.
+        pdpool(c2, "BODY123456_POLE_RA", [10.0])
+        c3 = SpiceContext()
+        foreach(kv -> pdpool(c3, kv...), ("BODY123456_PM" => [10.0, 1.0], "BODY123456_POLE_RA" => [10.0], "BODY123456_POLE_DEC" => [80.0]))
+        pdpool(c2, "BODY0123456_PM", [20.0, 2.0])
+        @test tipbod(c2, "J2000", 123456, 1.0e5) == tipbod(c3, "J2000", 123456, 1.0e5)
+        pdpool(c2, "BODY123456_PM", [10.0, 1.0, 0.0, 1.0])
+        @test throws_kind(() -> tipbod(c2, "J2000", 123456, 0.0), :arraytoosmall)
+        @test throws_kind(() -> tisbod(c2, "J2000", 123456, 0.0), :arraytoosmall)
     end
 
     # CSPICE defect: for cubic angles (`BODY<sys>_MAX_PHASE_DEGREE = 3`), `tisbod_` divides

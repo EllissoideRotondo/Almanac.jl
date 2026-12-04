@@ -339,6 +339,8 @@ end
 Contents of a leap-second kernel: `DELTET/DELTA_T_A`, `K`, `EB`, `M` (two values) and
 the `DELTET/DELTA_AT` table as (TAI−UTC seconds, epoch in TDB-like seconds past
 J2000 of the UTC day start as the kernel `@date` gives it) pairs, flattened as stored.
+`ordered` is false if the `TAITAB` of `ttrans_` built from the table is not finite and
+strictly increasing, or a day number of its `DAYTAB` is not a 32-bit integer.
 """
 struct LeapSeconds
     delta_t_a::Float64
@@ -346,6 +348,7 @@ struct LeapSeconds
     eb::Float64
     m::NTuple{2, Float64}
     delta_at::Vector{Float64}
+    ordered::Bool
 end
 
 """

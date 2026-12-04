@@ -499,7 +499,7 @@ function timout(
                 "string (a blank picture gives a blank string)"
         )
     )
-    l = _lsk(ks, :missingtimeinfo)
+    l = _lsk_table(ks, :missingtimeinfo)
     isfinite(primal(et)) || _timout_nonfinite(primal(et))
     # The picture, left justified, with one blank after it: the blank closes the last
     # numeric component.
@@ -1009,7 +1009,7 @@ function et2utc(ks::KernelSet, et::Real, format::AbstractString, prec::Integer):
     )
     # The Julian date comes from `ttrans_` (NOLEAPSECONDS), the other forms start with
     # `unitim_` (MISSINGTIMEINFO).
-    l = _lsk(ks, fmt == 3 ? :noleapseconds : :missingtimeinfo)
+    l = _lsk_table(ks, fmt == 3 ? :noleapseconds : :missingtimeinfo)
     p = Int(clamp(prec, 0, 14))
     x = primal(et)
     isfinite(x) || _et2utc_nonfinite(x)

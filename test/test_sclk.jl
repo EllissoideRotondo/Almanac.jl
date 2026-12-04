@@ -342,6 +342,12 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
         finally
             foreach(SPICE.dvpool, names)
         end
+        # Regressions: moduli whose product overflows, and an offset below -modulus, gave
+        # an InexactError and a DomainError of log10 (CSPICE signals an error).
+        for (moduli, offsets) in (("1000000000 1D300 1D300", "0 0 0"), ("1000000000 256 0", "0 -300 0"))
+            lmpool(big, ["SCLK01_N_FIELDS_94 = 3", "SCLK01_MODULI_94 = ( $moduli )", "SCLK01_OFFSETS_94 = ( $offsets )"])
+            @test throws_kind(() -> scfmt(big, -94, 1.0e5), :valueoutofrange)
+        end
     end
 
     @apart @testset "derivatives pass through the conversions" begin

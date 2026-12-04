@@ -26,7 +26,33 @@ function build_lsk(pool::AbstractDict{String, PoolValue})::Union{Nothing, LeapSe
         isempty(dta) || isempty(k) || isempty(eb) || length(m) < 2 || length(dat) < 2 ||
             isodd(length(dat))
     ) && return nothing
-    return LeapSeconds(dta[1], k[1], eb[1], (m[1], m[2]), copy(dat))
+    l = LeapSeconds(dta[1], k[1], eb[1], (m[1], m[2]), copy(dat), true)
+    return LeapSeconds(l.delta_t_a, l.k, l.eb, l.m, l.delta_at, _lsk_ordered(l))
+end
+
+# The check of `ttrans_` on its tables, and the range of the day numbers (`(integer)` in C)
+function _lsk_ordered(l::LeapSeconds)
+    prev = -Inf
+    for i in 1:length(l.delta_at)    # invariant: entries 1 .. i-1 are finite and increasing
+        t = _taitab(l, i)
+        (isfinite(t) && t > prev) || return false
+        prev = t
+        isodd(i) || abs((l.delta_at[i] + _HALFD) / _SPD) < 2.0e9 || return false
+    end
+    return true
+end
+
+"`_lsk(ks, kind)` for the conversions of `ttrans_`, which refuse a table out of order (`:badleapseconds`)."
+function _lsk_table(ks::KernelSet, kind::Symbol = :noleapseconds)::LeapSeconds
+    l = _lsk(ks, kind)
+    l.ordered || throw(
+        SpiceError(
+            :badleapseconds,
+            "the leap-second epochs of the kernel pool are not in increasing order, or the " *
+                "TAI - UTC offsets are out of range"
+        )
+    )
+    return l
 end
 
 """
@@ -131,8 +157,8 @@ function _deltet_eval(ks::KernelSet, epoch::Real, isutc::Bool)::Float64
         elseif t > dleap[i + 1]
             aet = round(dleap[i + 1] + dta + dleap[i], RoundNearestTiesAway)
             ma = m0 + m1 * aet
-            ea = ma + eb * sin(ma)
-            et = dleap[i + 1] + dta + dleap[i] + k * sin(ea)
+            ea = ma + eb * _m_sin(ma)
+            et = dleap[i + 1] + dta + dleap[i] + k * _m_sin(ea)
             t >= et && (leaps = dleap[i])
         end
     end
@@ -257,15 +283,19 @@ end
     return q, r
 end
 
-"Return (day number, seconds into that UTC day) of the TAI epoch `tai`; the seconds reach 86400 and above only inside a leap second."
-function _tai_to_day(l::LeapSeconds, tai::Float64)
+"""
+Return (day number, seconds into that UTC day) of the TAI epoch `tai`; the seconds reach
+86400 and above only inside a leap second. The day number wraps in 32 bits as in CSPICE,
+or with `Val(false)` throws `SpiceError(:valueoutofrange)` outside them.
+"""
+function _tai_to_day(l::LeapSeconds, tai::Float64, wrap::Val = Val(true))
     p = _last_tai(l, tai)
     if isodd(p)
         return _daytab(l, p), tai - _taitab(l, p)
     end
     p = max(p, 1)
     q, secs = _rmaind(tai - _taitab(l, p), _SPD)
-    return _wrap32(_cint(q) + _daytab(l, p)), secs
+    return _tt_day(wrap, _tt_int(wrap, q) + _daytab(l, p)), secs
 end
 
 "Return the TAI seconds past J2000 of `secs` seconds into UTC day `daynum`."
@@ -802,7 +832,10 @@ function _ttrans(l::LeapSeconds, pfrom::Int, pto::Int, tv::TVec, wrap::Val = Val
     # A formal input that goes to a formal output keeps its seconds; every other pair
     # moves seconds outside [0, 86399] to the day that holds the instant.
     if !(_tt_formal(pto) && _tt_formal(pfrom)) && (secs > _SPD - 1.0 || secs < 0.0)
-        daynum, secs = _tai_to_day(l, _day_to_tai(l, daynum, secs))
+        tai = _day_to_tai(l, daynum, secs)
+        # A string can give seconds of any size, which wrap the day number; the day of a
+        # uniform epoch wraps as in CSPICE, which `et2utc` and `timout` keep
+        daynum, secs = _tt_uniform(pfrom) != 0 ? _tai_to_day(l, tai, Val(true)) : _tai_to_day(l, tai, wrap)
     end
     if _tt_formal(pto) && secs > _SPD
         daynum += 1
@@ -865,7 +898,7 @@ Throws `SpiceError(:badtimetype)` for another name and `SpiceError(:noleapsecond
 a leap-second kernel. Internal: not exported.
 """
 function ttrans(ks::KernelSet, from::AbstractString, to::AbstractString, tv)
-    l = _lsk(ks)
+    l = _lsk_table(ks)
     pfrom = _tt_code(from)
     pto = _tt_code(to)
     pfrom == 0 && throw(

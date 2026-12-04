@@ -28,9 +28,9 @@ the arithmetic of `rotate_` and `rotmat_` (the products with the constant 0 and 
 elements are left out, which does not change a result). Generic over the angle type.
 """
 @inline function _eul313(w::T, delta::T, phi::T) where {T <: Real}
-    sp, cp = sincos(phi)
-    sd, cd = sincos(delta)
-    sw, cw = sincos(w)
+    sp, cp = _m_sincos(phi)
+    sd, cd = _m_sincos(delta)
+    sw, cw = _m_sincos(w)
     # rows 2 and 3 after the rotation about axis 1
     m21 = -(cd * sp)
     m22 = cd * cp
@@ -84,7 +84,8 @@ function build_bodyrot(pool::AbstractDict)
         m = match(r"^BODY(-?\d+)_PM$", name)
         m === nothing && continue
         id = tryparse(Int32, m.captures[1])
-        id === nothing && continue
+        # `tisbod_` reads only BODY<id>_PM, so BODY0399_PM is not body 399
+        (id === nothing || string(id) != m.captures[1]) && continue
         # The names are joined from strings: `*` of strings is faster than interpolation.
         bid = "BODY" * string(id)
         ra = _pool_numbers(pool, bid * "_POLE_RA")
@@ -136,6 +137,16 @@ phase angles, whether or not the body has terms that use them.
 """
 @inline function _bodyrot_check(br::BodyRot, body::Integer)
     sys = _bodbry(body)
+    # The room of the `bodvcd_` calls of `tisbod_`
+    _bodyrot_room(br.pole_ra, 3, body, "POLE_RA")
+    _bodyrot_room(br.pole_dec, 3, body, "POLE_DEC")
+    _bodyrot_room(br.pm, 3, body, "PM")
+    if !isempty(br.nut_prec_angles)
+        _bodyrot_room(br.nut_prec_angles, 800, sys, "NUT_PREC_ANGLES")
+        _bodyrot_room(br.nut_prec_ra, 200, body, "NUT_PREC_RA")
+        _bodyrot_room(br.nut_prec_dec, 200, body, "NUT_PREC_DEC")
+        _bodyrot_room(br.nut_prec_pm, 200, body, "NUT_PREC_PM")
+    end
     br.specerr === :competingepochspec && throw(
         SpiceError(
             :competingepochspec, "both BODY$(sys)_CONSTANTS_JED_EPOCH and " *
@@ -157,6 +168,13 @@ phase angles, whether or not the body has terms that use them.
     isempty(br.nut_prec_angles) || _phase_ncoef(br, body)
     return nothing
 end
+
+@inline _bodyrot_room(v::Vector{Float64}, n::Int, id::Integer, item::String) =
+    length(v) <= n || _bodyrot_toolong(length(v), n, id, item)
+
+@noinline _bodyrot_toolong(m::Int, n::Int, id::Integer, item::String) = throw(
+    SpiceError(:arraytoosmall, "BODY$(id)_$item has $m values; at most $n are read")
+)
 
 """
     _phase_ncoef(br, body) -> Int
@@ -254,7 +272,7 @@ function _text_pck_rotation(
                 end
                 theta *= _RPD
             end
-            s, c = sincos(theta)
+            s, c = _m_sincos(theta)
             i <= na && (sa += ac[i] * s)
             i <= nd && (sd += dc[i] * c)
             i <= nw && (sw += wc[i] * s)
@@ -367,7 +385,7 @@ function _text_pck_state(br::BodyRot, body::Integer, et::Float64, req::Integer =
                 end
                 dtheta *= _RPD
             end
-            s, c = sincos(theta)
+            s, c = _m_sincos(theta)
             ds = c * dtheta
             dcs = -s * dtheta
             i <= na && (sa += ac[i] * s; dsa += ac[i] * ds)

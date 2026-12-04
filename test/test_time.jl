@@ -728,7 +728,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         all_strings = reduce(vcat, [corpus[name] for name in order])
         # A year or a day of 1e11 gives a day number outside 32 bits, which
         # CSPICE wraps; Almanac throws.
-        wraps = ("99999999999 Jan 1", "2000 Jan 99999999999")
+        # Regression: an hour of 6e10 wrapped in the normalization of the seconds.
+        wraps = ("99999999999 Jan 1", "2000 Jan 99999999999", "2000-01-01T60000000000:00:00")
         for s in wraps
             @test throws_kind(() -> utc2et(ctx, s), :valueoutofrange)
         end
@@ -1028,6 +1029,17 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
             @test isequal(unitim(ctx, x, "TDT", "TDB"), SPICE.unitim(x, "TDT", "TDB"))
             @test isequal(deltet(ctx, x, "ET"), SPICE.deltet(x, "ET"))
         end
+        # Regression: DELTET/M of 1e300 gave a DomainError of sin in the leap-second loop.
+        lines = [
+            "DELTET/DELTA_T_A = 32.184", "DELTET/K = 1.657D-3", "DELTET/EB = 1.671D-2",
+            "DELTET/M = ( 1D300 1D300 )", "DELTET/DELTA_AT = ( 10, @1972-JAN-1 )",
+        ]
+        bad = SpiceContext()
+        lmpool(bad, lines)
+        SPICE.kclear()
+        SPICE.lmpool(lines)
+        @test isequal(deltet(bad, 0.0, "ET"), SPICE.deltet(0.0, "ET"))
+        oracle_load([Kernels.LSK])
         # No allocation, for `unitim` and for `deltet`.
         f1(k, t) = unitim(k, t, "TDB", "TAI")
         f2(k, t) = unitim(k, t, "TDT", "JED")
@@ -1151,6 +1163,15 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
             SPICE.kclear()
             SPICE.lmpool(lsk(150))
             @test SPICE.str2et("2046-07-02") == str2et(c140, "2046-07-02")
+            # Regression: leap seconds out of order gave wrong epochs; `ttrans_` refuses them.
+            swap = [head; "DELTET/DELTA_AT = ( 10, @1980-JAN-1 11, @1972-JAN-1 )"]
+            bad = SpiceContext()
+            lmpool(bad, swap)
+            SPICE.kclear()
+            SPICE.lmpool(swap)
+            @test throws_kind(() -> str2et(bad, "2000-01-01"), :badleapseconds)
+            @test oracle_outcome(() -> SPICE.str2et("2000-01-01")) === nothing
+            @test deltet(bad, 0.0, "UTC") == SPICE.deltet(0.0, "UTC")   # `deltet` does not check
         finally
             oracle_load([Kernels.LSK])
         end

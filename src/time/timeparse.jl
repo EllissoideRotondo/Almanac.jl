@@ -1426,7 +1426,7 @@ function _str2et(ks::KernelSet, s::AbstractString, defs::TimeDefaults = TimeDefa
     if type == "JD"
         isnan(tvec[1]) && _badtime(s, _NOJDVALUE, :unparsedtime)
         from = tdb ? _TT_JDTDB : (tdt ? _TT_JDTDT : _TT_JDUTC)
-        l = _lsk(ks)
+        l = _lsk_table(ks)
         return _ttrans(l, from, _TT_TDB, _tvec(tvec[1]))[1]
     end
     yd = type == "YD"
@@ -1499,7 +1499,7 @@ function _str2et(ks::KernelSet, s::AbstractString, defs::TimeDefaults = TimeDefa
         end
     end
 
-    l = _lsk(ks)  # after the string checks, as `ttrans_` reads the LSK in `str2et_`
+    l = _lsk_table(ks)  # after the string checks, as `ttrans_` reads the LSK in `str2et_`
     tv(v) = _tvec(v[1], v[2], v[3], v[4], v[5], v[6])
     if tdt
         return _unitim(l, _ttrans(l, forml, _TT_FORMAL, tv(tvec))[1], _US_TDT, _US_TDB)
@@ -1584,7 +1584,7 @@ function utc2et(ks::KernelSet, s::AbstractString, defs::TimeDefaults = TimeDefau
         s,
         "utc2et does not support the A.M./P.M. conventions. Use str2et.", :invalidtimestring
     )
-    l = _lsk(ks)  # after the string checks, as `ttrans_` reads the LSK in `utc2et_`
+    l = _lsk_table(ks)  # after the string checks, as `ttrans_` reads the LSK in `utc2et_`
     tvec = p.tvec
     p.type == "JD" && isnan(tvec[1]) && _badtime(s, _NOJDVALUE, :invalidtimestring)
     p.type == "JD" && return _ttrans(l, _TT_JDUTC, _TT_TDB, _tvec(tvec[1]))[1]
