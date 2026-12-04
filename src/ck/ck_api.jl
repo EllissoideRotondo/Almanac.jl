@@ -396,9 +396,7 @@ function _ck_intervals!(out::Vector{NTuple{2, Float64}}, data::Vector{Float64}, 
     beg, en = seg.baddr, seg.eaddr
     dtype = seg.dtype
     if dtype == 1
-        nrec = _ck_int(data[en], RoundToZero)
-        psiz = seg.avflag ? 7 : 4
-        tbase = beg + nrec * psiz - 1
+        nrec, _, tbase = _ck01_layout(data, seg)
         for i in 1:nrec
             push!(out, (data[tbase + i], data[tbase + i]))
         end
@@ -409,18 +407,9 @@ function _ck_intervals!(out::Vector{NTuple{2, Float64}}, data::Vector{Float64}, 
         end
     elseif dtype == 3 || dtype == 5
         if dtype == 3
-            invls, nrec = _ck_int(data[en - 1]), _ck_int(data[en])
-            rsize = seg.avflag ? 7 : 4
+            nrec, invls, rsize, _ = _ck03_layout(data, seg)
         else
-            subtyp = _ck_int(data[en - 3])
-            0 <= subtyp <= 3 || throw(
-                SpiceError(
-                    :notsupported,
-                    "unexpected subtype $subtyp of a CK type 5 segment"
-                )
-            )
-            invls, nrec = _ck_int(data[en - 1]), _ck_int(data[en])
-            rsize = _CK5_PACKSZ[subtyp + 1]
+            _, _, _, invls, nrec, rsize, _, _ = _ck05_layout(data, seg, false)
         end
         ndir = (nrec - 1) ÷ 100
         tickat = beg + rsize * nrec
@@ -468,13 +457,9 @@ function _ck_intervals!(out::Vector{NTuple{2, Float64}}, data::Vector{Float64}, 
             push!(out, (data[a] - data[a + 1], data[a] + data[a + 1]))
         end
     elseif dtype == 6
-        n = _ck_int(data[en])
-        ptrbas = en - 2 - (n + 1)
-        ivlbas = ptrbas - n ÷ 100 - (n + 1)
+        n, _, ptrbas, ivlbas = _ck06_layout(data, seg)
         for i in 1:n
-            minie = beg - 1 + _ck_int(data[ptrbas + i + 1]) - 1
-            npkt = _ck_int(data[minie])
-            lstepc = data[minie - 4 - (npkt - 1) ÷ 100]
+            lstepc = _ck06_mini(data, seg, ptrbas, ivlbas, i)[7]
             first = max(data[ivlbas + i], seg.t0)
             finish = min(lstepc, data[ivlbas + i + 1], seg.t1)
             first <= finish && push!(out, (first, finish))

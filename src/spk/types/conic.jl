@@ -28,7 +28,7 @@ between. The branch follows `primal(x)`. Throws `SpiceError(kind)` if
         return c0, c1, (1 - c0) / x, (1 - c1) / x
     elseif x0 > 1.0
         z = sqrt(x)
-        s, c0 = sincos(z)
+        s, c0 = _m_sincos(z)
         c1 = s / z
         return c0, c1, (1 - c0) / x, (1 - c1) / x
     end
@@ -241,7 +241,7 @@ weight rate, in the arithmetic of `spke05` and `spke10`.
     denom = t2 - t1
     arg = (et - t1) * _PI / denom
     dargdt = _PI / denom
-    s, c = sincos(arg)
+    s, c = _m_sincos(arg)
     w = c * 0.5 + 0.5
     dwdt = s * -0.5 * dargdt
     pos = w * p1 + (1.0 - w) * p2
@@ -346,7 +346,7 @@ function _kepler_equinoctial(h::Float64, k::Float64)
     xm = 0.0
     for _ in 1:maxit          # invariant: the root is in [xl, xu]
         xm = max(xl, min(xu, (xl + xu) * 0.5))
-        sxm, cxm = sincos(xm)
+        sxm, cxm = _m_sincos(xm)
         yxm = xm - h * cxm - k * sxm
         if yxm > 0.0
             xu = xm
@@ -356,7 +356,7 @@ function _kepler_equinoctial(h::Float64, k::Float64)
     end
     x = xm
     for _ in 1:5
-        sinx, cosx = sincos(x)
+        sinx, cosx = _m_sincos(x)
         yx = x - h * cosx - k * sinx
         ypx = h * sinx + 1.0 - k * cosx
         x -= yx / ypx
@@ -421,12 +421,12 @@ function _eqn_state(
     ev2 = h * sml + k * cml
     x = convert(T, _kepler_equinoctial(primal(ev1), primal(ev2)))
     for _ in 1:_ad_order(T)       # invariant: one more derivative order of x is exact
-        sx, cx = sincos(x)
+        sx, cx = _m_sincos(x)
         yx = x - ev1 * cx - ev2 * sx
         ypx = ev1 * sx + 1.0 - ev2 * cx
         x -= _with_primal(yx, 0.0) / ypx
     end
-    sf, cf = sincos(ml + x)
+    sf, cf = _m_sincos(ml + x)
     x1 = a * ((1.0 - b * (h * h)) * cf + (h * k * b * sf - k))
     y1 = a * ((1.0 - b * (k * k)) * sf + (h * k * b * cf - h))
     rb = h * sf + k * cf

@@ -1103,6 +1103,62 @@ group(
         @test throws_kind(() -> ckgp(dctx, -77906, 15.0, 0.0, 1), :baddaf)
     end
 
+    # Regression: `ckcov` at the level INTERVAL refuses the damaged type 1, 3, 5 and 6
+    # segments that `ckgp` refuses, instead of reading outside the segment.
+    @apart @testset "coverage of damaged type 1, 3, 5 and 6 segments" begin
+        mini6(d, s) = (n = round(Int, d[s.eaddr]); round(Int, d[s.eaddr - 1 - n]) + s.baddr - 2)
+        cases = (
+            (-77001, (d, s) -> s.eaddr),        # record count
+            (-77003, (d, s) -> s.eaddr),        # record count
+            (-77050, (d, s) -> s.eaddr),        # packet count
+            (-77006, (d, s) -> s.eaddr),        # mini-segment count
+            (-77006, mini6),                    # packet count of the first mini-segment
+        )
+        for (inst, word) in cases
+            src = first(p for p in ckpaths if inst in ckobj(p))
+            daf = Almanac.open_daf(src)
+            seg = only(s for s in daf.cksegments if s.inst == inst)
+            addr = word(daf.data, seg)
+            bad = joinpath(mktempdir(), basename(src))
+            cp(src, bad)
+            open(io -> (seek(io, 8 * (addr - 1)); write(io, 1.0e6)), bad, "r+")
+            @test throws_kind(() -> ckcov(ctx, bad, inst, false, "INTERVAL", 0.0, "SCLK"), :baddaf)
+            c2 = neo_context([filter(!=(src), set); bad])
+            @test throws_kind(() -> ckgp(c2, inst, seg.t0, 0.0, "J2000"), :baddaf)
+        end
+    end
+
+    # Regression: type 5 interval starts out of order can give a window of epochs that ends
+    # before it starts; `ckr05_` then asks `dafgda_` for an empty range and signals
+    # DAFBEGGTEND. The Hermite and Lagrange subtypes take separate paths.
+    @apart @testset "a type 5 segment with interval starts out of order" begin
+        dir = mktempdir()
+        for subtyp in (0, 1)
+            packet = zeros((8, 4, 14, 7)[subtyp + 1])
+            packet[1] = 1.0
+            epochs = [0.0, 10.0, 20.0, 30.0, 40.0, 50.0]
+            starts = [0.0, 5.0, 30.0, 14.0, 50.0]
+            p = joinpath(dir, "ck05_starts_$subtyp.bc")
+            hw = ckopn(p, "STARTS")
+            dafbna(hw, dafps([0.0, 50.0], [-77907, 1, 5, 1, 0, 0]), "STARTS")
+            dafada(hw, [repeat(packet, 6); epochs; starts; 1.0; subtyp; 4.0; 5.0; 6.0])
+            dafena(hw)
+            ckcls(hw)
+            sctx = SpiceContext()
+            furnsh(sctx, p)
+            @test throws_kind(() -> ckgp(sctx, -77907, 28.0, 5.0, 1), :dafbeggtend)
+            SPICE.furnsh(p)
+            cmat, clkout, found = zeros(3, 3), Ref(0.0), Ref{Cint}(0)
+            ccall(
+                (:ckgp_c, SPICE.libcspice), Cvoid,
+                (Cint, Cdouble, Cdouble, Cstring, Ptr{Cdouble}, Ref{Cdouble}, Ref{Cint}),
+                -77907, 28.0, 5.0, "J2000", cmat, clkout, found
+            )
+            @test cspice_kind() === :dafbeggtend
+            SPICE.unload(p)
+        end
+    end
+
     # Regression: a type 5 quaternion of subtype 3 that interpolates to zero gives the
     # identity: `cke05_` normalizes it with `vhatg_`, which gives the zero quaternion, and
     # `q2m_` gives the identity. The scalar parts lie on 4(t - 1.5)^2, so the interpolation

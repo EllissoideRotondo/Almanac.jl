@@ -28,16 +28,20 @@ const _JD2000 = 2451545.0
 @inline _m_sincos(x::Real) = sincos(ifelse(isinf(primal(x)), x - x, x))
 @inline _m_sin(x::Real) = sin(ifelse(isinf(primal(x)), x - x, x))
 
+# The readers below take the first element at index 1 and refuse other indices
+# (`ArgumentError`), as `src/math/polynomials.jl` does.
 @noinline _m_baddim(what::String, n) =
     throw(SpiceError(:badarg, "$what must have $n elements"))
 
 @inline function _m_v3(a::AbstractVector)
+    Base.require_one_based_indexing(a)
     length(a) == 3 || _m_baddim("a vector", 3)
     @inbounds return SVector(_m_f(a[1]), _m_f(a[2]), _m_f(a[3]))
 end
 @inline _m_v3(a::SVector{3, <:AbstractFloat}) = a
 
 @inline function _m_v6(a::AbstractVector)
+    Base.require_one_based_indexing(a)
     length(a) == 6 || _m_baddim("a state vector", 6)
     @inbounds return SVector(
         _m_f(a[1]), _m_f(a[2]), _m_f(a[3]), _m_f(a[4]), _m_f(a[5]),
@@ -46,11 +50,13 @@ end
 end
 
 @inline function _m_v4(a::AbstractVector)
+    Base.require_one_based_indexing(a)
     length(a) == 4 || _m_baddim("a quaternion", 4)
     @inbounds return SVector(_m_f(a[1]), _m_f(a[2]), _m_f(a[3]), _m_f(a[4]))
 end
 
 @inline function _m_m3(m::AbstractMatrix)
+    Base.require_one_based_indexing(m)
     size(m) == (3, 3) || _m_baddim("a matrix", "3 by 3")
     @inbounds return SMatrix{3, 3}(
         _m_f(m[1, 1]), _m_f(m[2, 1]), _m_f(m[3, 1]), _m_f(m[1, 2]),
@@ -60,6 +66,7 @@ end
 @inline _m_m3(m::SMatrix{3, 3, <:AbstractFloat, 9}) = m
 
 @inline function _m_m6(m::AbstractMatrix)
+    Base.require_one_based_indexing(m)
     size(m) == (6, 6) || _m_baddim("a state transformation", "6 by 6")
     f(i, j) = SMatrix{3, 3}(ntuple(k -> @inbounds(_m_f(m[i + (k - 1) % 3, j + (k - 1) ÷ 3])), Val(9))...)
     return _m_6x6(f(1, 1), f(1, 4), f(4, 1), f(4, 4))

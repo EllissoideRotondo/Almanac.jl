@@ -382,6 +382,15 @@ function fixture_dir()
     return FIXTURE_DIR[]
 end
 
+"An array with indices from 0, whose `getindex` drops its bounds check under `@inbounds`."
+struct ZeroBased{T, N} <: AbstractArray{T, N}
+    data::Array{T, N}
+end
+Base.size(z::ZeroBased) = size(z.data)
+Base.axes(z::ZeroBased) = map(n -> 0:(n - 1), size(z.data))
+Base.@propagate_inbounds Base.getindex(z::ZeroBased{T, N}, i::Vararg{Int, N}) where {T, N} =
+    z.data[(i .+ 1)...]
+
 "The kind of the `Almanac.SpiceError` that `f()` throws, `:none` without one."
 function neo_kind(f)
     try

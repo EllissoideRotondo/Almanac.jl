@@ -14,4 +14,4 @@ Almanac = {path = ".."}
 Documenter = "1"
 ForwardDiff = "0.10, 1"
 SPICEKernels = "2"
-StaticArrays = "1.9"
+StaticArrays = "1.9.8"
