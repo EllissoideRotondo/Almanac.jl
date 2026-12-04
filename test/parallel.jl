@@ -57,10 +57,13 @@ end
 
 function main(args)
     groups = all_groups()
-    selected = isempty(args) ? groups : args
-    unknown = setdiff(selected, groups)
+    # As in `runtests.jl`, the exclusion applies only when no group is named
+    excluded = split(get(ENV, "ALMANAC_TEST_EXCLUDE", ""))
+    selected = isempty(args) ? setdiff(groups, excluded) : args
+    unknown = setdiff(union(selected, excluded), groups)
     isempty(unknown) || error("unknown test group(s) $(unknown); the groups are $(groups)")
     selected = filter(in(selected), groups)
+    isempty(args) && !isempty(excluded) && println("Left out by ALMANAC_TEST_EXCLUDE: ", join(excluded, " "))
     njobs = parse(Int, get(ENV, "ALMANAC_TEST_JOBS", string(clamp(Sys.CPU_THREADS ÷ 4, 1, 8))))
     known = isfile(TIMES_FILE) ? parse_times(TIMES_HEADER * "\n" * read(TIMES_FILE, String)) :
         Dict{String, Float64}()
