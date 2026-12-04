@@ -27,6 +27,13 @@ const _JD2000 = 2451545.0
 # where those of Base throw a `DomainError`. The value is unchanged for a finite angle.
 @inline _m_sincos(x::Real) = sincos(ifelse(isinf(primal(x)), x - x, x))
 @inline _m_sin(x::Real) = sin(ifelse(isinf(primal(x)), x - x, x))
+@inline _m_cos(x::Real) = cos(ifelse(isinf(primal(x)), x - x, x))
+
+"`acos` that returns NaN outside [-1, 1], as the C library does."
+@inline _m_acos(x::Real) = abs(primal(x)) > 1.0 ? x * NaN : acos(x)
+
+"`asin` that returns NaN outside [-1, 1], as the C library does."
+@inline _m_asin(x::Real) = abs(primal(x)) > 1.0 ? x * NaN : asin(x)
 
 # The readers below take the first element at index 1 and refuse other indices
 # (`ArgumentError`), as `src/math/polynomials.jl` does.
@@ -360,14 +367,15 @@ end
 "Distance between two vectors of equal length, as `vdistg_`; the largest difference is taken with the `max` of f2c, which keeps the previous value at a NaN."
 function _m_vdistg(v1::AbstractVector, v2::AbstractVector)
     scale = 0.0
-    @inbounds for i in eachindex(v1, v2)  # invariant: scale bounds the differences seen
-        d = abs(primal(_m_f(v1[i]) - _m_f(v2[i])))
+    o1, o2 = firstindex(v1) - 1, firstindex(v2) - 1     # the axes may differ
+    @inbounds for i in 1:length(v1)       # invariant: scale bounds the differences seen
+        d = abs(primal(_m_f(v1[o1 + i]) - _m_f(v2[o2 + i])))
         scale = _f2c_max(scale, d)
     end
     dist = zero(_m_f(zero(eltype(v1))) - _m_f(zero(eltype(v2)))) / 1.0
     scale == 0.0 && return dist
-    @inbounds for i in eachindex(v1, v2)       # invariant: dist is the sum of squares seen
-        t = (_m_f(v1[i]) - _m_f(v2[i])) / scale
+    @inbounds for i in 1:length(v1)            # invariant: dist is the sum of squares seen
+        t = (_m_f(v1[o1 + i]) - _m_f(v2[o2 + i])) / scale
         dist += t * t
     end
     return scale * sqrt(dist)

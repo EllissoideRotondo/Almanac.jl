@@ -1859,6 +1859,19 @@ group("12. DSK type 2 against CSPICE") do
         dasudd(h, d.dbase + 1, d.dbase + 1, [1.0e300])
         dascls(h)
         @test throws_kind(() -> furnsh(SpiceContext(), p), :invalidformat)
+        # Regressions, descriptor doubles of a latitudinal segment: an infinite or huge
+        # longitude bound gave a DomainError of sincos in furnsh (CSPICE loads the file),
+        # and a NaN maximum radius an AssertionError in the DSK shape of subpnt.
+        for (k, x) in ((17, -Inf), (18, 1.0e308), (22, NaN))
+            cp(files[:a][1], p; force = true)
+            chmod(p, 0o644)
+            h = dasopw(p)
+            d = dlabfs(h)
+            dasudd(h, d.dbase + k, d.dbase + k, [x])
+            dascls(h)
+            c = neo_context([tk, spk, p])
+            @test neo_kind(() -> subpnt(c, "NADIR/DSK/UNPRIORITIZED", "MARS", 0.0, "IAU_MARS", "NONE", "MARS BARYCENTER")) isa Symbol
+        end
     end
 end
 

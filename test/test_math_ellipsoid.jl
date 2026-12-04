@@ -250,6 +250,9 @@ group("15. math: ellipsoids, planes and ellipses", Kernels.FULL_SET_FILES...) do
         end
         @test npsgpt([0.0, 0, 0], [2.0, 0, 0], [1.0, 3, 0]) == ([1.0, 0.0, 0.0], 3.0)
         @test incnsg([0.0, 0, 0], [0.0, 0, 1], pi / 4, [-2.0, 0, 1], [2.0, 0, 1])[1] == 2
+        # Regression: an infinite angle gave a DomainError of cos; `incnsg_` finds no point.
+        @test incnsg([0.0, 0, 0], [0.0, 0, 1], Inf, [-2.0, 0, 1], [2.0, 0, 1])[1] ==
+            CS.incnsg_([0.0, 0, 0], [0.0, 0, 1], Inf, [-2.0, 0, 1], [2.0, 0, 1])[2] == 0
         @test flat(nvc2pl([0.0, 0, 2.0], -6.0)) == [0.0, 0.0, -1.0, 3.0]
         @test throws_kind(() -> nvc2pl([0.0, 0, 0], 1.0), :zerovector)
         @test throws_kind(() -> nvp2pl([0.0, 0, 0], [1.0, 2, 3]), :zerovector)

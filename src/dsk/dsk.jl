@@ -163,7 +163,7 @@ function _dsk_cxbrut(
         locaxi = -axis
     end
     locaxi = _m_hat(locaxi)
-    cosang = cos(locang)
+    cosang = _m_cos(locang)
     off1 = endpt1 - apex
     off2 = endpt2 - apex
     state1 = _m_dot(_m_hat(off1), locaxi) >= cosang
@@ -246,7 +246,7 @@ function _dsk_incnsg(
     angle < 0.0 && _throw_spice(:invalidangle, "the cone angle must be non-negative")
     udir, dmag = _m_unorm(endpt2 - endpt1)
     dmag == 0.0 && _throw_spice(:endpointsmatch, "the end points of the segment coincide")
-    cosang = cos(angle)
+    cosang = _m_cos(angle)
     locang = angle
     if cosang < 0.0
         cosang = -cosang
@@ -382,7 +382,7 @@ end
 "`zzelnaxx`: the x and y intercepts of the normal line of the ellipse `a`, `b` at planetodetic latitude `lat`."
 @inline function _dsk_elnaxx(a::Float64, b::Float64, lat::Float64)
     (a > 0.0 && b > 0.0) || _throw_spice(:nonpositiveaxis, "the semi-axis lengths must be positive")
-    slat, clat = sincos(lat)
+    slat, clat = _m_sincos(lat)
     ept = _m_ednmpt(a, b, b, Vec3{Float64}(clat, slat, 0.0))
     d1 = b / a
     d2 = a / b
@@ -555,7 +555,7 @@ function _dsk_inlat(p::Vec3{Float64}, b::NTuple{6, Float64}, margin::Float64, ex
     end
     if exclud != 1
         if lat <= _HALFPI - 1.0e-8 && lat >= -_HALFPI + 1.0e-8
-            _dsk_lon_in(lon, b, margin, cos(lat)) || return false
+            _dsk_lon_in(lon, b, margin, _m_cos(lat)) || return false
         else
             _dsk_nrmlon(b[1], b[2], 1.0e-12)       # the bounds are still validated
         end
@@ -646,7 +646,7 @@ function _dsk_inpdt(
         relmax = _dsk_pdcmpl(re, f, p, _HALFPI - 1.0e-8)
         relmin = _dsk_pdcmpl(re, f, p, -_HALFPI + 1.0e-8)
         if relmax != 1 && relmin != -1
-            _dsk_lon_in(lon, b, margin, cos(pcnlat)) || return false
+            _dsk_lon_in(lon, b, margin, _m_cos(pcnlat)) || return false
         end
     end
     return true
@@ -762,8 +762,8 @@ turn.
         maxlon::Float64, maxr::Float64, margin::Float64, nxpts::Int, xpt::Vec3{Float64},
         mndist::Float64
     ) where {F}
-    if cos(maxlon - minlon) < 1.0
-        smin, cmin = sincos(minlon)
+    if _m_cos(maxlon - minlon) < 1.0
+        smin, cmin = _m_sincos(minlon)
         westb = Vec3{Float64}(smin, -cmin, 0.0)
         s = (_m_norm(vertex) + maxr) * 1.1
         nx, srfx = _dsk_zzinrypl(vertex, udir, westb, 0.0, s)
@@ -778,7 +778,7 @@ turn.
                 end
             end
         end
-        smax, cmax = sincos(maxlon)
+        smax, cmax = _m_sincos(maxlon)
         eastb = Vec3{Float64}(-smax, cmax, 0.0)
         nx, srfx = _dsk_zzinrypl(vertex, udir, eastb, 0.0, s)
         if nx == 1 && inside(srfx)
@@ -1078,7 +1078,7 @@ end
     )
     hdlon = (maxlon - minlon) / 2
     midlon = minlon + hdlon
-    shd, chd = sincos(hdlon)
+    shd, chd = _m_sincos(hdlon)
     lr = hdlon <= _HALFPI ? outrad - inrad * chd : (1.0 - chd) * outrad
     lt = hdlon > _HALFPI ? outrad * 2.0 : outrad * 2.0 * shd
     lz = maxz - minz
@@ -1108,8 +1108,8 @@ function _dsk_latbox(b::NTuple{6, Float64})
     minlon, maxlon, minlat, maxlat = _dsk_box_lonlat(b)
     minr = b[5]
     maxr = b[6]
-    smin, cmin = sincos(minlat)
-    smax, cmax = sincos(maxlat)
+    smin, cmin = _m_sincos(minlat)
+    smax, cmax = _m_sincos(maxlat)
     if minlat >= 0.0
         outrad = cmin * maxr
         inrad = cmax * minr
@@ -1122,7 +1122,7 @@ function _dsk_latbox(b::NTuple{6, Float64})
         minz = maxr * smin
     else
         outrad = maxr
-        inrad = cos(max(abs(maxlat), abs(minlat))) * minr
+        inrad = _m_cos(max(abs(maxlat), abs(minlat))) * minr
         maxz = maxr * smax
         minz = maxr * smin
     end
@@ -2062,8 +2062,8 @@ function _dsk_sph(ks::KernelSet, segs::Vector{DSKSegment}, bodyid::Int32, srflst
         end
         ctrmnr = offmag <= sgminr ? sgminr - offmag : offmag >= sgmaxr ? offmag - sgmaxr : 0.0
         sgmaxr += offmag
-        minr = min(minr, ctrmnr)
-        maxr = max(maxr, sgmaxr)
+        minr = _f2c_min(minr, ctrmnr)        # MIN and MAX of f2c: a NaN bound is not kept
+        maxr = _f2c_max(maxr, sgmaxr)
     end
     maxr < 0.0 && _dsk_no_segments(bodyid, srflst)
     return minr, maxr

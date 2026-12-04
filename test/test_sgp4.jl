@@ -881,6 +881,11 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
         neg[9] = -neg[9]
         @test all(isnan, evsgp4(ctx0, et, geophs, neg))
         @test all(isnan, sgp4_c_evsgp4(et, geophs, neg))
+        # Regression: an infinite epoch or inclination gave a DomainError of sin; CSPICE gives NaN.
+        incl = copy(parsed[5][2])
+        incl[4] = Inf
+        @test all(isnan, evsgp4(ctx0, Inf, geophs, parsed[5][2]))
+        @test all(isnan, evsgp4(ctx0, et, geophs, incl))
         # An eccentricity above 1: CSPICE N0067 (`zzsgp4`) signals no error and keeps the
         # constants of the element set before, so it is not called.
         hyp = copy(parsed[5][2])

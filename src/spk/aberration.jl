@@ -332,7 +332,7 @@ The computation of `stelab`: `pobj` rotated by the angle `asin(|u × vobs/c|)` a
     h = _m_cross(u, vbyc)
     sinphi = _m_norm(h)
     primal(sinphi) == 0 && return pobj - zero(h)
-    return _m_vrotv(pobj, h, asin(sinphi))
+    return _m_vrotv(pobj, h, _m_asin(sinphi))
 end
 
 "The stellar aberration offset of `zzstelab` for the position `r`, the unit vector `rhat` and the observer velocity `vobs`."
@@ -346,14 +346,6 @@ end
     ptgmag = _m_norm(r)
     return (ptgmag * s) * vphat + (ptgmag * (c - 1)) * rhat, vp, vphat, s, c, ptgmag
 end
-
-@noinline _throw_stelab_cos() = throw(
-    SpiceError(
-        :dividebyzero,
-        "the cosine of the stellar aberration angle is zero: the observer velocity is not " *
-            "realistic"
-    )
-)
 
 """
     _zzstelab(transmit, accobs, vobs, r, v) -> (scorr, dscorr)

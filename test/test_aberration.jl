@@ -370,6 +370,15 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
         @test throws_kind(() -> stelab(SVector(1.0, 0.0, 0.0), SVector(3.0e5, 0.0, 0.0)), :valueoutofrange)
         @test throws_kind(() -> stlabx(SVector(1.0, 0.0, 0.0), SVector(3.0e5, 0.0, 0.0)), :valueoutofrange)
         @test throws_kind(() -> stelab([1.0, 0.0], [0.0, 0.0, 0.0]), :badarg)
+        # Regression: a speed a few ulp below c gave a sine above 1 and a DomainError of asin.
+        pn = [-18.097503972502103, -369.8056031156768, -352.14634923616234]
+        vn = [115690.77698810778, -193672.4040417597, 197439.00806642807]
+        @test all(isnan, stelab(pn, vn)) && all(isnan, SPICE.stelab(pn, vn))
+        # Regression: the jets of `spkder` took a DomainError of sqrt for a speed above c.
+        fast = SpiceContext()
+        furnsh(fast, Kernels.DE440S)
+        add_ephemeris!(et -> [1.0e8, 4.5e5 * et, 0.0, 0.0, 4.5e5, 0.0], fast, -500, 0, "J2000", -1.0e3, 1.0e3)
+        @test throws_kind(() -> spkder(fast, 399, 0.0, "J2000", "LT+S", -500, Val(1)), :dividebyzero)
         # `ltime` reads the first two characters of the direction (`ltime.c`), and an
         # empty direction is EMPTYSTRING (`ltime_c`)
         @test ltime(ctx, 0.0, 399, "-> ", 301) == ltime(ctx, 0.0, 399, "->", 301)

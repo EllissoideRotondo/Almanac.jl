@@ -369,6 +369,11 @@ group("12. math: vectors and matrices") do
         @test vzerog(Float64[]) === CS.vzerog(Float64[]) === false
         @test throws_kind(() -> vaddg([1.0, 2.0], [1.0]), :badarg)
         @test throws_kind(() -> mxmg(zeros(2, 3), zeros(2, 3)), :badarg)
+        # Regression: equal lengths with other axes threw DimensionMismatch.
+        z, a = ZeroBased([1.0, 0.0, 2.0]), [1.0, 1.0, 0.5]
+        @test (vdotg(z, a), vdistg(z, a), vsepg(z, a)) == (vdotg(z.data, a), vdistg(z.data, a), vsepg(z.data, a))
+        # Regression: a subnormal norm gave a DomainError of asin (1/norm is Inf).
+        @test vsepg([1.0e20], [-1.0e-310]) == Float64(pi)
         # The accuracy defect of `vsepg_c`: for two directions 1e-9 rad apart it loses
         # half of the digits, and Almanac does not.
         u = [1.0, 0.0, 0.0, 0.0]
