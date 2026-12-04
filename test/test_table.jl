@@ -127,6 +127,7 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
         @test_throws SpiceError ephemeris_table(ctx, 301, t0, 1.0e11, "J2000", "NONE", 399)
         @test_throws SpiceError ephemeris_table(ctx, 499, t0, t1, "J2000", "NONE", 399)
         @test throws_kind(() -> Almanac.EphemerisTable(zeros(5), 0.0, 1.0, 1, 2, 1, 2, 1, 0.0), :badarg)
+        @test throws_kind(() -> Almanac.EphemerisTable(zeros(6), 0.0, 1.0, 1, 2, 2^40, 2, 1, 0.0), :badarg)
         tab = ephemeris_table(ctx, 301, t0, t1, "J2000", "NONE", 399)
         lo, hi = table_span(tab)
         @test throws_kind(() -> table_position(tab, lo - 1.0), :spkinsuffdata)
@@ -289,6 +290,7 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
         @test throws_kind(() -> rotation_table(ctx, "J2000", "IAU_EARTH", r0, r1; maxintervals = 0), :badarg)
         @test throws_kind(() -> rotation_table(ctx, "J2000", "IAU_EARTH", r0, r1; tol = 1.0e-15, maxintervals = 8), :noconvergence)
         @test throws_kind(() -> Almanac.RotationTable(zeros(5), 0.0, 1.0, 1, 2, 1, 2, 0.0), :badarg)
+        @test throws_kind(() -> Almanac.RotationTable(zeros(18), 0.0, 1.0, 1, 2, 1, -2^40, 0.0), :badarg)
         @test_throws SpiceError rotation_table(ctx, "J2000", "NO_SUCH_FRAME", r0, r1)
     end
 end

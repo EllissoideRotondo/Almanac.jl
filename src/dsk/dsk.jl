@@ -1259,7 +1259,7 @@ end
 
 # --- Type 2 segments in the DAS arrays ---
 
-"`dskgd` on the double array: the DSK descriptor of the segment `d`; throws `SpiceError(:invalidformat)` if the segment has fewer than 24 doubles."
+"`dskgd` on the double array: the DSK descriptor of the segment `d`; throws `SpiceError(:invalidformat)` if the segment has fewer than 24 doubles or an integer item is out of range."
 function _dsk_descr(dps::Vector{Float64}, d::DLADescr, path::AbstractString)
     d.dsize >= 24 || throw(
         SpiceError(
@@ -1276,8 +1276,9 @@ function _dsk_descr(dps::Vector{Float64}, d::DLADescr, path::AbstractString)
     )
     v = view(dps, (d.dbase + 1):(d.dbase + 24))
     return DSKDescr(
-        round(Int, v[1]), round(Int, v[2]), round(Int, v[3]), round(Int, v[4]),
-        round(Int, v[5]), round(Int, v[6]), ntuple(k -> v[6 + k], 10), v[17], v[18], v[19],
+        _das_int(v[1], "DSK surface ID"), _das_int(v[2], "DSK center ID"),
+        _das_int(v[3], "DSK data class"), _das_int(v[4], "DSK data type"),
+        _das_int(v[5], "DSK frame ID"), _das_int(v[6], "DSK coordinate system"), ntuple(k -> v[6 + k], 10), v[17], v[18], v[19],
         v[20], v[21], v[22], v[23], v[24]
     )
 end

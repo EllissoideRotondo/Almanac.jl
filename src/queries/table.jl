@@ -33,7 +33,7 @@ coefficients for each of x, y and z, in this order, from index `3 ncoef i + 1` o
 `maxerr` is not measured again.
 
 Throws `SpiceError(:badarg)` if the constructor gets `dt <= 0`, `nint < 1`,
-`ncoef < 1` or `length(coef) != 3 * ncoef * nint`.
+`ncoef < 1`, `length(coef) != 3 * ncoef * nint` or an ID outside the 32-bit range.
 
 # Examples
 ```jldoctest
@@ -73,7 +73,10 @@ struct EphemerisTable{T <: AbstractFloat, A <: AbstractVector{T}}
         ) where {T <: AbstractFloat, A <: AbstractVector{T}}
         (dt > 0 && nint >= 1 && ncoef >= 1 && length(coef) == 3 * ncoef * nint) ||
             throw(SpiceError(:badarg, "EphemerisTable: the sizes do not agree"))
-        return new{T, A}(coef, t0, dt, nint, ncoef, target, observer, frame, maxerr)
+        return new{T, A}(
+            coef, t0, dt, nint, ncoef, _int32_arg(target, "target ID"),
+            _int32_arg(observer, "observer ID"), _int32_arg(frame, "frame ID"), maxerr
+        )
     end
 end
 
@@ -592,7 +595,7 @@ outside the table throws `SpiceError(:spkinsuffdata)`, as for an `EphemerisTable
 `maxerr` is not measured again.
 
 Throws `SpiceError(:badarg)` if the constructor gets `dt <= 0`, `nint < 1`,
-`ncoef < 1` or `length(coef) != 9 * ncoef * nint`.
+`ncoef < 1`, `length(coef) != 9 * ncoef * nint` or an ID outside the 32-bit range.
 
 See also [`table_rotation`](@ref), [`table_rotation_jet`](@ref), [`table_span`](@ref).
 """
@@ -611,7 +614,10 @@ struct RotationTable{T <: AbstractFloat, A <: AbstractVector{T}}
         ) where {T <: AbstractFloat, A <: AbstractVector{T}}
         (dt > 0 && nint >= 1 && ncoef >= 1 && length(coef) == 9 * ncoef * nint) ||
             throw(SpiceError(:badarg, "RotationTable: the sizes do not agree"))
-        return new{T, A}(coef, t0, dt, nint, ncoef, from, to, maxerr)
+        return new{T, A}(
+            coef, t0, dt, nint, ncoef, _int32_arg(from, "frame ID"),
+            _int32_arg(to, "frame ID"), maxerr
+        )
     end
 end
 

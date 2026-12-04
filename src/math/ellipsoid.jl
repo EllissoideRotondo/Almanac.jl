@@ -1627,7 +1627,7 @@ See also [`edlimb`](@ref), [`termpt`](@ref).
 """
 function edterm(
         ks::KernelSet, trmtyp::AbstractString, source::NameOrID, target::NameOrID,
-        et::Real, fixref::NameOrID, abcorr::AbstractString, obsrvr::NameOrID, npts::Integer
+        et::Real, fixref::NameOrID, abcorr::AbcorrArg, obsrvr::NameOrID, npts::Integer
     )
     _chkfstr("edterm", "string `trmtyp`", trmtyp)
     source isa AbstractString && _chkfstr("edterm", "string `source`", source)
@@ -1669,5 +1669,5 @@ function edterm(
 end
 @_context_forms edterm(
     trmtyp::AbstractString, source::NameOrID, target::NameOrID, et::Real, fixref::NameOrID,
-    abcorr::AbstractString, obsrvr::NameOrID, npts::Integer
+    abcorr::AbcorrArg, obsrvr::NameOrID, npts::Integer
 )

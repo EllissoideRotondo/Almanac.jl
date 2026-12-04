@@ -1067,6 +1067,42 @@ group(
         @test throws_kind(() -> ckgp(nanctx, -77001, 5.0, 0.0, 1), :baddaf)
     end
 
+    # Regression: damaged type 4, 5 and 6 segments throw instead of reading outside the
+    # segment (a type 4 reference base far after the segment, a type 5 segment of 2
+    # words, a type 6 mini-segment whose packet count is not a 32-bit integer). CSPICE is
+    # not called: it would read outside the segment.
+    @apart @testset "damaged type 4, 5 and 6 segments" begin
+        p = joinpath(mktempdir(), "ck_damaged.bc")
+        hw = ckopn(p, "DAMAGED")
+        packed = sum([2, 1, 1, 1, 1, 1, 0] .* 128.0 .^ (0:6))
+        pkts = [10.0, 5.0, packed, 0.5, 0.1, 0.5, 0.5, 0.5, 0.01, 0.02]
+        meta = Float64[0, 0, 12, 0, 3, 1.0e9, 1, 12, 0, 0, 0, 1, 0, 0, 10, 0, 17]
+        dafbna(hw, dafps([0.0, 100.0], [-77904, 1, 4, 0, 0, 0]), "TYPE 4")
+        dafada(hw, [pkts; 5.0; meta])
+        dafena(hw)
+        dafbna(hw, dafps([0.0, 100.0], [-77905, 1, 5, 0, 0, 0]), "TYPE 5")
+        dafada(hw, [1.0, 2.0])
+        dafena(hw)
+        hm = ckops()
+        ticks = [0.0, 10.0, 20.0, 30.0]
+        ckw06(hm, -77906, "J2000", false, 0.0, 30.0, "T6", [4], [1], [1], repeat([1.0, 0.0, 0.0, 0.0], 4), [1.0], ticks, [0.0, 30.0], false)
+        dafbfs(hm)
+        daffna(hm)
+        dc, ic = dafus(dafgs(hm), 2, 6)
+        d6 = dafgda(hm, ic[5], ic[6])
+        minie = Int(d6[end - 2]) - 1           # the last mini-segment pointer, before 2 words
+        d6[minie] = 1.0e12                      # its packet count
+        dafbna(hw, dafps(dc, [-77906, 1, 6, 0, 0, 0]), "TYPE 6")
+        dafada(hw, d6)
+        dafena(hw)
+        ckcls(hw)
+        dctx = SpiceContext()
+        furnsh(dctx, p)
+        @test throws_kind(() -> ckgp(dctx, -77904, 20.0, 0.0, 1), :baddaf)
+        @test throws_kind(() -> ckgp(dctx, -77905, 20.0, 0.0, 1), :baddaf)
+        @test throws_kind(() -> ckgp(dctx, -77906, 15.0, 0.0, 1), :baddaf)
+    end
+
     # Regression: a type 5 quaternion of subtype 3 that interpolates to zero gives the
     # identity: `cke05_` normalizes it with `vhatg_`, which gives the zero quaternion, and
     # `q2m_` gives the identity. The scalar parts lie on 4(t - 1.5)^2, so the interpolation

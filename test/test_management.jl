@@ -735,6 +735,11 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
         # Registered, never thrown
         @test sort!(collect(setdiff(Almanac.ERROR_KINDS, thrown))) == Symbol[]
         @test_throws ArgumentError SpiceError(:nosuchkind, "a kind that is not registered")
+        # The manual names `Almanac.ERROR_KINDS` and `Almanac.det`: public, not exported.
+        if VERSION >= v"1.11"
+            @test Base.ispublic(Almanac, :ERROR_KINDS) && Base.ispublic(Almanac, :det)
+            @test !Base.isexported(Almanac, :det)
+        end
     end
 
     @apart @testset "contexts are independent" begin

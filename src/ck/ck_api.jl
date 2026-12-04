@@ -396,7 +396,7 @@ function _ck_intervals!(out::Vector{NTuple{2, Float64}}, data::Vector{Float64}, 
     beg, en = seg.baddr, seg.eaddr
     dtype = seg.dtype
     if dtype == 1
-        nrec = trunc(Int, data[en])
+        nrec = _ck_int(data[en], RoundToZero)
         psiz = seg.avflag ? 7 : 4
         tbase = beg + nrec * psiz - 1
         for i in 1:nrec
@@ -409,17 +409,17 @@ function _ck_intervals!(out::Vector{NTuple{2, Float64}}, data::Vector{Float64}, 
         end
     elseif dtype == 3 || dtype == 5
         if dtype == 3
-            invls, nrec = round(Int, data[en - 1]), round(Int, data[en])
+            invls, nrec = _ck_int(data[en - 1]), _ck_int(data[en])
             rsize = seg.avflag ? 7 : 4
         else
-            subtyp = round(Int, data[en - 3])
+            subtyp = _ck_int(data[en - 3])
             0 <= subtyp <= 3 || throw(
                 SpiceError(
                     :notsupported,
                     "unexpected subtype $subtyp of a CK type 5 segment"
                 )
             )
-            invls, nrec = round(Int, data[en - 1]), round(Int, data[en])
+            invls, nrec = _ck_int(data[en - 1]), _ck_int(data[en])
             rsize = _CK5_PACKSZ[subtyp + 1]
         end
         ndir = (nrec - 1) ÷ 100
@@ -464,16 +464,16 @@ function _ck_intervals!(out::Vector{NTuple{2, Float64}}, data::Vector{Float64}, 
     elseif dtype == 4
         meta = _ck_meta04(data, seg)
         for k in 1:meta[6]
-            a = _ck04_packet(data, meta, k)
+            a = _ck04_packet(data, seg, meta, k)
             push!(out, (data[a] - data[a + 1], data[a] + data[a + 1]))
         end
     elseif dtype == 6
-        n = round(Int, data[en])
+        n = _ck_int(data[en])
         ptrbas = en - 2 - (n + 1)
         ivlbas = ptrbas - n ÷ 100 - (n + 1)
         for i in 1:n
-            minie = beg - 1 + round(Int, data[ptrbas + i + 1]) - 1
-            npkt = round(Int, data[minie])
+            minie = beg - 1 + _ck_int(data[ptrbas + i + 1]) - 1
+            npkt = _ck_int(data[minie])
             lstepc = data[minie - 4 - (npkt - 1) ÷ 100]
             first = max(data[ivlbas + i], seg.t0)
             finish = min(lstepc, data[ivlbas + i + 1], seg.t1)
