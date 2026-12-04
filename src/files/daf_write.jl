@@ -370,7 +370,7 @@ function dafbna(h::DAFHandle, sum::AbstractVector{<:Real}, name::AbstractString)
         )
     )
     _, _, _, free = _daf_filerecord(h, "dafbna")
-    h.asum = Float64[Float64(sum[j]) for j in 1:ss]
+    h.asum = Float64[Float64(sum[firstindex(sum) + j - 1]) for j in 1:ss]
     h.aname = _daf_padded(name, 8ss)
     h.abegin = free
     h.afree = free
@@ -450,13 +450,13 @@ function dafena(h::DAFHandle)
     sumrec, found = _daf_drec(h, bward)
     found || throw(SpiceError(:baddaf, "dafena: summary record $bward is not in $(h.path)"))
     namrec, _ = _daf_crec(h, bward + 1)
-    narray = Int(sumrec[3])
-    (0 <= narray < 125 ÷ ss) || throw(
+    (_daf_word_ok(sumrec[3], 0, 125 ÷ ss - 1) && _daf_word_ok(sumrec[1], 0, typemax(Int32))) || throw(
         SpiceError(
             :baddaf,
-            "dafena: summary record $bward of $(h.path) holds $narray summaries"
+            "dafena: summary record $bward of $(h.path) has the control words $(sumrec[1:3])"
         )
     )
+    narray = Int(sumrec[3])
     dloc = narray * ss + 4
     copyto!(sumrec, dloc, sum, 1, ss)
     namsiz = 8ss
@@ -540,7 +540,7 @@ function dafws(h::DAFHandle, sum::AbstractVector{<:Real})
     )
     off = 3 + (h.scurr - 1) * ss
     for j in 1:ss
-        h.sbuf[off + j] = Float64(sum[j])
+        h.sbuf[off + j] = Float64(sum[firstindex(sum) + j - 1])
     end
     _daf_write_drec!(h, h.sthis, copy(h.sbuf))
     return nothing
@@ -757,13 +757,13 @@ function _daf_add_reserved_in_place!(h::DAFHandle, resv::Int)
     _, fward, bward, free = _daf_filerecord(h, "dafarr")
     incr = resv * _DAF_RECWORDS
     lastrec = _daf_arw(free)[1]
+    recs = _daf_chain(h, fward, bward, lastrec, "dafarr")      # before the first write
     zero = zeros(Float64, _DAF_RECWORDS)
     for i in 1:resv
         _daf_write_drec!(h, lastrec + i, zero)
     end
-    begblk = bward
     endblk = lastrec
-    while begblk > 0
+    for begblk in Iterators.reverse(recs)
         # invariant: every record after `endblk` is at its new place
         for recno in endblk:-1:(begblk + 2)
             drec, _ = _daf_drec(h, recno)
@@ -773,12 +773,10 @@ function _daf_add_reserved_in_place!(h::DAFHandle, resv::Int)
         _daf_write_crec!(h, begblk + 1 + resv, crec)
         drec, found = _daf_drec(h, begblk)
         found || throw(SpiceError(:baddaf, "dafarr: summary record $begblk is not in $(h.path)"))
-        next = Int(drec[2])
-        Int(drec[1]) > 0 && (drec[1] += resv)
-        Int(drec[2]) > 0 && (drec[2] += resv)
+        drec[1] > 0 && (drec[1] += resv)
+        drec[2] > 0 && (drec[2] += resv)
         _daf_write_drec!(h, begblk + resv, drec)
         endblk = begblk - 1
-        begblk = next
     end
     fward += resv
     bward += resv
@@ -957,15 +955,15 @@ end
 function _daf_delete_reserved!(h::DAFHandle, fward::Integer, bward::Integer, free::Integer)
     remove = fward - 2
     decr = remove * _DAF_RECWORDS
-    begblk = fward
-    while begblk > 0
+    recs = _daf_chain(h, fward, bward, _daf_arw(free)[1], "dafdc")    # before the first write
+    for (i, begblk) in enumerate(recs)
         # invariant: every record before `begblk` is at its new place
         drec, found = _daf_drec(h, begblk)
         found || throw(SpiceError(:baddaf, "dafdc: summary record $begblk is not in $(h.path)"))
-        next = Int(drec[1]) > 0 ? Int(drec[1]) : 0
+        next = i < length(recs) ? recs[i + 1] : 0
         endblk = next > 0 ? next - 1 : _daf_arw(free)[1]
-        Int(drec[1]) > 0 && (drec[1] -= remove)
-        Int(drec[2]) > 0 && (drec[2] -= remove)
+        drec[1] > 0 && (drec[1] -= remove)
+        drec[2] > 0 && (drec[2] -= remove)
         _daf_write_drec!(h, begblk - remove, drec)
         crec, _ = _daf_crec(h, begblk + 1)
         _daf_write_crec!(h, begblk + 1 - remove, crec)
@@ -973,7 +971,6 @@ function _daf_delete_reserved!(h::DAFHandle, fward::Integer, bward::Integer, fre
             data, there = _daf_drec(h, recno)
             there && _daf_write_drec!(h, recno - remove, data)
         end
-        begblk = next
     end
     _daf_write_filerecord!(h; fward = fward - remove, bward = bward - remove, free = free - decr)
     _daf_shift_addresses!(h, -decr)

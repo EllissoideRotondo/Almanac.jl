@@ -993,6 +993,8 @@ group(
         pkts = [[10.0, 5.0, packed, 0.5, 0.1, 0.5, 0.5, 0.5, 0.01, 0.02], [30.0, 15.0, packed, 0.6, -0.1, 0.4, 0.5, 0.5, 0.03, 0.04]]
         meta = [0, 0, 22, 0, 3, 20, 2, 22, 0, 0, 0, 2, 0, 0, 10, 0, 17]
         push!(cases, (4, [pkts[1]; pkts[2]; 5.0; 15.0; Float64.(meta)]))
+        # Regression: counts of 50 coefficients in a packet of 10 doubles gave a BoundsError.
+        push!(cases, (4, [pkts[1][1:2]; 50.0; pkts[1][4:end]; pkts[2]; 5.0; 15.0; Float64.(meta)]))
         p = joinpath(mktempdir(), "ck_odd_segments.bc")
         hw = ckopn(p, "ODD")
         for (t, data) in cases
@@ -1028,6 +1030,7 @@ group(
                 @test x == oracle_ckgr_f(:ckgr04_, hc, descrs[6], k, length(x))
                 @test x == [pkts[k][1:2]; counts; pkts[k][4:end]]
             end
+            @test throws_kind(() -> ckgr04(h, descrs[7], 1), :baddaf)
         finally
             dafcls(h)
             SPICE.dafcls(hc)

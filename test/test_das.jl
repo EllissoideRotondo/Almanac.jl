@@ -390,6 +390,19 @@ group("11. DAS files and DLA segment lists") do
         @test (d.isize, d.dbase, d.dsize) == (1, 2, 5) && dla_tuple(d) == dla_tuple(cd)
         c_dascls(ch)
         dascls(h)
+        # Regression: a last pointer outside the file gave a BoundsError after dlabns had
+        # appended; a far base word gave an InexactError in dlaens, which wraps as SPICELIB.
+        h = dasopw(g)
+        last = Int(dasrdi(h, 3, 3)[1])
+        dasudi(h, 3, 3, [10^6])
+        n = daslla(h)
+        @test throws_kind(() -> dlabns(h), :dasnosuchaddress)
+        @test daslla(h) == n
+        dasudi(h, 3, 3, [last])
+        dasudi(h, last + 2, last + 2, [-2^31 + 1])
+        dlaens(h)
+        @test dasrdi(h, last + 3, last + 3)[1] == Almanac._wrap32(n[3] + 2^31 - 1)
+        dascls(h)
     end
 
     @apart @testset "(g) input checks" begin

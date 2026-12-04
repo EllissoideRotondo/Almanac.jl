@@ -657,12 +657,12 @@ function dafps(dc::AbstractVector{<:Real}, ic::AbstractVector{<:Integer})
         )
     )
     sum = zeros(Float64, _daf_sumsize(nd, ni))
-    for j in 1:nd
-        sum[j] = Float64(dc[j])
+    for (j, x) in enumerate(dc)
+        sum[j] = Float64(x)
     end
     ints = reinterpret(Int32, sum)
-    for j in 1:ni                        # invariant: integers 1 .. j-1 are packed
-        ints[2nd + j] = Int32(ic[j])
+    for (j, x) in enumerate(ic)          # invariant: integers 1 .. j-1 are packed
+        ints[2nd + j] = Int32(x)
     end
     return sum
 end
@@ -674,8 +674,8 @@ Unpack the array summary `sum` into its `nd` double precision components and its
 integer components, as
 `dafus_c`.
 
-Throws `SpiceError(:dafinvalidparams)` if `sum` has fewer than `nd + (ni + 1) ÷ 2`
-doubles.
+Throws `SpiceError(:dafinvalidparams)` unless `0 <= nd <= 125` and `0 <= ni <= 250`
+(the limits of a DAF summary) and `sum` has at least `nd + (ni + 1) ÷ 2` doubles.
 
 See also [`dafps`](@ref), [`dafgs`](@ref).
 
@@ -684,7 +684,7 @@ See also [`dafps`](@ref), [`dafgs`](@ref).
 - [NAIF documentation of `dafus_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafus_c.html)
 """
 function dafus(sum::AbstractVector{<:Real}, nd::Integer, ni::Integer)
-    (nd >= 0 && ni >= 0 && length(sum) >= _daf_sumsize(nd, ni)) || throw(
+    (0 <= nd <= 125 && 0 <= ni <= 250 && length(sum) >= _daf_sumsize(nd, ni)) || throw(
         SpiceError(
             :dafinvalidparams, "dafus: a summary of $(length(sum)) doubles does not hold " *
                 "ND = $nd, NI = $ni"
@@ -699,6 +699,33 @@ end
 
 # --- Array search ---
 
+"Whether the control word `x` of a DAF is a whole number in `lo:hi`."
+_daf_word_ok(x::Float64, lo::Integer, hi::Integer) = isfinite(x) && x == trunc(x) && lo <= x <= hi
+
+"""
+    _daf_chain(h, fward, bward, lastrec, who) -> Vector{Int}
+
+The summary records of `h` from `fward`, in the order of the chain. Throws
+`SpiceError(:baddaf)` unless every record is in `2:lastrec-1` after the one before it,
+its backward link is the record before it, and the last one is `bward`.
+"""
+function _daf_chain(h::DAFHandle, fward::Integer, bward::Integer, lastrec::Integer, who::AbstractString)
+    recs = Int[]
+    bad(msg) = throw(SpiceError(:baddaf, "$who: $msg in $(h.path)"))
+    prev, rec = 0, Int(fward)
+    while rec != 0          # invariant: `recs` are increasing records with valid links
+        (prev < rec && 2 <= rec < lastrec) || bad("the summary record $rec is out of order")
+        drec, found = _daf_drec(h, rec)
+        found || bad("the summary record $rec is missing")
+        (drec[2] == prev && _daf_word_ok(drec[1], 0, lastrec)) ||
+            bad("the summary record $rec has the links $(drec[1]) and $(drec[2])")
+        push!(recs, rec)
+        prev, rec = rec, Int(drec[1])
+    end
+    (!isempty(recs) && recs[end] == bward) || bad("the last summary record is not $bward")
+    return recs
+end
+
 "Load summary record `recno` into the search buffer of `h`; throws `SpiceError(:recordnotfound)`."
 function _daf_load_sumrec!(h::DAFHandle, recno::Int, who::AbstractString)
     rec, found = _daf_sumrec(h, recno)
@@ -710,11 +737,8 @@ function _daf_load_sumrec!(h::DAFHandle, recno::Int, who::AbstractString)
     )
     copyto!(h.sbuf, rec)
     maxsum = 125 ÷ _daf_sumsize(h.nd, h.ni)
-    nsum = rec[3]
-    (
-        isfinite(rec[1]) && isfinite(rec[2]) && 0 <= nsum <= maxsum && nsum == trunc(nsum) &&
-            rec[1] >= 0 && rec[2] >= 0
-    ) || throw(
+    nrec = _daf_size(h) ÷ _DAF_RECLEN
+    (_daf_word_ok(rec[1], 0, nrec) && _daf_word_ok(rec[2], 0, nrec) && _daf_word_ok(rec[3], 0, maxsum)) || throw(
         SpiceError(
             :baddaf,
             "$who: summary record $recno of $(h.path) has the control words [$(join(view(rec, 1:3), ", "))]"
@@ -723,7 +747,7 @@ function _daf_load_sumrec!(h::DAFHandle, recno::Int, who::AbstractString)
     h.sthis = recno
     h.snext = Int(rec[1])
     h.sprev = Int(rec[2])
-    h.snsum = Int(nsum)
+    h.snsum = Int(rec[3])
     return nothing
 end
 

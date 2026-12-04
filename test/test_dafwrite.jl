@@ -2386,6 +2386,20 @@ group("9. DAF access, SPK and CK writers") do
         @test isempty(fails)
         # Odd integer count
         @test dafus(dafps([1.5], [7, -8, 9]), 1, 3) == ([1.5], [7, -8, 9])
+        # Regression: vectors indexed from 0 gave a BoundsError (dafps) or a shifted summary (dafbna).
+        @test isequal(dafps(ZeroBased([1.5]), ZeroBased([7, -8, 9])), dafps([1.5], [7, -8, 9]))
+        pz = joinpath(dir, "zero_based_summary.bsp")
+        hz = spkopn(pz, "ZERO", 0)
+        sz = dafps([0.0, 1.0], [-5, 399, 1, 9, 0, 0])
+        dafbna(hz, ZeroBased(sz), "ZERO")
+        dafada(hz, [1.0])
+        dafena(hz)
+        dafcls(hz)
+        hz = dafopr(pz)
+        dafbfs(hz)
+        daffna(hz)
+        @test dafus(dafgs(hz), 2, 6)[1] == [0.0, 1.0]
+        dafcls(hz)
         @test SPICE.dafus(dafps([1.5], [7, -8, 9]), 1, 3) == ([1.5], [7, -8, 9])
         @test throws_kind(() -> dafps([1.0], [2^40]), :dafinvalidparams)
         @test throws_kind(() -> dafus([1.0, 2.0], 2, 6), :dafinvalidparams)
@@ -3287,6 +3301,36 @@ group("9. DAF access, SPK and CK writers") do
         @test length(b) == 8 * 1024
         # Records 2 to 5 hold the comments and record 7 the names; 5 to 8 are new.
         @test all(r -> all(iszero, b[((r - 1) * 1024 + 1001):(r * 1024)]), [2:5; 7])
+    end
+
+    @apart @testset "a damaged chain of summary records" begin
+        # Regression: a cycle in the chain hung dafac and dafdc, and a summary count of 1e30
+        # gave an InexactError in dafena. Each throws before it changes the file record or a
+        # summary record (dafada has written the data of the array).
+        p = joinpath(dir, "damaged_chain.bsp")
+        h = spkopn(p, "CHAIN", 0)
+        spkw08(h, 1000, 10, "J2000", 0.0, 9.0, "S", 3, [Float64[i, 0, 0, 0, 0, 0] for i in 1:10], 0.0, 1.0)
+        spkcls(h)
+        plain = read(p)
+        h = dafopw(p)
+        dafac(h, ["comment"])
+        dafcls(h)
+        commented = read(p)       # the summary record is record 3
+        newarray(h) = (dafbna(h, dafps([0.0, 9.0], [1, 10, 1, 8, 0, 0]), "X"); dafada(h, [1.0]); dafena(h))
+        for (good, rec, word, value, call) in (
+                (plain, 2, 1, 2.0, h -> dafac(h, ["y"^3500])), (commented, 3, 1, 3.0, dafdc),
+                (plain, 2, 3, 1.0e30, newarray),
+            )
+            bytes = copy(good)
+            at = (rec - 1) * 1024 + 8 * (word - 1)
+            bytes[(at + 1):(at + 8)] = reinterpret(UInt8, [value])
+            write(p, bytes)
+            h = dafopw(p)
+            @test throws_kind(() -> call(h), :baddaf)
+            dafcls(h)
+            n = call === newarray ? rec * 1024 : length(bytes)
+            @test read(p)[1:n] == bytes[1:n]
+        end
     end
 
     # `dafac` and `dafdc` leave the data of a loaded file as it was, so a
