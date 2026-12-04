@@ -100,6 +100,21 @@ end
 # --- type 2: intervals of constant angular velocity -------------------------------------
 
 """
+    _ck02_layout(data, seg) -> nrec
+
+Record count of the type 2 segment `seg`, from its size as in `ckr02_`. Throws
+`SpiceError(:baddaf)` unless the records of 8 words, the interval starts and stops and
+the directory fit in the segment.
+"""
+@inline function _ck02_layout(data::Vector{Float64}, seg::CKSegment)
+    beg = seg.baddr
+    nrec = round(Int, ((seg.eaddr - beg + 1) * 100.0 + 1.0) / 1001.0, RoundNearestTiesAway)
+    (nrec >= 1 && beg + 10 * nrec + (nrec - 1) ÷ 100 - 1 <= seg.eaddr) ||
+        _throw_spice(:baddaf, "CK type 2 segment with a wrong record count")
+    return nrec
+end
+
+"""
     _ck_eval02(data, seg, sclk::T, tol, needav) -> (found, cmat::Mat3{T}, av::Vec3{T}, clkout)
 
 Type 2 segment, as `ckr02_` and `cke02_`: the stored C-matrix of an interval, rotated
@@ -113,8 +128,7 @@ function _ck_eval02(
     ) where {T <: Real}
     p = primal(sclk)
     beg = seg.baddr
-    nrec = round(Int, ((seg.eaddr - beg + 1) * 100.0 + 1.0) / 1001.0, RoundNearestTiesAway)
-    nrec >= 1 || _throw_spice(:baddaf, "CK type 2 segment with a wrong record count")
+    nrec = _ck02_layout(data, seg)
     ndir = (nrec - 1) ÷ 100
     group = ndir == 0 ? 1 : _lstled(data, beg + nrec * 10 - 1, ndir, p) + 1
     skip = (group - 1) * 100

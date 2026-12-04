@@ -863,6 +863,9 @@ end
 
 # --- Shell sort of SPICELIB -------------------------------------------------------------
 
+@noinline _throw_sort_bounds(n::Int, len::Int) =
+    throw(ArgumentError(string("_shellsort!: cannot sort ", n, " of ", len, " items")))
+
 """
     _shellsort!(ord, n, le) -> ord
 
@@ -871,7 +874,8 @@ tells that item `a` can stay before item `b`. The comparisons and swaps are thos
 CSPICE, so the result is the same also where the sort is not stable.
 """
 @inline function _shellsort!(ord::AbstractVector, n::Int, le::F) where {F}
-    checkbounds(ord, 1:n)
+    # not `checkbounds`, whose error captures `ord` and allocates on Julia 1.10
+    (firstindex(ord) == 1 && 0 <= n <= length(ord)) || _throw_sort_bounds(n, length(ord))
     gap = n ÷ 2
     while gap > 0
         for i in (gap + 1):n

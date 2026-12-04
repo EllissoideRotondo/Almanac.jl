@@ -401,7 +401,7 @@ function _ck_intervals!(out::Vector{NTuple{2, Float64}}, data::Vector{Float64}, 
             push!(out, (data[tbase + i], data[tbase + i]))
         end
     elseif dtype == 2
-        nrec = round(Int, ((en - beg + 1) * 100.0 + 1.0) / 1001.0, RoundNearestTiesAway)
+        nrec = _ck02_layout(data, seg)
         for i in 1:nrec
             push!(out, (data[beg + 8 * nrec + i - 1], data[beg + 9 * nrec + i - 1]))
         end

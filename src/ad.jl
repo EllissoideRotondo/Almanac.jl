@@ -13,7 +13,9 @@ the derivative of the root by a Newton step (see the header of this file).
 """
 const _AD_CONSTANT = (
     body_code, frame_id, KernelSet, timedefaults, dsktolerances,
-    default_context, Aberration, bodvcd, bodfnd,
+    default_context, Aberration, bodvcd, bodfnd, bodvrd, bodn2c, bodc2n, bods2c,
+    gdpool, gipool, gcpool, gnpool, dtpool, expool, namfrm, frmnam, frinfo, cidfrm,
+    cnmfrm, ccifrm, str2et, utc2et, tparse,
     _spk_abcorr, _geo_method, _body_id, _frame_code, _geo_frinfo,
     _geo_fixfid, _positive_radii, _geo_shape, _lsk, _unitim_code, _deltet_isutc,
     _m_nearpt_plain, _prop2b_root, _spk_plan, _frame_plan,

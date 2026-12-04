@@ -128,6 +128,11 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
         @test_throws SpiceError ephemeris_table(ctx, 499, t0, t1, "J2000", "NONE", 399)
         @test throws_kind(() -> Almanac.EphemerisTable(zeros(5), 0.0, 1.0, 1, 2, 1, 2, 1, 0.0), :badarg)
         @test throws_kind(() -> Almanac.EphemerisTable(zeros(6), 0.0, 1.0, 1, 2, 2^40, 2, 1, 0.0), :badarg)
+        # Regression: a size product that wraps, an infinite step and a NaN start.
+        @test throws_kind(() -> Almanac.EphemerisTable(collect(1.0:12.0), 0.0, 1.0, 1 + 2^62, 4, 1, 2, 1, 0.0), :badarg)
+        @test throws_kind(() -> Almanac.RotationTable(collect(1.0:36.0), 0.0, 1.0, 1 + 2^62, 4, 1, 2, 0.0), :badarg)
+        @test throws_kind(() -> Almanac.EphemerisTable(zeros(6), 0.0, Inf, 1, 2, 1, 2, 1, 0.0), :badarg)
+        @test throws_kind(() -> Almanac.EphemerisTable(zeros(6), NaN, 1.0, 1, 2, 1, 2, 1, 0.0), :badarg)
         # Regression: indices from 0, a negative order and an order that is not an integer.
         @test_throws ArgumentError Almanac.EphemerisTable(ZeroBased(zeros(6)), 0.0, 1.0, 1, 2, 1, 2, 1, 0.0)
         @test_throws ArgumentError Almanac.RotationTable(ZeroBased(zeros(18)), 0.0, 1.0, 1, 2, 1, 2, 0.0)

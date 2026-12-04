@@ -35,7 +35,7 @@ of `src/ad.jl` once: `spk_jet` (orders 0 and 2), `abcorr_position`, `abcorr_stat
 `abcorr_jet`, `frame_rotation` (PCK, binary PCK and dynamic frames, and `pxfrm2`),
 `frame_jet` (`sxform`), `_exact_frame_jet` (`pxder`), the
 points of the chain plans of the prepared queries, the
-geometry of `subpnt`, the time scales and the tables; and the two root solvers that run on plain
+geometry of `subpnt`, the time scales, the tables and lookups by name; and the two root solvers that run on plain
 numbers, that of `nearpt` (`subpnt` with `NEAR POINT`) and that of `prop2b`, whose
 derivative a `Float64` takes through `_ad_pin`. The full cases add the other calls of
 the list in the manual, `subslr` with `NEAR POINT`, `conics` and the 6 by 6 builders of
@@ -72,6 +72,11 @@ function ad_cases(ctx, tab, rtab, ray)
         # dt = t / 1e7; the factor 1e5 gives the derivative the size of the others in the
         # sum
         "prop2b" => t -> 1.0e5 * wsum(W6, prop2b(1.0, SVector(1.0, 0.0, 0.0, 0.0, 1.1, 0.1), 1.0e-7 * t)),
+        # lookups by name and a parsed epoch inside the function (64 s, within the margin
+        # of the epochs)
+        "lookups" => t -> 1.0e6 * bodvrd(ctx, "EARTH", "GM")[1] / norm(
+            spkpos(ctx, bodn2c(ctx, "MOON"), t + str2et(ctx, "2000-01-01T12:00:00"), "J2000", "NONE", "EARTH")[1]
+        ),
     ]
     full = [
         "spkgeo" => t -> wsum(W6, spkgeo(ctx, 301, t, "J2000", 399)[1]),

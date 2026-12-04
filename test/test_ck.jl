@@ -1103,9 +1103,20 @@ group(
         @test throws_kind(() -> ckgp(dctx, -77906, 15.0, 0.0, 1), :baddaf)
     end
 
-    # Regression: `ckcov` at the level INTERVAL refuses the damaged type 1, 3, 5 and 6
+    # Regression: `ckcov` at the level INTERVAL refuses the damaged type 1, 2, 3, 5 and 6
     # segments that `ckgp` refuses, instead of reading outside the segment.
-    @apart @testset "coverage of damaged type 1, 3, 5 and 6 segments" begin
+    @apart @testset "coverage of damaged type 1, 2, 3, 5 and 6 segments" begin
+        # type 2: 9 words give one record by the size formula of `ckr02_`, which needs 10
+        p2 = joinpath(mktempdir(), "ck02_short.bc")
+        hw = ckopn(p2, "SHORT")
+        dafbna(hw, dafps([0.0, 10.0], [-77902, 1, 2, 1, 0, 0]), "SHORT")
+        dafada(hw, [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0])
+        dafena(hw)
+        ckcls(hw)
+        @test throws_kind(() -> ckcov(ctx, p2, -77902, false, "INTERVAL", 0.0, "SCLK"), :baddaf)
+        c2 = SpiceContext()
+        furnsh(c2, p2)
+        @test throws_kind(() -> ckgp(c2, -77902, 5.0, 0.0, 1), :baddaf)
         mini6(d, s) = (n = round(Int, d[s.eaddr]); round(Int, d[s.eaddr - 1 - n]) + s.baddr - 2)
         cases = (
             (-77001, (d, s) -> s.eaddr),        # record count
