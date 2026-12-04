@@ -218,18 +218,18 @@ the state (km, km/s) of `body` relative to `center` in frame `frame` for `t0 <= 
 It enters the list of loaded kernels as a file with one SPK segment (`kind` is `:SPK`), so
 the rules of priority and of `unload` are those of a file.
 """
-struct EphemerisProvider
-    name::String
-    body::Int32
-    center::Int32
-    frame::Int32
-    t0::Float64
-    t1::Float64
-    f::Any
-    kind::Symbol
-    bodies::Vector{Tuple{String, Int32}}   # body names that come and go with the provider
+mutable struct EphemerisProvider
+    const name::String
+    const body::Int32
+    const center::Int32
+    const frame::Int32
+    const t0::Float64
+    const t1::Float64
+    const f::Any
+    const kind::Symbol
+    const bodies::Vector{Tuple{String, Int32}}   # body names that come and go with the provider
     # the type of `f` at `add_ephemeris!`, which selects the C pointers
-    ftype::Any
+    const ftype::Any
 end
 
 """
@@ -241,16 +241,16 @@ matrix that takes vectors from frame `id` (named `name`, centered on `center`) t
 kernel), and the frame table gives it class `FRAME_PROVIDER_CLASS` with its index in the
 list of loaded kernels as the class ID.
 """
-struct FrameProvider
-    name::String
-    path::String
-    id::Int32
-    center::Int32
-    relative::Int32
-    f::Any
-    kind::Symbol
+mutable struct FrameProvider
+    const name::String
+    const path::String
+    const id::Int32
+    const center::Int32
+    const relative::Int32
+    const f::Any
+    const kind::Symbol
     # the type of `f` at `add_frame!`, which selects the C pointers
-    ftype::Any
+    const ftype::Any
 end
 
 "Frame class of a `FrameProvider` (CSPICE uses 1 to 6)."
