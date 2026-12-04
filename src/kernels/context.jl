@@ -69,7 +69,7 @@ function build_kernelset(
         (c isa DAF || c isa EphemerisProvider) && append!(kbodies, c.bodies)
     end
     _pool_x_bodydefs!(name2code, code2name, kbodies)
-    _pool_x_bodydefs!(name2code, code2name, bodydefs)
+    _pool_x_defaults!(name2code, code2name, bodydefs)
     frames, framename2id = build_frames(npool, name2code)
     for (i, entry) in enumerate(loaded)     # frames of add_frame!, later ones first
         p = entry.content

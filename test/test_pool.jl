@@ -450,6 +450,15 @@ group("5b. body names that later pool entries take over, against CSPICE") do
     @test Almanac.bodc2n(ctx, 399) === nothing && Almanac.bodc2n(ctx, 1017) == "EARTH"
     Almanac.boddef(ctx, "EARTH", 399)
     @test Almanac.bodc2n(ctx, 399) == "EARTH"
+    # Regression: a boddef name masked the built-in names of its old code, and a pool name
+    # did not mask the boddef name of a built-in code (the rules of `zzboddef`, `zzbodc2n`).
+    ctx = SpiceContext()
+    Almanac.boddef(ctx, "EARTH BARYCENTER", 1000)
+    @test Almanac.bodc2n(ctx, 3) == "EARTH-MOON BARYCENTER" && Almanac.bodc2n(ctx, 1000) == "EARTH BARYCENTER"
+    ctx = SpiceContext()
+    Almanac.boddef(ctx, "FOO", 499)
+    Almanac.lmpool(ctx, ["NAIF_BODY_CODE = 1015", "NAIF_BODY_NAME = 'FOO'"])
+    @test Almanac.bodc2n(ctx, 499) === nothing && Almanac.bodn2c(ctx, "FOO") == 1015
 end
 
 FULL || @eval Base.Experimental.@optlevel -1    # the level of the session again

@@ -705,7 +705,8 @@ function _joined_from(
     )
     for comp in first:length(values)    # invariant: values[first:comp-1] end in `contin`
         part = rstrip(values[comp], ' ')
-        if endswith(part, contin)
+        # A blank element keeps one blank (RTRIM), so it ends in a blank marker.
+        if endswith(isempty(part) ? " " : part, contin)
             print(buf, chop(part; tail = length(contin)))
         else
             print(buf, part)

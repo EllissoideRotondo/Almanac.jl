@@ -39,9 +39,9 @@ end
 """
     _pool_x_bodydefs!(name2code, code2name, bodydefs) -> Nothing
 
-Add the name and code pairs of `boddef` to the name tables of the kernel pool, as
-`zzboddef`. A later pair for the same name replaces an earlier one; a name or a code that
-the kernel pool defines keeps the definition of the pool. The key is `_body_norm` of the
+Add the name and code pairs of the loaded kernels to the name tables of the kernel pool. A
+later pair for the same name replaces an earlier one; a name or a code that the kernel pool
+defines keeps the definition of the pool. The key is `_body_norm` of the
 name, and the name that `bodc2n` returns is the first 36 characters of the name as given.
 """
 function _pool_x_bodydefs!(
@@ -65,6 +65,57 @@ function _pool_x_bodydefs!(
     end
     for (nn, code) in final
         haskey(name2code, nn) || (name2code[nn] = code)
+    end
+    return nothing
+end
+
+"""
+    _pool_x_defaults!(name2code, code2name, bodydefs) -> Nothing
+
+Apply the pairs of `boddef` to the built-in table as `zzboddef` does, and add the result to
+the name tables of the kernel pool and of the kernels. A name already in the built-in list
+is removed and appended with its new code, or only renamed if its entry names the same
+code. A code that a pair changes gets the name of the last entry of the list with that code
+(`zzbodini`), unless the pool or a kernel names the code or uses that name (`zzbodc2n`);
+`""` in `code2name` marks a code that then has no name.
+"""
+function _pool_x_defaults!(
+        name2code::Dict{String, Int32}, code2name::Dict{Int32, String},
+        bodydefs::Vector{Tuple{String, Int32}}
+    )
+    isempty(bodydefs) && return nothing
+    mask = copy(name2code)          # the names of the pool and of the kernels
+    codes = Int32[c for (c, _) in BUILTIN_BODIES]
+    names = String[n for (_, n) in BUILTIN_BODIES]
+    norms = map(_body_norm, names)
+    changed = Set{Int32}()
+    for (name, code) in bodydefs    # invariant: the list is that of `zzboddef` after each pair
+        nn = _body_norm(name)
+        push!(changed, code)
+        i = findlast(==(nn), norms)
+        if i !== nothing
+            push!(changed, codes[i])
+            if codes[i] == code && findlast(==(code), codes) == i
+                names[i] = name
+                continue
+            end
+            deleteat!(codes, i)
+            deleteat!(names, i)
+            deleteat!(norms, i)
+        end
+        push!(codes, code)
+        push!(names, name)
+        push!(norms, nn)
+    end
+    for (name, _) in bodydefs
+        nn = _body_norm(name)
+        haskey(mask, nn) || (name2code[nn] = codes[findlast(==(nn), norms)])
+    end
+    for c in changed
+        haskey(code2name, c) && continue
+        i = findlast(==(c), codes)
+        code2name[c] = (i === nothing || haskey(mask, norms[i])) ? "" :
+            String(rstrip(_cut_bytes(names[i], _BODY_MAXL), ' '))
     end
     return nothing
 end
@@ -324,7 +375,8 @@ function pcpool(ctx::SpiceContext, name::AbstractString, cvals::AbstractVector{<
     _chkfstr("pcpool", "variable name", name)     # CHKFSTR of pcpool_c
     isempty(cvals) && return nothing
     n = _pool_x_name(name)
-    v = _vec_of(String, cvals, s -> first(String(s), _TK_MAXSTR))
+    # The pool of CSPICE holds 80 bytes, and gcpool_c drops the trailing blanks.
+    v = _vec_of(String, cvals, s -> String(rstrip(_cut_bytes(String(s), _TK_MAXSTR), ' ')))
     return _pool_x_edit!(pool -> (pool[n] = v; (n,)), ctx)
 end
 
@@ -812,8 +864,8 @@ function stpool(ks::KernelSet, item::AbstractString, nth::Integer, contin::Abstr
     v = get(ks.pool, String(strip(item)), nothing)
     v isa Vector{String} || return nothing
     mark = rstrip(contin, ' ')
-    isempty(mark) && return 1 <= nth <= length(v) ? String(rstrip(v[nth], ' ')) : nothing
-    return pool_string_joined(v, nth, mark)
+    # A blank marker is one blank (RTRIM), which only a blank element ends in.
+    return pool_string_joined(v, nth, isempty(mark) ? " " : mark)
 end
 
 # --- Watchers ---

@@ -261,7 +261,7 @@ function _ccifrm_pool(ks::KernelSet, frclss::Integer, clssid::Integer)
         (id isa Vector{Float64} && !isempty(id)) ||
             bad(key, "associated integer class ID assignment was not found")
         _gipool_first(id, key * "_ID") == clssid || continue
-        name = get(ks.pool, key[1:(end - 6)] * "_NAME", nothing)
+        name = get(ks.pool, chop(key; tail = 6) * "_NAME", nothing)
         (name isa Vector{String} && !isempty(name)) ||
             bad(key, "associated frame name assignment was not found")
         # `prefix_` puts `FRAME_` before the name in 32 characters: the key keeps the
