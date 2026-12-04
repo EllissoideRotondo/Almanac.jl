@@ -439,7 +439,7 @@ scheme as `lgrind_` (`_neville_d!`). `w` and `dw` are work vectors of length `>=
 Requires `1 <= n` and distinct abscissae.
 """
 @inline function _ck_lagrange!(
-        w::MVector{_CK5_MAXN, T}, dw::MVector{_CK5_MAXN, T},
+        w::AbstractVector{T}, dw::AbstractVector{T},
         data::Vector{Float64}, xb::Int, yb::Int, stride::Int, n::Int,
         sg::MVector{_CK5_MAXN, Float64}, x::T
     ) where {T <: Real}
@@ -458,7 +458,7 @@ abscissae `data[xb+j]`, `j = 1:n`, as `hrmint_` (`_hermite_table!`). `w` and `dw
 work vectors of length `>= 2n`. Requires `1 <= n <= 12` and distinct abscissae.
 """
 @inline function _ck_hermite!(
-        w::MVector{_CK5_MAXN, T}, dw::MVector{_CK5_MAXN, T},
+        w::AbstractVector{T}, dw::AbstractVector{T},
         data::Vector{Float64}, xb::Int, yb::Int, doff::Int, stride::Int, n::Int,
         rate::Float64, x::T
     ) where {T <: Real}
@@ -523,8 +523,8 @@ in the number type of `t` and the quaternion is normalized. `av` is zero unless
     # The work buffers hold 24 values, two for each point of a Hermite window.
     1 <= n <= (lagrange ? _CK5_MAXN : _CK5_MAXN ÷ 2) ||
         _throw_spice(:baddaf, "CK type 5 or 6 window with a wrong packet count")
-    w = MVector{_CK5_MAXN, T}(undef)
-    dw = MVector{_CK5_MAXN, T}(undef)
+    w = _work_vector(Val(_CK5_MAXN), T)
+    dw = _work_vector(Val(_CK5_MAXN), T)
     sg = MVector{_CK5_MAXN, Float64}(undef)
     # Signs that make each quaternion the closer of ±q to its predecessor. The
     # Lagrange subtypes apply them; the Hermite subtypes require all to be +1.

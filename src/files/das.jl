@@ -551,13 +551,19 @@ function dasonw(
     )
     idword = rpad("DAS/" * ttype[1:min(4, lastindex(ttype))], 8)
     h = DASHandle(
-        String(path), _new_file_path(path), true, true, idword, String(rstrip(ifname)), 0, 0, Int(ncomr),
+        String(path), _new_file_path(path), true, true, idword, String(rstrip(_cut_bytes(ifname, 60))), 0, 0, Int(ncomr),
         0, UInt8[], zeros(UInt8, Int(ncomr) * _DAS_RECLEN), UInt8[], Float64[], Int32[],
         0, (0, 0, 0), (0, 0, 0)
     )
     _das_layout!(h)
     try
-        open(path, "w") do io
+        # Exclusive creation, as dafonw: a file made meanwhile by another caller is kept.
+        fd = Base.Filesystem.open(
+            path, Base.Filesystem.JL_O_CREAT | Base.Filesystem.JL_O_EXCL |
+                Base.Filesystem.JL_O_WRONLY, 0o644
+        )
+        close(fd)
+        open(path, "r+") do io
             write(io, _das_file_record(h))
             write(io, h.comments)
             write(io, zeros(Int32, 256))

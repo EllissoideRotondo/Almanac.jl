@@ -195,6 +195,13 @@ group("11. DAS files and DLA segment lists") do
         # An empty file, and a file with one data type only.
         e = joinpath(dir, "empty.das")
         dascls(dasonw(e, "TEST", "empty", 0))
+        # Regression: the name of a new handle was not cut to the 60 characters of the file.
+        hl = dasonw(joinpath(dir, "longname.das"), "TEST", "n"^70, 0)
+        @test dasrfr(hl)[2] == "n"^60
+        dascls(hl)
+        hr = dasopr(joinpath(dir, "longname.das"))
+        @test dasrfr(hr)[2] == "n"^60
+        dascls(hr)
         ch = c_dasopr(e)
         @test c_daslla(ch) == (0, 0, 0)
         @test c_dashfs(ch) == (h2 = dasopr(e); s = dashfs(h2); dascls(h2); s)

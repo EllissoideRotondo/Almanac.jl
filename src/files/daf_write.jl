@@ -899,11 +899,10 @@ function dafac(h::DAFHandle, lines::AbstractVector{<:AbstractString})
             curpos += 1
         end
         if curpos > _DAF_CRECLEN
-            # As in SPICELIB, the buffer is not blanked here: the next record keeps the
-            # characters of this one after the position that is written.
             _daf_write_crec!(h, recno, crec)
             recno += 1
             curpos = 1
+            fill!(crec, UInt8(' '))
         end
         crec[curpos] = _DAF_EOL
         curpos += 1

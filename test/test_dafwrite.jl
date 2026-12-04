@@ -2120,6 +2120,8 @@ group("9. DAF access, SPK and CK writers") do
             @test neo_dump(pn).comments == stored([before; after; last])
             nfiles += 1
             nbytes += r.bytes
+            # Regression: a line that ends at character 1000 left stale text after the mark.
+            longlines && @test r.bytes
             # Cross direction: each engine appends to the file of the other.
             hc = SPICE.dafopw(pn)
             SPICE.dafac(hc, ["appended by CSPICE", " to the Almanac file"])

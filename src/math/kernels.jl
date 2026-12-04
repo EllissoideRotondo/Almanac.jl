@@ -360,6 +360,14 @@ end
     return _m_dvhat(_m_dvcrss(a, b), false)
 end
 
+"""
+A work vector of `N` elements of type `T`: an `MVector` (no allocation) for a bits type,
+a `Vector` for another type (`BigFloat`), for which StaticArrays has no uninitialized
+`MVector`.
+"""
+@inline _work_vector(::Val{N}, ::Type{T}) where {N, T} =
+    isbitstype(T) ? MVector{N, T}(undef) : Vector{T}(undef, N)
+
 "`brcktd_`: `x` bracketed between the two ends `e1` and `e2`, in either order."
 @inline _m_brcktd(x::Float64, e1::Float64, e2::Float64) =
     e1 < e2 ? _f2c_max(e1, _f2c_min(e2, x)) : _f2c_max(e2, _f2c_min(e1, x))

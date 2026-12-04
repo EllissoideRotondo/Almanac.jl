@@ -409,6 +409,17 @@ group(
         @test maximum(abs.(R .- X[SOneTo(3), SOneTo(3)])) > 0.1
     end
 
+    @apart @testset "a BigFloat epoch through CK types 5 and 6" begin
+        # Regression: the work vectors of the interpolation were MVectors, which
+        # StaticArrays cannot leave uninitialized for BigFloat.
+        for case in CK_CASES
+            (case.dtype in (5, 6) && case.sc !== nothing) || continue
+            et = sct2e(ctx, case.sc, ck_tags(case)[2] + 0.25)
+            r = pxform(ctx, "J2000", case.frame, et)
+            @test maximum(abs.(Float64.(pxform(ctx, "J2000", case.frame, big(et))) - r)) <= 1.0e-12
+        end
+    end
+
     @apart @testset "pxform, sxform and spkezr with CK frames" begin
         others = ("J2000", "IAU_EARTH", CKFix.TK_FRAME, "TESTSC_T5S1")
         for case in CK_CASES

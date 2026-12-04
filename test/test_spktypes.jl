@@ -319,6 +319,14 @@ group("9. SPK data types against CSPICE") do
             end
             within!(fails, type_reldiff(jet[3], ForwardDiff.derivative(vel, et)), AD_VEL_RTOL[1], "order 2 against AD", c.label)
         end
+        # Regression: a BigFloat epoch gave an ErrorException of StaticArrays for the
+        # interpolating types (1, 8, 9, 12, 13, 18, 19, 21).
+        for c in cases
+            c.dtype in (1, 9, 13, 21) || continue
+            et = c.t0 + 0.61 * (c.t1 - c.t0)
+            x = spkgeo(ctx, c.body, big(et), 1, EARTH)[1]
+            within!(fails, type_reldiff(Float64.(x), spkgeo(ctx, c.body, et, 1, EARTH)[1]), 1.0e-12, "BigFloat epoch", c.label)
+        end
         @test isempty(fails)
     end
 

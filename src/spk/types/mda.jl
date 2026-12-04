@@ -5,7 +5,7 @@
 const _MDA_MAXDIM = 25
 
 "Sum of `data[a+j] * w[j+ks]` for `j = kqq, ..., 1` (in this order, as `spke01`); requires the indices in range (not checked)."
-@inline function _mda_sum(data::Vector{Float64}, a::Int, kqq::Int, w::MVector{L, T}, ks::Int) where {L, T}
+@inline function _mda_sum(data::Vector{Float64}, a::Int, kqq::Int, w::AbstractVector{T}, ks::Int) where {T}
     sum = zero(T)
     @inbounds for j in kqq:-1:1       # invariant: sum holds the terms kqq .. j+1
         sum += data[a + j] * w[j + ks]
@@ -63,9 +63,9 @@ function _spk_mda(data::Vector{Float64}, seg::Segment, et::T) where {T <: Real}
     dtb = r + m + 6                             # DT(j,i) is data[dtb+(i-1)m+j]
 
     delta = et - tl
-    fc = MVector{_MDA_MAXDIM, T}(undef)
-    wc = MVector{_MDA_MAXDIM, T}(undef)
-    w = MVector{_MDA_MAXDIM + 2, T}(undef)
+    fc = _work_vector(Val(_MDA_MAXDIM), T)
+    wc = _work_vector(Val(_MDA_MAXDIM), T)
+    w = _work_vector(Val(_MDA_MAXDIM + 2), T)
     tp = delta
     mq2 = kqmax1 - 2
     ks = kqmax1 - 1
