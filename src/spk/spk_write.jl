@@ -1747,6 +1747,7 @@ function spkw19(
         npkts::AbstractVector{<:Integer}, subtps::AbstractVector{<:Integer},
         degres::AbstractVector{<:Integer}, packts, epochs, ivlbds, sellst::Bool
     )
+    Base.require_one_based_indexing(npkts, subtps, degres)
     _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw19"
     _daf_check_write(h, who)

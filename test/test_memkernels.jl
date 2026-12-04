@@ -338,6 +338,10 @@ end
         # A code outside 32 bits is `:badarg`.
         @test throws_kind(() -> load_samples!(ctx, "bad", 2^40, 399, "J2000", ets, states), :badarg)
         @test ktotal(ctx) == 1
+        # Regression: epochs indexed from 0 lost the first interval of the coverage.
+        c0 = SpiceContext()
+        load_samples!(c0, "zero", -1000, 399, "J2000", ZeroBased(ets), states)
+        @test neo_kind(() -> spkezr(c0, -1000, ets[1] + 1.0, "J2000", "NONE", 399)) === :none
     end
 end
 
@@ -368,6 +372,7 @@ end
         cases = (
             (et -> f(et)[1:5], :badarraysize), (et -> et > 100 ? zeros(2) : f(et), :badarraysize),
             (et -> throw(SpiceError(:notcomputable, "no")), :notcomputable),
+            (et -> 1.0, :badarraysize),         # regression: a number gave a MethodError
         )
         for (g, kind) in cases
             @test throws_kind(() -> load_function!(ctx, "bad", g, -1000, 399, "J2000", 0.0, 86400.0), kind)
@@ -378,6 +383,9 @@ end
         @test throws_kind(() -> load_function!(ctx, "bad", f, -1000, 399, "J2000", 0.0, 86400.0; tol = 1.0e-12, maxintervals = 2), :noconvergence)
         @test throws_kind(() -> load_function!(ctx, "bad", f, -1000, 2^40, "J2000", 0.0, 86400.0), :badarg)
         @test ktotal(ctx) == 0
+        # Regression: a result indexed from 0 gave a BoundsError.
+        load_function!(ctx, "zero", et -> ZeroBased(collect(f(et))), -1000, 399, "J2000", 0.0, 86400.0; tol = 1.0e-6)
+        @test maximum(abs, spkezr(ctx, -1000, 10.0, "J2000", "NONE", 399)[1] - f(10.0)) <= 1.0e-5
     end
 end
 

@@ -958,6 +958,7 @@ function ckw06(
         subtps::AbstractVector{<:Integer}, degres::AbstractVector{<:Integer}, packts, rates,
         sclkdp, ivlbds, sellst::Bool
     )
+    Base.require_one_based_indexing(npkts, subtps, degres)
     _seg_int32(inst => "instrument", ref => "frame")
     who = "ckw06"
     _daf_check_write(h, who)

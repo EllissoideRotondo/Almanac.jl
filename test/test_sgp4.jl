@@ -398,6 +398,8 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
         @test (@inferred getelm(ctx0, 1957, pair)) isa Tuple{Float64, SVector{10, Float64}}
         # A tuple of lines and lines without the checksum column are accepted.
         @test getelm(ctx0, 1957, (pair[1], pair[2])) == getelm(ctx0, 1957, pair)
+        # Regression: lines indexed from 0 gave a BoundsError.
+        @test getelm(ctx0, 1957, ZeroBased(collect(pair))) == getelm(ctx0, 1957, pair)
         short = [p[1:68] for p in pair]
         @test getelm(ctx0, 1957, short)[1] == SPICE.getelm(1957, short)[1]
         @test collect(getelm(ctx0, 1957, short)[2]) == SPICE.getelm(1957, short)[2]

@@ -284,7 +284,7 @@ function load_samples!(
     b, c = _resolve_body(ks, body, kb), _resolve_body(ks, center, kb)
     writer = method === :hermite ? spkw13 : spkw09
     _load_segment!(ctx, name, segid, kb) do h, id
-        writer(ctx, h, b, c, frame, ets[1], ets[end], id, degree, states, ets)
+        writer(ctx, h, b, c, frame, first(ets), last(ets), id, degree, states, ets)
     end
     return nothing
 end
@@ -320,11 +320,12 @@ An `ODESolution` goes in through a closure; see
 Throws `SpiceError`:
 
 - `:emptystring` or `:blankfilename` if `name` is empty or blank;
-- `:badarg` unless `t0 < t1` are finite, `2 <= ncoef <= 28`, `tol > 0` and
-  `maxintervals >= 1`, and if `body`, `center` or `frame` is an integer that is not a
+- `:badarg` unless `t0 < t1` are finite, `t1 - t0` is finite and holds `ncoef` distinct
+  epochs, `2 <= ncoef <= 28`, `tol > 0` and `maxintervals >= 1`, and if `body`, `center` or `frame` is an integer that is not a
   32-bit integer;
 - `:badarraysize` if `f` returns something other than three or six numbers;
-- `:noconvergence` if `maxintervals` intervals do not reach the tolerance;
+- `:noconvergence` if `maxintervals` intervals, or the shortest intervals with distinct
+  epochs, do not reach the tolerance;
 - `:idcodenotfound` for an unknown body name, and the errors of `f`.
 
 A call that throws leaves `ctx` unchanged.
@@ -360,16 +361,19 @@ function load_function!(
     kb = _kernel_bodies(who, bodies)
     ks = KernelSet(ctx)
     bc, cc = _resolve_body(ks, body, kb), _resolve_body(ks, center, kb)
-    n = length(f(a))
+    # A result that is not an array or a tuple counts as -1 numbers.
+    _count(r) = r isa Union{AbstractArray, Tuple} ? length(r) : -1
+    n = _count(f(a))
     function checked(et, ::Val{N}) where {N}
         r = f(et)
-        length(r) == N || throw(
+        _count(r) == N || throw(
             SpiceError(
                 :badarraysize,
-                "$who: the function returned $(length(r)) numbers at ET $et s; it must return $n"
+                "$who: the function returned $(_count(r)) numbers at ET $et s; it must return $n"
             )
         )
-        return SVector{N, Float64}(ntuple(k -> Float64(r[k]), Val(N))...)
+        i = firstindex(r)
+        return SVector{N, Float64}(ntuple(k -> Float64(r[i + k - 1]), Val(N))...)
     end
     if n == 6
         coef, dt, nint, poserr, velerr = _tab_refine(

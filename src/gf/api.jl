@@ -722,7 +722,9 @@ function gfevnt(
             )
         )
     end
-    par(name) = String(strip(qcpars[findfirst(==(name), pnames)], ' '))
+    # The value of a name is at the same place in `qcpars`, whatever its first index.
+    rawpar(name) = qcpars[firstindex(qcpars) + findfirst(==(name), pnames) - 1]
+    par(name) = String(strip(rawpar(name), ' '))
     _gf_relcode(op)
     run = _gf_run(udstep, tol; refine = udrefn, bail, report, threads, checktol = false)
     if quant == "DISTANCE"
@@ -742,7 +744,7 @@ function gfevnt(
         return _gf_search(q, op, refval, adjust, cnfine, run)
     elseif quant == "COORDINATE"
         _gf_cslv_checks(adjust, tol)     # zzgfcslv, before the quantity is set up
-        rawdef = qcpars[findfirst(==("VECTOR DEFINITION"), pnames)]
+        rawdef = rawpar("VECTOR DEFINITION")
         vecdef = normalize_name(rawdef)
         if vecdef == "POSITION"
             q = _gf_position_coordinate(

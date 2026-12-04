@@ -458,6 +458,7 @@ function ekbseg(
         h::DASHandle, tabnam::AbstractString, cnames::AbstractVector{<:AbstractString},
         decls::AbstractVector{<:AbstractString}
     )
+    Base.require_one_based_indexing(cnames, decls)
     _chkfstr("ekbseg", "table name", tabnam)         # CHKFSTR of ekbseg_c
     _ekw_check(h, "ekbseg")
     # 32 characters, as `ekbseg` checks; the file has room for 64 (`_EK_TNAMSZ`).
@@ -1243,6 +1244,7 @@ function ekaclc(
         h::DASHandle, segno::Integer, column::AbstractString, cvals::AbstractVector,
         entszs::AbstractVector, nlflgs::AbstractVector, rcptrs::EKFastLoad
     )
+    Base.require_one_based_indexing(cvals, entszs, nlflgs)
     segdsc, coldsc = _ekw_fast_locate(h, "ekaclc", segno, column, rcptrs, (_EK_CHR,))
     class = coldsc[_EK_CLSIDX]
     (class == 3 || class == 6 || class == 9) || _ekw_notsupported(coldsc, column)
@@ -1267,6 +1269,7 @@ function _ekw_fast_n(
         column::AbstractString, nvals::AbstractVector, entszs::AbstractVector,
         nlflgs::AbstractVector, rcptrs::EKFastLoad
     ) where {T}
+    Base.require_one_based_indexing(nvals, entszs, nlflgs)
     segdsc, coldsc = _ekw_fast_locate(h, who, segno, column, rcptrs, types)
     class = coldsc[_EK_CLSIDX]
     kind = class == 1 || class == 2 ? 1 : class == 4 || class == 5 ? 2 :

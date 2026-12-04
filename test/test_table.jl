@@ -81,6 +81,22 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
         furnsh(c0, one_body_spk("degree0.bsp", 0.0, 200.0, 100.0, [7000.0]))
         tab = ephemeris_table(c0, -1000, 0.0, 200.0, "J2000", "NONE", 399)
         @test rel(table_position(tab, 150.0), pos(c0, 150.0)) <= 5.0e-15
+        # Regression: an INTLEN word far below the record length gives an interpolated table.
+        bytes = read(one_body_spk("intlen.bsp", 0.0, 100.0, 100.0, [7000.0, 1.0]))
+        at = findlast(i -> bytes[i:(i + 31)] == reinterpret(UInt8, [0.0, 100.0, 8.0, 1.0]), 1:(length(bytes) - 31))
+        bytes[(at + 8):(at + 15)] .= reinterpret(UInt8, [1.0e-9])
+        write(joinpath(dir, "intlen.bsp"), bytes)
+        ci = SpiceContext()
+        furnsh(ci, joinpath(dir, "intlen.bsp"))
+        tab = ephemeris_table(ci, -1000, 10.0, 20.0, "J2000", "NONE", 399)
+        @test table_span(tab) == (10.0, 20.0)
+        # Regression: an epoch one ulp before or after a record boundary of the Moon.
+        moon = first(s for s in KernelSet(ctx).spk[301] if s.center == 3 && s.t0 < -2.2e9 < s.t1)
+        edge = moon.init + 7485 * moon.intlen
+        for (a, b) in ((prevfloat(edge), edge + 86400.0), (edge - 86400.0, nextfloat(edge)))
+            lo, hi = table_span(ephemeris_table(ctx, 301, a, b, "J2000", "NONE", 399))
+            @test lo <= a && b <= hi
+        end
     end
 
     @apart @testset "interpolation" begin
@@ -120,6 +136,11 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
         @test throws_kind(() -> ephemeris_table(ctx, 301, t1, t0, "J2000", "NONE", 399), :badarg)
         @test throws_kind(() -> ephemeris_table(ctx, 301, t0, t0, "J2000", "NONE", 399), :badarg)
         @test throws_kind(() -> ephemeris_table(ctx, 301, t0, Inf, "J2000", "NONE", 399), :badarg)
+        # Regression: a span with fewer distinct epochs than nodes, a span that overflows, and
+        # refinement down to intervals whose nodes coincide.
+        @test throws_kind(() -> ephemeris_table(ctx, 301, t0, nextfloat(t0, 4), "J2000", "LT", 399), :badarg)
+        @test throws_kind(() -> ephemeris_table(ctx, 301, -floatmax(), floatmax(), "J2000", "LT", 399), :badarg)
+        @test throws_kind(() -> ephemeris_table(ctx, 301, t0, t0 + 1.0e-3, "J2000", "LT", 399; tol = 1.0e-300), :noconvergence)
         @test throws_kind(() -> ephemeris_table(ctx, 301, t0, t1, "J2000", "NONE", 399; ncoef = 1), :badarg)
         @test throws_kind(() -> ephemeris_table(ctx, 301, t0, t1, "J2000", "NONE", 399; tol = 0.0), :badarg)
         @test throws_kind(() -> ephemeris_table(ctx, 301, t0, t1, "J2000", "NONE", 399; maxintervals = 0), :badarg)
@@ -163,6 +184,9 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
         @test table_span(redge) == (a, b)
         @test table_rotation(redge, b) isa SMatrix{3, 3, Float64}
         @test throws_kind(() -> table_rotation(redge, nextfloat(b)), :spkinsuffdata)
+        # Regression: a table that ends at 0 from a large negative epoch (a walk by ulps).
+        hi = table_span(Almanac.EphemerisTable(zeros(6), -86400.0, 86400.0, 1, 2, 301, 399, 1, 0.0))[2]
+        @test hi + 86400.0 <= 86400.0 < nextfloat(hi) + 86400.0
     end
 
     @apart @testset "derivatives, allocation, types" begin

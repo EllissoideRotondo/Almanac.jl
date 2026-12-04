@@ -106,7 +106,7 @@ function getelm(ks::KernelSet, frstyr::Integer, lines)
             "getelm: `lines` must hold two lines, it holds $(length(lines))"
         )
     )
-    raw = (String(lines[1]), String(lines[2]))
+    raw = (String(lines[firstindex(lines)]), String(lines[firstindex(lines) + 1]))
     (isascii(raw[1]) && isascii(raw[2])) ||
         _tle_error("A line of the TLE pair has a character that is not ASCII.")
     ln = (_tle_pad(raw[1], 69), _tle_pad(raw[2], 69))
