@@ -718,7 +718,15 @@ end
 _ekw_cvals(vals::AbstractVector) = Vector{UInt8}[_ekw_bytes(v) for v in vals]
 _ekw_cval1(vals::AbstractVector) = isempty(vals) ? UInt8[] : _ekw_bytes(first(vals))
 # A value that the file type `T` cannot hold is an error before anything is written.
-_ekw_num(::Type{T}, v) where {T} = convert(T, v)
+_ekw_num(::Type{T}, v::Real) where {T} = convert(T, v)
+_ekw_num(::Type{T}, v) where {T} =
+    throw(SpiceError(:badarg, "the value $(repr(v)) is not a number"))
+function _ekw_num(::Type{Int32}, v::Real)
+    (isinteger(v) && _fits_int32(v)) || throw(
+        SpiceError(:valueoutofrange, "the value $v is not a 32-bit integer of an EK file")
+    )
+    return Int32(v)
+end
 function _ekw_num(::Type{Int32}, v::Integer)
     _fits_int32(v) || throw(
         SpiceError(
@@ -1145,7 +1153,7 @@ function _ekw_fast_counts(
             for r in 1:nrows  # invariant: the entry sizes of the rows before r are valid
                 e = entszs[r]
                 # The file stores a size in 32 bits; this bound also keeps the sum below exact.
-                (isinteger(e) && e <= typemax(Int32)) || throw(
+                (e isa Real && isinteger(e) && e <= typemax(Int32)) || throw(
                     SpiceError(:invalidcount, "$who: entry size $e of row $r is not a 32-bit integer")
                 )
                 n = Int(e)

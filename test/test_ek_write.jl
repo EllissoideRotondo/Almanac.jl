@@ -1167,7 +1167,8 @@ group("EK write: input checks give the errors of CSPICE") do
     s3, r3 = Almanac.ekifld(h, "C", 2, ["V"], ["DATATYPE = INTEGER, SIZE = VARIABLE"])
     @test neo_kind(() -> Almanac.ekacli(h, s3, "V", [1, 2], [2^62, 2^62], falses(2), r3)) === :invalidcount
     @test_throws ArgumentError Almanac.ekacli(h, s3, "V", [1, 2], ZeroBased([1, 1]), falses(2), r3)
-    Almanac.ekacli(h, s3, "V", [1, 2], [1, 1], falses(2), r3)
+    # Regression: entry sizes of type Float64 gave a raw MethodError.
+    Almanac.ekacli(h, s3, "V", [1, 2], [1.0, 1.0], falses(2), r3)
     Almanac.ekffld(h, s3, r3)
     ekcls(h)
     @test neo_kind(() -> Almanac.ekopn(path, "OWN")) === :fileopenfail
@@ -1249,6 +1250,9 @@ group("EK write: a new record has no entries until they are written") do
     h = ekopw(cp(paths["n"], joinpath(dir, "n_range.bes")))
     r = ekappr(h, 1)
     @test neo_kind(() -> ekacei(h, 1, r, "I", [2^31], false)) === :valueoutofrange
+    # Regressions: a fraction and a string gave InexactError and MethodError.
+    @test neo_kind(() -> ekacei(h, 1, r, "I", [1.5], false)) === :valueoutofrange
+    @test neo_kind(() -> ekacei(h, 1, r, "I", ["x"], false)) === :badarg
     @test neo_kind(() -> ekrcei(h, 1, r, "I")) === :uninitializedvalue
     dascls(h)
     @test ekw_diff(paths["c"], paths["n"])[1] == 0

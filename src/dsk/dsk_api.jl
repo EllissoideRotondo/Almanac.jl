@@ -333,8 +333,15 @@ function _dsk_i02(
         throw(SpiceError(:notsupported, "dski02: the keyword $item is not recognized"))
     end
     n = _dsk_fetch_count("dski02", "item $item", start, room, size)
+    _dsk_in_segment("dski02", off + start + n - 1, seg.dladsc.ibase + seg.dladsc.isize, length(ints))
     return Int[ints[off + start + i - 1] for i in 1:n]
 end
+
+# A segment of another data type is shorter than the items of type 2, as `dasrdd_` past the end.
+@inline _dsk_in_segment(who::AbstractString, last::Int, segend::Int, len::Int) =
+    last <= min(segend, len) || throw(
+    SpiceError(:dasnosuchaddress, "$who: address $last is past the end $segend of the segment")
+)
 
 """
     _dsk_d02(dps, seg, item, start, room) -> Vector{Float64}
@@ -361,6 +368,7 @@ function _dsk_d02(
         throw(SpiceError(:notsupported, "dskd02: the keyword $item is not recognized"))
     end
     n = _dsk_fetch_count("dskd02", "item $item", start, room, size)
+    _dsk_in_segment("dskd02", off + start + n - 1, seg.dladsc.dbase + seg.dladsc.dsize, length(dps))
     return Float64[dps[off + start + i - 1] for i in 1:n]
 end
 
@@ -990,19 +998,33 @@ or a point) is accepted.
 """
 pltnp(point, v1, v2, v3) = _dsk_pltnp(_dsk_vec3(point), _dsk_vec3(v1), _dsk_vec3(v2), _dsk_vec3(v3))
 
+# Plate `i` of `plates` as given: a column of a matrix or an element of a vector.
+@inline _dsk_plate_raw(plates::AbstractMatrix, i::Int) = (plates[1, i], plates[2, i], plates[3, i])
+@inline _dsk_plate_raw(plates::AbstractVector, i::Int) = plates[begin + i - 1]
+
 "Throws `SpiceError(:indexoutofrange)` unless every vertex number of `plates` is in `1:nv`."
 function _dsk_check_plates(who::AbstractString, plates, np::Int, nv::Int)
     for i in 1:np                        # invariant: the plates 1 .. i-1 are valid
-        p = plates isa AbstractMatrix ? (plates[1, i], plates[2, i], plates[3, i]) : plates[begin + i - 1]
-        length(p) == 3 || throw(SpiceError(:badarg, "$who: plate $i does not have 3 vertex numbers"))
+        p = _dsk_plate_raw(plates, i)
+        _dsk_plate_shape(who, p, i)
         for j in 1:3
-            (1 <= p[j] <= nv) || throw(
+            (1 <= p[begin + j - 1] <= nv) || throw(
                 SpiceError(
                     :indexoutofrange, "$who: vertex number " *
-                        "$(p[j]) of plate $i is not in the range 1:$nv"
+                        "$(p[begin + j - 1]) of plate $i is not in the range 1:$nv"
                 )
             )
         end
+    end
+    return nothing
+end
+
+"Throws `SpiceError(:badarg)` unless the plate `p` (number `i`) is three integer numbers."
+function _dsk_plate_shape(who::AbstractString, p, i::Int)
+    length(p) == 3 || throw(SpiceError(:badarg, "$who: plate $i does not have 3 vertex numbers"))
+    for x in p                           # invariant: the numbers before x are integers
+        (x isa Real && isinteger(x)) ||
+            throw(SpiceError(:badarg, "$who: plate $i has the vertex number $x, not an integer"))
     end
     return nothing
 end

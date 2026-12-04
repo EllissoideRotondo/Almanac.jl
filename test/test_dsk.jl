@@ -680,6 +680,7 @@ function dsk_part_6(env)
     @test pltar(ev, P3[]) == 0.0
     @test neo_kind(() -> pltar(ev[1:2], [P3(1, 2, 1)])) === :toofewvertices
     @test neo_kind(() -> pltar(ev, [P3(1, 2, 0)])) === :indexoutofrange
+    @test neo_kind(() -> pltar(ev, [[1.5, 2.0, 3.0]])) === :badarg
     @test neo_kind(() -> pltvol(ev[1:3], ep[1:4])) === :toofewvertices
     @test neo_kind(() -> pltvol(ev, ep[1:3])) === :toofewplates
     @test neo_kind(() -> pltvol(ev, [P3(1, 2, 3), P3(1, 2, 3), P3(1, 2, 3), P3(1, 2, length(ev) + 1)])) === :indexoutofrange
@@ -1199,6 +1200,10 @@ function dsk_part_12(env)
     @test neo_kind(() -> dskrb2(s.verts, s.plates, 2, zeros(10))) === :notsupported
     @test neo_kind(() -> dskrb2(s.verts, s.plates, 4, [-1.0, 0.1])) === :valueoutofrange
     @test neo_kind(() -> dskrb2(s.verts, s.plates, 4, [1.0, 1.0])) === :valueoutofrange
+    # Regressions: a short corpar or a plate of two or of fractional numbers gave raw errors.
+    @test dskrb2(s.verts, s.plates, 4, [3.0]) == dskrb2(s.verts, s.plates, 4, [3.0, 0.0])
+    @test neo_kind(() -> dskrb2(s.verts, [[1, 2]], 3, zeros(10))) === :badarg
+    @test nmi2(plates = [[1.5, 2.0, 3.0]]) === :badarg
 
     function w02_kinds(;
             bounds = s.bounds, first = s.first, last = s.last, dclass = s.dclass,
@@ -1874,6 +1879,18 @@ group("12. DSK type 2 against CSPICE") do
             c = neo_context([tk, spk, p])
             @test neo_kind(() -> subpnt(c, "NADIR/DSK/UNPRIORITIZED", "MARS", 0.0, "IAU_MARS", "NONE", "MARS BARYCENTER")) isa Symbol
         end
+        # Regression: dskd02 of a segment of data type 3 read past the segment (BoundsError).
+        p3 = joinpath(dir, "type3.bds")
+        rm(p3; force = true)
+        h = dskopn(p3, "type 3", 0)
+        dlabns(h)
+        dasadd(h, [1, 499, 1, 3, 10014, 1, zeros(10)..., -pi, pi, -pi / 2, pi / 2, 1.0, 2.0, -1.0e9, 1.0e9])
+        dasadi(h, Int32[1])
+        dlaens(h)
+        dskcls(h)
+        h = dasopr(p3)
+        @test throws_kind(() -> dskd02(h, dlabfs(h), 16, 1, 6), :dasnosuchaddress)
+        dascls(h)
     end
 end
 

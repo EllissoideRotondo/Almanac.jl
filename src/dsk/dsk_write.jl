@@ -317,14 +317,17 @@ end
     return _throw_spice(:valueoutofrange, msg)
 end
 
-"Throws `:badvertexindex` at the first vertex number of `plates` that is not in `1:nv`."
+"Throws `:badarg` unless each plate is three integers, and `:badvertexindex` at the first vertex number that is not in `1:nv`."
 function _dsk_check_plates(plates, nv::Int)
-    for i in 1:_dsk_count(plates, 3), k in _dsk_plate3(plates, i)
-        # invariant: the vertex numbers before k are valid
-        (1 <= k <= nv) || _throw_spice(
-            :badvertexindex,
-            "a vertex index of plate $i was $k; vertex indices must be in the range 1:$nv"
-        )
+    for i in 1:_dsk_count(plates, 3)
+        p = _dsk_plate_raw(plates, i)
+        _dsk_plate_shape("plates", p, i)
+        for k in p                       # invariant: the vertex numbers before k are valid
+            (1 <= k <= nv) || _throw_spice(
+                :badvertexindex,
+                "a vertex index of plate $i was $k; vertex indices must be in the range 1:$nv"
+            )
+        end
     end
     return nothing
 end
@@ -367,7 +370,8 @@ Throws `SpiceError`:
   does not fit in `voxlsz` or in `worksz`;
 - `:valueoutofrange`, `:incompatiblescale` or `:coarsegridoverflow` if the voxel grid that
   follows from the scales is not valid;
-- `:badvertexindex` if a vertex number is not in `1:nv`, which CSPICE does not check
+- `:badarg` if a plate is not three integers, and `:badvertexindex` if a vertex number
+  is not in `1:nv`, which CSPICE does not check
   here.
 
 See also [`dskrb2`](@ref), and [`dskw02`](@ref) for an example.
@@ -416,8 +420,8 @@ function dskmi2(
     )
     _int32_arg(spxisz, "integer spatial index size")
     vf = _dsk_flat(Float64, vrtces)
-    pf = _dsk_flat(Int, plates)
     _dsk_check_plates(plates, nv)
+    pf = _dsk_flat(Int, plates)
     spaixd = zeros(Float64, 10)
     spaixi = zeros(Int, spxisz)
     cval = zeros(Int32, worksz)
@@ -477,8 +481,8 @@ Return the bounds of the third coordinate of the plates of a type 2 segment, as
 `vrtces` and `plates` are as for [`dskmi2`](@ref). For the planetodetic system the lower
 bound is a safe bound, not the exact minimum, as in CSPICE.
 
-Throws `SpiceError(:notsupported)` if `corsys` is not 1, 3 or 4, `:badvertexindex` if
-a vertex number is not in `1:nv`, and for the planetodetic system `:valueoutofrange`
+Throws `SpiceError(:notsupported)` if `corsys` is not 1, 3 or 4, `:badarg` if a plate is
+not three integers, `:badvertexindex` if a vertex number is not in `1:nv`, and for the planetodetic system `:valueoutofrange`
 unless the radius is positive and the flattening is less than 1.
 
 !!! warning "Difference from CSPICE"
@@ -519,8 +523,9 @@ function dskrb2(vrtces, plates, corsys::Integer, corpar)
         end
         return mn, mx
     elseif corsys == 4
-        re = Float64(corpar[begin])
-        f = Float64(corpar[begin + 1])
+        # A missing element is 0, as in the 10 elements of `dskw02`.
+        re = length(corpar) >= 1 ? Float64(corpar[begin]) : 0.0
+        f = length(corpar) >= 2 ? Float64(corpar[begin + 1]) : 0.0
         mx = -_DSK_DPMAX
         mn = _DSK_DPMAX
         for i in 1:nv
@@ -581,7 +586,8 @@ Throws `SpiceError`, with the kinds of CSPICE:
 - `:notsupported` unless `corsys` is 1, 3 or 4 and `dclass` is 1 or 2;
 - `:valueoutofrange` or `:incompatiblescale` if a count or a parameter of the spatial
   index is out of range;
-- `:badvertexindex` if a vertex number is not in `1:nv`;
+- `:badarg` if a plate is not three integers, and `:badvertexindex` if a vertex number
+  is not in `1:nv`;
 - `:dasnosuchhandle` or `:dasinvalidaccess` if `h` is closed or open for read, after the
   checks above.
 
@@ -740,8 +746,8 @@ function dskw02(
         :valueoutofrange,
         "the plate count NP = $np; the count must be in the range 1:$_DSK_MAXPLT"
     )
-    pf = _dsk_flat(Int, plates)          # Int, so that an index beyond Int32 is `badvertexindex`
     _dsk_check_plates(plates, nv)
+    pf = _dsk_flat(Int, plates)
     (length(spaixd) >= 10 && length(spaixi) >= _DSK_IXIFIX) || throw(
         SpiceError(
             :badarg,

@@ -180,6 +180,8 @@ and for a code that is not a 32-bit integer.
 function _kernel_bodies(who::AbstractString, bodies)
     out = Tuple{String, Int32}[]
     for p in bodies
+        first(p) isa AbstractString ||
+            throw(SpiceError(:badarg, "$who: the name of a pair of `bodies` is not a string"))
         nm = String(strip(first(p)))
         isempty(nm) && throw(SpiceError(:badarg, "$who: a body name of `bodies` is blank"))
         code = last(p)

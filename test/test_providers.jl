@@ -105,6 +105,8 @@ import Random
         @test kind(() -> add_ephemeris!(ok, ctx, "SSB", 399, "J2000", 0, 1)) === :barycenterephem
         # A code outside 32 bits is `:badarg`.
         @test kind(() -> add_ephemeris!(ok, ctx, 2^40, 399, "J2000", 0, 1)) === :badarg
+        # Regression: a pair `code => name` of `bodies` gave a raw MethodError.
+        @test kind(() -> add_ephemeris!(ok, ctx, -1000, 399, "J2000", 0, 1; bodies = [-1000 => "X"])) === :badarg
         @test ktotal(ctx) == 0
         add_ephemeris!(et -> [1.0, 2.0], ctx, -1000, 399, "J2000", 0, 1)
         @test kind(() -> spkezr(ctx, -1000, 0.5, "J2000", "NONE", 399)) === :badarraysize

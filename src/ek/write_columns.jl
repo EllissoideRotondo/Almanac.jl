@@ -1073,7 +1073,7 @@ linked pages. The link count of a page is the number of entries that start on it
 """
 function _ekw_ac45(
         h::DASHandle, segdsc::Vector{Int32}, coldsc::Vector{Int32},
-        vals::AbstractVector{<:Real}, entszs::AbstractVector{<:Integer},
+        vals::AbstractVector{<:Real}, entszs::AbstractVector,
         nlflgs::AbstractVector{Bool}, stack::Vector{Int32}
     )
     t = _ekw_ntype(coldsc)
@@ -1164,7 +1164,7 @@ case does not exist.
 """
 function _ekw_ac06(
         h::DASHandle, segdsc::Vector{Int32}, coldsc::Vector{Int32},
-        cvals::Vector{Vector{UInt8}}, entszs::AbstractVector{<:Integer},
+        cvals::Vector{Vector{UInt8}}, entszs::AbstractVector,
         nlflgs::AbstractVector{Bool}, stack::Vector{Int32}
     )
     size = Int(coldsc[_EK_SIZIDX])
