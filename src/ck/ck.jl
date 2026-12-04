@@ -41,7 +41,36 @@ end
 @inline _ck_av(::Type{T}, data::Vector{Float64}, a::Int, has::Bool) where {T} =
     has ? @inbounds(Vec3{T}(data[a], data[a + 1], data[a + 2])) : zero(Vec3{T})
 
+"""
+    _ck_int(x, r = RoundNearest) -> Int
+
+The integer word `x` of a CK segment rounded by `r`. Throws `SpiceError(:baddaf)` if `x`
+is not a number in the range of a 32-bit integer, which only a damaged file gives.
+"""
+@inline _ck_int(x::Float64, r::RoundingMode = RoundNearest) =
+    abs(x) < 2147483648.0 ? round(Int, x, r) : _ck_badword(x)
+@noinline _ck_badword(x::Float64) =
+    _throw_spice(:baddaf, "CK segment with the integer word $x, which is out of range")
+@noinline _ck_bad04(what::String) =
+    _throw_spice(:baddaf, "CK type 4 segment with $what outside the segment")
+
 # --- type 1: discrete pointing ----------------------------------------------------------
+
+"""
+    _ck01_layout(data, seg) -> (nrec, psiz, tbase)
+
+Record count, record size and time base (times are `data[tbase+1:tbase+nrec]`) of the
+type 1 segment `seg`. Throws `SpiceError(:baddaf)` unless the records, times and
+directory fit in the segment.
+"""
+@inline function _ck01_layout(data::Vector{Float64}, seg::CKSegment)
+    beg = seg.baddr
+    psiz = seg.avflag ? 7 : 4
+    nrec = _cint(data[seg.eaddr])          # `(integer)` of `ckr01_`
+    (nrec >= 1 && beg + (psiz + 1) * nrec + (nrec - 1) ÷ 100 <= seg.eaddr) ||
+        _throw_spice(:baddaf, "CK type 1 segment with a wrong record count")
+    return nrec, psiz, beg + nrec * psiz - 1
+end
 
 """
     _ck_eval01(data, seg, sclk::T, tol, needav) -> (found, cmat::Mat3{T}, av::Vec3{T}, clkout)
@@ -56,12 +85,8 @@ function _ck_eval01(
     ) where {T <: Real}
     p = primal(sclk)
     beg = seg.baddr
-    psiz = seg.avflag ? 7 : 4
-    nrec = _cint(data[seg.eaddr])          # `(integer)` of `ckr01_`
-    (nrec >= 1 && beg + (psiz + 1) * nrec - 1 <= seg.eaddr) ||
-        _throw_spice(:baddaf, "CK type 1 segment with a wrong record count")
+    nrec, psiz, tbase = _ck01_layout(data, seg) # times are data[tbase+1:tbase+nrec]
     ndir = (nrec - 1) ÷ 100
-    tbase = beg + nrec * psiz - 1               # times are data[tbase+1:tbase+nrec]
     group = ndir == 0 ? 1 : _lstled(data, tbase + nrec, ndir, p) + 1
     skip = (group - 1) * 100
     n = min(100, nrec - skip)
@@ -73,6 +98,21 @@ function _ck_eval01(
 end
 
 # --- type 2: intervals of constant angular velocity -------------------------------------
+
+"""
+    _ck02_layout(data, seg) -> nrec
+
+Record count of the type 2 segment `seg`, from its size as in `ckr02_`. Throws
+`SpiceError(:baddaf)` unless the records of 8 words, the interval starts and stops and
+the directory fit in the segment.
+"""
+@inline function _ck02_layout(data::Vector{Float64}, seg::CKSegment)
+    beg = seg.baddr
+    nrec = round(Int, ((seg.eaddr - beg + 1) * 100.0 + 1.0) / 1001.0, RoundNearestTiesAway)
+    (nrec >= 1 && beg + 10 * nrec + (nrec - 1) ÷ 100 - 1 <= seg.eaddr) ||
+        _throw_spice(:baddaf, "CK type 2 segment with a wrong record count")
+    return nrec
+end
 
 """
     _ck_eval02(data, seg, sclk::T, tol, needav) -> (found, cmat::Mat3{T}, av::Vec3{T}, clkout)
@@ -88,8 +128,7 @@ function _ck_eval02(
     ) where {T <: Real}
     p = primal(sclk)
     beg = seg.baddr
-    nrec = round(Int, ((seg.eaddr - beg + 1) * 100.0 + 1.0) / 1001.0, RoundNearestTiesAway)
-    nrec >= 1 || _throw_spice(:baddaf, "CK type 2 segment with a wrong record count")
+    nrec = _ck02_layout(data, seg)
     ndir = (nrec - 1) ÷ 100
     group = ndir == 0 ? 1 : _lstled(data, beg + nrec * 10 - 1, ndir, p) + 1
     skip = (group - 1) * 100
@@ -153,6 +192,24 @@ end
 end
 
 """
+    _ck03_layout(data, seg) -> (numrec, numint, psiz, tbase)
+
+Record and interval counts, record size and time base (times are
+`data[tbase+1:tbase+numrec]`) of the type 3 segment `seg`. Throws `SpiceError(:baddaf)`
+unless the records, times, directory and interval starts fit in the segment.
+"""
+@inline function _ck03_layout(data::Vector{Float64}, seg::CKSegment)
+    beg, en = seg.baddr, seg.eaddr
+    psiz = seg.avflag ? 7 : 4
+    en > beg || _throw_spice(:baddaf, "CK type 3 segment shorter than its 2 trailing words")
+    numint = _ck_int(data[en - 1])
+    numrec = _ck_int(data[en])
+    (numrec >= 1 && numint >= 1 && beg + (psiz + 1) * numrec + (numrec - 1) ÷ 100 + numint + 1 <= en) ||
+        _throw_spice(:baddaf, "CK type 3 segment with wrong record or interval counts")
+    return numrec, numint, psiz, beg + psiz * numrec - 1
+end
+
+"""
     _ck_eval03(data, seg, sclk::T, tol, needav) -> (found, cmat::Mat3{T}, av::Vec3{T}, clkout)
 
 Type 3 segment, as `ckr03_` and `cke03_`. Between two pointing instances of one
@@ -167,14 +224,9 @@ function _ck_eval03(
         needav::Bool
     ) where {T <: Real}
     p = primal(sclk)
-    beg, en = seg.baddr, seg.eaddr
-    psiz = seg.avflag ? 7 : 4
-    numint = round(Int, data[en - 1])
-    numrec = round(Int, data[en])
-    (numrec >= 1 && numint >= 1 && beg + (psiz + 1) * numrec + numint + 1 <= en) ||
-        _throw_spice(:baddaf, "CK type 3 segment with wrong record or interval counts")
+    beg = seg.baddr
+    numrec, numint, psiz, tbase = _ck03_layout(data, seg)   # times are data[tbase+1:tbase+numrec]
     nrdir = (numrec - 1) ÷ 100
-    tbase = beg + psiz * numrec - 1             # times are data[tbase+1:tbase+numrec]
     group = nrdir == 0 ? 1 : _lstltd(data, tbase + numrec, nrdir, p) + 1
     skip = (group - 1) * 100
     n = min(100, numrec - skip)
@@ -229,23 +281,35 @@ end
 
 Meta data of the generic segment `seg` that a type 4 CK segment needs, as `sgmeta_`
 (base addresses are absolute, the item after a base is the first item). Throws
-`SpiceError` unless the reference index type is 3 (explicit values, last value `<=` the
-request), which is the type that the CK type 4 writer uses.
+`SpiceError(:notsupported)` unless the reference index type is 3 (explicit values, last
+value `<=` the request), which is the type that the CK type 4 writer uses, and
+`SpiceError(:baddaf)` if the references, the packets or the packet directory are not
+inside the segment.
 """
 @inline function _ck_meta04(data::Vector{Float64}, seg::CKSegment)
     en = seg.eaddr
-    metasz = round(Int, data[en])
+    metasz = _ck_int(data[en])
     metasz >= 15 || _throw_spice(:baddaf, "generic segment with fewer than 15 meta data items")
     b, hasoff = _sg_meta_base(metasz, en)       # item k is data[b+k]
     b >= seg.baddr || _throw_spice(:baddaf, "generic segment shorter than its meta data")
-    item(k) = round(Int, @inbounds data[b + k])
+    item(k) = _ck_int(@inbounds data[b + k])
     begm1 = seg.baddr - 1
     item(5) == 3 || _throw_spice(
         :notsupported,
         "CK type 4 segment with a reference directory type other than 3"
     )
-    return item(6) + begm1, item(7), item(8) + begm1, item(10), item(11) + begm1,
-        item(12), item(15), (hasoff ? item(16) : 0)
+    refbas, nref = item(6) + begm1, item(7)
+    pdrbas, pdrtyp = item(8) + begm1, item(10)
+    pktbas, npkt = item(11) + begm1, item(12)
+    pktsz, pktoff = item(15), (hasoff ? item(16) : 0)
+    (begm1 <= refbas && 0 <= nref <= en - refbas) || _ck_bad04("the reference values")
+    (begm1 <= pktbas <= en && npkt >= 0 && pktoff >= 0) || _ck_bad04("the packets")
+    if pdrtyp == 0
+        (pktsz >= 3 && npkt <= (en - pktbas) ÷ (pktsz + pktoff)) || _ck_bad04("the packets")
+    else
+        (begm1 <= pdrbas && npkt <= en - pdrbas) || _ck_bad04("the packet directory")
+    end
+    return refbas, nref, pdrbas, pdrtyp, pktbas, npkt, pktsz, pktoff
 end
 
 "Address of the first value (the interval midpoint) of the fixed-size packet `k` of a generic segment, as `sgfpkt_`."
@@ -253,15 +317,18 @@ end
     pktbas + (k - 1) * (pktsz + pktoff) + 1 + pktoff
 
 """
-    _ck04_packet(data, meta, k) -> Int
+    _ck04_packet(data, seg, meta, k) -> Int
 
-Address of the first value of packet `k` of a type 4 segment with the meta data `meta`
-of `_ck_meta04`, as `sgfpkt_`.
+Address of the first value of packet `k` of the type 4 segment `seg` with the meta data
+`meta` of `_ck_meta04`, as `sgfpkt_`. Throws `SpiceError(:baddaf)` unless the midpoint,
+the radius and the counts of the packet are inside the segment.
 """
-@inline function _ck04_packet(data::Vector{Float64}, meta::NTuple{8, Int}, k::Int)
+@inline function _ck04_packet(data::Vector{Float64}, seg::CKSegment, meta::NTuple{8, Int}, k::Int)
     _, _, pdrbas, pdrtyp, pktbas, _, pktsz, pktoff = meta
-    return pdrtyp == 0 ? _ck04_fixed_packet(pktbas, pktsz, pktoff, k) :
-        pktbas + trunc(Int, data[pdrbas + k])
+    a = pdrtyp == 0 ? _ck04_fixed_packet(pktbas, pktsz, pktoff, k) :
+        pktbas + _ck_int(@inbounds(data[pdrbas + k]), RoundToZero)
+    (seg.baddr <= a && a <= seg.eaddr - 2) || _ck_bad04("a packet")
+    return a
 end
 
 """
@@ -298,7 +365,7 @@ function _ck_eval04(
     meta = _ck_meta04(data, seg)
     refbas, nref, npkt = meta[1], meta[2], meta[6]
     (npkt >= 1 && nref >= 1) || _throw_spice(:baddaf, "CK type 4 segment without records")
-    packet(k) = _ck04_packet(data, meta, k)
+    packet(k) = _ck04_packet(data, seg, meta, k)
     idx = _lstled(data, refbas, nref, p)
     clkout = sclk
     a = 0
@@ -329,8 +396,12 @@ function _ck_eval04(
         end
     end
     @inbounds mid, rad, packed = data[a], data[a + 1], data[a + 2]
-    ncf = _ck04_counts(packed, x -> trunc(Int, x))
+    ncf = _ck04_counts(packed, x -> _ck_int(x, RoundToZero))
     cb = a + 2                                  # coefficient j of a set is data[cb+j]
+    # A count of zero reads the coefficient after the set, as `chbval_`.
+    nused = ncf[1] + ncf[2] + ncf[3] + ncf[4]
+    seg.avflag && needav && (nused += ncf[5] + ncf[6] + ncf[7])
+    (all(>=(0), ncf) && cb + nused + 1 <= seg.eaddr) || _ck_bad04("the coefficients")
     s = (clkout - mid) / rad
     chb(cb, n) = _m_cheb(view(data, (cb + 1):(cb + n)), s, Val(0))[1]   # `chbval_`
     q0 = chb(cb, ncf[1]); cb += ncf[1]
@@ -449,6 +520,9 @@ in the number type of `t` and the quaternion is normalized. `av` is zero unless
     ) where {T <: Real}
     packsz = _CK5_PACKSZ[subtyp + 1]
     lagrange = subtyp == 1 || subtyp == 3
+    # The work buffers hold 24 values, two for each point of a Hermite window.
+    1 <= n <= (lagrange ? _CK5_MAXN : _CK5_MAXN ÷ 2) ||
+        _throw_spice(:baddaf, "CK type 5 or 6 window with a wrong packet count")
     w = MVector{_CK5_MAXN, T}(undef)
     dw = MVector{_CK5_MAXN, T}(undef)
     sg = MVector{_CK5_MAXN, Float64}(undef)
@@ -531,6 +605,36 @@ A bad subtype is `kind`: `:notsupported` in `ckr05_`, `:invalidsubtype` in `ckr0
 end
 
 """
+    _ck05_layout(data, seg, window) -> (rate, subtyp, wndsiz, nints, n, packsz, eb, sbase)
+
+Control words and bases of the type 5 segment `seg`: packet epochs are
+`data[eb+1:eb+n]` and interval starts `data[sbase+1:sbase+nints]`. Throws `SpiceError`
+for a subtype outside 0:3 (`:notsupported`), for a bad window size if `window`
+(`:invalidvalue`), and unless the packets, epochs, directories and interval starts fit
+in the segment (`:baddaf`).
+"""
+@inline function _ck05_layout(data::Vector{Float64}, seg::CKSegment, window::Bool)
+    beg, en = seg.baddr, seg.eaddr
+    en - beg >= 4 || _throw_spice(:baddaf, "CK type 5 segment shorter than its 5 trailing words")
+    @inbounds rate = data[en - 4]
+    @inbounds subtyp, wndsiz = _ck_int(data[en - 3]), _ck_int(data[en - 2])
+    @inbounds nints, n = _ck_int(data[en - 1]), _ck_int(data[en])
+    if window
+        _ck_check05(subtyp, wndsiz)
+    else
+        0 <= subtyp <= 3 ||
+            _throw_spice(:notsupported, "unexpected subtype of a CK type 5 segment")
+    end
+    packsz = _CK5_PACKSZ[subtyp + 1]
+    eb = beg + n * packsz - 1
+    nidir = (nints - 1) ÷ 100
+    sbase = en - 5 - nidir - nints
+    (n >= 1 && nints >= 1 && sbase >= eb + n + (n - 1) ÷ 100) ||
+        _throw_spice(:baddaf, "CK type 5 segment with wrong packet or interval counts")
+    return rate, subtyp, wndsiz, nints, n, packsz, eb, sbase
+end
+
+"""
     _ck_eval05seg(data, seg, sclk::T, tol, needav) -> (found, cmat::Mat3{T}, av::Vec3{T}, clkout)
 
 Type 5 segment, as `ckr05_` and `cke05_`: the window of packets around `sclk`, cut at
@@ -545,17 +649,9 @@ function _ck_eval05seg(
     p = primal(sclk)
     (p + tol < seg.t0 || p - tol > seg.t1) && return _ck_none(T)
     t = clamp(p, seg.t0, seg.t1)
-    beg, en = seg.baddr, seg.eaddr
-    @inbounds rate = data[en - 4]
-    @inbounds subtyp, wndsiz = round(Int, data[en - 3]), round(Int, data[en - 2])
-    @inbounds nints, n = round(Int, data[en - 1]), round(Int, data[en])
-    _ck_check05(subtyp, wndsiz)
-    packsz = _CK5_PACKSZ[subtyp + 1]
-    eb = beg + n * packsz - 1                   # epochs are data[eb+1:eb+n]
-    nidir = (nints - 1) ÷ 100
-    sbase = en - 5 - nidir - nints              # interval starts are data[sbase+1:sbase+nints]
-    (n >= 1 && nints >= 1 && sbase >= eb + n) ||
-        _throw_spice(:baddaf, "CK type 5 segment with wrong packet or interval counts")
+    beg = seg.baddr
+    # epochs are data[eb+1:eb+n], interval starts data[sbase+1:sbase+nints]
+    rate, subtyp, wndsiz, nints, n, packsz, eb, sbase = _ck05_layout(data, seg, true)
     @inbounds begin
         if t < data[eb + 1]
             p + tol < data[eb + 1] && return _ck_none(T)
@@ -593,6 +689,8 @@ function _ck_eval05seg(
         i = _lstltd(data, eb + first - 1, lsize + rsize, start)
         j = _lstltd(data, eb + first - 1, lsize + rsize, nstart)
         i == j && return _ck_none(T)
+        # Interval starts out of order: `ckr05_` asks `dafgda_` for an empty range.
+        j > i || _throw_spice(:dafbeggtend, "CK type 5 segment with interval starts out of order")
         first += i
     end
     tt = t == p ? sclk : convert(T, t)
@@ -601,6 +699,48 @@ function _ck_eval05seg(
         subtyp, rate, tt, needav && seg.avflag
     )
     return true, cmat, av, t
+end
+
+"""
+    _ck06_layout(data, seg) -> (n, ivlsel, ptrbas, ivbas)
+
+Mini-segment count, interval selection flag and bases of the type 6 segment `seg`:
+the mini-segment pointers are `data[ptrbas+1:ptrbas+n+1]` and the interval bounds
+`data[ivbas+1:ivbas+n+1]`. Throws `SpiceError(:baddaf)` unless they fit in the segment.
+"""
+@inline function _ck06_layout(data::Vector{Float64}, seg::CKSegment)
+    beg, en = seg.baddr, seg.eaddr
+    en > beg || _throw_spice(:baddaf, "CK type 6 segment shorter than its 2 trailing words")
+    @inbounds ivlsel = _ck_int(data[en - 1]) == 1
+    @inbounds n = _ck_int(data[en])
+    ptrbas = en - 2 - (n + 1)
+    ivbas = ptrbas - n ÷ 100 - (n + 1)
+    (n >= 1 && ivbas >= beg) ||
+        _throw_spice(:baddaf, "CK type 6 segment with a wrong mini-segment count")
+    return n, ivlsel, ptrbas, ivbas
+end
+
+"""
+    _ck06_mini(data, seg, ptrbas, ivbas, i) -> (minib, minie, rate, subtyp, wndsiz, npkt, lstepc)
+
+Bounds `minib:minie`, control words and last epoch of mini-segment `i` of the type 6
+segment `seg`, with the bases of `_ck06_layout`. Throws `SpiceError(:baddaf)` unless the
+mini-segment lies before the interval bounds and its packet count fits in it.
+"""
+@inline function _ck06_mini(data::Vector{Float64}, seg::CKSegment, ptrbas::Int, ivbas::Int, i::Int)
+    beg = seg.baddr
+    @inbounds minib = _ck_int(data[ptrbas + i]) + beg - 1
+    @inbounds minie = _ck_int(data[ptrbas + i + 1]) + beg - 2
+    (beg <= minib && minib + 4 <= minie <= ivbas) ||
+        _throw_spice(:baddaf, "CK type 6 segment with a wrong mini-segment pointer")
+    @inbounds rate = data[minie - 3]
+    @inbounds subtyp, wndsiz = _ck_int(data[minie - 2]), _ck_int(data[minie - 1])
+    @inbounds npkt = _ck_int(data[minie])
+    npkdir = (npkt - 1) ÷ 100
+    (npkt >= 1 && minie - 4 - npkdir >= minib) ||
+        _throw_spice(:baddaf, "CK type 6 mini-segment with a wrong packet count")
+    @inbounds lstepc = data[minie - 4 - npkdir]
+    return minib, minie, rate, subtyp, wndsiz, npkt, lstepc
 end
 
 """
@@ -622,28 +762,13 @@ function _ck_eval06seg(
     p = primal(sclk)
     (p + tol < seg.t0 || p - tol > seg.t1) && return _ck_none(T)
     t = clamp(p, seg.t0, seg.t1)
-    beg, en = seg.baddr, seg.eaddr
-    @inbounds ivlsel = round(Int, data[en - 1]) == 1
-    @inbounds n = round(Int, data[en])
-    ndir = n ÷ 100
-    ptrbas = en - 2 - (n + 1)                   # pointers are data[ptrbas+1:ptrbas+n+1]
-    ivbas = ptrbas - ndir - (n + 1)             # bounds are data[ivbas+1:ivbas+n+1]
-    (n >= 1 && ivbas >= beg) ||
-        _throw_spice(:baddaf, "CK type 6 segment with a wrong mini-segment count")
+    n, ivlsel, ptrbas, ivbas = _ck06_layout(data, seg)
     miniix = ivlsel ? min(_lstled(data, ivbas, n + 1, t) + 1, n + 1) - 1 :
         max(_lstltd(data, ivbas, n + 1, t), 1)
     1 <= miniix <= n || return _ck_none(T)
     while true
         # At most two passes: the second one is for the next mini-segment.
-        @inbounds minib = round(Int, data[ptrbas + miniix]) + beg - 1
-        @inbounds minie = round(Int, data[ptrbas + miniix + 1]) + beg - 2
-        (beg <= minib && minib + 4 <= minie <= ivbas) ||
-            _throw_spice(:baddaf, "CK type 6 segment with a wrong mini-segment pointer")
-        @inbounds rate = data[minie - 3]
-        @inbounds subtyp, wndsiz = round(Int, data[minie - 2]), round(Int, data[minie - 1])
-        @inbounds npkt = round(Int, data[minie])
-        npkdir = (npkt - 1) ÷ 100
-        @inbounds lstepc = data[minie - 4 - npkdir]
+        minib, minie, rate, subtyp, wndsiz, npkt, lstepc = _ck06_mini(data, seg, ptrbas, ivbas, miniix)
         if t > lstepc
             tol == 0.0 && return _ck_none(T)
             @inbounds b1 = data[ivbas + miniix + 1]

@@ -71,6 +71,25 @@ const _EK_MNKIDC = 42
 const _EK_MNKEYR = 1
 const _EK_TRMXDP = 10             # largest depth of a tree
 
+"""
+    _ek_at(v, k)
+
+Element `k` of the address space `v` of an EK file. Throws `SpiceError(:invalidformat)`
+for an address outside `v`, which only a damaged file gives.
+"""
+@inline _ek_at(v::AbstractVector, k::Integer) =
+    checkbounds(Bool, v, k) ? @inbounds(v[k]) : _ek_badaddr(k, length(v))
+@noinline _ek_badaddr(k::Integer, n::Int) = throw(
+    SpiceError(:invalidformat, "an EK file points to the address $k of an address space of $n words")
+)
+
+"The `n` words that follow the address `base` of the address space `v` of an EK file, as a view; throws as `_ek_at`."
+@inline function _ek_words(v::AbstractVector, base::Int, n::Int)
+    _ek_at(v, base + 1)
+    _ek_at(v, base + n)
+    return view(v, (base + 1):(base + n))
+end
+
 @inline _ek_cbase(p::Integer) = (Int(p) - 1) * 1024
 @inline _ek_dbase(p::Integer) = (Int(p) - 1) * 128
 @inline _ek_ibase(p::Integer) = (Int(p) - 1) * 256 + 256
@@ -90,7 +109,7 @@ end
 @inline function _ek_gei(chars::AbstractVector{UInt8}, addr::Integer)
     n = 0
     for k in 0:4                         # invariant: n holds the digits before k
-        n = 128 * n + Int(chars[addr + k])
+        n = 128 * n + Int(_ek_at(chars, addr + k))
     end
     return n
 end
@@ -141,7 +160,7 @@ end
     hi = n
     while lo < hi  # invariant: elements 1..lo are <= key, elements hi+1..n are > key
         mid = (lo + hi + 1) >> 1
-        if ints[first + mid - 1] <= key
+        if _ek_at(ints, first + mid - 1) <= key
             lo = mid
         else
             hi = mid - 1
@@ -151,7 +170,7 @@ end
 end
 
 "Number of keys of the tree with the root page `tree` (`zzektrsz`)."
-@inline _ek_trsz(ints::AbstractVector{Int32}, tree::Integer) = Int(ints[_ek_ibase(tree) + _EK_TRNKEY])
+@inline _ek_trsz(ints::AbstractVector{Int32}, tree::Integer) = Int(_ek_at(ints, _ek_ibase(tree) + _EK_TRNKEY))
 
 """
     _ek_trlk(ints, tree, key) -> (value, node, noffst, idx, level)
@@ -164,8 +183,8 @@ key in the node, and the level of the node (1 for the root). Throws
 """
 function _ek_trlk(ints::AbstractVector{Int32}, tree::Integer, key::Integer)
     base = _ek_ibase(tree)
-    totkey = Int(ints[base + _EK_TRNKEY])
-    depth = Int(ints[base + _EK_TRDPTH])
+    totkey = Int(_ek_at(ints, base + _EK_TRNKEY))
+    depth = Int(_ek_at(ints, base + _EK_TRDPTH))
     k = Int(key)
     (1 <= k <= totkey) || throw(
         SpiceError(
@@ -173,10 +192,10 @@ function _ek_trlk(ints::AbstractVector{Int32}, tree::Integer, key::Integer)
             "Key = $k; valid range = 1:$totkey. Tree = $tree"
         )
     )
-    prev = _ek_lstlei(ints, base + _EK_TRKEYR + 1, Int(ints[base + _EK_TRNKR]), k)
-    prvkey = prev > 0 ? Int(ints[base + _EK_TRKEYR + prev]) : 0
-    prvkey == k && return Int(ints[base + _EK_TRDATR + prev]), Int(tree), 0, prev, 1
-    child = Int(ints[base + _EK_TRKIDR + prev + 1])
+    prev = _ek_lstlei(ints, base + _EK_TRKEYR + 1, Int(_ek_at(ints, base + _EK_TRNKR)), k)
+    prvkey = prev > 0 ? Int(_ek_at(ints, base + _EK_TRKEYR + prev)) : 0
+    prvkey == k && return Int(_ek_at(ints, base + _EK_TRDATR + prev)), Int(tree), 0, prev, 1
+    child = Int(_ek_at(ints, base + _EK_TRKIDR + prev + 1))
     noffst = prvkey
     level = 1
     while child > 0
@@ -190,10 +209,10 @@ function _ek_trlk(ints::AbstractVector{Int32}, tree::Integer, key::Integer)
         )
         base = _ek_ibase(child)
         newkey = k - noffst
-        prev = _ek_lstlei(ints, base + _EK_TRKEYC + 1, Int(ints[base + _EK_TRNKC]), newkey)
-        prvkey = prev > 0 ? Int(ints[base + _EK_TRKEYC + prev]) : 0
-        prvkey == newkey && return Int(ints[base + _EK_TRDATC + prev]), child, noffst, prev, level
-        child = Int(ints[base + _EK_TRKIDC + prev + 1])
+        prev = _ek_lstlei(ints, base + _EK_TRKEYC + 1, Int(_ek_at(ints, base + _EK_TRNKC)), newkey)
+        prvkey = prev > 0 ? Int(_ek_at(ints, base + _EK_TRKEYC + prev)) : 0
+        prvkey == newkey && return Int(_ek_at(ints, base + _EK_TRDATC + prev)), child, noffst, prev, level
+        child = Int(_ek_at(ints, base + _EK_TRKIDC + prev + 1))
         noffst += prvkey
     end
     throw(
@@ -218,7 +237,7 @@ states.
 function _ek_tree_values(ints::AbstractVector{Int32}, tree::Integer)
     n = _ek_trsz(ints, tree)
     out = Vector{Int32}(undef, n)
-    depth = Int(ints[_ek_ibase(tree) + _EK_TRDPTH])
+    depth = Int(_ek_at(ints, _ek_ibase(tree) + _EK_TRDPTH))
     filled = _ek_tree_walk!(out, 0, ints, Int(tree), true, depth)
     filled == n || throw(
         SpiceError(
@@ -241,22 +260,22 @@ function _ek_tree_walk!(
     )
     below > _EK_TRMXDP && throw(SpiceError(:bug, "the tree node chain is deeper than $_EK_TRMXDP"))
     base = _ek_ibase(node)
-    nkeys = Int(ints[base + (isroot ? _EK_TRNKR : _EK_TRNKC)])
+    nkeys = Int(_ek_at(ints, base + (isroot ? _EK_TRNKR : _EK_TRNKC)))
     kidbase = base + (isroot ? _EK_TRKIDR : _EK_TRKIDC)
     datbase = base + (isroot ? _EK_TRDATR : _EK_TRDATC)
     for i in 1:nkeys  # invariant: `pos` values are in `out`, in key order
-        child = below > 1 ? Int(ints[kidbase + i]) : 0
+        child = below > 1 ? Int(_ek_at(ints, kidbase + i)) : 0
         child > 0 && (pos = _ek_tree_walk!(out, pos, ints, child, false, below - 1))
         pos < length(out) || throw(SpiceError(:bug, "a tree holds more keys than its root states"))
         pos += 1
-        out[pos] = ints[datbase + i]
+        out[pos] = _ek_at(ints, datbase + i)
     end
-    child = below > 1 ? Int(ints[kidbase + nkeys + 1]) : 0
+    child = below > 1 ? Int(_ek_at(ints, kidbase + nkeys + 1)) : 0
     child > 0 && (pos = _ek_tree_walk!(out, pos, ints, child, false, below - 1))
     return pos
 end
 
-@inline _ek_segtree(s) = Int(s.ints[_ek_ibase(1) + 1])
+@inline _ek_segtree(s) = Int(_ek_at(s.ints, _ek_ibase(1) + 1))
 
 @inline _ek_nseg(s) = _ek_trsz(s.ints, _ek_segtree(s))
 
@@ -281,12 +300,14 @@ end
 "The 24 integers of the descriptor of segment `segno`, as a view of `s.ints` (`zzeksdsc`)."
 @inline function _ek_sdsc(s, segno::Integer)
     _, base = _ek_mloc(s, segno)
-    return view(s.ints, (base + 1):(base + _EK_SDSCSZ))
+    return _ek_words(s.ints, base, _EK_SDSCSZ)
 end
 
 function _ek_rstr(chars::AbstractVector{UInt8}, first::Int, last::Int)
+    _ek_at(chars, first)
+    _ek_at(chars, last)
     # invariant: characters after `last` are blank
-    while last >= first && chars[last] == UInt8(' ')
+    while last >= first && _ek_at(chars, last) == UInt8(' ')
         last -= 1
     end
     return String(chars[first:last])
@@ -295,11 +316,15 @@ end
 function _ek_column(s, mbase::Integer, i::Integer)
     b = Int(mbase) + _EK_SDSCSZ + (Int(i) - 1) * _EK_CDSCSZ
     ints = s.ints
-    nambas = Int(ints[b + _EK_NAMIDX])
+    w(k) = _ek_at(ints, b + k)
+    nambas = Int(w(_EK_NAMIDX))
+    dtype = w(_EK_TYPIDX)
+    1 <= dtype <= 4 ||
+        throw(SpiceError(:invalidformat, "a column of an EK file has the data type code $dtype"))
     return _EKColumn(
-        _ek_rstr(s.chars, nambas + 1, nambas + _EK_CNAMSZ), ints[b + _EK_CLSIDX],
-        ints[b + _EK_TYPIDX], ints[b + _EK_LENIDX], ints[b + _EK_SIZIDX], ints[b + _EK_IXTIDX],
-        ints[b + _EK_IXPIDX], ints[b + _EK_NFLIDX] == 1, ints[b + _EK_ORDIDX], ints[b + _EK_METIDX]
+        _ek_rstr(s.chars, nambas + 1, nambas + _EK_CNAMSZ), w(_EK_CLSIDX), dtype,
+        w(_EK_LENIDX), w(_EK_SIZIDX), w(_EK_IXTIDX), w(_EK_IXPIDX), w(_EK_NFLIDX) == 1,
+        w(_EK_ORDIDX), w(_EK_METIDX)
     )
 end
 
@@ -334,7 +359,7 @@ a descriptor whose counts are not possible.
 """
 function _ek_segment(s, segno::Integer)
     _, base = _ek_mloc(s, segno)
-    segdsc = view(s.ints, (base + 1):(base + _EK_SDSCSZ))
+    segdsc = _ek_words(s.ints, base, _EK_SDSCSZ)
     ncols = Int(segdsc[_EK_NCIDX])
     nrows = Int(segdsc[_EK_NRIDX])
     stype = Int(segdsc[_EK_EKTIDX])
@@ -371,7 +396,7 @@ const _EK_NOIX = Int32[]
 "Record pointer at position `key` of the order vector at `ixptr` in adjacent integer pages (index type 2)."
 @inline function _ek_ordvec_value(ints::AbstractVector{Int32}, ixptr::Integer, key::Int)
     q = (key - 1) ÷ _EK_IPSIZE
-    return Int(ints[Int(ixptr) + q * 256 + (key - q * _EK_IPSIZE)])
+    return Int(_ek_at(ints, Int(ixptr) + q * 256 + (key - q * _EK_IPSIZE)))
 end
 
 """

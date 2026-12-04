@@ -1848,6 +1848,18 @@ group("12. DSK type 2 against CSPICE") do
     @apart @testset "(h) offsets of segments in frames centred on another body" begin
         dsk_part_18(env)
     end
+
+    # Regression: a descriptor word outside the integer range is a damaged file.
+    @apart @testset "(h) a DSK with a damaged descriptor" begin
+        p = joinpath(dir, "damaged.bds")
+        cp(files[:a][1], p; force = true)
+        chmod(p, 0o644)
+        h = dasopw(p)
+        d = dlabfs(h)
+        dasudd(h, d.dbase + 1, d.dbase + 1, [1.0e300])
+        dascls(h)
+        @test throws_kind(() -> furnsh(SpiceContext(), p), :invalidformat)
+    end
 end
 
 FULL || @eval Base.Experimental.@optlevel -1    # the level of the session again

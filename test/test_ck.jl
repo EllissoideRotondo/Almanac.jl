@@ -1067,6 +1067,109 @@ group(
         @test throws_kind(() -> ckgp(nanctx, -77001, 5.0, 0.0, 1), :baddaf)
     end
 
+    # Regression: damaged type 4, 5 and 6 segments throw instead of reading outside the
+    # segment (a type 4 reference base far after the segment, a type 5 segment of 2
+    # words, a type 6 mini-segment whose packet count is not a 32-bit integer). CSPICE is
+    # not called: it would read outside the segment.
+    @apart @testset "damaged type 4, 5 and 6 segments" begin
+        p = joinpath(mktempdir(), "ck_damaged.bc")
+        hw = ckopn(p, "DAMAGED")
+        packed = sum([2, 1, 1, 1, 1, 1, 0] .* 128.0 .^ (0:6))
+        pkts = [10.0, 5.0, packed, 0.5, 0.1, 0.5, 0.5, 0.5, 0.01, 0.02]
+        meta = Float64[0, 0, 12, 0, 3, 1.0e9, 1, 12, 0, 0, 0, 1, 0, 0, 10, 0, 17]
+        dafbna(hw, dafps([0.0, 100.0], [-77904, 1, 4, 0, 0, 0]), "TYPE 4")
+        dafada(hw, [pkts; 5.0; meta])
+        dafena(hw)
+        dafbna(hw, dafps([0.0, 100.0], [-77905, 1, 5, 0, 0, 0]), "TYPE 5")
+        dafada(hw, [1.0, 2.0])
+        dafena(hw)
+        hm = ckops()
+        ticks = [0.0, 10.0, 20.0, 30.0]
+        ckw06(hm, -77906, "J2000", false, 0.0, 30.0, "T6", [4], [1], [1], repeat([1.0, 0.0, 0.0, 0.0], 4), [1.0], ticks, [0.0, 30.0], false)
+        dafbfs(hm)
+        daffna(hm)
+        dc, ic = dafus(dafgs(hm), 2, 6)
+        d6 = dafgda(hm, ic[5], ic[6])
+        minie = Int(d6[end - 2]) - 1           # the last mini-segment pointer, before 2 words
+        d6[minie] = 1.0e12                      # its packet count
+        dafbna(hw, dafps(dc, [-77906, 1, 6, 0, 0, 0]), "TYPE 6")
+        dafada(hw, d6)
+        dafena(hw)
+        ckcls(hw)
+        dctx = SpiceContext()
+        furnsh(dctx, p)
+        @test throws_kind(() -> ckgp(dctx, -77904, 20.0, 0.0, 1), :baddaf)
+        @test throws_kind(() -> ckgp(dctx, -77905, 20.0, 0.0, 1), :baddaf)
+        @test throws_kind(() -> ckgp(dctx, -77906, 15.0, 0.0, 1), :baddaf)
+    end
+
+    # Regression: `ckcov` at the level INTERVAL refuses the damaged type 1, 2, 3, 5 and 6
+    # segments that `ckgp` refuses, instead of reading outside the segment.
+    @apart @testset "coverage of damaged type 1, 2, 3, 5 and 6 segments" begin
+        # type 2: 9 words give one record by the size formula of `ckr02_`, which needs 10
+        p2 = joinpath(mktempdir(), "ck02_short.bc")
+        hw = ckopn(p2, "SHORT")
+        dafbna(hw, dafps([0.0, 10.0], [-77902, 1, 2, 1, 0, 0]), "SHORT")
+        dafada(hw, [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0])
+        dafena(hw)
+        ckcls(hw)
+        @test throws_kind(() -> ckcov(ctx, p2, -77902, false, "INTERVAL", 0.0, "SCLK"), :baddaf)
+        c2 = SpiceContext()
+        furnsh(c2, p2)
+        @test throws_kind(() -> ckgp(c2, -77902, 5.0, 0.0, 1), :baddaf)
+        mini6(d, s) = (n = round(Int, d[s.eaddr]); round(Int, d[s.eaddr - 1 - n]) + s.baddr - 2)
+        cases = (
+            (-77001, (d, s) -> s.eaddr),        # record count
+            (-77003, (d, s) -> s.eaddr),        # record count
+            (-77050, (d, s) -> s.eaddr),        # packet count
+            (-77006, (d, s) -> s.eaddr),        # mini-segment count
+            (-77006, mini6),                    # packet count of the first mini-segment
+        )
+        for (inst, word) in cases
+            src = first(p for p in ckpaths if inst in ckobj(p))
+            daf = Almanac.open_daf(src)
+            seg = only(s for s in daf.cksegments if s.inst == inst)
+            addr = word(daf.data, seg)
+            bad = joinpath(mktempdir(), basename(src))
+            cp(src, bad)
+            open(io -> (seek(io, 8 * (addr - 1)); write(io, 1.0e6)), bad, "r+")
+            @test throws_kind(() -> ckcov(ctx, bad, inst, false, "INTERVAL", 0.0, "SCLK"), :baddaf)
+            c2 = neo_context([filter(!=(src), set); bad])
+            @test throws_kind(() -> ckgp(c2, inst, seg.t0, 0.0, "J2000"), :baddaf)
+        end
+    end
+
+    # Regression: type 5 interval starts out of order can give a window of epochs that ends
+    # before it starts; `ckr05_` then asks `dafgda_` for an empty range and signals
+    # DAFBEGGTEND. The Hermite and Lagrange subtypes take separate paths.
+    @apart @testset "a type 5 segment with interval starts out of order" begin
+        dir = mktempdir()
+        for subtyp in (0, 1)
+            packet = zeros((8, 4, 14, 7)[subtyp + 1])
+            packet[1] = 1.0
+            epochs = [0.0, 10.0, 20.0, 30.0, 40.0, 50.0]
+            starts = [0.0, 5.0, 30.0, 14.0, 50.0]
+            p = joinpath(dir, "ck05_starts_$subtyp.bc")
+            hw = ckopn(p, "STARTS")
+            dafbna(hw, dafps([0.0, 50.0], [-77907, 1, 5, 1, 0, 0]), "STARTS")
+            dafada(hw, [repeat(packet, 6); epochs; starts; 1.0; subtyp; 4.0; 5.0; 6.0])
+            dafena(hw)
+            ckcls(hw)
+            sctx = SpiceContext()
+            furnsh(sctx, p)
+            @test throws_kind(() -> ckgp(sctx, -77907, 28.0, 5.0, 1), :dafbeggtend)
+            SPICE.furnsh(p)
+            cmat, clkout, found = zeros(3, 3), Ref(0.0), Ref{Cint}(0)
+            ccall(
+                (:ckgp_c, SPICE.libcspice), Cvoid,
+                (Cint, Cdouble, Cdouble, Cstring, Ptr{Cdouble}, Ref{Cdouble}, Ref{Cint}),
+                -77907, 28.0, 5.0, "J2000", cmat, clkout, found
+            )
+            @test cspice_kind() === :dafbeggtend
+            SPICE.unload(p)
+        end
+    end
+
     # Regression: a type 5 quaternion of subtype 3 that interpolates to zero gives the
     # identity: `cke05_` normalizes it with `vhatg_`, which gives the zero quaternion, and
     # `q2m_` gives the identity. The scalar parts lie on 4(t - 1.5)^2, so the interpolation

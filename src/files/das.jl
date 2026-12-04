@@ -77,6 +77,18 @@ end
     return nothing
 end
 
+"""
+    _das_int(x, what) -> Int
+
+The double `x` of a DAS file (a DSK or EK word `what` that holds an integer) rounded to
+the nearest integer. Throws `SpiceError(:invalidformat)` if `x` is not a number in the
+range of a 32-bit integer, which only a damaged file gives.
+"""
+@inline _das_int(x::Float64, what::String) =
+    abs(x) < 2147483648.0 ? round(Int, x) : _das_badint(x, what)
+@noinline _das_badint(x::Float64, what::String) =
+    throw(SpiceError(:invalidformat, "the $what of a DAS file is $x, which is not an integer word"))
+
 # --- Reading a file image ---
 
 """

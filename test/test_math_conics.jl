@@ -161,6 +161,9 @@ group("16. math: conics") do
         # argument, and no catch block converts it.
         @test outcome(() -> prop2b(1.0, [1.0, 0, 0, 0, 1, 0], 1.0e300)) ===
             outcome(() -> CS.prop2b(1.0, [1.0, 0, 0, 0, 1, 0], 1.0e300)) === :dtoutofrange
+        # Regression: an infinite GM gives the NaN of the C sine, not a DomainError.
+        sinf = [-3.0, 100.0, -50.0, 0.1, 7.5, 0.5]
+        @test isequal(prop2b(Inf, sinf, 1.0e12), CS.prop2b(Inf, sinf, 1.0e12))
         # the derivative with respect to the time is the velocity and the acceleration
         for dt in (-9000.0, 0.0, 10.0, 3.0e4)
             q = prop2b(mu, s, dt)
@@ -308,6 +311,9 @@ group("16. math: conics") do
         @test throws_kind(() -> eqncpv(10.0, 0.0, el, 0.0, 0.0), :eccoutofbounds)
         @test outcome(() -> CS.eqncpv(10.0, 0.0, el, 0.0, 0.0)) === :eccoutofbounds
         @test throws_kind(() -> eqncpv(10.0, 0.0, el[1:8], 0.0, 0.0), :badarg)
+        # Regression: an infinite mean longitude gives the NaN of the C sine.
+        elinf = [7000.0, 0.01, 0.02, Inf, 0.1, 0.2, 1.0e-6, 1.0e-3, 1.0e-7]
+        @test isequal(eqncpv(100.0, 0.0, elinf, 0.0, pi / 2), CS.eqncpv(100.0, 0.0, elinf, 0.0, pi / 2))
         # The velocity is the derivative of the position.
         el = [8000.0, 0.05, -0.1, 1.0, 0.2, -0.1, 2.0e-7, sqrt(398600.4418 / 8000.0^3), -1.0e-7]
         s = eqncpv(5.0e6, 0.0, el, 0.3, 1.2)

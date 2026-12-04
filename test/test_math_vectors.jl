@@ -189,6 +189,9 @@ group("12. math: vectors and matrices") do
         @test vnorm(SVector(1.0e-300, 1.0e-300, 0.0)) > 0.0
         @test throws_kind(() -> vadd([1.0, 2.0], [1.0, 2.0, 3.0]), :badarg)
         @test vadd([1, 2, 3], [1, 1, 1]) === SVector(2.0, 3.0, 4.0)
+        # Regression: indices that do not start at 1 are refused, not read past the end.
+        @test_throws ArgumentError vnorm(ZeroBased([1.0, 2.0, 3.0]))
+        @test_throws ArgumentError mxv(ZeroBased(Matrix(1.0I, 3, 3)), [1.0, 2.0, 3.0])
     end
 
     @apart @testset "three-dimensional matrices" begin

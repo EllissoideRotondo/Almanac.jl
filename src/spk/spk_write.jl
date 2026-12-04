@@ -1456,6 +1456,8 @@ Throws `SpiceError`:
 - `:timesoutoforder` unless the epochs are strictly increasing;
 - `:coveragegap` if `epochs[n] < last`;
 - `:zerostep` if a step size inside a line is zero;
+- `:invalidvalue` if the KQMAX1 word of a line is not an integer from 1 to
+  `(dlsize - 11) ÷ 4 + 1`, a check that CSPICE does not make;
 - `:barycenterephem` if `body == 0`, `:bodyandcentersame` if `body == center`.
 
 # References
@@ -1498,7 +1500,15 @@ function spkw21(
     kqmloc = 4 * maxdim + 8
     for i in 1:n                         # invariant: lines 1 .. i-1 have no zero step
         base = (i - 1) * dlsize
-        kqmax1 = round(Int, dl[base + kqmloc], RoundNearestTiesAway)
+        # CSPICE does not check KQMAX1; a value outside the line would be read past it.
+        x = dl[base + kqmloc]
+        kqmax1 = isfinite(x) && abs(x) < 2.0^31 ? round(Int, x, RoundNearestTiesAway) : 0
+        1 <= kqmax1 <= maxdim + 1 || throw(
+            SpiceError(
+                :invalidvalue,
+                "$who: KQMAX1 of difference line $i is $x; it must be an integer from 1 to $(maxdim + 1)"
+            )
+        )
         for j in 2:(kqmax1 - 1)
             dl[base + j] == 0.0 && throw(
                 SpiceError(

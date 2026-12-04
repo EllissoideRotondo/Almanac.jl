@@ -109,7 +109,7 @@ function ekssum(h::DASHandle, segno::Integer)
         )
     )
     _, base = _ek_mloc(h, segno)
-    segdsc = view(h.ints, (base + 1):(base + _EK_SDSCSZ))
+    segdsc = _ek_words(h.ints, base, _EK_SDSCSZ)
     ncols = Int(segdsc[_EK_NCIDX])
     tnb = Int(segdsc[_EK_TNMIDX])
     cols = _EKColumn[_ek_column(h, base, i) for i in 1:ncols]

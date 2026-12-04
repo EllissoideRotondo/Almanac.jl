@@ -82,6 +82,9 @@ export ekopr, ekcls, eknseg, ekssum, ekrcec, ekrced, ekrcei
 export EKFastLoad, ekopn, ekopw, ekops, ekbseg, ekappr, ekinsr, ekdelr, ekacec, ekaced, ekacei, ekucec, ekuced, ekucei
 export ekifld, ekaclc, ekacld, ekacli, ekffld
 export EKResult, eklef, ekuef, ekntab, ektnam, ekccnt, ekcii, ekpsel, ekfind, eknelt, ekgc, ekgd, ekgi, ekcolumn
+# Public names that are not exported (`det` would clash with `LinearAlgebra.det`); the
+# keyword `public` exists from Julia 1.11.
+VERSION >= v"1.11.0-DEV.469" && eval(Meta.parse("public det, ERROR_KINDS"))
 
 include("frames/dyntypes.jl")        # DynFrame, SwitchFrame, PoolWatch (fields below)
 include("dsk/dsk_types.jl")          # DLADescr, DSKDescr, DSKSegment, DSKFile, ...

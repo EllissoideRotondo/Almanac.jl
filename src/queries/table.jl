@@ -3,6 +3,15 @@
 # kernel set, segment search or chain of bodies, so it suits an optimizer loop and a GPU
 # kernel (the table is `isbits` when its array is; see `ext/AlmanacAdaptExt.jl`).
 
+# The sizes agree, `length(coef) == k * ncoef * nint` tested without a product that can
+# wrap, and the span from `t0` to `t0 + nint * dt` is finite.
+function _table_check(coef::AbstractVector, t0::Real, dt::Real, nint::Integer, ncoef::Integer, k::Int)
+    (nint >= 1 && ncoef >= 1 && isfinite(t0) && isfinite(dt) && dt > 0) || return false
+    n = length(coef)
+    (n % k == 0 && (n ÷ k) % ncoef == 0 && (n ÷ k) ÷ ncoef == nint) || return false
+    return isfinite(Float64(t0) + Float64(nint) * Float64(dt))
+end
+
 """
     EphemerisTable{T,A<:AbstractVector{T}}
     EphemerisTable(coef, t0, dt, nint, ncoef, target, observer, frame, maxerr)
@@ -33,7 +42,9 @@ coefficients for each of x, y and z, in this order, from index `3 ncoef i + 1` o
 `maxerr` is not measured again.
 
 Throws `SpiceError(:badarg)` if the constructor gets `dt <= 0`, `nint < 1`,
-`ncoef < 1` or `length(coef) != 3 * ncoef * nint`.
+`ncoef < 1`, `length(coef) != 3 * ncoef * nint`, a span `t0` to `t0 + nint * dt` that
+is not finite or an ID outside the 32-bit range.
+Throws `ArgumentError` if the indices of `coef` do not start at 1.
 
 # Examples
 ```jldoctest
@@ -71,9 +82,13 @@ struct EphemerisTable{T <: AbstractFloat, A <: AbstractVector{T}}
             coef::A, t0::Real, dt::Real, nint::Integer, ncoef::Integer,
             target::Integer, observer::Integer, frame::Integer, maxerr::Real
         ) where {T <: AbstractFloat, A <: AbstractVector{T}}
-        (dt > 0 && nint >= 1 && ncoef >= 1 && length(coef) == 3 * ncoef * nint) ||
-            throw(SpiceError(:badarg, "EphemerisTable: the sizes do not agree"))
-        return new{T, A}(coef, t0, dt, nint, ncoef, target, observer, frame, maxerr)
+        Base.require_one_based_indexing(coef)
+        _table_check(coef, t0, dt, nint, ncoef, 3) ||
+            throw(SpiceError(:badarg, "EphemerisTable: the sizes do not agree or the span is not finite"))
+        return new{T, A}(
+            coef, t0, dt, nint, ncoef, _int32_arg(target, "target ID"),
+            _int32_arg(observer, "observer ID"), _int32_arg(frame, "frame ID"), maxerr
+        )
     end
 end
 
@@ -140,13 +155,15 @@ derivative of the position polynomial. `et` is in seconds past J2000 TDB and is 
 plain number or a dual number. A plain epoch is used as `Float64` also when the
 coefficients are `Float32`. The call reads no kernel and does not allocate.
 
-Throws `SpiceError(:spkinsuffdata)` if `et` is outside [`table_span`](@ref)`(tab)`. The
+Throws `SpiceError(:badarg)` unless `N` is an `Int` >= 0. Throws
+`SpiceError(:spkinsuffdata)` if `et` is outside [`table_span`](@ref)`(tab)`. The
 check is a bounds check: under `@inbounds`, as in a GPU kernel, it is removed, and an
 epoch outside the table gives the extrapolation of the nearest interval.
 
 See also [`table_position`](@ref), [`table_state`](@ref).
 """
 Base.@propagate_inbounds function table_jet(tab::EphemerisTable{T}, et::Real, v::Val{N}) where {T, N}
+    N isa Int && N >= 0 || throw(SpiceError(:badarg, "table_jet: the order must be an integer >= 0"))
     t = primal(et)
     @boundscheck _tab_inside(tab.t0, tab.nint * tab.dt, t) || _throw_table_range()
     i = clamp(unsafe_trunc(Int, (t - tab.t0) / tab.dt), 0, tab.nint - 1)
@@ -592,7 +609,9 @@ outside the table throws `SpiceError(:spkinsuffdata)`, as for an `EphemerisTable
 `maxerr` is not measured again.
 
 Throws `SpiceError(:badarg)` if the constructor gets `dt <= 0`, `nint < 1`,
-`ncoef < 1` or `length(coef) != 9 * ncoef * nint`.
+`ncoef < 1`, `length(coef) != 9 * ncoef * nint`, a span `t0` to `t0 + nint * dt` that
+is not finite or an ID outside the 32-bit range.
+Throws `ArgumentError` if the indices of `coef` do not start at 1.
 
 See also [`table_rotation`](@ref), [`table_rotation_jet`](@ref), [`table_span`](@ref).
 """
@@ -609,9 +628,13 @@ struct RotationTable{T <: AbstractFloat, A <: AbstractVector{T}}
             coef::A, t0::Real, dt::Real, nint::Integer, ncoef::Integer,
             from::Integer, to::Integer, maxerr::Real
         ) where {T <: AbstractFloat, A <: AbstractVector{T}}
-        (dt > 0 && nint >= 1 && ncoef >= 1 && length(coef) == 9 * ncoef * nint) ||
-            throw(SpiceError(:badarg, "RotationTable: the sizes do not agree"))
-        return new{T, A}(coef, t0, dt, nint, ncoef, from, to, maxerr)
+        Base.require_one_based_indexing(coef)
+        _table_check(coef, t0, dt, nint, ncoef, 9) ||
+            throw(SpiceError(:badarg, "RotationTable: the sizes do not agree or the span is not finite"))
+        return new{T, A}(
+            coef, t0, dt, nint, ncoef, _int32_arg(from, "frame ID"),
+            _int32_arg(to, "frame ID"), maxerr
+        )
     end
 end
 
@@ -642,9 +665,11 @@ lists the frame classes for which the derivative block of [`sxform`](@ref) diffe
 epoch, for `@inbounds` and for the number types are those of [`table_jet`](@ref). The
 call reads no kernel and does not allocate.
 
-Throws `SpiceError(:spkinsuffdata)` if `et` is outside [`table_span`](@ref)`(tab)`.
+Throws `SpiceError(:badarg)` unless `N` is an `Int` >= 0, and
+`SpiceError(:spkinsuffdata)` if `et` is outside [`table_span`](@ref)`(tab)`.
 """
 Base.@propagate_inbounds function table_rotation_jet(tab::RotationTable{T}, et::Real, v::Val{N}) where {T, N}
+    N isa Int && N >= 0 || throw(SpiceError(:badarg, "table_rotation_jet: the order must be an integer >= 0"))
     t = primal(et)
     @boundscheck _tab_inside(tab.t0, tab.nint * tab.dt, t) || _throw_table_range()
     i = clamp(unsafe_trunc(Int, (t - tab.t0) / tab.dt), 0, tab.nint - 1)

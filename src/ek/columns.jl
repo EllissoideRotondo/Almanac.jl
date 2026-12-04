@@ -5,7 +5,7 @@
 
 const _EK_DPTBAS = 2              # the data pointers of a record follow two integers
 
-@inline _ek_datptr(s, col::_EKColumn, recptr::Integer) = Int(s.ints[Int(recptr) + _EK_DPTBAS + col.ord])
+@inline _ek_datptr(s, col::_EKColumn, recptr::Integer) = Int(_ek_at(s.ints, Int(recptr) + _EK_DPTBAS + col.ord))
 
 "Throws the error of CSPICE for a data pointer that is not an address and not null."
 @noinline function _ek_badptr(col::_EKColumn, datptr::Int, recptr::Integer)
@@ -34,6 +34,11 @@ end
     )
 )
 
+"`n` if it is in `lo:hi`, a possible count of elements or characters; else throws `SpiceError(:invalidformat)`."
+@inline _ek_count(n::Int, lo::Int, hi::Int) = lo <= n <= hi ? n : _ek_badcount(n)
+@noinline _ek_badcount(n::Int) =
+    throw(SpiceError(:invalidformat, "an EK file states the count $n for an entry or a column"))
+
 # --- Streams: words of one entry that continue over linked pages ---
 
 """
@@ -51,12 +56,12 @@ function _ek_stream_i!(out::AbstractVector, ints::AbstractVector{Int32}, addr::I
         # invariant: `done` elements are copied; the next one is at stream offset `off` of
         # the page
         while off > _EK_IPSIZE
-            base = _ek_ibase(ints[base + 255])
+            base = _ek_ibase(_ek_at(ints, base + 255))
             off -= _EK_IPSIZE
         end
         take = min(n - done, _EK_IPSIZE - off + 1)
         for k in 0:(take - 1)
-            out[done + k + 1] = ints[base + off + k]
+            out[done + k + 1] = _ek_at(ints, base + off + k)
         end
         done += take
         off += take
@@ -72,12 +77,12 @@ function _ek_stream_d!(out::AbstractVector, dps::AbstractVector{Float64}, addr::
     while done < n
         # invariant: as in `_ek_stream_i!`
         while off > _EK_DPSIZE
-            base = _ek_dbase(round(Int, dps[base + 127]))
+            base = _ek_dbase(_das_int(_ek_at(dps, base + 127), "EK page pointer"))
             off -= _EK_DPSIZE
         end
         take = min(n - done, _EK_DPSIZE - off + 1)
         for k in 0:(take - 1)
-            out[done + k + 1] = dps[base + off + k]
+            out[done + k + 1] = _ek_at(dps, base + off + k)
         end
         done += take
         off += take
@@ -103,6 +108,8 @@ function _ek_stream_c(chars::AbstractVector{UInt8}, addr::Int, skip::Int, n::Int
             off -= _EK_CPSIZE
         end
         take = min(n - done, _EK_CPSIZE - off + 1)
+        _ek_at(chars, base + off)
+        _ek_at(chars, base + off + take - 1)
         copyto!(out, done + 1, chars, base + off, take)
         done += take
         off += take
@@ -125,18 +132,18 @@ function _ek_nelt(s, col::_EKColumn, recptr::Integer)
     col.size != -1 && return Int(col.size)
     datptr = _ek_datptr(s, col, recptr)
     datptr < 1 && return 1
-    c == 4 && return Int(s.ints[datptr])
-    c == 5 && return round(Int, s.dps[datptr])
+    c == 4 && return Int(_ek_at(s.ints, datptr))
+    c == 5 && return _das_int(_ek_at(s.dps, datptr), "EK element count")
     return _ek_gei(s.chars, datptr)
 end
 
 "True if row `recno` of the class 7 to 9 column `col` is null."
 @inline function _ek_fixed_null(s, col::_EKColumn, recno::Int)
     col.nullok || return false
-    nflbas = Int(s.ints[col.metptr + 2])
+    nflbas = Int(_ek_at(s.ints, col.metptr + 2))
     q = (recno - 1) ÷ _EK_CPSIZE
     r = recno - q * _EK_CPSIZE
-    return s.chars[nflbas + r + q * 1024] == UInt8('T')
+    return _ek_at(s.chars, nflbas + r + q * 1024) == UInt8('T')
 end
 
 # --- One element ---
@@ -154,14 +161,14 @@ function _ek_elt_i(s, col::_EKColumn, recptr::Integer, elt::Integer)
     if c == 7
         recno = Int(recptr)
         _ek_fixed_null(s, col, recno) && return 0, true, true
-        return _ek_ordvec_value(s.ints, s.ints[col.metptr + 1], recno), false, true
+        return _ek_ordvec_value(s.ints, _ek_at(s.ints, col.metptr + 1), recno), false, true
     end
     (c == 1 || c == 4) || _ek_noclass(col, "integer")
     datptr = _ek_datptr(s, col, recptr)
     datptr == _EK_NULL && return 0, true, true
     datptr > 0 || _ek_badptr(col, datptr, recptr)
-    c == 1 && return Int(s.ints[datptr]), false, true
-    nelt = Int(s.ints[datptr])
+    c == 1 && return Int(_ek_at(s.ints, datptr)), false, true
+    nelt = Int(_ek_at(s.ints, datptr))
     (1 <= elt <= nelt) || return 0, false, false
     v = Ref{Int32}(0)
     _ek_stream_i!(_EKRefVec(v), s.ints, datptr, Int(elt), 1)
@@ -189,14 +196,14 @@ function _ek_elt_d(s, col::_EKColumn, recptr::Integer, elt::Integer)
         _ek_fixed_null(s, col, recno) && return 0.0, true, true
         q = (recno - 1) ÷ _EK_DPSIZE
         r = recno - q * _EK_DPSIZE
-        return s.dps[Int(s.ints[col.metptr + 1]) + r + q * 128], false, true
+        return _ek_at(s.dps, Int(_ek_at(s.ints, col.metptr + 1)) + r + q * 128), false, true
     end
     (c == 2 || c == 5) || _ek_noclass(col, "double precision")
     datptr = _ek_datptr(s, col, recptr)
     datptr == _EK_NULL && return 0.0, true, true
     datptr > 0 || _ek_badptr(col, datptr, recptr)
-    c == 2 && return s.dps[datptr], false, true
-    nelt = round(Int, s.dps[datptr])
+    c == 2 && return _ek_at(s.dps, datptr), false, true
+    nelt = _das_int(_ek_at(s.dps, datptr), "EK element count")
     (1 <= elt <= nelt) || return 0.0, false, false
     v = Ref{Float64}(0.0)
     _ek_stream_d!(_EKRefVec(v), s.dps, datptr, Int(elt), 1)
@@ -237,11 +244,11 @@ function _ek_cref(s, col::_EKColumn, recptr::Integer, elt::Integer)
     if c == 9
         recno = Int(recptr)
         _ek_fixed_null(s, col, recno) && return _EKCRef(0), true, true
-        l = Int(col.strlen)
+        l = _ek_count(Int(col.strlen), 1, _EK_CPSIZE)
         spp = _EK_CPSIZE ÷ l
         q = (recno - 1) ÷ spp
         r = recno - q * spp
-        a = Int(s.ints[col.metptr + 1]) + q * 1024 + (r - 1) * l + 1
+        a = Int(_ek_at(s.ints, col.metptr + 1)) + q * 1024 + (r - 1) * l + 1
         return _EKCRef(a - 1, 1, l, false), false, true
     end
     (c == 3 || c == 6) || _ek_noclass(col, "character")
@@ -252,7 +259,7 @@ function _ek_cref(s, col::_EKColumn, recptr::Integer, elt::Integer)
     _, base = _ek_pgpg(1, datptr)
     c == 3 && return _EKCRef(base, datptr - base + 5, n, true), false, true
     (1 <= elt <= n) || return _EKCRef(0), false, false
-    l = Int(col.strlen)
+    l = _ek_count(Int(col.strlen), 0, length(s.chars))
     return _EKCRef(base, datptr - base + 5 + l * (Int(elt) - 1), l, true), false, true
 end
 
@@ -261,7 +268,7 @@ end
 
 The character at stream offset `off` of the page at `base` of the element `r`, and the
 position after it. A position outside `chars`, which only a damaged file gives, throws
-`BoundsError`.
+`SpiceError(:invalidformat)`.
 """
 @inline function _ek_cnext(chars::AbstractVector{UInt8}, r::_EKCRef, base::Int, off::Int)
     if r.linked
@@ -270,7 +277,7 @@ position after it. A position outside `chars`, which only a damaged file gives, 
             off -= _EK_CPSIZE
         end
     end
-    return chars[base + off], base, off + 1
+    return _ek_at(chars, base + off), base, off + 1
 end
 
 "The characters of the element `r` of the store `chars` as a new byte vector."
@@ -332,7 +339,7 @@ function _ek_entry_i(s, col::_EKColumn, recptr::Integer)
         datptr = _ek_datptr(s, col, recptr)
         datptr == _EK_NULL && return Int[], true
         datptr > 0 || _ek_badptr(col, datptr, recptr)
-        n = Int(s.ints[datptr])
+        n = _ek_count(Int(_ek_at(s.ints, datptr)), 0, length(s.ints))
         return _ek_stream_i!(Vector{Int}(undef, n), s.ints, datptr, 1, n), false
     end
     v, isnull, _ = _ek_elt_i(s, col, recptr, 1)
@@ -345,7 +352,7 @@ function _ek_entry_d(s, col::_EKColumn, recptr::Integer)
         datptr = _ek_datptr(s, col, recptr)
         datptr == _EK_NULL && return Float64[], true
         datptr > 0 || _ek_badptr(col, datptr, recptr)
-        n = round(Int, s.dps[datptr])
+        n = _ek_count(_das_int(_ek_at(s.dps, datptr), "EK element count"), 0, length(s.dps))
         return _ek_stream_d!(Vector{Float64}(undef, n), s.dps, datptr, 1, n), false
     end
     v, isnull, _ = _ek_elt_d(s, col, recptr, 1)
@@ -358,8 +365,8 @@ function _ek_entry_c(s, col::_EKColumn, recptr::Integer)
         datptr = _ek_datptr(s, col, recptr)
         datptr == _EK_NULL && return String[], true
         datptr > 0 || _ek_badptr(col, datptr, recptr)
-        n = _ek_gei(s.chars, datptr)
-        l = Int(col.strlen)
+        n = _ek_count(_ek_gei(s.chars, datptr), 0, length(s.chars))
+        l = _ek_count(Int(col.strlen), 0, length(s.chars))
         return String[_ek_stream_c(s.chars, datptr, l * (k - 1), l) for k in 1:n], false
     end
     v, isnull, _ = _ek_elt_c(s, col, recptr, 1)

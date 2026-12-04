@@ -97,6 +97,24 @@ group("EK files: segments, summaries and column entries through a handle") do
         dascls(h)
         @test neo_kind(() -> ekopr(other)) == c_kind(() -> c_ekopr(other)) == :wrongarchitecture
     end
+
+    # Regression: a data pointer outside the integer address space is a damaged file.
+    ek_part("a damaged data pointer") do
+        p = joinpath(dir, "damaged.bes")
+        cp(paths[1], p; force = true)
+        chmod(p, 0o644)
+        hr = ekopr(p)
+        segdsc = Almanac._ek_sdsc(hr, 1)
+        col = Almanac._ek_find_column(hr, segdsc, "ID")
+        addr = Almanac._ek_rplk(hr, segdsc, 1) + 2 + col.ord
+        ekcls(hr)
+        h = dasopw(p)
+        dasudi(h, addr, addr, Int32[typemax(Int32)])
+        dascls(h)
+        hn = ekopr(p)
+        @test neo_kind(() -> ekrcei(hn, 1, 1, "ID")) == :invalidformat
+        ekcls(hn)
+    end
 end
 
 Base.Experimental.@optlevel -1

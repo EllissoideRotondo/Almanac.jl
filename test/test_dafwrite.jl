@@ -799,6 +799,14 @@ function bad_w0121(a, extended::Bool)
         zstep = copy(a.dlines)
         zstep[3, 1] = 0.0
         push!(out, ("zero step", merge(a, (dlines = zstep,)), :zerostep, true))
+        # KQMAX1 must be an integer from 1 to MAXDIM + 1; CSPICE does not check it.
+        kqloc = 4 * ((size(a.dlines, 1) - 11) ÷ 4) + 8
+        kqnan = copy(a.dlines)
+        kqnan[kqloc, end] = NaN
+        push!(out, ("KQMAX1 not a number", merge(a, (dlines = kqnan,)), :invalidvalue, false))
+        kqbig = copy(a.dlines)
+        kqbig[kqloc, end] = 1000.0
+        push!(out, ("KQMAX1 beyond the line", merge(a, (dlines = kqbig,)), :invalidvalue, false))
         push!(out, ("line of 115 doubles", merge(a, (dlines = zeros(115, size(a.dlines, 2)),)), :difflinetoolarge, true))
         push!(out, ("line of 67 doubles", merge(a, (dlines = zeros(67, size(a.dlines, 2)),)), :difflinetoosmall, true))
         push!(out, ("first after last", merge(a, (first = a.last + 1.0,)), :baddescrtimes, true))
