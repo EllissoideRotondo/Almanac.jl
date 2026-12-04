@@ -479,7 +479,7 @@ function dsk_plate_buffer(dir)
             hd.nv, hd.np, hd.nvxtot, hd.vtxbds, hd.voxsiz, hd.voxori, (0, 0, 0), hd.cgscal,
             hd.vtxnpl, hd.voxnpt, hd.voxnpl
         )
-        badseg = DSKSegment(seg.file, seg.dladsc, seg.dskdsc, seg.boxctr, seg.boxrad, bad, seg.voxtop)
+        badseg = DSKSegment(seg.file, seg.fileid, seg.dladsc, seg.dskdsc, seg.boxctr, seg.boxrad, bad, seg.voxtop)
         ints = KernelSet(ctx).dskfiles[seg.file].ints
         @test Almanac._dsk_voxtop(ints, badseg) == Almanac._DSK_NOTOP
     finally
@@ -988,6 +988,12 @@ function dsk_part_10(env)
     # loaded twice gives the same answers.
     furnsh(c2, files[:b][2])
     @test dskxsi(c2, false, 499, [5], 0.0, "IAU_MARS", v, -v)[1] == xpt
+    # Regression: a segment of an unloaded file read the file loaded at its place.
+    c3 = neo_context([tk, spk, files[:b][1]])
+    seg3 = dskxsi(c3, false, 499, [5], 0.0, "IAU_MARS", v, -v)[2]
+    unload(c3, files[:b][1])
+    furnsh(c3, cp(files[:b][1], joinpath(dir, "b_copy.bds"); force = true))
+    @test neo_kind(() -> dskv02(c3, seg3, 1, 1)) === :nosuchhandle
     unload(c2, files[:a][1])
     unload(c2, files[:b][2])
     @test neo_kind(() -> dskxsi(c2, false, 499, (), 0.0, "IAU_MARS", v, -v)) === :nodsksegments

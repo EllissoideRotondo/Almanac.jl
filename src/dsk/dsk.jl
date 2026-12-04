@@ -1365,9 +1365,9 @@ function _dsk_segment(
             )
         )
     end
-    seg = DSKSegment(Int32(file), d, dsc, ctr, rad, hdr, _DSK_NOTOP)
+    seg = DSKSegment(Int32(file), UInt64(0), d, dsc, ctr, rad, hdr, _DSK_NOTOP)
     (scan && dsc.dtype == 2) || return seg
-    return DSKSegment(Int32(file), d, dsc, ctr, rad, hdr, _dsk_voxtop(ints, seg))
+    return DSKSegment(Int32(file), UInt64(0), d, dsc, ctr, rad, hdr, _dsk_voxtop(ints, seg))
 end
 
 """
@@ -1453,6 +1453,12 @@ function _dsk_sift_down!(h::Vector{Int}, i::Int)
     return
 end
 
+# The `fileid` of a `DSKFile`.
+function _dsk_fileid(path::AbstractString)
+    st = stat(path)
+    return hash((st.device, st.inode, st.size, st.mtime, st.ctime))
+end
+
 """
     open_dsk(path) -> DSKFile
 
@@ -1476,7 +1482,7 @@ function open_dsk(path::AbstractString)
         _das_release!(h)                 # see `_unmap!`
         rethrow()
     end
-    return DSKFile(String(path), :DSK, h.ints, h.dps, segs)
+    return DSKFile(String(path), :DSK, h.ints, h.dps, segs, _dsk_fileid(path))
 end
 
 # Offsets of the variable-size integer items of a type 2 segment (the address before

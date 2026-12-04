@@ -142,7 +142,7 @@ The loaded file of `seg`. Throws `SpiceError(:nosuchhandle)` if `seg` is not a s
 of the set `ks` (for example when its file was unloaded).
 """
 function _dsk_file(ks::KernelSet, seg::DSKSegment)
-    if 1 <= seg.file <= length(ks.dskfiles)
+    if 1 <= seg.file <= length(ks.dskfiles) && ks.dskfiles[seg.file].fileid == seg.fileid
         file = ks.dskfiles[seg.file]
         for s in file.segments           # invariant: no segment before `s` is `seg`
             s.dladsc == seg.dladsc && s.dskdsc == seg.dskdsc && return file
