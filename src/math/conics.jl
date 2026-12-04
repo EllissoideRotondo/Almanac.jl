@@ -95,7 +95,8 @@ function prop2b(gm::Real, pvinit::AbstractVector, dt::Real)
     # The input is checked, so `_prop2b` fails only for a long `dt`. The kind is an
     # argument, not a catch block: AllocCheck counts the `ijl_setjmp` of a catch block on
     # Windows as an allocation.
-    p, v = _prop2b(mu, pos, vel, _m_f(dt), :dtoutofrange)
+    # At least Float64: a narrower dt (Float32, a Dual of Int) holds the root too coarsely.
+    p, v = _prop2b(mu, pos, vel, _m_f(dt) * 1.0, :dtoutofrange)
     return _m_state(p, v)
 end
 

@@ -165,6 +165,8 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
         @test throws_kind(() -> scdecd(ctx, sc, -1.0), :valueoutofrange)
         @test throws_kind(() -> scdecd(ctx, sc, mx + 1.0), :valueoutofrange)
         @test throws_kind(() -> scfmt(ctx, sc, -1.0), :valueoutofrange)
+        # Regression: a tick count with derivatives gave a raw MethodError.
+        @test throws_kind(() -> scdecd(ctx, sc, Almanac.taylor_var(1.0e6, Val(1))), :badarg)
         @test throws_kind(() -> sctiks(ctx, sc, "  "), :invalidsclkstring)
         @test throws_kind(() -> sctiks(ctx, sc, "1.2.3"), :invalidsclkstring)
         @test throws_kind(() -> sctiks(ctx, sc, "12.x"), :invalidsclkstring)

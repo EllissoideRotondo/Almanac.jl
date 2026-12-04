@@ -170,4 +170,22 @@ co_alloc_cvt(ks, et, c, s) = @allocated spkcvt(ks, s, 1.0e8, 399, 1, et, 10013, 
             @test gget(st, "$name, d(position)/dt against the returned velocity") < 1.0e-3
         end
     end
+
+    # Regression: the body at the center of the point needed the frame at the epoch
+    # (CSPICE gives the point itself, as `spkgeo` of a body relative to itself).
+    @testset "the body at the center of the point" begin
+        c = neo_context(geo_kernels())
+        lmpool(
+            c, [
+                "FRAME_MY_MOD = 1400001", "FRAME_1400001_NAME = 'MY_MOD'", "FRAME_1400001_CLASS = 5",
+                "FRAME_1400001_CLASS_ID = 1400001", "FRAME_1400001_CENTER = 399",
+                "FRAME_1400001_RELATIVE = 'J2000'", "FRAME_1400001_DEF_STYLE = 'PARAMETERIZED'",
+                "FRAME_1400001_FAMILY = 'MEAN_EQUATOR_AND_EQUINOX_OF_DATE'",
+                "FRAME_1400001_PREC_MODEL = 'EARTH_IAU_1976'", "FRAME_1400001_ROTATION_STATE = 'ROTATING'",
+            ]
+        )
+        p = [1.0, 2.0, 3.0]
+        @test spkcpo(c, "EARTH", 1.0e300, "MY_MOD", "OBSERVER", "NONE", p, "EARTH", "MY_MOD")[1] == [-p; zeros(3)]
+        @test spkcpt(c, p, "EARTH", "MY_MOD", 1.0e300, "MY_MOD", "OBSERVER", "NONE", "EARTH")[1] == [p; zeros(3)]
+    end
 end

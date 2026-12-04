@@ -264,7 +264,7 @@ function _dsk_fetch_count(
             "$who: START was $start; the valid range of the $what is 1:$size"
         )
     )
-    return min(Int(room), Int(size) - Int(start) + 1)
+    return Int(min(room, Int(size) - Int(start) + 1))
 end
 
 function _dsk_p02(ints::Vector{Int32}, seg::DSKSegment, start::Integer, room::Integer)

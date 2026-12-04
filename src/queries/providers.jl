@@ -132,17 +132,19 @@ function _provider_jet(p::EphemerisProvider, f::F, et::T, ::Val{N}) where {F, T 
     if N <= 1
         s = f(et)
         _provider_check(p, s, et)
-        r = Vec3{T}(_tc(T, s[1]), _tc(T, s[2]), _tc(T, s[3]))
-        v = Vec3{T}(_tc(T, s[4]), _tc(T, s[5]), _tc(T, s[6]))
+        b = firstindex(s) - 1          # an offset vector reads from its first index
+        r = Vec3{T}(_tc(T, s[b + 1]), _tc(T, s[b + 2]), _tc(T, s[b + 3]))
+        v = Vec3{T}(_tc(T, s[b + 4]), _tc(T, s[b + 5]), _tc(T, s[b + 6]))
         return ntuple(k -> k == 1 ? r : v, Val(N + 1))::NTuple{N + 1, Vec3{T}}
     end
     s = f(taylor_var(et, Val(N - 1)))
     _provider_check(p, s, et)
+    b = firstindex(s) - 1
     # a name of its own: a variable that both branches assign is boxed in the closures
-    r0 = Vec3{T}(_tc(T, _tvalue(s[1])), _tc(T, _tvalue(s[2])), _tc(T, _tvalue(s[3])))
-    dx = _tderivs(T, s[4], Val(N - 1))
-    dy = _tderivs(T, s[5], Val(N - 1))
-    dz = _tderivs(T, s[6], Val(N - 1))
+    r0 = Vec3{T}(_tc(T, _tvalue(s[b + 1])), _tc(T, _tvalue(s[b + 2])), _tc(T, _tvalue(s[b + 3])))
+    dx = _tderivs(T, s[b + 4], Val(N - 1))
+    dy = _tderivs(T, s[b + 5], Val(N - 1))
+    dz = _tderivs(T, s[b + 6], Val(N - 1))
     return ntuple(k -> k == 1 ? r0 : Vec3{T}(dx[k - 1], dy[k - 1], dz[k - 1]), Val(N + 1))::NTuple{N + 1, Vec3{T}}
 end
 

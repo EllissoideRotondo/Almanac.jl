@@ -102,13 +102,14 @@ end
 # (`zzspkfzo`) and one for a fixed target (`zzspkfzt`).
 @inline function _geo_fz_geometric(ks::KernelSet, targ::Int32, et, ref::Int32, f::_GeoFixed)
     ro, vo = _geo_cvx(ks, f, et, ref)
-    rt, vt = spk_jet(ks, targ, et, ref, f.ctr, Val(1))
+    # `spkgeo` gives a zero state for a body relative to itself, without the frame
+    rt, vt = targ == f.ctr ? (zero(ro), zero(vo)) : spk_jet(ks, targ, et, ref, f.ctr, Val(1))
     r = rt - ro
     return vcat(r, vt - vo), _m_norm(r) / CLIGHT
 end
 @inline function _geo_fz_geometric(ks::KernelSet, f::_GeoFixed, et, ref::Int32, obs::Int32)
     rt, vt = _geo_cvx(ks, f, et, ref)
-    rc, vc = spk_jet(ks, f.ctr, et, ref, obs, Val(1))
+    rc, vc = f.ctr == obs ? (zero(rt), zero(vt)) : spk_jet(ks, f.ctr, et, ref, obs, Val(1))
     r = rt + rc
     return vcat(r, vt + vc), _m_norm(r) / CLIGHT
 end

@@ -6,6 +6,8 @@
 # The sizes agree, `length(coef) == k * ncoef * nint` tested without a product that can
 # wrap, and the span from `t0` to `t0 + nint * dt` is finite.
 function _table_check(coef::AbstractVector, t0::Real, dt::Real, nint::Integer, ncoef::Integer, k::Int)
+    _plain_epoch(t0, "table")
+    _plain_epoch(dt, "table")
     (nint >= 1 && ncoef >= 1 && isfinite(t0) && isfinite(dt) && dt > 0) || return false
     n = length(coef)
     (n % k == 0 && (n ÷ k) % ncoef == 0 && (n ÷ k) ÷ ncoef == nint) || return false
@@ -435,7 +437,7 @@ function _tab_checks(
         who::AbstractString, t0::Real, t1::Real, ncoef::Integer, tol, maxintervals::Integer,
         maxcoef::Int = typemax(Int)
     )
-    a, b = Float64(t0), Float64(t1)
+    a, b = Float64(_plain_epoch(t0, who)), Float64(_plain_epoch(t1, who))
     (isfinite(a) && isfinite(b) && a < b && isfinite(b - a)) ||
         throw(SpiceError(:badarg, "$who: the epochs must be finite, with t0 < t1"))
     2 <= ncoef <= maxcoef || throw(

@@ -136,7 +136,7 @@ function kdata(ks::KernelSet, which::Integer, kind::AbstractString = "ALL")
     _chkfstr("kdata", "kind", kind)                 # CHKFSTR of kdata_c
     list = _kernels_of_kind(ks, kind)
     (1 <= which <= length(list)) || return nothing
-    e = list[which]
+    e = list[Int(which)]
     return e.path, kernel_filetype(e), e.source, 0
 end
 @_context_forms kdata(which::Integer, kind::AbstractString = "ALL")

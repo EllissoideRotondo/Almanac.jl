@@ -52,6 +52,25 @@ const _MAX_JET_ORDER = 18
     throw(SpiceError(:badarg, "$who: the order must be an integer from 0 to $_MAX_JET_ORDER"))
 
 """
+    _plain_epoch(et, who) -> et
+
+Return `et` unchanged if it is a plain real number. A call whose result has no
+derivatives (`limbpt`, `occult`, `et2lst`, ...) takes such an epoch only; throws
+`SpiceError(:badarg)` for a number that carries derivatives (a `ForwardDiff.Dual`, a
+`Taylor`), which would otherwise fail later with a `MethodError`.
+"""
+function _plain_epoch(et::Real, who::AbstractString)
+    (!(et isa Taylor) && float(et) isa AbstractFloat) || throw(
+        SpiceError(
+            :badarg,
+            "$who: the epoch must be a plain real number such as a Float64, not a " *
+                "$(nameof(typeof(et))); this call does not give derivatives"
+        )
+    )
+    return et
+end
+
+"""
     derivatives(x::Taylor{N,T}) -> NTuple{N+1,T}
 
 Return the derivatives of orders 0 to N: element `k+1` is `x.c[k+1] * k!`.

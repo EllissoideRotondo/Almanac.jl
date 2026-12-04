@@ -58,7 +58,7 @@ or `nothing` if no loaded segment of `body` covers `et`.
 priority is that of CSPICE: a file loaded later comes first, and in one file a later
 segment comes first.
 
-Throws `SpiceError(:noloadedfiles)` if no SPK file is loaded.
+Throws `SpiceError(:noloadedfiles)` if no SPK file and no ephemeris provider is loaded.
 
 # Examples
 ```jldoctest
@@ -98,7 +98,7 @@ function spksfs(ks::KernelSet, body::Integer, et::Real)
     segs = get(ks.spk, _int32_arg(body), nothing)
     i = segs === nothing ? 0 : find_segment(segs, primal(et))
     if i == 0
-        any(e -> e.content isa DAF && e.content.kind === :SPK, ks.loaded) ||
+        any(e -> (e.content isa DAF && e.content.kind === :SPK) || e.content isa EphemerisProvider, ks.loaded) ||
             throw(
             SpiceError(
                 :noloadedfiles, "spksfs: at least one SPK file needs to be " *

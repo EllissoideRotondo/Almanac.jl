@@ -181,6 +181,11 @@ group("16. math: conics") do
             @test map(c -> Almanac.derivatives(c)[2], x) ≈ d rtol = 1.0e-12
             @test map(c -> Almanac.derivatives(c)[3], x)[SVector(1, 2, 3)] ≈ -mu * p1 / vnorm(p1)^3 rtol = 1.0e-11
         end
+        # Regression: a Float32 or integer Dual dt propagated in its own precision.
+        pv = [7000.0, 0, 0, 0, 7.5, 0]
+        @test prop2b(398600.4418, pv, 1.0f8) == prop2b(398600.4418, pv, 1.0e8)
+        @test ForwardDiff.value.(prop2b(398600.4418, pv, ForwardDiff.Dual(100000000, 1))) ==
+            prop2b(398600.4418, pv, 1.0e8)
     end
 
     @apart @testset "state from elements" begin

@@ -55,6 +55,8 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
         # Names and the default context give the same table.
         a = ephemeris_table(ctx, "MOON", t0, t1, "J2000", "NONE", "EARTH")
         @test a.coef == ephemeris_table(ctx, 301, t0, t1, "J2000", Aberration("NONE"), 399).coef
+        # Regression: an epoch with derivatives gave a raw MethodError.
+        @test throws_kind(() -> ephemeris_table(ctx, 301, ForwardDiff.Dual(t0, 1.0), t1, "J2000", "NONE", 399), :badarg)
 
         # Files of one record of type 2 for body -1000 relative to 399; `x` holds the
         # Chebyshev coefficients of the x component.

@@ -586,7 +586,7 @@ function scfmt(ks::KernelSet, sc::Integer, ticks::Real)
     clock = _sclk(ks, sc)
     nfield = Int(clock.nfield)
     cmptks = _sclk_cmptks(clock)
-    rem = _dnint(Float64(ticks))
+    rem = _dnint(Float64(_plain_epoch(ticks, "scfmt")))
     (rem < 0 || !isfinite(rem)) && throw(
         SpiceError(
             :valueoutofrange,
@@ -777,7 +777,7 @@ function scdecd(ks::KernelSet, sc::Integer, sclkdp::Real)
     clock = _sclk(ks, sc)
     pstart, _, ptotls = _sclk_partitions(clock, false)
     nparts = length(pstart)
-    ticks = _dnint(Float64(sclkdp))
+    ticks = _dnint(Float64(_plain_epoch(sclkdp, "scdecd")))
     part = ticks == ptotls[nparts] ? nparts : searchsortedlast(ptotls, ticks) + 1
     (ticks < 0 || part > nparts || isnan(ticks)) && throw(
         SpiceError(

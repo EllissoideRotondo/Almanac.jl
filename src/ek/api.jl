@@ -360,7 +360,7 @@ function ektnam(ks::KernelSet, n::Integer)
             "The index $n does not correspond to a loaded table."
         )
     )
-    return ks.ektables[n].name
+    return ks.ektables[Int(n)].name
 end
 @_context_forms ektnam(n::Integer)
 
@@ -421,7 +421,7 @@ function ekcii(ks::KernelSet, table::AbstractString, cindex::Integer)
                 "table $(t.name) range from 1 to $(length(t.cnames)); requested index was $cindex."
         )
     )
-    return t.cnames[cindex], t.attrs[cindex]
+    return t.cnames[Int(cindex)], t.attrs[Int(cindex)]
 end
 @_context_forms ekcii(table::AbstractString, cindex::Integer)
 
@@ -591,9 +591,9 @@ ekfind(ctx::SpiceContext, query::AbstractString) =
             "The SELECT column index $selidx is out of the valid range 1:$(length(res.seltab))"
         )
     )
-    t = res.seltab[selidx]
-    qs = res.segs[res.rowseg[t, row]]
-    return qs.file, qs.cols[res.selcol[selidx]], Int(res.rowptr[t, row])
+    t = res.seltab[Int(selidx)]
+    qs = res.segs[res.rowseg[t, Int(row)]]
+    return qs.file, qs.cols[res.selcol[Int(selidx)]], Int(res.rowptr[t, Int(row)])
 end
 
 """

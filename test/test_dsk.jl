@@ -618,6 +618,7 @@ function dsk_part_5(env)
     @test dskb02(seg)[1:2] == dskz02(seg)
     @test dskp02(seg, plid, 1) == dskp02(ctx, seg, plid, 1) == [shape_r[2][plid]]
     @test dskv02(seg, 3, 2) == dskv02(ks, seg, 3, 2) == shape_r[1][3:4]
+    @test dskv02(seg, 3, big(2)^70) == dskv02(seg, 3, typemax(Int))   # regression: InexactError
     @test dskn02(seg, plid) == dskn02(ctx, seg, plid) == dskn02(ks, seg, plid)
     @test dski02(seg, 2, 1, 1) == dski02(ctx, seg, 2, 1, 1) == [length(shape_r[2])]
     @test dskd02(seg, 19, 1, 3) == dskd02(ks, seg, 19, 1, 3) == collect(shape_r[1][1])

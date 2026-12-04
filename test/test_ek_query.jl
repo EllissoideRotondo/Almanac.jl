@@ -696,6 +696,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         h = eklef(c, paths[1])
         @test h == paths[1] && ktotal(c, "EK") == 1 && ekntab(c) >= 1
         @test ektnam(c, 1) == ektnam(neo_context([paths[1]]), 1)
+        @test ektnam(c, true) == ektnam(c, 1)    # regression: a Bool index gave an ArgumentError
         ekuef(c, h)
         @test ktotal(c, "EK") == 0 && ekntab(c) == 0
         ekuef(c, h)                                         # not loaded: no change
