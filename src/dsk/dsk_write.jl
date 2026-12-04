@@ -33,6 +33,10 @@ function dskopn(fname::AbstractString, ifname::AbstractString, ncomch::Integer)
     return dlaopn(fname, "DSK", ifname, ncomch)
 end
 
+# The fine voxel count `nx * ny * nz`, saturated at `typemax(Int)` instead of wrapping.
+_dsk_nvxtot(nx::Integer, ny::Integer, nz::Integer) =
+    Int(min(Int128(nx) * Int128(ny) * Int128(nz), Int128(typemax(Int))))
+
 """
     dskcls(handle, optmiz=true) -> Nothing
 
@@ -233,7 +237,7 @@ function _dsk_mkspin!(
     ny = Int(_dnint(spans[2])) * cgscal
     nz = Int(_dnint(spans[3])) * cgscal
     nvox = (nx, ny, nz)
-    nvxtot = nx * ny * nz
+    nvxtot = _dsk_nvxtot(nx, ny, nz)
     nvxtot > _DSK_MAXVOX && _throw_spice(
         :valueoutofrange,
         "the fine voxel count NVXTOT = $nvxtot; the count must be in the range 1:$_DSK_MAXVOX"
@@ -756,7 +760,7 @@ function dskw02(
             "the voxel grid extents are $vgrext; all must be in the range 1:$_DSK_MAXVOX"
         )
     end
-    nvxtot = vgrext[1] * vgrext[2] * vgrext[3]
+    nvxtot = _dsk_nvxtot(vgrext[1], vgrext[2], vgrext[3])
     nvxtot > _DSK_MAXVOX && _throw_spice(
         :valueoutofrange,
         "the fine voxel count NVXTOT = $nvxtot; the count must be in the range 1:$_DSK_MAXVOX"

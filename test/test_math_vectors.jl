@@ -254,6 +254,8 @@ group("12. math: vectors and matrices") do
         @test throws_kind(() -> twovec([1.0, 0, 0], 1, [0.0, 1, 0], 1), :undefinedframe)
         @test throws_kind(() -> twovec([1.0, 0, 0], 0, [0.0, 1, 0], 1), :badindex)
         @test rotate(0.0, 3) == ident() && rotate(0.3, 4) == rotate(0.3, 1)
+        # Regression: an axis outside Int64 gave an InexactError (2^70 mod 3 is 1).
+        @test rotate(0.3, Int128(2)^70) == rotate(0.3, 1)
         # the inverse of a state transformation
         x = eul2xf([0.4, -1.1, 2.0, 1.0e-3, -2.0e-4, 5.0e-5], 3, 1, 3)
         @test invstm(x) * x ≈ I atol = 1.0e-15

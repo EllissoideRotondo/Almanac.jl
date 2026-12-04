@@ -369,6 +369,10 @@ group(
         bad = [name for (name, f, kind) in cases if !throws_kind(f, kind)]
         @test isempty(bad)
         dafcls(daf)
+        # Regression: a room of type UInt above typemax(Int) gave an InexactError.
+        @test gnpool(ks, "BODY399*", 1, typemax(UInt)) == gnpool(ks, "BODY399*")
+        # Regression: a code out of range after the 14983rd was taken as typemin(Int32).
+        @test throws_kind(() -> pdpool(SpiceContext(), "NAIF_BODY_CODE", [Float64.(1:15000); 1.0e20]), :intoutofrange)
     end
 
     @apart @testset "no leap-second kernel" begin

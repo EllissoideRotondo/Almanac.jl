@@ -911,9 +911,10 @@ function build_names(pool::AbstractDict{String, PoolValue})
     code2name = Dict{Int32, String}()
     names = get(pool, "NAIF_BODY_NAME", nothing)
     codes = get(pool, "NAIF_BODY_CODE", nothing)
-    # `zzbodker_` reads the codes with `gipool_` (room 14983) before its checks.
+    # `zzbodker_` reads the codes with `gipool_` before its checks; the list has no size
+    # limit here, so every code is checked.
     if codes isa Vector{Float64}
-        for i in 1:min(length(codes), 14983)
+        for i in eachindex(codes)
             _gipool_value(codes[i]) === nothing && _gipool_range_error("NAIF_BODY_CODE", i, codes[i])
         end
     end

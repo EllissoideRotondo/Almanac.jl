@@ -389,6 +389,8 @@ group("15. math: ellipsoids, planes and ellipses", Kernels.FULL_SET_FILES...) do
         @test trgepc < 1.0e8
         @test edterm(ctx, "UMBRAL", "SUN", "MOON", 1.0e8, "IAU_MOON", Aberration("LT+S"), "EARTH", 12) == (trgepc, obspos, trm)
         @test throws_kind(() -> edterm(ctx, "SHADOW", "SUN", "MOON", 0.0, "IAU_MOON", "NONE", "EARTH", 3), :notsupported)
+        # Regression: a frame ID outside 64 bits gave an InexactError.
+        @test throws_kind(() -> edterm(ctx, "UMBRAL", "SUN", "MOON", 0.0, Int128(2)^70, "NONE", "EARTH", 3), :badarg)
         @test throws_kind(() -> edterm(ctx, "UMBRAL", "SUN", "MOON", 0.0, "IAU_EARTH", "NONE", "EARTH", 3), :invalidfixref)
         @test throws_kind(() -> edterm(ctx, "UMBRAL", "SUN", "MOON", 0.0, "IAU_MOON", "NONE", "EARTH", 0), :invalidsize)
         # An empty string is SPICE(EMPTYSTRING) of edterm_c, before any other

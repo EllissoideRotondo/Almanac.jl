@@ -127,7 +127,8 @@ Throws `SpiceError`, in this order:
   not printable;
 - `:dafinvalidparams` unless `0 <= nd <= 124`, `2 <= ni <= 250` and
   `nd + (ni + 1) ÷ 2 <= 125`;
-- `:dafnoresv` if `resv < 0`;
+- `:dafnoresv` if `resv < 0`, or if `resv` records put the first free address past the
+  32-bit range (more than 16777212 records);
 - `:blankfilename` if `path` is blank;
 - `:fileopenfail` if the file exists or cannot be created.
 
@@ -210,6 +211,11 @@ function _daf_new_checks(
             :dafnoresv,
             "$who: an attempt was made to reserve a negative number ($resv) of records"
         )
+    )
+    # The first free address, a 32-bit word of the file record, must fit; checked
+    # before the file is created.
+    _daf_rwa(Int(resv) + 4) <= typemax(Int32) || throw(
+        SpiceError(:dafnoresv, "$who: $resv reserved records do not fit the address space of a DAF")
     )
     return ttype
 end

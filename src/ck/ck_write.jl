@@ -611,24 +611,28 @@ See [`ckw04b`](@ref) for an example.
 function ckw04a(w::CKW04Writer, npkts::Integer, pktsiz, pktdat, sclkdp)
     who = "ckw04a"
     _seg_check_open(who, w)
+    _seg_int32(npkts => "number of packets")
     n = max(Int(npkts), 0)
     sz = _seg_vec(who, "pktsiz", pktsiz, n)
     for (k, s) in enumerate(sz)
         isinteger(s) || throw(SpiceError(:badarg, "$who: `pktsiz[$k]` = $s is not an integer"))
     end
-    dat = _seg_vec(who, "pktdat", pktdat, Int(sum(sz; init = 0.0)))
+    # A total past the range of Int is no length of `pktdat`; a negative total (any
+    # length) goes on to the size checks below, as before.
+    total = sum(sz; init = 0.0)
+    dat = _seg_vec(who, "pktdat", pktdat, abs(total) < 2.0^62 ? Int(total) : total < 0 ? -1 : typemax(Int))
     ref = _seg_vec(who, "sclkdp", sclkdp, n)
     for k in 1:n
         sz[k] <= 0 && throw(
             SpiceError(
                 :invalidargument, "$who: the number of coefficient sets and epochs " *
-                    "in the $k data packet (record) was not positive; its value was $(Int(sz[k]))"
+                    "in the $k data packet (record) was not positive; its value was $(BigInt(sz[k]))"
             )
         )
         sz[k] >= 143 && throw(
             SpiceError(
                 :invalidargument, "$who: the total size of the $k data packet (record) " *
-                    "is greater than the maximum allowed type 4 record size 142; its value was $(Int(sz[k]))"
+                    "is greater than the maximum allowed type 4 record size 142; its value was $(BigInt(sz[k]))"
             )
         )
     end

@@ -740,9 +740,10 @@ function gnpool(ks::KernelSet, name::AbstractString, start::Integer = 1, room::I
     )
     t = String(strip(name))
     hits = sort!(String[k for k in keys(ks.pool) if _matchi(k, t)])
-    first = max(1, Int(start))
-    first > length(hits) && return String[]
-    return hits[first:min(length(hits), first + min(Int(room), length(hits)) - 1)]
+    # Compared before any conversion, so that a start or room of any integer type works
+    start > length(hits) && return String[]
+    first = start < 1 ? 1 : Int(start)
+    return hits[first:min(length(hits), first + Int(min(room, length(hits))) - 1)]
 end
 
 """

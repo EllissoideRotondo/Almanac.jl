@@ -1637,7 +1637,7 @@ function edterm(
     obsrvr isa AbstractString && _chkfstr("edterm", "string `obsrvr`", obsrvr)
     # `npts < 1`: below, as CSPICE
     npts >= 1 && _int32_arg(npts, "number of terminator points")
-    frcode = fixref isa Integer ? Int(fixref) : _namfrm(ks, fixref)
+    frcode = fixref isa Integer ? Int(_int32_arg(fixref, "frame ID")) : _namfrm(ks, fixref)
     frcode == 0 && throw(SpiceError(:notranslation, "the frame $fixref has no frame ID code"))
     fd = frame_def(ks, frcode)
     trgid = _m_bodyid(ks, target, :notranslation)

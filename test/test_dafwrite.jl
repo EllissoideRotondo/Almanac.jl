@@ -1908,6 +1908,8 @@ group("9. DAF access, SPK and CK writers") do
         a = writer_case("spk14").gen(rng, 3)
         p = joinpath(dir, "w14_object.bsp")
         h = neo_open(:spk, p, "W14")
+        # Regression: a degree outside 32 bits gave a BoundsError at the first spk14a.
+        @test throws_kind(() -> spk14b(h, a.segid, a.body, a.center, a.frame, a.first, a.last, 2^62), :badarg)
         w = spk14b(h, a.segid, a.body, a.center, a.frame, a.first, a.last, a.degree)
         @test throws_kind(() -> spk14a(w, 0, Float64[], Float64[]), :invalidargument)
         # Coefficients that are not numbers give `:badarg`.
@@ -1939,6 +1941,9 @@ group("9. DAF access, SPK and CK writers") do
         @test occursin("0 records", sprint(show, w))
         # The input arrays stay as they were (`ckw04a_` changes them).
         sz, dat = copy(a.pktsiz), copy(a.pktdat)
+        # Regression: a packet size of 1e30 or a count outside 64 bits gave an InexactError.
+        @test throws_kind(() -> ckw04a(w, 1, [1.0e30], [1.0], [0.0]), :badarg)
+        @test throws_kind(() -> ckw04a(w, Int128(2)^70, [1.0], [1.0], [0.0]), :badarg)
         ckw04a(w, a.pktsiz, a.pktdat, a.sclkdp)
         @test a.pktsiz == sz && a.pktdat == dat
         ckw04e(w, a.endtim)
@@ -2302,6 +2307,8 @@ group("9. DAF access, SPK and CK writers") do
         @test throws_kind(() -> Almanac.dafonw(joinpath(dir, "p.daf"), "SPK", 2, 1, "X", 0), :dafinvalidparams)
         @test throws_kind(() -> Almanac.dafonw(joinpath(dir, "p.daf"), "SPK", 124, 6, "X", 0), :dafinvalidparams)
         @test throws_kind(() -> Almanac.dafonw(joinpath(dir, "p.daf"), "SPK", 2, 6, "X", -1), :dafnoresv)
+        # Regression: a free address past 32 bits gave an InexactError after the file was made.
+        @test throws_kind(() -> Almanac.dafonw(joinpath(dir, "p.daf"), "SPK", 2, 6, "X", 16777213), :dafnoresv)
         @test !ispath(joinpath(dir, "p.daf"))
         # `dafonw` checks the file type first and the name in `zzddhopn`, so a
         # blank name is refused after the other checks.

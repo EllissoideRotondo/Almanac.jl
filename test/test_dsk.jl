@@ -1314,6 +1314,8 @@ function dsk_part_12(env)
     # CSPICE defect that Almanac fixes: the fine voxel count is a 32-bit product there, so
     # 1000 x 1000 x 4295 voxels pass as 32704.
     @test w02(s.plates, (x = Int.(spaixi); x[1:3] .= (1000, 1000, 4295); x)) === :valueoutofrange
+    # Regression: 10^8 voxels on each axis wrapped the 64-bit product (a DomainError).
+    @test w02(s.plates, (x = Int.(spaixi); x[1:3] .= 10^8; x)) === :valueoutofrange
     @test daslla(wh) == before
     dskcls(wh)
     @test neo_kind(() -> dskopn(files[:a][1], "x", 0)) === :fileopenfail

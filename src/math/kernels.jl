@@ -268,7 +268,7 @@ end
 
 "The index triple `(i1, i2, i3)` of `rotate_` for any integer axis (taken modulo 3)."
 @inline function _m_axes(iaxis::Integer)
-    t = mod(Int(iaxis), 3)
+    t = Int(mod(iaxis, 3))
     return t == 1 ? (1, 2, 3) : t == 2 ? (2, 3, 1) : (3, 1, 2)
 end
 

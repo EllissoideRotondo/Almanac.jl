@@ -1856,7 +1856,7 @@ function spk14b(
         ctx::SegContext, h::DAFHandle, segid::AbstractString, body::Integer,
         center::Integer, frame::NameOrID, first::Real, last::Real, chbdeg::Integer
     )
-    _seg_int32(body => "body", center => "center", frame => "frame")
+    _seg_int32(body => "body", center => "center", frame => "frame", chbdeg => "degree")
     who = "spk14b"
     _seg_begin(who, h, frame, segid)
     chbdeg < 0 && throw(
