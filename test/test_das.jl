@@ -266,6 +266,10 @@ group("11. DAS files and DLA segment lists") do
         h = dasopw(path)
         @test neo_kind(() -> dasopw(path)) === :fileopenconflict
         dascls(h)
+        # `dasopw` claims the file before it reads it; a read that fails frees the claim.
+        bad = joinpath(dir, "notdas.das")
+        write(bad, fill(UInt8(0x78), 3000))
+        @test neo_kind(() -> dasopw(bad)) === neo_kind(() -> dasopw(bad)) !== :fileopenconflict
         ch = c_dasopw(path)
         @test c_kind(() -> c_dasopw(path)) === :fileopenconflict
         c_dascls(ch)
@@ -334,7 +338,9 @@ group("11. DAS files and DLA segment lists") do
         for _ in 1:500
             v = V3(randn(rng, 3)) * 8
             d = V3(randn(rng, 3)) * 2 - v
-            check!(fails, dskxsi(ctx, false, 499, (), 0.0, "IAU_MARS", v, d) == dskxsi(ref, false, 499, (), 0.0, "IAU_MARS", v, d), "dskxsi", v, d)
+            # the segments differ in their file only
+            hit(c) = (r = dskxsi(c, false, 499, (), 0.0, "IAU_MARS", v, d); r === nothing ? r : (r[1], r[2].dskdsc, r[3]))
+            check!(fails, hit(ctx) == hit(ref), "dskxsi", v, d)
         end
         @test isempty(fails)
     end

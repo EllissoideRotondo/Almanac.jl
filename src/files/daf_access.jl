@@ -19,19 +19,24 @@ const _DAF_EOL = 0x00                     # end of a comment line
 _handle_isopen(@nospecialize(h)) = getfield(h, :isopen)::Bool
 
 """
-    _open_register!(h, path, writable, who; check=writable) -> h
+    _open_register!(h, path, writable, who; check=writable, settled=false) -> h
 
 Enter the open handle `h` of the existing file `path` in the table of open files. With
 `check`, throw `SpiceError(:fileopenconflict)` if another open handle has the same file
-(the same device and inode, under any path); `h` is then not entered.
+(the same device and inode, under any path); `h` is then not entered. With `settled`,
+first wait while a writer moves the bytes of the file of `h.io` in place
+(`_rewrite_claim!`), so that `h` reads the file only before or after such a move.
 """
 function _open_register!(
         h, path::AbstractString, writable::Bool, who::AbstractString;
-        check::Bool = writable
+        check::Bool = writable, settled::Bool = false
     )
     @assert isopen(h)
-    dev, ino = _file_id(path)
+    dev, ino = settled ? _file_id(h.io) : _file_id(path)
     lock(_OPEN_FILES_LOCK) do
+        while settled && (dev, ino) in _REWRITING      # invariant: the lock is held
+            wait(_REWRITE_DONE)
+        end
         if check
             for (ref, odev, oino, ow) in _OPEN_FILES
                 # invariant: no handle before `ref` has the file open
@@ -53,6 +58,12 @@ function _open_register!(
     end
     return h
 end
+
+# A place in the table of open files, held for a handle while it is built (`dasopw`).
+mutable struct _OpenClaim
+    isopen::Bool
+end
+Base.isopen(c::_OpenClaim) = c.isopen
 
 function _open_unregister!(h)
     lock(_OPEN_FILES_LOCK) do
@@ -465,7 +476,7 @@ See also [`dafopw`](@ref), [`dafbfs`](@ref), [`dafgda`](@ref), [`dafec`](@ref),
 function dafopr(path::AbstractString)
     nd, ni, swap = _daf_probe(path, "dafopr")
     io = _open_read(path, "dafopr")
-    return _open_register!(_daf_handle(path, io, false, swap, nd, ni), path, false, "dafopr")
+    return _open_register!(_daf_handle(path, io, false, swap, nd, ni), path, false, "dafopr"; settled = true)
 end
 
 """

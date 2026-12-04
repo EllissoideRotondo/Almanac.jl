@@ -3603,6 +3603,15 @@ group("9. DAF access, SPK and CK writers") do
         r = dafopr(q)
         @test !Almanac._rewrite_claim!(Almanac._file_id(q), nothing; handles = true)
         dafcls(r)
+        # Regression: a read handle opened during a move read a half-moved file.
+        Almanac._rewrite_claim!(id, nothing; handles = false, force = true)
+        t = @async dafopr(p)
+        for _ in 1:20
+            yield()
+        end
+        @test !istaskdone(t)
+        Almanac._rewrite_release!(id)
+        dafcls(fetch(t))
     end
 
     # The size and the maps come from one handle. A summary past the mapped length makes
