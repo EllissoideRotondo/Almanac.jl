@@ -1873,6 +1873,14 @@ group("12. DSK type 2 against CSPICE") do
         dasudd(h, d.dbase + 1, d.dbase + 1, [1.0e300])
         dascls(h)
         @test throws_kind(() -> furnsh(SpiceContext(), p), :invalidformat)
+        # Regression: a coarse scale whose cube wraps gave a DivideError in furnsh.
+        cp(files[:a][1], p; force = true)
+        chmod(p, 0o644)
+        h = dasopw(p)
+        d = dlabfs(h)
+        dasudi(h, d.ibase + 7, d.ibase + 7, Int32[2^22])
+        dascls(h)
+        @test throws_kind(() -> furnsh(SpiceContext(), p), :invalidformat)
         # Regressions, descriptor doubles of a latitudinal segment: an infinite or huge
         # longitude bound gave a DomainError of sincos in furnsh (CSPICE loads the file),
         # and a NaN maximum radius an AssertionError in the DSK shape of subpnt.

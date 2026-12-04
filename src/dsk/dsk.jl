@@ -1352,7 +1352,7 @@ function _dsk_segment(
     if dsc.dtype == 2
         hdr = _dsk_header(ints, dps, d, path)
         ok = hdr.nv >= 0 && hdr.np >= 0 && hdr.voxnpt >= 0 && hdr.voxnpl >= 0 &&
-            hdr.vtxnpl >= 0 && hdr.nvxtot >= 0 && hdr.cgscal >= 1
+            hdr.vtxnpl >= 0 && hdr.nvxtot >= 0 && 1 <= hdr.cgscal <= 2^20    # the cube fits Int
         ok = ok && 34 + 3 * hdr.nv <= d.dsize &&
             10 + 3 * hdr.np + hdr.voxnpt + hdr.voxnpl + hdr.nv + hdr.vtxnpl +
             _dsk_ncgr(hdr) <= d.isize
