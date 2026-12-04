@@ -108,7 +108,7 @@ function spksfs(ks::KernelSet, body::Integer, et::Real)
         return nothing
     end
     seg = segs[i]
-    if seg.dtype == PROVIDER_DTYPE          # a body of add_ephemeris!: its name is the file
+    if _is_provider(seg)                    # a body of add_ephemeris!: its name is the file
         p = ks.loaded[seg.baddr].content::EphemerisProvider
         return p.name, dafps(
                 Float64[seg.t0, seg.t1],
@@ -119,7 +119,9 @@ function spksfs(ks::KernelSet, body::Integer, et::Real)
     daf = entry.content::DAF
     # Of two segments with the same data, the later one has the priority.
     k = findlast(
-        s -> s.baddr == seg.baddr && s.eaddr == seg.eaddr && s.target == seg.target,
+        s -> s.baddr == seg.baddr && s.eaddr == seg.eaddr && s.target == seg.target &&
+            s.center == seg.center && s.frame == seg.frame && s.dtype == seg.dtype &&
+            s.t0 == seg.t0 && s.t1 == seg.t1,
         daf.segments
     )
     descr = dafps(

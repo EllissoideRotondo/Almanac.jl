@@ -584,6 +584,11 @@ function getfat(path::AbstractString)
             "getfat: attempt to read the first 12 bytes of the file $path failed"
         )
     )
+    # Of a short file, CSPICE reads the first line only.
+    if length(head) < 12
+        nl = findfirst(==(UInt8('\n')), head)
+        nl === nothing || (head = head[1:(nl - 1)])
+    end
     for i in eachindex(head)
         (head[i] < 0x20 || head[i] > 0x7e) && (head[i] = UInt8(' '))
     end

@@ -60,7 +60,7 @@ end
 
 "Jet of order N of `seg` at `et` in the segment frame `seg.frame`."
 @inline function segment_jet_native(ks::KernelSet, seg::Segment, et::T, ::Val{N}) where {T <: Real, N}
-    seg.dtype == PROVIDER_DTYPE &&
+    _is_provider(seg) &&
         return provider_jet(ks.loaded[seg.baddr].content::EphemerisProvider, et, Val(N))
     seg.dtype == Int32(10) && return _t10_jet(_lsk(ks), ks.daf[seg.file], seg, et, Val(N))
     return spk_eval(ks.daf[seg.file], seg, et, Val(N))
@@ -369,7 +369,7 @@ function spkder(
         ks::KernelSet, targ::NameOrID, et::Real, ref::NameOrID, obs::NameOrID,
         ::Val{N}
     ) where {N}
-    N isa Int && N >= 0 || throw(SpiceError(:badarg, "spkder: the order must be an integer >= 0"))
+    _check_jet_order(N, "spkder")
     return spk_jet(
         ks, body_code(ks, targ), check_epoch(et), frame_id(ks, ref),
         body_code(ks, obs), Val(N)

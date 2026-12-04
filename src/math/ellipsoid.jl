@@ -1652,7 +1652,7 @@ function edterm(
     trgrad = _positive_radii(ks, trgid)
     srcrad = _positive_radii(ks, srcid)
     r = max(srcrad[1], srcrad[2], srcrad[3])
-    t0 = Float64(et)
+    t0 = Float64(_plain_epoch(et, "edterm"))
     corr = _spk_abcorr(abcorr)
     trgpos, lttarg = spkpos(ks, Int(trgid), t0, frcode, abcorr, Int(obsid))
     trgepc = corr.uselt ? (corr.transmit ? t0 + lttarg : t0 - lttarg) : t0

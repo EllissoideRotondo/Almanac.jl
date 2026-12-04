@@ -809,7 +809,7 @@ end
     trgcde = _body_id(ks, target, "target")
     fixfid = _dsk_fixfid(ks, fixref, trgcde, target)
     xpt, idx, plid, found = _dsk_bux(
-        ks, tols, trgcde, srflst, Float64(et), fixfid,
+        ks, tols, trgcde, srflst, Float64(_plain_epoch(et, "dskxsi")), fixfid,
         _dsk_vec3(vertex), _dsk_vec3(raydir)
     )
     found || return nothing
@@ -880,7 +880,7 @@ function _dsk_xv!(
         throw(SpiceError(:badarg, "dskxv: the ray arrays and the result arrays must have one element for each ray"))
     trgcde = _body_id(ks, target, "target")
     fixfid = _dsk_fixfid(ks, fixref, trgcde, target)
-    t = Float64(et)
+    t = Float64(_plain_epoch(et, "dskxv"))
     segs = _dsk_body_segments(ks, trgcde)
     _, maxrad = _dsk_sph(ks, segs, trgcde, srflst)
     for i in 1:nrays                     # invariant: the results of the rays 1 .. i-1 are stored

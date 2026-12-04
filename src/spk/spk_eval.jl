@@ -157,8 +157,12 @@ end
     addr = _cheb_record(data, seg, et)
     ncoef = (Int(seg.rsize) - 2) ÷ nsets
     @inbounds mid, radius = data[addr], data[addr + 1]
+    radius > 0.0 || _throw_invalid_radius(radius)     # as `spke02_` and `spke03_`
     return addr + 2, ncoef, (et - mid) / radius, radius
 end
+
+@noinline _throw_invalid_radius(radius::Float64) =
+    throw(SpiceError(:invalidradius, "the record radius is $radius; it must be positive"))
 
 @inline _spk3(data, seg, et, ::Val{0}) = _cheb_eval(data, seg, et, 6, 0, Val(0))
 @inline function _spk3(data, seg, et, ::Val{N}) where {N}

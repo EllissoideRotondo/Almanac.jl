@@ -350,7 +350,8 @@ its segment descriptors in file order.
 `data` is memory-mapped for a file of native byte order and a byte-swapped copy
 otherwise. Every segment has finite epochs and `1 <= baddr <= eaddr <= length(data)`, and
 a fixed-interval Chebyshev segment has its directory values checked (`_daf_directory`).
-The ID words `DAF/SPK`, `DAF/PCK`, `DAF/CK` and the old `NAIF/DAF` are accepted.
+The ID words `DAF/SPK`, `DAF/PCK`, `DAF/CK` and the old `NAIF/DAF` and `NAIF/NIP` are
+accepted.
 `names` holds the array names in file order.
 
 Throws `SpiceError(:filenotfound)` for a missing file, `SpiceError(:fileopenfailed)` for
@@ -454,11 +455,13 @@ function _daf_parse(
         done = false
         try
             # --- file record ---------------------------------------------------------
-            idword = rstrip(String(raw[1:8]))
+            idword = String(rstrip(String(raw[1:8])))
+            # `idw2at_` takes NAIF/NIP as NAIF/DAF
+            idword == "NAIF/NIP" && (idword = "NAIF/DAF")
             idword in ("DAF/SPK", "DAF/PCK", "DAF/CK", "NAIF/DAF") || throw(
                 SpiceError(
-                    :baddaf, "ID word $(repr(idword)) is not DAF/SPK, DAF/PCK, DAF/CK or " *
-                        "NAIF/DAF in $path"
+                    :baddaf, "ID word $(repr(idword)) is not DAF/SPK, DAF/PCK, DAF/CK, " *
+                        "NAIF/DAF or NAIF/NIP in $path"
                 )
             )
             little = _daf_little(io, raw, path, "furnsh")

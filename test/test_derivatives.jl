@@ -292,6 +292,18 @@ group("3. derivatives", Kernels.FULL_SET_FILES...) do
         )
         @test all(f -> throws_kind(f, :badarg), calls)
     end
+
+    @apart @testset "Taylor power with a whole float exponent at a zero base" begin
+        # Regression: x^2.0 at x = 0 gave NaN derivatives through exp(y log x).
+        x = Almanac.taylor_var(0.0, Val(3))
+        @test Almanac.derivatives(x^2.0) == Almanac.derivatives(x^2)
+    end
+
+    @apart @testset "jet orders above 18" begin
+        # Regression: order 19 gave a raw ArgumentError from inside the evaluator.
+        @test throws_kind(() -> spkder(ctx, 301, 0.0, "J2000", "LT+S", 399, Val(19)), :badarg)
+        @test throws_kind(() -> pxder(ctx, "J2000", "IAU_EARTH", 0.0, Val(19)), :badarg)
+    end
 end
 
 FULL || @eval Base.Experimental.@optlevel -1    # the level of the session again

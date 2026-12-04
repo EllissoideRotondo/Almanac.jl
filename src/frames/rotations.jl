@@ -811,7 +811,8 @@ of orders 1 to N (element `k+1` is the derivative of order `k`, per second^k).
     (frame_rotation(ks, Int32(from), Int32(to), et),)
 
 function rotation_jet(ks::KernelSet, from::Integer, to::Integer, et::Real, v::Val{N}) where {N}
-    N isa Integer && N >= 0 || throw(SpiceError(:badarg, "the derivative order must be an integer >= 0"))
+    N isa Integer && 0 <= N <= _MAX_JET_ORDER ||
+        throw(SpiceError(:badarg, "rotation_jet: the order must be an integer from 0 to $_MAX_JET_ORDER"))
     # Two built-in inertial frames: a constant matrix, whose derivatives are zero.
     et isa Float64 && from != to && _both_inertial(Int32(from), Int32(to)) &&
         return (_inertial_pair(Float64, Int32(from), Int32(to)), ntuple(_ -> zero(Mat3{Float64}), Val(N))...)

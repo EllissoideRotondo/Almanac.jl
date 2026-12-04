@@ -93,7 +93,7 @@ function spkpos(q::StateQuery{_SPKPlan}, et::Real)
     return r, _m_norm(r) / CLIGHT
 end
 function spkder(q::StateQuery{_SPKPlan}, et::Real, v::Val{N}) where {N}
-    N isa Int && N >= 0 || throw(SpiceError(:badarg, "spkder: the order must be an integer >= 0"))
+    _check_jet_order(N, "spkder")
     return _spk_plan_jet(q.plan, check_epoch(et), v)
 end
 (q::StateQuery)(et::Real) = spkezr(q, et)

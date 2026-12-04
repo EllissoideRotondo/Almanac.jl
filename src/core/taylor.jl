@@ -45,6 +45,12 @@ Return the independent variable at the value `t`: the coefficients `(t, 1, 0, ..
 @inline taylor_var(t::T, ::Val{N}) where {T <: Real, N} =
     _taylor(t, ntuple(k -> k == 1 ? one(T) : zero(T), Val(N)))
 
+# Largest order of a jet: 19! exceeds the integers that a Float64 holds exactly.
+const _MAX_JET_ORDER = 18
+
+@inline _check_jet_order(N, who) = N isa Int && 0 <= N <= _MAX_JET_ORDER ||
+    throw(SpiceError(:badarg, "$who: the order must be an integer from 0 to $_MAX_JET_ORDER"))
+
 """
     derivatives(x::Taylor{N,T}) -> NTuple{N+1,T}
 
@@ -347,7 +353,9 @@ end
 # differs from `x.v^p` by one ulp for some negative `p`.
 @inline Base.literal_pow(::typeof(^), x::Taylor, ::Val{p}) where {p} =
     _value(x^p, Base.literal_pow(^, x.v, Val(p)))
-@inline Base.:^(x::Taylor{N, T}, y::AbstractFloat) where {N, T <: Real} = _pow_series(x, x.v^y, y)
+# A whole exponent takes the integer power, whose series is defined at a zero base too.
+@inline Base.:^(x::Taylor{N, T}, y::AbstractFloat) where {N, T <: Real} =
+    (isinteger(y) && abs(y) <= 2.0^30) ? _value(x^Int(y), x.v^y) : _pow_series(x, x.v^y, y)
 @inline Base.:^(x::Taylor, y::Rational) = x^float(y)
 @inline Base.:^(x::Taylor{N, T}, y::Taylor{N, T}) where {N, T <: Real} =
     _value(exp(y * log(x)), x.v^y.v)

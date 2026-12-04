@@ -177,7 +177,7 @@ epoch outside the table gives the extrapolation of the nearest interval.
 See also [`table_position`](@ref), [`table_state`](@ref).
 """
 Base.@propagate_inbounds function table_jet(tab::EphemerisTable{T}, et::Real, v::Val{N}) where {T, N}
-    N isa Int && N >= 0 || throw(SpiceError(:badarg, "table_jet: the order must be an integer >= 0"))
+    _check_jet_order(N, "table_jet")
     t = primal(et)
     @boundscheck _tab_inside(tab.t0, tab.nint * tab.dt, t) || _throw_table_range()
     i = clamp(unsafe_trunc(Int, (t - tab.t0) / tab.dt), 0, tab.nint - 1)
@@ -718,7 +718,7 @@ Throws `SpiceError(:badarg)` unless `N` is an `Int` >= 0, and
 `SpiceError(:spkinsuffdata)` if `et` is outside [`table_span`](@ref)`(tab)`.
 """
 Base.@propagate_inbounds function table_rotation_jet(tab::RotationTable{T}, et::Real, v::Val{N}) where {T, N}
-    N isa Int && N >= 0 || throw(SpiceError(:badarg, "table_rotation_jet: the order must be an integer >= 0"))
+    _check_jet_order(N, "table_rotation_jet")
     t = primal(et)
     @boundscheck _tab_inside(tab.t0, tab.nint * tab.dt, t) || _throw_table_range()
     i = clamp(unsafe_trunc(Int, (t - tab.t0) / tab.dt), 0, tab.nint - 1)

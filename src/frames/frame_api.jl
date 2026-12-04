@@ -120,7 +120,7 @@ rates of CSPICE. By frame class:
 | Dynamic, with `ROTATION_STATE = 'INERTIAL'` | the rotation of the frame; the setting is ignored | zero |
 | Switch (class 6), which selects a base frame by epoch | the base that `pxform` selects at the epoch | the block of that base |
 
-Throws `SpiceError(:badarg)` if `N` is not an integer `>= 0`, and the errors of
+Throws `SpiceError(:badarg)` if `N` is not an integer from 0 to 18, and the errors of
 [`pxform`](@ref).
 
 # Examples
@@ -134,7 +134,7 @@ true
 See also [`spkder`](@ref).
 """
 function pxder(ks::KernelSet, from::NameOrID, to::NameOrID, et::Real, ::Val{N}) where {N}
-    N isa Int && N >= 0 || throw(SpiceError(:badarg, "pxder: the order must be an integer >= 0"))
+    _check_jet_order(N, "pxder")
     return _exact_frame_jet(ks, frame_id(ks, from), frame_id(ks, to), check_epoch(et), Val(N))
 end
 @_context_forms pxder(from::NameOrID, to::NameOrID, et::Real, v::Val)

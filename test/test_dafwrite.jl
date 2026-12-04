@@ -2666,6 +2666,19 @@ group("9. DAF access, SPK and CK writers") do
             e.msg
         end
         @test endswith(msg, ": 0") && endswith(cmsg, ": 0")
+        # Regression: the old ID word NAIF/NIP, which `idw2at_` takes as NAIF/DAF, was refused.
+        pnip = joinpath(dir, "old_nip.bsp")
+        h = spkopn(pnip, "NIP", 0)
+        spkw08(h, 1000, 10, "J2000", 0.0, 9.0, "S", 3, [Float64[i, 0, 0, 0, 0, 0] for i in 1:10], 0.0, 1.0)
+        spkcls(h)
+        b = read(pnip)
+        b[1:8] = codeunits("NAIF/NIP")
+        write(pnip, b)
+        @test spkezr(neo_context([pnip]), 1000, 4.5, "J2000", "NONE", 10)[1] isa SVector{6, Float64}
+        # Regression: of a file under 12 bytes only the first line counts, as in CSPICE.
+        pshort = joinpath(dir, "short_two_lines.txt")
+        write(pshort, " \nDAF/SPK")
+        @test getfat(pshort) == SPICE.getfat(pshort)
         # Without the string, a DAF without summaries has no byte order.
         pe = joinpath(dir, "no_bff_empty.bsp")
         dafcls(spkopn(pe, "EMPTY", 0))
@@ -3074,6 +3087,44 @@ group("9. DAF access, SPK and CK writers") do
         finally
             SPICE.kclear()
         end
+        # Regression: two summaries over the same data with other spans gave the identifier
+        # of the wrong one; a segment of data type -1 was taken for an ephemeris provider.
+        p = joinpath(dir, "shared_data.bsp")
+        h = spkopn(p, "SHARED", 0)
+        for (name, ic) in (("FIRST", [-7, 399, 1, 8, 0, 0]), ("SECOND", [-7, 399, 1, -1, 0, 0]))
+            dafbna(h, dafps([0.0, 10.0], ic), name)
+            dafada(h, [1.0, 2.0, 3.0])
+            dafena(h)
+        end
+        dafcls(h)
+        h = dafopw(p)
+        dafbfs(h)
+        daffna(h)
+        _, ic1 = dafus(dafgs(h), 2, 6)
+        daffna(h)
+        dafrs(h, dafps([20.0, 30.0], [-7, 399, 1, 8, ic1[5], ic1[6]]))
+        dafcls(h)
+        cx = SpiceContext()
+        add_ephemeris!(et -> SVector(7000.0, 0, 0, 0, 7.5, 0), cx, 3, 399, 1, 0.0, 100.0)
+        furnsh(cx, p)
+        @test spksfs(cx, -7, 5.0)[3] == "FIRST" && spksfs(cx, -7, 25.0)[3] == "SECOND"
+        h = spkopn(joinpath(dir, "type_minus_one.bsp"), "MINUS", 0)
+        dafbna(h, dafps([0.0, 10.0], [-8, 399, 1, -1, 0, 0]), "MINUS ONE")
+        dafada(h, [1.0])
+        dafena(h)
+        dafcls(h)
+        furnsh(cx, joinpath(dir, "type_minus_one.bsp"))
+        @test neo_kind(() -> spkezr(cx, -8, 5.0, "J2000", "NONE", 399)) !== :none
+        # Regression: a type 2 record of radius 0 gave NaN; spke02 signals INVALIDRADIUS.
+        prad = joinpath(dir, "radius_zero.bsp")
+        h = spkopn(prad, "RADIUS", 0)
+        spkw02(h, -9, 399, "J2000", 0.0, 100.0, "R", 100.0, [[7000.0, 1.0, 0.0, 0.0, 0.0, 0.0]], 0.0)
+        spkcls(h)
+        b = read(prad)
+        at = findfirst(i -> b[i:(i + 15)] == reinterpret(UInt8, [50.0, 50.0]), 1:(length(b) - 15))
+        b[(at + 8):(at + 15)] .= reinterpret(UInt8, [0.0])
+        write(prad, b)
+        @test throws_kind(() -> spkezr(neo_context([prad]), -9, 10.0, "J2000", "NONE", 399), :invalidradius)
     end
 
     @apart @testset "spksub: input checks against CSPICE" begin

@@ -738,7 +738,7 @@ P(t) = R(t + s |pc(t)| / c) * A(p(t), -s * v_obs(t))
   Otherwise its epoch is corrected for the light time to the center of `ref` (the Earth
   for `IAU_EARTH`), and `pc` is `p` with that center as the target.
 
-Throws `SpiceError(:badarg)` if `N` is not an integer `>= 0`,
+Throws `SpiceError(:badarg)` if `N` is not an integer from 0 to 18,
 `SpiceError(:invalidoption)` if `abcorr` is not valid, and the errors of
 [`spkezr`](@ref).
 
@@ -757,7 +757,7 @@ function spkder(
         ks::KernelSet, targ::NameOrID, et::Real, ref::NameOrID, abcorr::AbcorrArg,
         obs::NameOrID, ::Val{N}
     ) where {N}
-    N isa Int && N >= 0 || throw(SpiceError(:badarg, "spkder: the order must be an integer >= 0"))
+    _check_jet_order(N, "spkder")
     return abcorr_jet(
         ks, body_code(ks, targ), check_epoch(et), frame_id(ks, ref),
         Aberration(abcorr), body_code(ks, obs), Val(N)

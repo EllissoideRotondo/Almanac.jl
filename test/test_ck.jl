@@ -857,6 +857,9 @@ group(
         R = ckfrot(ctx, -77003, ForwardDiff.Dual(et, 1.0))[1]
         J = pxder(ctx, "TESTSC_T3", "J2000", et, Val(1))
         @test maximum(abs.(map(e -> ForwardDiff.partials(e, 1), R) .- J[2])) <= 1.0e-14 * CK_RATE
+        # Regression: calls without derivatives gave a MethodError for a dual number.
+        @test throws_kind(() -> ckfxfm(ctx, -77003, ForwardDiff.Dual(et, 1.0)), :badarg)
+        @test throws_kind(() -> ckgp(ctx, -77003, ForwardDiff.Dual(tk[10], 1.0), 0.0, "J2000"), :badarg)
     end
 
     @apart @testset "records of type 2 and type 3 segments" begin

@@ -260,6 +260,13 @@ const FRAME_PROVIDER_CLASS = Int32(7)
 const PROVIDER_DTYPE = Int32(-1)
 
 """
+Whether `seg` is the segment of an `EphemerisProvider`: data type `PROVIDER_DTYPE` and file
+number 0. A file segment has a file number of at least 1, so a segment of data type -1 in a
+file is not taken for a provider.
+"""
+@inline _is_provider(seg) = seg.dtype == PROVIDER_DTYPE && seg.file == Int32(0)
+
+"""
     Loaded
 
 One entry of the load list of a `KernelSet`, in load order. `source` is the path of
