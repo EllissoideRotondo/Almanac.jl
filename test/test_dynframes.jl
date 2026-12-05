@@ -641,6 +641,22 @@ group(
             @test neo_kind(() -> pxform(c, "J2000", name, 0.0)) ===
                 df_oracle_kind(:pxform_c, "J2000", name, 0.0) === kind
         end
+        # Regression: the times of a switch frame did not follow the time defaults of the
+        # context. The stop is 64 s later in UTC than in TDB.
+        fk = joinpath(mktempdir(), "switch_utc.tf")
+        write(
+            fk, "KPL/FK\n\\begindata\n" * DynFix.head("DT_SWITCH_UTC", 1850153, 6) * """
+                       FRAME_1850153_ALIGNED_WITH = ( 10013 )
+                       FRAME_1850153_START = ( '2000 JAN 01 00:00:00' )
+                       FRAME_1850153_STOP = ( '2005 JAN 01 00:00:00' )
+                \\begintext
+                """
+        )
+        cu = neo_context([set..., fk])
+        et = str2et(cu, "2005 JAN 01 00:00:30 TDB")
+        @test pxform(cu, "J2000", "DT_SWITCH_UTC", et) == pxform(cu, "J2000", "IAU_EARTH", et)
+        timdef(cu, "SET", "SYSTEM", "TDB")
+        @test neo_kind(() -> pxform(cu, "J2000", "DT_SWITCH_UTC", et)) === :noframeconnect
     end
 
     @apart @testset "definitions follow furnsh, unload and pool edits" begin

@@ -457,21 +457,22 @@ KernelSet(
 )
 
 """
-    _dyn_levels(base, edited, bodydefs) -> KernelSet
+    _dyn_levels(base, edited, bodydefs, defs) -> KernelSet
 
 Return the snapshot with the data of `base`, the parsed definitions of its class 5
-and class 6 frames, and the flags `edited` and `bodydefs`. If a dynamic frame exists,
+and class 6 frames (the times of a switch frame read with the time defaults `defs`),
+and the flags `edited` and `bodydefs`. If a dynamic frame exists,
 the result has a chain of `_DYN_LEVELS` inner snapshots (`inner.ks`) with the same data,
 the innermost with `inner === nothing`; otherwise `inner === nothing`. No data are
 copied.
 """
-function _dyn_levels(base::KernelSet, edited::Bool, bodydefs::Vector{Tuple{String, Int32}})
+function _dyn_levels(base::KernelSet, edited::Bool, bodydefs::Vector{Tuple{String, Int32}}, defs::TimeDefaults)
     dyn = Dict{Int32, DynFrame}()
     sw = Dict{Int32, SwitchFrame}()
     for fd in values(base.frames)
         haskey(BUILTIN_FRAMES, fd.id) && continue
         fd.class == 5 && (dyn[fd.id] = _dyn_parse(base, fd))
-        fd.class == 6 && (sw[fd.id] = _sw_parse(base, fd))
+        fd.class == 6 && (sw[fd.id] = _sw_parse(base, fd, defs))
     end
     ks = nothing
     # invariant: `ks` is the snapshot of the level below the one that is built next

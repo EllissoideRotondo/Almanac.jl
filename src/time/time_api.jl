@@ -32,7 +32,8 @@ A zone is stored as an offset, such as `"UTC-8"`. A system clears the zone and a
 clears the system.
 
 The defaults apply to [`str2et`](@ref) (the calendar, and the system or the zone for
-a string that names neither) and to [`timout`](@ref) for a picture that names no
+a string that names neither), to the `START` and `STOP` strings of the switch frames
+that the context has loaded, and to [`timout`](@ref) for a picture that names no
 system, zone or calendar. They belong to the context; CSPICE keeps one set for the
 process.
 
@@ -88,7 +89,7 @@ function timdef(
     )
     return lock(ctx.lock) do
         defs = _timdef_set(timedefaults(ctx), item, value)
-        @atomic ctx.timedefs = defs
+        _pool_x_swap_timedefs!(ctx, defs)
         _timdef_get(defs, item)
     end
 end
@@ -124,8 +125,9 @@ Set the first year of the 100 years that a year of two digits stands for, as
 
 At start the value is 1969: the year 69 is 1969 and the year 68 is 2068. After
 `tsetyr(ctx, 1980)` the year 80 is 1980 and the year 79 is 2079. The value applies to
-[`str2et`](@ref), [`utc2et`](@ref) and [`tparse`](@ref) on the context, and to the `@`
-dates of the text kernels that the context loads afterwards ([`furnsh`](@ref),
+[`str2et`](@ref), [`utc2et`](@ref) and [`tparse`](@ref) on the context, to the `START`
+and `STOP` strings of its switch frames, and to the `@` dates of the text kernels that
+the context loads afterwards ([`furnsh`](@ref),
 [`ldpool`](@ref), [`lmpool`](@ref)). A `year` that is not positive changes nothing, as
 in CSPICE. The value belongs to the context; CSPICE keeps one for the process.
 
@@ -150,7 +152,7 @@ function tsetyr(ctx::SpiceContext, year::Integer)
     year > 0 || return nothing
     lock(ctx.lock) do
         d = timedefaults(ctx)
-        @atomic ctx.timedefs = TimeDefaults(d.calendar, d.system, d.zone, Int(year), d.check)
+        _pool_x_swap_timedefs!(ctx, TimeDefaults(d.calendar, d.system, d.zone, Int(year), d.check))
     end
     @assert timedefaults(ctx).yearbound > 0
     return nothing
@@ -201,7 +203,7 @@ function tparch(ctx::SpiceContext, type::AbstractString)
     check = _eqstr(type, "YES")                     # `eqstr_` of `tparch_`
     lock(ctx.lock) do
         d = timedefaults(ctx)
-        @atomic ctx.timedefs = TimeDefaults(d.calendar, d.system, d.zone, d.yearbound, check)
+        _pool_x_swap_timedefs!(ctx, TimeDefaults(d.calendar, d.system, d.zone, d.yearbound, check))
         @assert timedefaults(ctx).check == check
     end
     return nothing

@@ -213,7 +213,7 @@ function _pool_x_swap_loaded!(ctx::SpiceContext, list::Vector{Loaded}, entries::
             ), entries
         ) && build_names(pool)
     end
-    ks = build_kernelset(list, pool, old.bodydefs)
+    ks = build_kernelset(list, pool, old.bodydefs, @atomic ctx.timedefs)
     @atomic ctx.ks = ks
     _pool_x_notify!(ctx, _pool_x_assigned(entries, old.pool), old.pool, ks.pool)
     return nothing
@@ -237,7 +237,7 @@ function _pool_x_swap_unloaded!(ctx::SpiceContext, list::Vector{Loaded})
         reloaded = _text_pool(list, true)
         reloaded == _text_pool(list, false) || (pool = reloaded)
     end
-    ks = build_kernelset(list, pool, old.bodydefs)
+    ks = build_kernelset(list, pool, old.bodydefs, @atomic ctx.timedefs)
     @atomic ctx.ks = ks
     textgone && _pool_x_notify!(ctx, :all, old.pool, ks.pool)
     return nothing
@@ -251,9 +251,23 @@ Swap in the snapshot without kernels and without pool edits, keeping the pairs o
 """
 function _pool_x_swap_cleared!(ctx::SpiceContext)
     old = KernelSet(ctx)
-    ks = build_kernelset(Loaded[], nothing, old.bodydefs)
+    ks = build_kernelset(Loaded[], nothing, old.bodydefs, @atomic ctx.timedefs)
     @atomic ctx.ks = ks
     _pool_x_notify!(ctx, :all, old.pool, ks.pool)
+    return nothing
+end
+
+"""
+    _pool_x_swap_timedefs!(ctx, defs) -> Nothing
+
+Set the time defaults of `ctx` to `defs`, and swap in a snapshot whose switch frames read
+their times with them if it has a switch frame. Call it under the lock of `ctx`.
+"""
+function _pool_x_swap_timedefs!(ctx::SpiceContext, defs::TimeDefaults)
+    @atomic ctx.timedefs = defs
+    old = KernelSet(ctx)
+    isempty(old.switch) && return nothing
+    @atomic ctx.ks = build_kernelset(old.loaded, old.pooledited ? old.pool : nothing, old.bodydefs, defs)
     return nothing
 end
 
@@ -272,7 +286,7 @@ function _pool_x_edit!(f!, ctx::SpiceContext)
         pool = copy(old.pool)
         names = f!(pool)
         names === nothing && return
-        ks = build_kernelset(old.loaded, pool, old.bodydefs)
+        ks = build_kernelset(old.loaded, pool, old.bodydefs, @atomic ctx.timedefs)
         @atomic ctx.ks = ks
         _pool_x_notify!(ctx, names, old.pool, ks.pool)
     end
@@ -565,7 +579,7 @@ function boddef(ctx::SpiceContext, name::AbstractString, code::Integer)
         old = KernelSet(ctx)
         defs = copy(old.bodydefs)
         push!(defs, (nm, id))
-        ks = build_kernelset(old.loaded, old.pooledited ? old.pool : nothing, defs)
+        ks = build_kernelset(old.loaded, old.pooledited ? old.pool : nothing, defs, @atomic ctx.timedefs)
         @atomic ctx.ks = ks
     end
     return nothing

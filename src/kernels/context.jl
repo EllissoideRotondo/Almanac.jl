@@ -4,17 +4,19 @@
 empty_kernelset() = build_kernelset(Loaded[])
 
 """
-    build_kernelset(loaded, edited=nothing, bodydefs=[]) -> KernelSet
+    build_kernelset(loaded, edited=nothing, bodydefs=[], defs=TimeDefaults()) -> KernelSet
 
 Build the snapshot of the load list `loaded` (load order) from the contents of its
 entries, without reading a file. `edited` is a pool that takes the place of the pool of
 the text kernels (`nothing` for none): one with direct edits, or the reload of `unload`.
-`bodydefs` are the name and code pairs of `boddef`.
+`bodydefs` are the name and code pairs of `boddef`, and `defs` the time defaults with
+which the times of switch frames are read.
 """
 function build_kernelset(
         loaded::Vector{Loaded},
         edited::Union{Nothing, Dict{String, PoolValue}} = nothing,
-        bodydefs::Vector{Tuple{String, Int32}} = Tuple{String, Int32}[]
+        bodydefs::Vector{Tuple{String, Int32}} = Tuple{String, Int32}[],
+        defs::TimeDefaults = TimeDefaults()
     )
     daf = Vector{Float64}[]
     spk = Dict{Int32, Vector{Segment}}()
@@ -89,7 +91,7 @@ function build_kernelset(
             Tuple{String, Int32}[], dskfiles, _dsk_segment_table(dskfiles), ekfiles,
             _ek_build_tables(ekfiles)
         ),
-        edited !== nothing, bodydefs
+        edited !== nothing, bodydefs, defs
     )
 end
 
