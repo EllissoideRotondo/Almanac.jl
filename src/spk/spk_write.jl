@@ -1601,14 +1601,16 @@ function _seg_minis(
     pktend = 0
     eepix = 0
     for i in 1:nintvl                    # invariant: mini-segments 1 .. i-1 are valid
-        n = Int(clamp(npkts[i], typemin(Int), typemax(Int)))   # saturated: the checks below throw
+        x = npkts[i]    # saturated by comparison, which is exact for mixed signs
+        n = x > typemax(Int) ? typemax(Int) : x < typemin(Int) ? typemin(Int) : Int(x)
         n < 2 && throw(
             SpiceError(
                 :toofewpackets, "$who: at least 2 packets are " *
                     "required for $(par.kname); $n were supplied in mini-segment $i"
             )
         )
-        subtyp = Int(clamp(subtps[i], -1, par.maxsub + 1))
+        x = subtps[i]
+        subtyp = x < 0 ? -1 : x > par.maxsub ? par.maxsub + 1 : Int(x)
         (subtyp < 0 || subtyp > par.maxsub) && throw(
             SpiceError(
                 :invalidsubtype,

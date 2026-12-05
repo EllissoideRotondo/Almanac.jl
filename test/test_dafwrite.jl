@@ -2449,6 +2449,8 @@ group("9. DAF access, SPK and CK writers") do
         # Regression: counts and subtypes outside Int gave a raw InexactError.
         @test throws_kind(() -> spkw19(hs, -5, 399, "J2000", 0.0, 1.0, "x", Int128[-(Int128(2)^70)], [0], [3], zeros(100), [0.0, 1], [0.0, 1.0], true), :toofewpackets)
         @test throws_kind(() -> spkw19(hs, -5, 399, "J2000", 0.0, 1.0, "x", [2], Int128[-(Int128(2)^70)], [3], zeros(100), [0.0, 1], [0.0, 1.0], true), :invalidsubtype)
+        # Regression: unsigned counts and subtypes gave an InexactError on Julia 1.10.
+        @test spkw19(hs, -5, 399, "J2000", 0.0, 1.0, "x", UInt[2], UInt[0], UInt[3], zeros(24), [0.0, 1.0], [0.0, 1.0], true) === nothing
         dafcls(hs)
         @test throws_kind(() -> dafgsr(h, fward, 0, 128), :dafinvalidparams)
         # A read handle cannot write.
