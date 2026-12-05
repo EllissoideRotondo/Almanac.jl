@@ -10,23 +10,19 @@ const _HALFD = 43200.0        # `_SPD` and `_JD2000` are in math/kernels.jl
 """
     build_lsk(pool) -> Union{Nothing,LeapSeconds}
 
-Return the leap-second data when `pool` has all of `DELTET/DELTA_T_A`,
-`DELTET/K`, `DELTET/EB`, `DELTET/M` (two values) and `DELTET/DELTA_AT` (a non-empty
-list of pairs) as numeric variables, and `nothing` otherwise.
+Return the leap-second data when `pool` has all of `DELTET/DELTA_T_A`, `DELTET/K`,
+`DELTET/EB` and `DELTET/M` (two values) as numeric variables, and `nothing` otherwise.
+The table `delta_at` is `DELTET/DELTA_AT` if that is a non-empty list of pairs, and
+empty otherwise: `unitim` needs only the four constants, as in CSPICE.
 """
 function build_lsk(pool::AbstractDict{String, PoolValue})::Union{Nothing, LeapSeconds}
     num(key) = _pool_numbers(pool, key)
     dta, k, eb = num("DELTET/DELTA_T_A"), num("DELTET/K"), num("DELTET/EB")
     m, dat = num("DELTET/M"), num("DELTET/DELTA_AT")
-    (
-        dta === nothing || k === nothing || eb === nothing || m === nothing ||
-            dat === nothing
-    ) && return nothing
-    (
-        isempty(dta) || isempty(k) || isempty(eb) || length(m) < 2 || length(dat) < 2 ||
-            isodd(length(dat))
-    ) && return nothing
-    l = LeapSeconds(dta[1], k[1], eb[1], (m[1], m[2]), copy(dat), true)
+    (dta === nothing || k === nothing || eb === nothing || m === nothing) && return nothing
+    (isempty(dta) || isempty(k) || isempty(eb) || length(m) < 2) && return nothing
+    table = (dat === nothing || length(dat) < 2 || isodd(length(dat))) ? Float64[] : copy(dat)
+    l = LeapSeconds(dta[1], k[1], eb[1], (m[1], m[2]), table, true)
     return LeapSeconds(l.delta_t_a, l.k, l.eb, l.m, l.delta_at, _lsk_ordered(l))
 end
 
@@ -65,6 +61,13 @@ other formats of `et2utc` and the spacecraft clocks,
 KERNELVARNOTFOUND in `deltet`.
 """
 function _lsk(ks::KernelSet, kind::Symbol = :noleapseconds)::LeapSeconds
+    l = ks.lsk
+    (l === nothing || isempty(l.delta_at)) && _throw_nolsk(kind)
+    return l
+end
+
+"`_lsk` for the conversions of `unitim_`, which need the four constants and not the table."
+function _lsk_constants(ks::KernelSet, kind::Symbol)::LeapSeconds
     l = ks.lsk
     l === nothing && _throw_nolsk(kind)
     return l
@@ -627,13 +630,14 @@ seconds, expressed in the scale `outsys`, as
 | `"JDTDB"`, `"JED"`       | Julian date in TDB, days                  |
 
 Letter case is ignored. UTC is not a uniform scale: use [`str2et`](@ref) and
-[`et2utc`](@ref) for it. A leap-second kernel must be loaded; the call reads its
-constants for TDB - TDT and for TDT - TAI. The result has the number type of
+[`et2utc`](@ref) for it. The call reads the constants of a leap-second kernel for
+TDB - TDT and for TDT - TAI (`DELTET/DELTA_T_A`, `DELTET/K`, `DELTET/EB` and
+`DELTET/M`); it does not need the table of leap seconds. The result has the number type of
 `epoch * 1.0`, so a dual-number epoch keeps its derivatives. An infinite or NaN epoch
 gives a result that is not finite, as in CSPICE. The call does not allocate.
 
 Throws `SpiceError(:emptystring)` if `insys` or `outsys` is the empty string,
-`SpiceError(:missingtimeinfo)` if no leap-second kernel is loaded and
+`SpiceError(:missingtimeinfo)` if these constants are not in the pool and
 `SpiceError(:badtimetype)` if a scale is not one of the above.
 
 # Examples
@@ -653,7 +657,7 @@ See also [`deltet`](@ref).
 function unitim(ks::KernelSet, epoch::Real, insys::AbstractString, outsys::AbstractString)
     _chkfstr("unitim", "input time scale", insys)           # CHKFSTR of unitim_c
     _chkfstr("unitim", "output time scale", outsys)
-    l = _lsk(ks, :missingtimeinfo)
+    l = _lsk_constants(ks, :missingtimeinfo)
     i = _unitim_code(insys)
     o = _unitim_code(outsys)
     (i == 0 || o == 0) && _unitim_error(insys, outsys)

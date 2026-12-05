@@ -1023,6 +1023,14 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         @test throws_kind(() -> unitim(ctx, 0.0, "UTC", "TDB"), :badtimetype)
         @test throws_kind(() -> unitim(ctx, 0.0, "TDB", "XYZ"), :badtimetype)
         @test throws_kind(() -> unitim(Almanac.empty_kernelset(), 0.0, "TDB", "TAI"), :missingtimeinfo)
+        # Regression: a pool with the four constants and no table of leap seconds refused
+        # unitim, which CSPICE computes; deltet needs the table.
+        c4 = SpiceContext()
+        for name in ("DELTET/DELTA_T_A", "DELTET/K", "DELTET/EB", "DELTET/M")
+            pdpool(c4, name, gdpool(ctx, name))
+        end
+        @test unitim(c4, 5.0e8, "TDB", "TAI") === unitim(ctx, 5.0e8, "TDB", "TAI")
+        @test throws_kind(() -> deltet(c4, 5.0e8, "ET"), :kernelvarnotfound)
         @test oracle_outcome(() -> SPICE.unitim(0.0, "UTC", "TDB")) === nothing
         # An infinite epoch gives NaN, as CSPICE does.
         for x in (Inf, -Inf)
