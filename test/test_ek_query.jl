@@ -1152,6 +1152,33 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
             SPICE.unload(path)
         end
     end
+
+    ek_part("ORDER BY and a join on a double column that holds NaN") do
+        # Regression: the sorts took NaN as equal to every value; `zzekjsrt` compares the
+        # doubles with <= and >=.
+        cols = [EKColSpec("I", :INT), EKColSpec("X", :DP)]
+        rows(v) = Vector{Any}[Any[Any[i], Any[x]] for (i, x) in enumerate(v)]
+        path = c_ek_write(
+            joinpath(mktempdir(), "nan.bes"), [
+                EKSegSpec("NANA", cols, rows([1.0, NaN, 2.0, NaN, 3.0, 2.0, 0.5]), true),
+                EKSegSpec("NANB", cols, rows([2.0, NaN, 1.0, 3.0, NaN, 0.5]), true),
+            ]
+        )
+        c = neo_context([path])
+        try
+            SPICE.furnsh(path)
+            for q in (
+                    "SELECT I FROM NANA ORDER BY X", "SELECT I FROM NANA ORDER BY X DESC",
+                    "SELECT I FROM NANA ORDER BY X, I DESC",
+                    "SELECT A.I, B.I FROM NANA A, NANB B WHERE A.X = B.X",
+                    "SELECT A.I, B.I FROM NANA A, NANB B WHERE A.X < B.X",
+                )
+                @test ek_compare_query(c, q).compat
+            end
+        finally
+            SPICE.unload(path)
+        end
+    end
 end
 
 Base.Experimental.@optlevel -1

@@ -489,6 +489,25 @@ function _ek_keycmp(a::_EKKeys, i::Int, b::_EKKeys, j::Int)
     return _ek_ncmp(x, y)
 end
 
+"""
+    _ek_jsrt_le(k, a, b, sense) -> Bool
+
+The test of `zzekjsrt` on one key: item `a` of `k` comes before or with item `b` in the
+sense `sense` (0 ascending, 1 descending). A null entry is less than every value, and
+doubles compare with `<=` (`>=` descending), so a NaN goes after the other value.
+"""
+function _ek_jsrt_le(k::_EKKeys, a::Int, b::Int, sense::Int)
+    if k.dtype == _EK_DP || k.dtype == _EK_TIME
+        na, nb = k.null[a], k.null[b]
+        both = !na && !nb
+        return sense == 0 ? (na || (both && k.dps[a] <= k.dps[b])) :
+            (nb || (both && k.dps[a] >= k.dps[b]))
+    end
+    rel = _ek_keycmp(k, a, k, b)
+    sense == 1 && rel != _EKQ_EQ && (rel = rel == _EKQ_LT ? _EKQ_GT : _EKQ_LT)
+    return rel != _EKQ_GT
+end
+
 # --- One table ---
 
 """
@@ -633,8 +652,8 @@ function _ek_join(
                 _ek_join_keys(segs, segvec, c.rhs.tabidx, c.rhs.colidx, rows2, nt2, nt1)
             nl = length(lkeys.null)
             nr = length(rkeys.null)
-            lov = _shellsort!(collect(1:nl), nl, (a, b) -> _ek_keycmp(lkeys, a, lkeys, b) != _EKQ_GT)
-            rov = _shellsort!(collect(1:nr), nr, (a, b) -> _ek_keycmp(rkeys, a, rkeys, b) != _EKQ_GT)
+            lov = _shellsort!(collect(1:nl), nl, (a, b) -> _ek_jsrt_le(lkeys, a, b, 0))
+            rov = _shellsort!(collect(1:nr), nr, (a, b) -> _ek_jsrt_le(rkeys, a, b, 0))
             emit(li, ri) = lfirst ? candidate(li, ri, cnstr) : candidate(ri, li, cnstr)
             lptr = 1
             lcur = 1
@@ -983,7 +1002,8 @@ end
 The order vector of `zzekjsrt` for the rows of a search: position `i` of the sorted
 result is row `ord[i]`. `orderby` holds the column and the sense code (0 ascending,
 1 descending) of each key. A null entry is less than every value. The Shell sort is
-that of CSPICE, so rows with equal keys end in the same order.
+that of CSPICE, so rows with equal keys end in the same order, and a NaN of a double
+first key sorts as in CSPICE (see `_ek_jsrt_le`).
 """
 function _ek_order(
         segs::Vector{_EKQSeg}, rowseg::Matrix{Int32}, rowptr::Matrix{Int32},
@@ -1003,6 +1023,13 @@ function _ek_order(
         push!(senses, sense)
     end
     function jle(a::Int, b::Int)
+        # `zzekjsrt` decides on the first key unless its two items are equal or both null.
+        k1 = keys[1]
+        if k1.dtype == _EK_DP || k1.dtype == _EK_TIME
+            na, nb = k1.null[a], k1.null[b]
+            tie = (na && nb) || (!na && !nb && k1.dps[a] == k1.dps[b])
+            (length(keys) == 1 || !tie) && return _ek_jsrt_le(k1, a, b, senses[1])
+        end
         for (k, sense) in zip(keys, senses)  # invariant: the keys before this one are equal
             rel = _ek_keycmp(k, a, k, b)
             rel == _EKQ_EQ && continue
