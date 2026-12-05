@@ -980,6 +980,15 @@ end
     targ::Integer, et::Real, ref::NameOrID, sobs::AbstractVector, abcorr::AbcorrArg
 )
 
+# The sign of the direction `dir` of `ltime`: 1 for "->", -1 for "<-".
+function _ltime_sign(dir::AbstractString)
+    _chkfstr("ltime", "direction", dir)
+    d = codeunits(dir)
+    head = length(d) >= 2 ? (d[1], d[2]) : (0x00, 0x00)   # s_cmp(dir, "->", 2, 2)
+    return head == (UInt8('-'), UInt8('>')) ? 1 : head == (UInt8('<'), UInt8('-')) ? -1 :
+        throw(SpiceError(:baddirection, "ltime: the direction must be \"->\" or \"<-\", not \"$dir\""))
+end
+
 """
     ltime([ctx,] etobs, obs::Integer, dir, targ::Integer) -> (ettarg, elapsd)
 
@@ -1003,15 +1012,6 @@ finite (CSPICE does not check this), and the SPK errors of [`spkgeo`](@ref).
 
 - [NAIF documentation of `ltime_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/ltime_c.html)
 """
-# The sign of the direction `dir` of `ltime`: 1 for "->", -1 for "<-".
-function _ltime_sign(dir::AbstractString)
-    _chkfstr("ltime", "direction", dir)
-    d = codeunits(dir)
-    head = length(d) >= 2 ? (d[1], d[2]) : (0x00, 0x00)   # s_cmp(dir, "->", 2, 2)
-    return head == (UInt8('-'), UInt8('>')) ? 1 : head == (UInt8('<'), UInt8('-')) ? -1 :
-        throw(SpiceError(:baddirection, "ltime: the direction must be \"->\" or \"<-\", not \"$dir\""))
-end
-
 function ltime(ks::KernelSet, etobs::Real, obs::Integer, dir::AbstractString, targ::Integer)
     o, t = _int32_arg(obs), _int32_arg(targ)
     s = _ltime_sign(dir)
