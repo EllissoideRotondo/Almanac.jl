@@ -1601,7 +1601,7 @@ function _seg_minis(
     pktend = 0
     eepix = 0
     for i in 1:nintvl                    # invariant: mini-segments 1 .. i-1 are valid
-        n = Int(npkts[i])
+        n = npkts[i] > typemax(Int) ? typemax(Int) : Int(npkts[i])
         n < 2 && throw(
             SpiceError(
                 :toofewpackets, "$who: at least 2 packets are " *
@@ -1637,16 +1637,17 @@ function _seg_minis(
             )
         )
         winsizes[i] = winsiz
-        pktbeg = pktend + 1
-        pktend = pktbeg - 1 + n * pktsiz
-        bepix = eepix + 1
-        eepix = bepix - 1 + n
-        (length(ep) >= eepix && length(pk) >= pktend) || throw(
+        # Compared with what is left, so that a huge count does not wrap the sums.
+        (n <= length(ep) - eepix && n <= (length(pk) - pktend) ÷ pktsiz) || throw(
             SpiceError(
                 :badarg,
                 "$who: `$(par.times)` or `packts` is shorter than the packet counts require"
             )
         )
+        pktbeg = pktend + 1
+        pktend = pktbeg - 1 + n * pktsiz
+        bepix = eepix + 1
+        eepix = bepix - 1 + n
         for k in bepix:(eepix - 1)
             ep[k] >= ep[k + 1] && throw(
                 SpiceError(

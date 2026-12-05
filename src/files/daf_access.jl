@@ -221,10 +221,13 @@ function _daf_read_at!(h::DAFHandle, buf::Vector{UInt8}, offset::Integer)
     return readbytes!(h.io, buf)
 end
 
+# A record number past the end of the file would overflow its byte offset.
+_daf_rec_in_file(h::DAFHandle, recno::Integer) = 1 <= recno <= cld(_daf_size(h), _DAF_RECLEN)
+
 "The 1024 bytes of record `recno` (zero-filled past the end of file) and the count of bytes read."
 function _daf_raw_record(h::DAFHandle, recno::Integer)
     raw = zeros(UInt8, _DAF_RECLEN)
-    recno >= 1 || return raw, 0
+    _daf_rec_in_file(h, recno) || return raw, 0
     n = _daf_read_at!(h, raw, (Int(recno) - 1) * _DAF_RECLEN)
     return raw, n
 end
@@ -275,7 +278,7 @@ end
 "The first 1000 bytes of character record `recno` (blank-filled past the end of file) and whether all were read."
 function _daf_crec(h::DAFHandle, recno::Integer)
     rec = fill(UInt8(' '), _DAF_CRECLEN)
-    recno >= 1 || return rec, false
+    _daf_rec_in_file(h, recno) || return rec, false
     n = _daf_read_at!(h, rec, (Int(recno) - 1) * _DAF_RECLEN)
     return rec, n == _DAF_CRECLEN
 end

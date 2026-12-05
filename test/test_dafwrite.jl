@@ -2436,6 +2436,11 @@ group("9. DAF access, SPK and CK writers") do
         @test reinterpret(UInt64, dafgsr(h, fward, 1, 128)) == reinterpret(UInt64, SPICE.dafgsr(hc, fward, 1, 128))
         @test dafgsr(h, fward, 4, 8) == fwd[1]
         @test dafgsr(h, 10^6, 1, 128) === nothing
+        @test dafgsr(h, typemax(Int), 1, 128) === nothing   # regression: the offset wrapped
+        # Regression: a huge packet count wrapped the sums that the length check uses.
+        hs = spkops()
+        @test throws_kind(() -> spkw19(hs, -5, 399, "J2000", 0.0, 1.0, "x", [2, typemax(Int) - 1], [0, 0], [3, 3], zeros(100), [0.0, 1, 2, 3], [0.0, 1.0, 2.0], true), :badarg)
+        dafcls(hs)
         @test throws_kind(() -> dafgsr(h, fward, 0, 128), :dafinvalidparams)
         # A read handle cannot write.
         @test throws_kind(() -> dafbna(h, fwd[1], "X"), :dafinvalidaccess)

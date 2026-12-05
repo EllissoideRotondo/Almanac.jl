@@ -1268,7 +1268,7 @@ function _dsk_descr(dps::Vector{Float64}, d::DLADescr, path::AbstractString)
                 "doubles ($path)"
         )
     )
-    (d.dbase >= 0 && d.dbase + d.dsize <= length(dps)) || throw(
+    (d.dbase >= 0 && d.dbase <= length(dps) - d.dsize) || throw(   # no wrap for a huge base
         SpiceError(
             :dasnosuchaddress,
             "the doubles $(d.dbase + 1):$(d.dbase + d.dsize) of a DLA segment are not in $path"
@@ -1290,7 +1290,7 @@ The fixed-size items of the type 2 segment `d`, as `dskb02` reads them. Throws
 `SpiceError(:dasnosuchaddress)` if the fixed-size items are not inside the arrays.
 """
 function _dsk_header(ints::Vector{Int32}, dps::Vector{Float64}, d::DLADescr, path::AbstractString)
-    (d.ibase >= 0 && d.ibase + 10 <= length(ints) && d.dbase >= 0 && d.dbase + 34 <= length(dps)) ||
+    (d.ibase >= 0 && d.ibase <= length(ints) - 10 && d.dbase >= 0 && d.dbase <= length(dps) - 34) ||
         throw(
         SpiceError(
             :dasnosuchaddress,
@@ -1334,8 +1334,8 @@ function _dsk_segment(
     )
     dsc = _dsk_descr(dps, d, path)
     (
-        d.ibase >= 0 && d.isize >= 0 && d.ibase + d.isize <= length(ints) &&
-            d.dbase + d.dsize <= length(dps)
+        d.ibase >= 0 && d.isize >= 0 && d.ibase <= length(ints) - d.isize &&
+            d.dbase <= length(dps) - d.dsize
     ) || throw(
         SpiceError(
             :dasnosuchaddress,
