@@ -210,6 +210,17 @@ function _resolve_body(ks::KernelSet, x::NameOrID, bodies::Vector{Tuple{String, 
     return body_code(ks, x)
 end
 
+"The name `base`, or `base` followed by \" (k)\" with the smallest `k >= 2`, that no loaded kernel of `ks` has."
+function _default_provider_name(ks::KernelSet, base::String)
+    taken(n) = any(e -> e.path == n, ks.loaded)
+    taken(base) || return base
+    k = 2
+    while taken("$base ($k)")   # invariant: the names with 2:k-1 are taken
+        k += 1
+    end
+    return "$base ($k)"
+end
+
 """
     add_ephemeris!(f, [ctx,] body, center, frame, t0, t1; name="", bodies=()) -> Nothing
 
@@ -221,7 +232,8 @@ The body is then available to every call that reads SPK data. It enters the list
 kernels as a file named `name` with one SPK segment, so the rules of a file hold: it has
 priority over the files loaded before it, outside `[t0, t1]` the files that cover the body
 apply, and [`unload`](@ref) with `name` removes it. An empty `name` stands for
-`"ephemeris of body <code>"`, with the NAIF code of `body`.
+`"ephemeris of body <code>"`, with the NAIF code of `body`, followed by `" (2)"`,
+`" (3)"`, ... when that name is loaded.
 
 `bodies`, pairs such as `["MYSAT" => -1001]`, are body names that hold while the
 body is loaded, as for [`furnsh`](@ref) of a handle; `body` and `center` may be
@@ -248,7 +260,8 @@ known to `ctx` at the call. This call has no CSPICE counterpart.
 
 Throws `SpiceError`:
 
-- `:badarg` if `body`, `center` or `frame` is an integer that is not a 32-bit integer;
+- `:badarg` if `body`, `center` or `frame` is an integer that is not a 32-bit integer,
+  or if a kernel named `name` is loaded;
 - `:idcodenotfound` for an unknown body or center name;
 - `:unknownframe` for an unknown frame;
 - `:baddescrtimes` if `t1 < t0`;
@@ -301,7 +314,8 @@ function add_ephemeris!(
                 "add_ephemeris!: body $b cannot be its own center"
             )
         )
-        n = isempty(name) ? "ephemeris of body $b" : String(name)
+        n = isempty(name) ? _default_provider_name(ks, "ephemeris of body $b") : String(name)
+        isempty(name) || _check_new_name(ks, "add_ephemeris!", n)
         _provider_register_jets(F)
         p = EphemerisProvider(n, b, c, fr, Float64(t0), Float64(t1), f, :SPK, kb, F)
         list = copy(ks.loaded)

@@ -119,10 +119,12 @@ end
         end
         furnsh(ctx, line)
         @test spkpos(ctx, -1000, 0.0, "J2000", "NONE", 399)[1] == [0.5, 0.0, 0.0]
-        furnsh(ctx, h; name = "mine")
+        # Regression: a second kernel named "mine" made spksfs and spkpvn read the first.
+        @test throws_kind(() -> furnsh(ctx, h; name = "mine"), :badarg) && ktotal(ctx) == 2
+        furnsh(ctx, h; name = "mine again")
         @test ktotal(ctx) == 3
         @test spkpos(ctx, -1000, 0.0, "J2000", "NONE", 399)[1] != [0.5, 0.0, 0.0]
-        unload(ctx, "mine")
+        unload(ctx, "mine again")
         @test ktotal(ctx) == 2
         @test spkpos(ctx, -1000, 0.0, "J2000", "NONE", 399)[1] == [0.5, 0.0, 0.0]
         kclear(ctx)
@@ -137,7 +139,7 @@ end
         furnsh(ctx, h; name = "k")
         spkw09(h, -1000, 399, "J2000", -10.0, 10.0, "two", 1, [zeros(6), [3.0, 0, 0, 0, 0, 0]], [-10.0, 10.0])
         @test spkpos(ctx, -1000, 0.0, "J2000", "NONE", 399)[1] == [0.5, 0.0, 0.0]
-        furnsh(ctx, h; name = "k")
+        furnsh(ctx, h; name = "k2")
         @test spkpos(ctx, -1000, 0.0, "J2000", "NONE", 399)[1] == [1.5, 0.0, 0.0]
         spkcls(h)
     end

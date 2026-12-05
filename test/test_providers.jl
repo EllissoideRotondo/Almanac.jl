@@ -92,6 +92,10 @@ import Random
         @test spkezr(ctx, -1000, 0.0, "J2000", "NONE", 399)[1] == probe(0.0)
         add_ephemeris!(shifted, ctx, -1000, 399, "J2000", -10.0, 10.0)
         @test kdata(ctx, 2)[1:2] == ("ephemeris of body -1000", "SPK")
+        # Regression: two providers of one name made spkpvn read the later for either.
+        add_ephemeris!(probe, ctx, -1000, 399, "J2000", -10.0, 10.0)
+        @test kdata(ctx, 3)[1] == "ephemeris of body -1000 (2)"
+        @test throws_kind(() -> add_ephemeris!(probe, ctx, -1001, 399, "J2000", -10.0, 10.0; name = "ephemeris of body -1000"), :badarg)
         kclear(ctx)
         @test ktotal(ctx) == 0
         @test_throws SpiceError spkezr(ctx, -1000, 0.0, "J2000", "NONE", 399)

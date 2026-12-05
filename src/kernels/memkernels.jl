@@ -64,8 +64,9 @@ those of [`boddef`](@ref) and the built-in names; among kernels, the later one w
 
 Throws `SpiceError`:
 
-- `:emptystring` or `:blankfilename` if `name` is empty or blank, `:badarg` if a name of
-  `bodies` is blank or its code is not a 32-bit integer;
+- `:emptystring` or `:blankfilename` if `name` is empty or blank, `:badarg` if a kernel
+  named `name` is loaded, or if a name of `bodies` is blank or its code is not a 32-bit
+  integer;
 - `:dafnosuchhandle` if `handle` is closed;
 - `:dafinvalidaccess` if `handle` has a file (load the file by its path);
 - `:dafnewconflict` if an array is being added (`dafbna` without `dafena`);
@@ -105,7 +106,9 @@ function furnsh(ctx::SpiceContext, h::DAFHandle; name::AbstractString, bodies = 
         )
     )
     lock(ctx.lock) do
-        list = copy(KernelSet(ctx).loaded)
+        ks = KernelSet(ctx)
+        _check_new_name(ks, "furnsh", name)
+        list = copy(ks.loaded)
         push!(list, Loaded(String(name), "", daf))
         _pool_x_swap_loaded!(ctx, list, Loaded[])
     end
@@ -238,7 +241,8 @@ names of `bodies`. A trajectory with jumps (burns) needs one call per arc.
 
 Throws `SpiceError`:
 
-- `:emptystring` or `:blankfilename` if `name` is empty or blank;
+- `:emptystring` or `:blankfilename` if `name` is empty or blank, `:badarg` if a kernel
+  named `name` is loaded;
 - `:invalidargument` if `method` is not `:hermite` or `:lagrange`;
 - `:toofewstates` if `ets` is empty;
 - `:badarg` if `body`, `center` or `frame` is an integer that is not a 32-bit integer;
@@ -319,7 +323,8 @@ An `ODESolution` goes in through a closure; see
 
 Throws `SpiceError`:
 
-- `:emptystring` or `:blankfilename` if `name` is empty or blank;
+- `:emptystring` or `:blankfilename` if `name` is empty or blank, `:badarg` if a kernel
+  named `name` is loaded;
 - `:badarg` unless `t0 < t1` are finite, `t1 - t0` is finite and holds `ncoef` distinct
   epochs, `2 <= ncoef <= 28`, `tol > 0` and `maxintervals >= 1`, and if `body`, `center` or `frame` is an integer that is not a
   32-bit integer;

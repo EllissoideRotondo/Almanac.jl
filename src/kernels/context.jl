@@ -398,6 +398,14 @@ function unload(ctx::SpiceContext, path::AbstractString)
     return nothing
 end
 
+# The name is the key of `spksfs` and `spkpvn`, so a kernel built in memory takes a new one.
+function _check_new_name(ks::KernelSet, who::AbstractString, name::AbstractString)
+    any(e -> e.path == name, ks.loaded) && throw(
+        SpiceError(:badarg, "$who: a kernel named $(repr(name)) is loaded; unload it or choose another name")
+    )
+    return nothing
+end
+
 """
     kclear([ctx]) -> Nothing
 
