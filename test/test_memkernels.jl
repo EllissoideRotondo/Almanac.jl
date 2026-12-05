@@ -213,6 +213,10 @@ end
         pcpool(ctx, "NAIF_BODY_NAME", ["MYSAT"])
         pipool(ctx, "NAIF_BODY_CODE", [-2000])
         @test bodn2c(ctx, "MYSAT") == -2000                  # the pool over the kernels
+        # Regression: the pairs of a new provider ranked above the pool for its own body.
+        add_ephemeris!(et -> [7000.0, 0, 0, 0, 7.5, 0], ctx, "MYSAT", 399, "J2000", 0.0, 1.0; name = "p", bodies = ["MYSAT" => -1003])
+        @test spksfs(ctx, -2000, 0.5)[1] == "p"
+        unload(ctx, "p")
         dvpool(ctx, "NAIF_BODY_NAME")
         dvpool(ctx, "NAIF_BODY_CODE")
         unload(ctx, "late")

@@ -197,11 +197,15 @@ end
 """
     _resolve_body(ks, x, bodies) -> Int32
 
-Return the code of the body `x`: a name of the pairs `bodies` (the later pair first),
-else the code that `body_code` gives in `ks`.
+Return the code of the body `x`: a name of the kernel pool (`NAIF_BODY_NAME`), else a
+name of the pairs `bodies` (the later pair first), else the code that `body_code` gives
+in `ks`. This is the rank of the names of a loaded kernel.
 """
 function _resolve_body(ks::KernelSet, x::NameOrID, bodies::Vector{Tuple{String, Int32}})
     if x isa AbstractString
+        pool2code = build_names(_pool_x_namepool(ks.pool, true))[1]
+        c = _pool_name_lookup(pool2code, ncodeunits(x) > _BODY_MAXL ? _body_norm(x) : x)
+        c === nothing || return c
         n = normalize_name(x)
         for i in length(bodies):-1:1
             normalize_name(bodies[i][1]) == n && return bodies[i][2]
