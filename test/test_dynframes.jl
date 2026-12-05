@@ -558,11 +558,11 @@ group(
         SPICE.pdpool("FRAME_1850120_ANGLE_SEP_TOL", [Inf])
         @test maximum(abs.(pxform(ctx2, "J2000", "DT_CONST_RL_J2000", et) .- SPICE.pxform("J2000", "DT_CONST_RL_J2000", et))) <= 5.0e-10
         # Regression: an infinite RA gave a DomainError of sincos in pdpool (the snapshot).
-        # Both engines refuse the NaN vector, with other kinds (the f2c MAX of `vnorm_`).
+        # Both engines refuse the NaN vector with one kind (the f2c MAX of `vnorm_`).
         pdpool(ctx2, "FRAME_1850142_SEC_RA", [Inf])
         SPICE.pdpool("FRAME_1850142_SEC_RA", [Inf])
-        @test neo_kind(() -> pxform(ctx2, "J2000", "DT_INF_RA", et)) === :dependentvectors
-        @test df_oracle_kind(:pxform_c, "J2000", "DT_INF_RA", et) === :degeneratecase
+        @test neo_kind(() -> pxform(ctx2, "J2000", "DT_INF_RA", et)) ===
+            df_oracle_kind(:pxform_c, "J2000", "DT_INF_RA", et) === :degeneratecase
     end
 
     @apart @testset "angle units, a switch frame with frame IDs and time strings, type and size of an item" begin
