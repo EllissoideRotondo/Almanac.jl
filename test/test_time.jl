@@ -1031,6 +1031,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         end
         @test unitim(c4, 5.0e8, "TDB", "TAI") === unitim(ctx, 5.0e8, "TDB", "TAI")
         @test throws_kind(() -> deltet(c4, 5.0e8, "ET"), :kernelvarnotfound)
+        @test timout(c4, 5.0e8, "SP2000.### ::TDB") == timout(ctx, 5.0e8, "SP2000.### ::TDB")
+        @test throws_kind(() -> timout(c4, 5.0e8, "YYYY ::TDB"), :noleapseconds)
         @test oracle_outcome(() -> SPICE.unitim(0.0, "UTC", "TDB")) === nothing
         # An infinite epoch gives NaN, as CSPICE does.
         for x in (Inf, -Inf)
