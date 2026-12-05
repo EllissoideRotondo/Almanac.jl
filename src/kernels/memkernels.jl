@@ -225,7 +225,7 @@ Load the states `states` (km, km/s) of `body` relative to `center` in `frame` at
 `ets` (seconds past J2000 TDB, increasing) into `ctx` as a kernel named `name`, with no
 file; queries interpolate between them. This call has no CSPICE counterpart.
 
-The kernel holds one SPK segment from `ets[1]` to `ets[end]`: type 13 (Hermite
+The kernel holds one SPK segment from `first(ets)` to `last(ets)`: type 13 (Hermite
 interpolation, which uses the velocities) for `method = :hermite`, type 9 (Lagrange
 interpolation) for `:lagrange`, with polynomials of degree `degree`. Type 13 needs an odd
 `degree` in `1:27` and at least `(degree + 1) ÷ 2` states; type 9 a `degree` in `1:27` and
