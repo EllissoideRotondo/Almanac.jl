@@ -766,7 +766,7 @@ function _ekw_de456(h::DASHandle, segdsc::Vector{Int32}, coldsc::Vector{Int32}, 
     datptr = Int(h.ints[ptrloc])
     if datptr > 0
         _ekw_addr_check(h, t, datptr, t == 1 ? 5 : 1)
-        nwords = t == 3 ? Int(h.ints[datptr]) : t == 2 ? round(Int, h.dps[datptr]) :
+        nwords = t == 3 ? Int(h.ints[datptr]) : t == 2 ? _ekw_dp_int(h.dps[datptr]) :
             Int(coldsc[_EK_LENIDX]) * _ek_gei(h.chars, datptr)
         h.ints[ptrloc] = _EK_UNINIT
         _ekw_unlink_chain(h, segdsc, t, datptr, nwords, _ekw_fast_record(h, recptr))

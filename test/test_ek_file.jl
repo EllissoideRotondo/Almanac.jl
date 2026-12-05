@@ -125,6 +125,16 @@ group("EK files: segments, summaries and column entries through a handle") do
         dasudi(h, 15, 16, Int32[1, 9999])
         dascls(h)
         @test neo_kind(() -> ekopw(p)) == :invalidformat
+        # Regression: a damaged metadata base of a segment gave a BoundsError in ekappr.
+        cp(paths[1], p; force = true)
+        chmod(p, 0o644)
+        hr = ekopr(p)
+        _, base = Almanac._ek_mloc(hr, 1)
+        ekcls(hr)
+        h = dasopw(p)
+        dasudi(h, base + Almanac._EK_IMDIDX, base + Almanac._EK_IMDIDX, Int32[10^8])
+        dascls(h)
+        @test neo_kind(() -> ekopw(p)) == :invalidformat
         # Regression: a key count of the segment tree past the file size allocated it.
         cp(paths[1], p; force = true)
         chmod(p, 0o644)

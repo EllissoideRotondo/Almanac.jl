@@ -116,6 +116,12 @@ end
     return nothing
 end
 
+# A count or a link that a file stores as a double; a damaged one is no integer.
+function _ekw_dp_int(x::Float64)
+    (isfinite(x) && abs(x) < 2.0^53) || throw(SpiceError(:invalidformat, "the EK word $x is not an integer count"))
+    return round(Int, x)
+end
+
 """
     _ekw_file_check(h) -> Nothing
 
@@ -136,9 +142,21 @@ function _ekw_file_check(h::DASHandle)
     end
     for i in 1:_ek_tree_count(ints, _ek_segtree(h))
         _, base = _ek_mloc(h, i)
+        segdsc = _ek_words(ints, base, _EK_SDSCSZ)      # checked: `base` is a file word
         for t in 1:3
-            (0 <= ints[base + _ekw_lcp(t)] <= np[t] && 0 <= ints[base + _ekw_lcw(t)] <= _ekw_DSIZE[t]) ||
+            (0 <= segdsc[_ekw_lcp(t)] <= np[t] && 0 <= segdsc[_ekw_lcw(t)] <= _ekw_DSIZE[t]) ||
                 bad("the last page of type $t of segment $i")
+        end
+        # The column descriptors at IMDIDX, and the record pointers with their data pointers.
+        ncols, mbase = Int(segdsc[_EK_NCIDX]), Int(segdsc[_EK_IMDIDX])
+        (1 <= ncols <= _EK_MXCLSG && 0 <= mbase <= length(ints) - _EK_SDSCSZ - ncols * _EK_CDSCSZ) ||
+            bad("the column descriptors of segment $i")
+        for c in 1:ncols
+            ints[mbase + _EK_SDSCSZ + (c - 1) * _EK_CDSCSZ + _EK_ORDIDX] == c || bad("column $c of segment $i")
+        end
+        segdsc[_EK_EKTIDX] == 1 || continue
+        for rp in _ek_tree_values(ints, segdsc[_EK_RTIDX])
+            0 <= rp <= length(ints) - _EK_DPTBAS - ncols || bad("a record pointer of segment $i")
         end
     end
     return nothing
@@ -197,7 +215,7 @@ or five base-128 characters from that offset in a character page.
 @inline function _ekw_getw(h::DASHandle, t::Int, base::Int, offs::NTuple{3, Int})
     a = base + offs[t]
     t == 1 || _ekw_addr_check(h, t, a)
-    return t == 1 ? _ek_gei(h.chars, a) : t == 2 ? round(Int, h.dps[a]) : Int(h.ints[a])
+    return t == 1 ? _ek_gei(h.chars, a) : t == 2 ? _ekw_dp_int(h.dps[a]) : Int(h.ints[a])
 end
 
 "Store `n` in the word that `_ekw_getw(h, t, base, offs)` reads."
