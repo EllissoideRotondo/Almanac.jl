@@ -2109,7 +2109,7 @@ the vertex moved onto the outer bounding sphere; it is used for the segments in 
 frame `fixfid` that come before the first segment of another frame, as in CSPICE.
 """
 @inline function _dsk_collect!(
-        hitseg::AbstractVector{Int}, hitdst::AbstractVector{Float64}, ks::KernelSet,
+        hitseg, hitdst, ks::KernelSet,
         segs::Vector{DSKSegment}, tols::DSKTolerances, bodyid::Int32, srflst,
         et::Float64, fixfid::Int32, vertex::Vec3{Float64}, sphvtx::Vec3{Float64},
         raydir::Vec3{Float64}
@@ -2156,7 +2156,7 @@ end
 The sort is not stable; equal values come in the order that `orderd` gives them, which
 is the order in which `zzdskbux` searches segments with equal entry distances.
 """
-@inline function _dsk_orderd!(iorder::AbstractVector{Int}, a::AbstractVector{Float64}, n::Int)
+@inline function _dsk_orderd!(iorder, a, n::Int)
     for i in 1:n
         @inbounds iorder[i] = i
     end
@@ -2173,8 +2173,7 @@ of the next segment. `xpt` is in the frame `fixfid`, and `segidx` indexes `segs`
 """
 @inline function _dsk_search(
         ks::KernelSet, segs::Vector{DSKSegment}, tols::DSKTolerances,
-        hitseg::AbstractVector{Int}, hitdst::AbstractVector{Float64},
-        iorder::AbstractVector{Int}, nhit::Int, multfr::Bool, et::Float64, fixfid::Int32,
+        hitseg, hitdst, iorder, nhit::Int, multfr::Bool, et::Float64, fixfid::Int32,
         vertex::Vec3{Float64}, sphvtx::Vec3{Float64}, raydir::Vec3{Float64}
     )
     found = false
@@ -2242,8 +2241,9 @@ function _dsk_bux_ray(
         xfnd, sphvtx = _m_surfpt(vertex, raydir, maxrad, maxrad, maxrad)
         xfnd || return nohit
     end
-    hitseg = MVector{_DSK_HITBUF, Int}(undef)
-    hitdst = MVector{_DSK_HITBUF, Float64}(undef)
+    # `_StackVec`s stay on the stack also with `--check-bounds=yes`, unlike `MVector`s
+    hitseg = _StackVec{_DSK_HITBUF, Int}(undef)
+    hitdst = _StackVec{_DSK_HITBUF, Float64}(undef)
     nhit, multfr = _dsk_collect!(
         hitseg, hitdst, ks, segs, tols, bodyid, srflst, et, fixfid, vertex, sphvtx, raydir
     )
@@ -2251,7 +2251,7 @@ function _dsk_bux_ray(
     nhit > _DSK_HITBUF && return _dsk_bux_heap(
         ks, tols, segs, nhit, bodyid, srflst, et, fixfid, vertex, sphvtx, raydir
     )
-    iorder = MVector{_DSK_HITBUF, Int}(undef)
+    iorder = _StackVec{_DSK_HITBUF, Int}(undef)
     _dsk_orderd!(iorder, hitdst, nhit)
     return _dsk_search(
         ks, segs, tols, hitseg, hitdst, iorder, nhit, multfr, et, fixfid, vertex,

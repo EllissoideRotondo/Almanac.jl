@@ -889,7 +889,7 @@ Sort `ord[1:n]` in place by the Shell sort of SPICELIB (`orderd`, `zzekjsrt`): `
 tells that item `a` can stay before item `b`. The comparisons and swaps are those of
 CSPICE, so the result is the same also where the sort is not stable.
 """
-@inline function _shellsort!(ord::AbstractVector, n::Int, le::F) where {F}
+@inline function _shellsort!(ord, n::Int, le::F) where {F}
     # not `checkbounds`, whose error captures `ord` and allocates on Julia 1.10
     (firstindex(ord) == 1 && 0 <= n <= length(ord)) || _throw_sort_bounds(n, length(ord))
     gap = n ÷ 2
