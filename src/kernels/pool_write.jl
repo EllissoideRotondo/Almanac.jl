@@ -879,11 +879,24 @@ function stpool(ks::KernelSet, item::AbstractString, nth::Integer, contin::Abstr
     v isa Vector{String} || return nothing
     mark = rstrip(contin, ' ')
     # A blank marker is one blank (RTRIM), which only a blank element ends in.
-    s = pool_string_joined(v, nth, isempty(mark) ? " " : mark)
+    m = isempty(mark) ? " " : mark
+    s = pool_string_joined(v, nth, m)
     s === nothing && return nothing
-    # `stpool_c` drops the trailing blanks, and returns one blank for a blank string.
+    # `stpool_c` drops the trailing blanks; a blank string is one blank only at size 1.
     r = rstrip(s, ' ')
-    return isempty(r) ? " " : String(r)
+    isempty(r) || return String(r)
+    return _stpool_size(v, nth, m) == 1 ? " " : ""
+end
+
+# The SIZE of `stpool_`: RTRIM counts a blank element that ends the string as one character.
+function _stpool_size(v::Vector{String}, nth::Integer, mark::AbstractString)
+    buf = IOBuffer()
+    i = 1
+    for _ in 1:(nth - 1)                 # invariant: i is the first element of string k + 1
+        i = _joined_from(buf, v, i, mark)[2] + 1
+    end
+    str, last = _joined_from(buf, v, i, mark)
+    return length(str) + (last <= length(v) && isempty(rstrip(v[last], ' ')))
 end
 
 # --- Watchers ---

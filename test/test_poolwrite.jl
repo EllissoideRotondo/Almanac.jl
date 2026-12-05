@@ -328,6 +328,12 @@ group(
         @test stpool(ctx, "PW_LONG", 2, "//") == "alone"
         @test stpool(ctx, "PW_LONG", 3, "//") == "x y"
         @test stpool(ctx, "PW_LONG", 4, "//") === nothing
+        # Regression: a string of markers only is empty, as `stpool_c` gives it; one blank
+        # element is one blank.
+        pcpool(ctx, "PW_EMPTY", ["a", "//", "  //"])
+        @test stpool(ctx, "PW_EMPTY", 2, "//") == ""
+        pcpool(ctx, "PW_EMPTY", ["   "])
+        @test stpool(ctx, "PW_EMPTY", 1, "//") == " "
         # Regression: pcpool kept trailing blanks and 80 characters rather than 80 bytes, and a
         # blank marker did not join a blank element to the next.
         pw_both(() -> SPICE.pcpool("PW_BLANKS", ["ab  ", "  c", " ", "d"]), () -> pcpool(ctx, "PW_BLANKS", ["ab  ", "  c", " ", "d"]))
