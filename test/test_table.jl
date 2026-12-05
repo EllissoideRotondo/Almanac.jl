@@ -186,9 +186,16 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
         @test table_span(redge) == (a, b)
         @test table_rotation(redge, b) isa SMatrix{3, 3, Float64}
         @test throws_kind(() -> table_rotation(redge, nextfloat(b)), :spkinsuffdata)
-        # Regression: a table that ends at 0 from a large negative epoch (a walk by ulps).
-        hi = table_span(Almanac.EphemerisTable(zeros(6), -86400.0, 86400.0, 1, 2, 301, 399, 1, 0.0))[2]
-        @test hi + 86400.0 <= 86400.0 < nextfloat(hi) + 86400.0
+        # Regression: a table that ends near 0 from a large |t0| took up to 1e18 ulp steps.
+        for (a, len) in (
+                (-86400.0, 86400.0), (-1.0e9, 1.0e9 + 1.0e-3), (-1.0e-3, 1.0e-3), (-5.0e-324, 5.0e-324),
+                (-1.0e300, 1.0e300), (0.0, 1.0e-300), (-10.0, 20.0), (1.0e20, 1.0),
+            )
+            hi = table_span(Almanac.EphemerisTable(zeros(6), a, len, 1, 2, 301, 399, 1, 0.0))[2]
+            @test hi - a <= len < nextfloat(hi) - a
+        end
+        @test table_span(ephemeris_table(ctx, 301, -86400.0, 0.0, "J2000", "NONE", 399))[2] >= 0.0
+        @test 0.0 <= table_span(rotation_table(ctx, "J2000", "IAU_EARTH", -86400.0, 0.0))[2] < 1.0e-9
     end
 
     @apart @testset "derivatives, allocation, types" begin
