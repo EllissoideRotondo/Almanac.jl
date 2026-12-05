@@ -1167,6 +1167,8 @@ group("EK write: input checks give the errors of CSPICE") do
     s3, r3 = Almanac.ekifld(h, "C", 2, ["V"], ["DATATYPE = INTEGER, SIZE = VARIABLE"])
     @test neo_kind(() -> Almanac.ekacli(h, s3, "V", [1, 2], [2^62, 2^62], falses(2), r3)) === :invalidcount
     @test_throws ArgumentError Almanac.ekacli(h, s3, "V", [1, 2], ZeroBased([1, 1]), falses(2), r3)
+    # Regression: a size below typemin(Int32) gave a raw InexactError.
+    @test neo_kind(() -> Almanac.ekacli(h, s3, "V", [1, 2], [-1.0e300, 1.0], falses(2), r3)) === :invalidcount
     # Regression: entry sizes of type Float64 gave a raw MethodError.
     Almanac.ekacli(h, s3, "V", [1, 2], [1.0, 1.0], falses(2), r3)
     Almanac.ekffld(h, s3, r3)

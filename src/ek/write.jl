@@ -1154,7 +1154,7 @@ function _ekw_fast_counts(
             for r in 1:nrows  # invariant: the entry sizes of the rows before r are valid
                 e = entszs[r]
                 # The file stores a size in 32 bits; this bound also keeps the sum below exact.
-                (e isa Real && isinteger(e) && e <= typemax(Int32)) || throw(
+                (e isa Real && isinteger(e) && typemin(Int32) <= e <= typemax(Int32)) || throw(
                     SpiceError(:invalidcount, "$who: entry size $e of row $r is not a 32-bit integer")
                 )
                 n = Int(e)
