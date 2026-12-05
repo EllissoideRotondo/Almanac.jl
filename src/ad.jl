@@ -136,7 +136,7 @@ function _ad_rule(
         ::typeof(_tis_point), ks::KernelSet, body::Int32, et::Real, req::Int32,
         ::Val{N}
     ) where {N}
-    jet = _tis_point(ks, body, et, req, Val(N + 1))
+    jet = _tis_taylor(ks, body, et, req, Val(N + 1))
     return _tis_point(ks, body, et, req, Val(N)), Base.tail(jet)
 end
 
@@ -246,8 +246,9 @@ end
 function _ad_tis_point(
         ks::KernelSet, body::Int32, et::T, req::Int32, v::Val{N}
     ) where {T <: Real, N}
-    jet = _tis_point(ks, body, primal(et), req, Val(N + _ad_order(T)))
-    return _ad_lift_jet(jet, et, v)
+    t = primal(et)
+    jet = _tis_taylor(ks, body, t, req, Val(max(N + _ad_order(T), 1)))
+    return _ad_lift_plain(jet, _tis_point(ks, body, t, req, v), et)
 end
 
 function _ad_deltet_eval(ks::KernelSet, et::T, isutc::Bool) where {T <: Real}

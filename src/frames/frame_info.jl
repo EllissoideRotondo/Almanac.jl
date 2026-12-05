@@ -483,20 +483,26 @@ end
 Derivative point of `tipbod` and `tisbod`: the matrix from the inertial frame `req` to
 the body-fixed frame of `body` at `et` and its time derivatives of orders 1 to N. At a
 `Float64` epoch orders 0 and 1 are those of `_body_state`, as `tisbod_`; the other
-orders come from `_body_rotation` on a Taylor epoch.
+orders come from `_body_rotation` on a Taylor epoch (`_tis_taylor`).
 """
 function _tis_point(ks::KernelSet, body::Int32, et::T, req::Int32, ::Val{N}) where {T <: Real, N}
-    # The assertions give the result a concrete type, which the rule of Enzyme needs.
     if et isa Float64 && N <= 1
-        m = _body_state(ks, body, et, req)
-        r, d = map(x -> x.v, m), map(x -> x.d[1], m)
-        return (N == 0 ? (r,) : (r, d))::NTuple{N + 1, Mat3{T}}
+        ms = _body_state(ks, body, et, req)
+        r = map(x -> x.v, ms)
+        N == 0 && return (r,)
+        return (r, map(x -> x.d[1], ms))
     end
-    m = _body_rotation(ks, body, taylor_var(et, Val(max(N, 1))), req)
-    jet = ntuple(k -> map(x -> derivatives(x)[k], m), Val(N + 1))::NTuple{N + 1, Mat3{T}}
+    jet = _tis_taylor(ks, body, et, req, Val(N))
     et isa Float64 || return jet
     r0, dr0 = _tis_point(ks, body, et, req, Val(1))
     return Base.setindex(Base.setindex(jet, r0, 1), dr0, 2)
+end
+
+# The exact jet of order N of `_body_rotation`, from a Taylor epoch; the AD rules take
+# their derivatives from it, as those of `frame_rotation` take them from `rotation_jet`.
+function _tis_taylor(ks::KernelSet, body::Int32, et::Real, req::Int32, ::Val{N}) where {N}
+    mt = _body_rotation(ks, body, taylor_var(et, Val(max(N, 1))), req)
+    return ntuple(k -> map(x -> derivatives(x)[k], mt), Val(N + 1))
 end
 
 """

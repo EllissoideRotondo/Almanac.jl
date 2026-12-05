@@ -304,6 +304,21 @@ group("3. derivatives", Kernels.FULL_SET_FILES...) do
         @test throws_kind(() -> spkder(ctx, 301, 0.0, "J2000", "LT+S", 399, Val(19)), :badarg)
         @test throws_kind(() -> pxder(ctx, "J2000", "IAU_EARTH", 0.0, Val(19)), :badarg)
     end
+
+    @apart @testset "tipbod over PCK type 3: the derivative of the rotation" begin
+        # Regression: ForwardDiff of tipbod gave the angular-velocity series of the segment
+        # (here 5 deg/s against a W of 1 deg/s) for the derivative of the rotation.
+        p = joinpath(mktempdir(), "t3.bpc")
+        h = pckopn(p, "t3")
+        w = pck03b(h, "spin", 3000, "J2000", 0.0, 100.0, 1)
+        pck03a(w, [50.0, 50.0, -90.0, 0.0, 90.0, 0.0, 50.0, 50.0, 0.0, 0.0, 0.0, 0.0, 5.0, 0.0], [0.0])
+        pck03e(w)
+        pckcls(h)
+        c = SpiceContext()
+        furnsh(c, p)
+        d = ForwardDiff.derivative(t -> tipbod(c, "J2000", 3000, t), 30.0)
+        @test d ≈ ForwardDiff.derivative(t -> pxform(c, "J2000", "ITRF93", t), 30.0) rtol = 1.0e-12
+    end
 end
 
 FULL || @eval Base.Experimental.@optlevel -1    # the level of the session again

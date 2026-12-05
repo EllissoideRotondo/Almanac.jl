@@ -69,6 +69,11 @@ group("8. quality gates", Kernels.FULL_SET_FILES...) do
             @test warm(alloc_query, q, et) == 0
             @test warm(alloc_query_pos, q, et) == 0
         end
+        # Regression: a variable of `_tis_point` captured by a closure was boxed.
+        for body in (399, 301)
+            @test warm((c, t) -> @allocated(tipbod(c, 1, body, t)), ctx, et) == 0
+            @test warm((c, t) -> @allocated(tisbod(c, 1, body, t)), ctx, et) == 0
+        end
         # Regression: a provider was boxed again at each call.
         c = SpiceContext()
         add_ephemeris!(t -> SVector(7000.0 + t, 0.0, 0.0, 1.0, 7.5, 0.0), c, -1000, 399, 1, 0.0, 1.0e9)
