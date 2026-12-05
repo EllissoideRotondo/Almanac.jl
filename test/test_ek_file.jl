@@ -114,6 +114,14 @@ group("EK files: segments, summaries and column entries through a handle") do
         hn = ekopr(p)
         @test neo_kind(() -> ekrcei(hn, 1, 1, "ID")) == :invalidformat
         ekcls(hn)
+        # Regression: a key count of the segment tree past the file size allocated it.
+        cp(paths[1], p; force = true)
+        chmod(p, 0o644)
+        h = dasopw(p)
+        root = Almanac._ek_ibase(Almanac._ek_segtree(h)) + Almanac._EK_TRNKEY
+        dasudi(h, root, root, Int32[typemax(Int32)])
+        dascls(h)
+        @test neo_kind(() -> furnsh(SpiceContext(), p)) == :bug
     end
 end
 

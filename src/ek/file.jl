@@ -227,15 +227,25 @@ end
 @inline _ek_trdp(ints::AbstractVector{Int32}, tree::Integer, key::Integer) =
     _ek_trlk(ints, tree, key)[1]
 
+# The key count of the root of `tree`; a damaged file can state any count, and each key
+# takes an integer of the file.
+function _ek_tree_count(ints::AbstractVector{Int32}, tree::Integer)
+    n = _ek_trsz(ints, tree)
+    0 <= n <= length(ints) || throw(
+        SpiceError(:bug, "the tree with root page $tree states $n keys; the file has $(length(ints)) integers")
+    )
+    return n
+end
+
 """
     _ek_tree_values(ints, tree) -> Vector{Int32}
 
 All data values of the tree with the root page `tree`, in key order. Throws
 `SpiceError(:bug)` for a tree whose nodes do not hold the number of keys that the root
-states.
+states, or whose root states more keys than the file has integers.
 """
 function _ek_tree_values(ints::AbstractVector{Int32}, tree::Integer)
-    n = _ek_trsz(ints, tree)
+    n = _ek_tree_count(ints, tree)
     out = Vector{Int32}(undef, n)
     depth = Int(_ek_at(ints, _ek_ibase(tree) + _EK_TRDPTH))
     filled = _ek_tree_walk!(out, 0, ints, Int(tree), true, depth)
@@ -448,7 +458,7 @@ function open_ek(path::AbstractString)
     h = _das_load(path, "furnsh", false)
     segs = try
         _ek_check(h, path, "furnsh")
-        nseg = _ek_nseg(h)
+        nseg = _ek_tree_count(h.ints, _ek_segtree(h))
         nseg < 1 && throw(SpiceError(:eknosegments, "The EK file $path contains no segments."))
         _EKSegment[_ek_segment(h, i) for i in 1:nseg]
     catch
