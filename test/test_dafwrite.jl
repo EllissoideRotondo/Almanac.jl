@@ -3115,6 +3115,31 @@ group("9. DAF access, SPK and CK writers") do
         dafcls(h)
         furnsh(cx, joinpath(dir, "type_minus_one.bsp"))
         @test neo_kind(() -> spkezr(cx, -8, 5.0, "J2000", "NONE", 399)) !== :none
+        # Regression: infinite segment bounds were refused at load; CSPICE loads them,
+        # and a NaN bound covers no epoch.
+        pinf = joinpath(dir, "infinite_bounds.bsp")
+        h = spkopn(pinf, "INF", 0)
+        for body in (-10, -11)
+            spkw15(h, body, 399, "J2000", 0.0, 100.0, "S", 0.0, [0.0, 0, 1], [1.0, 0, 0], 7000.0, 0.1, 0.0, [0.0, 0, 1], 398600.4418, 0.0, 6378.0)
+        end
+        spkcls(h)
+        h = dafopw(pinf)
+        dafbfs(h)
+        for t in ([-Inf, Inf], [NaN, 100.0])
+            daffna(h)
+            _, ic = dafus(dafgs(h), 2, 6)
+            dafrs(h, dafps(t, ic))
+        end
+        dafcls(h)
+        cx = SpiceContext()
+        furnsh(cx, pinf)
+        try
+            SPICE.furnsh(pinf)
+            @test spkezr(cx, -10, 1.0e9, "J2000", "NONE", 399)[1] == collect(SPICE.spkezr("-10", 1.0e9, "J2000", "NONE", "399")[1])
+        finally
+            SPICE.kclear()
+        end
+        @test neo_kind(() -> spkezr(cx, -11, 50.0, "J2000", "NONE", 399)) === :spkinsuffdata
         # Regression: a type 2 record of radius 0 gave NaN; spke02 signals INVALIDRADIUS.
         prad = joinpath(dir, "radius_zero.bsp")
         h = spkopn(prad, "RADIUS", 0)

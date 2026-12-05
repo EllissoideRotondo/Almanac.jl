@@ -534,14 +534,9 @@ function _daf_parse(
                 )
                 for i in 1:nsum
                     off = base + 8 * (3 + (i - 1) * ss)
+                    # Infinite bounds load, as in CSPICE; a NaN bound covers no epoch.
                     t0 = _daf_f64(raw, off, little)
                     t1 = _daf_f64(raw, off + 8, little)
-                    (isfinite(t0) && isfinite(t1)) || throw(
-                        SpiceError(
-                            :baddaf,
-                            "segment $(length(segments) + 1) has non-finite epochs in $path"
-                        )
-                    )
                     ic = ntuple(j -> _daf_i32(raw, off + 16 + 4 * (j - 1), little), 6)
                     push!(names, _daf_name(raw, rec, i, ss))
                     if idword == "NAIF/DAF" && ni == 6 && length(names) == 1
