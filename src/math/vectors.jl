@@ -140,7 +140,7 @@ See also [`vhat`](@ref), [`unorm`](@ref), [`vdist`](@ref), [`vnormg`](@ref).
 
 - [NAIF documentation of `vnorm_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/vnorm_c.html)
 """
-vnorm(v1::AbstractVector) = _m_norm(_m_v3(v1))
+vnorm(v1::AbstractVector) = _m_norm(_m_v3(v1), true)
 
 """
     vhat(v1) -> SVector{3}
@@ -157,7 +157,7 @@ See also [`unorm`](@ref), [`dvhat`](@ref), [`vhatg`](@ref).
 
 - [NAIF documentation of `vhat_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/vhat_c.html)
 """
-vhat(v1::AbstractVector) = _m_hat(_m_v3(v1))
+vhat(v1::AbstractVector) = _m_hat(_m_v3(v1), true)
 
 """
     unorm(v1) -> (vout::SVector{3}, vmag)
@@ -180,7 +180,7 @@ See also [`vhat`](@ref), [`vnorm`](@ref), [`unormg`](@ref).
 
 - [NAIF documentation of `unorm_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/unorm_c.html)
 """
-unorm(v1::AbstractVector) = _m_unorm(_m_v3(v1))
+unorm(v1::AbstractVector) = _m_unorm(_m_v3(v1), true)
 
 """
     vdist(v1, v2)
@@ -221,7 +221,7 @@ See also [`dvsep`](@ref), [`vsepg`](@ref).
 
 - [NAIF documentation of `vsep_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/vsep_c.html)
 """
-vsep(v1::AbstractVector, v2::AbstractVector) = _m_vsep(_m_v3(v1), _m_v3(v2))
+vsep(v1::AbstractVector, v2::AbstractVector) = _m_vsep(_m_v3(v1), _m_v3(v2), true)
 
 """
     vrel(v1, v2)
@@ -1284,7 +1284,7 @@ end
 @inline function _m_maxabsg(v::AbstractVector)
     scale = 0.0
     @inbounds for x in v                       # invariant: scale bounds the elements seen
-        scale = max(scale, abs(primal(x)))
+        scale = _m_fmax(scale, abs(primal(x)))   # `MaxAbs` of `vnormg_c`
     end
     return scale
 end
@@ -1347,7 +1347,7 @@ function unormg(v1::AbstractVector)
         return _m_gmap(x -> _m_f(x) / vmag, v1), vmag
     end
     z = zero(vmag)
-    return _m_gmap(x -> _m_f(x) * z, v1), vmag
+    return _m_gmap(x -> z + zero(_m_f(x)), v1), vmag
 end
 
 """

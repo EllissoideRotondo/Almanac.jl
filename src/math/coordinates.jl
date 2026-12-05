@@ -166,7 +166,7 @@ sphrec(r::Real, colat::Real, slon::Real) = _m_sphrec(_m_f(r), _m_f(colat), _m_f(
 # --- cylindrical ----------------------------------------------------------------------
 
 @inline function _m_reccyl(v::SVector{3})
-    big = max(abs(primal(v[1])), abs(primal(v[2])))
+    big = _m_fmax(abs(primal(v[1])), abs(primal(v[2])))   # `MaxAbs` of `reccyl_c`
     z0 = zero(atan(v[1] / 1.0))
     big == 0.0 && return z0, z0, v[3] + z0
     x = v[1] / big
