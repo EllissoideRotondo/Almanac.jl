@@ -153,7 +153,8 @@ seconds past J2000 TDB.
 `dR` is the rate that CSPICE gives. For a CK frame it comes from the angular velocity
 of the CK segment, and only segments with angular velocity are used. For CK frames,
 some dynamic frames and switch frames, which [`pxder`](@ref) lists, `dR` can differ
-from the exact derivative of `R`; order 1 of `pxder` gives that.
+from the exact derivative of `R`; order 1 of `pxder` gives that. For an epoch wider than
+`Float64`, such as a `BigFloat`, `R` is computed at that epoch and `dR` at `Float64(et)`.
 
 !!! warning "Difference from CSPICE"
     For a body-fixed frame whose text PCK has cubic angles, `dR` is the exact derivative

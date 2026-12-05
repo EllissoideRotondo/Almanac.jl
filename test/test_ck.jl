@@ -418,6 +418,11 @@ group(
             r = pxform(ctx, "J2000", case.frame, et)
             @test maximum(abs.(Float64.(pxform(ctx, "J2000", case.frame, big(et))) - r)) <= 1.0e-12
         end
+        # Regression: a BigFloat epoch gave the exact derivative, not the angular velocity
+        # of the segment (here a type 3 segment, piecewise constant).
+        case = only(c for c in CK_CASES if c.frame == "TESTSC_T3")
+        et = sct2e(ctx, case.sc, ck_tags(case)[2] + 0.25)
+        @test sxform(ctx, "J2000", case.frame, big(et))[4:6, 1:3] == sxform(ctx, "J2000", case.frame, et)[4:6, 1:3]
     end
 
     @apart @testset "pxform, sxform and spkezr with CK frames" begin

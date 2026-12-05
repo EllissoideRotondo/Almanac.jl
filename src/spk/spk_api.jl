@@ -54,8 +54,17 @@ derivatives to order N, for any epoch number type: `rotation_jet` for a plain ep
 @inline frame_jet(ks::KernelSet, from::Int32, to::Int32, et::Real, ::Val{0}) =
     (frame_rotation(ks, from, to, et),)
 @inline function frame_jet(ks::KernelSet, from::Int32, to::Int32, et::Real, v::Val{N}) where {N}
+    N == 1 && !(et isa Taylor) && return _wide_frame_jet(ks, from, to, et)
     d = map(derivatives, frame_rotation(ks, from, to, taylor_var(et, v)))
     return ntuple(k -> map(x -> x[k], d), Val(N + 1))
+end
+
+# A plain epoch wider than Float64 (BigFloat): the rotation at that epoch, and the rate of
+# `sxform` at `Float64(et)`, which CSPICE takes from the CK and dynamic frame data.
+@noinline function _wide_frame_jet(ks::KernelSet, from::Int32, to::Int32, et::Real)
+    r = frame_rotation(ks, from, to, et)
+    dr = frame_jet(ks, from, to, Float64(et), Val(1))[2]
+    return r, map(x -> convert(eltype(r), x), dr)
 end
 
 "Jet of order N of `seg` at `et` in the segment frame `seg.frame`."
