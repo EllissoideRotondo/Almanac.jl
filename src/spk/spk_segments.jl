@@ -226,9 +226,9 @@ function _spkpvn_record(h::DAFHandle, dc, ic, t::Float64)
     return rec, seg
 end
 
-"The loaded SPK file with the path `file`; throws `SpiceError(:nosuchhandle)` if there is none."
+"The loaded SPK file with the path `file`, the later one first as in `spksfs`; throws `SpiceError(:nosuchhandle)` if there is none."
 function _spk_loaded(ks::KernelSet, file::AbstractString)
-    for entry in ks.loaded
+    for entry in Iterators.reverse(ks.loaded)
         c = entry.content
         entry.path == file && c isa DAF && c.kind === :SPK && return c
     end
