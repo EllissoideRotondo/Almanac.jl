@@ -152,6 +152,7 @@ function ekopw(path::AbstractString)
     try
         _ek_check(h, h.path, "ekopw")
         _ekw_file_check(h)
+        h.ekchecked = true
     catch
         h.isopen = false                 # the file is not an EK: close without a write
         _open_unregister!(h)
@@ -681,6 +682,7 @@ function _ekw_locate(
     )
     _chkfstr(who, "column name", column)
     _ek_check_read(h, who)
+    h.writable && _ekw_words_check(h)
     segdsc = Vector{Int32}(_ek_sdsc(h, segno))
     coldsc = _ekw_cdsc(h, segdsc, column)
     _ek_check_type(h, who, column, coldsc[_EK_TYPIDX], types, segno, recno)

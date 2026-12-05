@@ -50,7 +50,10 @@ mutable struct DASHandle
     free::Int
     lastrc::NTuple{3, Int}
     lastwd::NTuple{3, Int}
+    ekchecked::Bool                  # the EK writers checked the words; a DAS write clears it
 end
+DASHandle(path, file, writable, isopen, idword, ifname, nresvr, nresvc, ncomr, ncomc, resv, comments, chars, dps, ints, free, lastrc, lastwd) =
+    DASHandle(path, file, writable, isopen, idword, ifname, nresvr, nresvc, ncomr, ncomc, resv, comments, chars, dps, ints, free, lastrc, lastwd, false)
 
 function Base.show(io::IO, h::DASHandle)
     return print(
@@ -902,6 +905,7 @@ an example.
 """
 function dasadd(h::DASHandle, data::AbstractVector{<:Real})
     _das_check_write(h, "dasadd")
+    h.ekchecked = false
     append!(h.dps, data)
     return nothing
 end
@@ -932,6 +936,7 @@ Throws `SpiceError(:valueoutofrange)` if a value does not fit in 32 bits.
 """
 function dasadi(h::DASHandle, data::AbstractVector{<:Integer})
     _das_check_write(h, "dasadi")
+    h.ekchecked = false
     _das_check_int32("dasadi", data)
     append!(h.ints, data)
     return nothing
@@ -950,6 +955,7 @@ runs.
 """
 function dasadc(h::DASHandle, data::AbstractString)
     _das_check_write(h, "dasadc")
+    h.ekchecked = false
     append!(h.chars, codeunits(data))
     return nothing
 end
@@ -974,6 +980,7 @@ function dasudd(h::DASHandle, first::Integer, last::Integer, data::AbstractVecto
     _das_check_open(h, "dasudd")
     _das_check_update(h, "dasudd", first, last, length(h.dps))
     _das_check_write(h, "dasudd")
+    h.ekchecked = false
     first > last && return nothing
     length(data) >= last - first + 1 || throw(SpiceError(:badarg, "dasudd: data is too short"))
     copyto!(h.dps, first, data, firstindex(data), last - first + 1)
@@ -1001,6 +1008,7 @@ function dasudi(h::DASHandle, first::Integer, last::Integer, data::AbstractVecto
     _das_check_open(h, "dasudi")
     _das_check_update(h, "dasudi", first, last, length(h.ints))
     _das_check_write(h, "dasudi")
+    h.ekchecked = false
     first > last && return nothing
     length(data) >= last - first + 1 || throw(SpiceError(:badarg, "dasudi: data is too short"))
     _das_check_int32("dasudi", view(data, firstindex(data):(firstindex(data) + (last - first))))
@@ -1032,6 +1040,7 @@ function dasudc(h::DASHandle, first::Integer, last::Integer, data::AbstractStrin
     _das_check_open(h, "dasudc")
     _das_check_update(h, "dasudc", first, last, length(h.chars))
     _das_check_write(h, "dasudc")
+    h.ekchecked = false
     first > last && return nothing
     units = codeunits(data)
     length(units) >= last - first + 1 || throw(SpiceError(:badarg, "dasudc: data is too short"))

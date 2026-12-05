@@ -21,8 +21,12 @@ The check of `zzekpgch` for write access: `h` is open (`:dasnosuchhandle`), writ
 @inline function _ekw_check(h::DASHandle, who::AbstractString)
     _das_check_write(h, who)
     _ek_check(h, h.path, who)
+    _ekw_words_check(h)
     return nothing
 end
+
+# A handle of `dasopw`, or one that a DAS write changed, has unchecked words.
+@inline _ekw_words_check(h::DASHandle) = h.ekchecked || (_ekw_file_check(h); h.ekchecked = true)
 
 "Write `val` as five base-128 characters at `buf[at:at+4]` (`prtenc`)."
 @inline function _ekw_enc!(buf::Vector{UInt8}, at::Int, val::Integer)
