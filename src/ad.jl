@@ -17,7 +17,7 @@ const _AD_CONSTANT = (
     gdpool, gipool, gcpool, gnpool, dtpool, expool, namfrm, frmnam, frinfo, cidfrm,
     cnmfrm, ccifrm, str2et, utc2et, tparse,
     _spk_abcorr, _geo_method, _body_id, _frame_code, _geo_frinfo,
-    _geo_fixfid, _positive_radii, _geo_shape, _lsk, _lsk_constants, _unitim_code, _deltet_isutc,
+    _geo_fixfid, _positive_radii, _geo_shape, _lsk, _lsk_table, _lsk_constants, _unitim_code, _deltet_isutc,
     _m_nearpt_plain, _prop2b_root, _spk_plan, _frame_plan,
     # string checks and parsers, and lookups with `try` blocks, on the way to a point
     _chkfstr, _m_bodyid, _m_pgrsense, _irf_id, _m_cosys, _m_unit, _ltime_sign, _geo_sepradius,

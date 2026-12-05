@@ -163,7 +163,7 @@ function getelm(ks::KernelSet, frstyr::Integer, lines)
     year = _wrap32(div(first, 100) * 100 + Int(yr))
     year < first && (year = _wrap32(year + 100))
     # The leap seconds are needed only now, as in zzgetelm_, after all the checks.
-    l = _lsk(ks)
+    l = _lsk_table(ks)
     # A year or day outside the 32-bit integers wraps, as in CSPICE.
     epoch = _ttrans(l, _TT_YDD, _TT_TDB, _tvec(year, day), Val(true))[1]
     return epoch, SVector{10, Float64}(ndt20, ndd60, bstar, incl, node0, ecc, omega, mo, no, epoch)
@@ -232,7 +232,7 @@ function evsgp4(ks::KernelSet, et::Real, geophs, elems)
     (isfinite(primal(et)) && isfinite(e[10])) || throw(
         SpiceError(:badarg, "evsgp4: the epoch $(primal(et)) or the element epoch $(e[10]) is not finite")
     )
-    p, v = _t10_propagate(_lsk(ks), g, e, et)
+    p, v = _t10_propagate(_lsk_table(ks), g, e, et)
     return vcat(p, v)
 end
 @_context_forms evsgp4(et::Real, geophs, elems)

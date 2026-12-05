@@ -179,7 +179,7 @@ function _spkpvn_bounds(dtype::Integer, t0::Float64, t1::Float64, e::Real)
 end
 
 function _spkpvn_state(ks::KernelSet, data::Vector{Float64}, seg::Segment, e::Real)
-    p, v = seg.dtype == Int32(10) ? _t10_jet(_lsk(ks), data, seg, e, Val(1)) :
+    p, v = seg.dtype == Int32(10) ? _t10_jet(_lsk_table(ks), data, seg, e, Val(1)) :
         spk_eval(data, seg, e, Val(1))
     return Int(seg.frame), vcat(p, v), Int(seg.center)
 end

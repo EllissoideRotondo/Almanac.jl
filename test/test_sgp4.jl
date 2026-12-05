@@ -398,6 +398,18 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
         @test (@inferred getelm(ctx0, 1957, pair)) isa Tuple{Float64, SVector{10, Float64}}
         # A tuple of lines and lines without the checksum column are accepted.
         @test getelm(ctx0, 1957, (pair[1], pair[2])) == getelm(ctx0, 1957, pair)
+        # Regression: leap seconds out of order gave elements; `ttrans_` refuses them.
+        bad = SpiceContext()
+        lmpool(
+            bad, [
+                "DELTET/DELTA_T_A = 32.184", "DELTET/K = 1.657D-3", "DELTET/EB = 1.671D-2",
+                "DELTET/M = ( 6.239996 1.99096871D-7 )",
+                "DELTET/DELTA_AT = ( 10, @1972-JAN-1 11, @1971-JUL-1 37, @2017-JAN-1 )",
+            ]
+        )
+        @test throws_kind(() -> getelm(bad, 1957, pair), :badleapseconds)
+        ep, el = getelm(ctx0, 1957, pair)
+        @test throws_kind(() -> evsgp4(bad, ep, SGP4_GEOPHS, el), :badleapseconds)
         # Regression: lines indexed from 0 gave a BoundsError.
         @test getelm(ctx0, 1957, ZeroBased(collect(pair))) == getelm(ctx0, 1957, pair)
         short = [p[1:68] for p in pair]
