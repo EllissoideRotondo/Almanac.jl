@@ -865,6 +865,7 @@ group(
         # Regression: calls without derivatives gave a MethodError for a dual number.
         @test throws_kind(() -> ckfxfm(ctx, -77003, ForwardDiff.Dual(et, 1.0)), :badarg)
         @test throws_kind(() -> ckgp(ctx, -77003, ForwardDiff.Dual(tk[10], 1.0), 0.0, "J2000"), :badarg)
+        @test throws_kind(() -> ckgpav(ctx, -77003, tk[10], ForwardDiff.Dual(0.5, 1.0), "J2000"), :badarg)
     end
 
     @apart @testset "records of type 2 and type 3 segments" begin

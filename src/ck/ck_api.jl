@@ -133,7 +133,7 @@ function ckgp(ks::KernelSet, inst::Integer, sclkdp::Real, tol::Real, ref::NameOr
     i = _int32_arg(inst)
     _chkfstr("ckgp", "string `ref`", ref)       # CHKFSTR of ckgp_c
     tol < 0 && return nothing                # `ckgp_`/`ckgpav_`: not found, no error
-    found, cmat, _, clkout, refseg = _ck_search(ks, i, Float64(_plain_epoch(sclkdp, "ckgp")), Float64(tol), false)
+    found, cmat, _, clkout, refseg = _ck_search(ks, i, Float64(_plain_epoch(sclkdp, "ckgp")), Float64(_plain_epoch(tol, "ckgp")), false)
     found || return nothing
     refreq = frame_id(ks, ref)
     if refreq != refseg
@@ -163,7 +163,7 @@ function ckgpav(ks::KernelSet, inst::Integer, sclkdp::Real, tol::Real, ref::Name
     i = _int32_arg(inst)
     _chkfstr("ckgpav", "string `ref`", ref)       # CHKFSTR of ckgpav_c
     tol < 0 && return nothing                # `ckgp_`/`ckgpav_`: not found, no error
-    found, cmat, av, clkout, refseg = _ck_search(ks, i, Float64(_plain_epoch(sclkdp, "ckgpav")), Float64(tol), true)
+    found, cmat, av, clkout, refseg = _ck_search(ks, i, Float64(_plain_epoch(sclkdp, "ckgpav")), Float64(_plain_epoch(tol, "ckgpav")), true)
     found || return nothing
     refreq = frame_id(ks, ref)
     if refreq != refseg
