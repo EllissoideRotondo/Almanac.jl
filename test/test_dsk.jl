@@ -1887,14 +1887,16 @@ group("12. DSK type 2 against CSPICE") do
         # Regressions, descriptor doubles of a latitudinal segment: an infinite or huge
         # longitude bound gave a DomainError of sincos in furnsh (CSPICE loads the file),
         # and a NaN maximum radius an AssertionError in the DSK shape of subpnt.
+        # One file each: Windows cannot replace a file that a context maps.
         for (k, x) in ((17, -Inf), (18, 1.0e308), (22, NaN))
-            cp(files[:a][1], p; force = true)
-            chmod(p, 0o644)
-            h = dasopw(p)
+            pk = joinpath(dir, "damaged_$k.bds")
+            cp(files[:a][1], pk; force = true)
+            chmod(pk, 0o644)
+            h = dasopw(pk)
             d = dlabfs(h)
             dasudd(h, d.dbase + k, d.dbase + k, [x])
             dascls(h)
-            c = neo_context([tk, spk, p])
+            c = neo_context([tk, spk, pk])
             @test neo_kind(() -> subpnt(c, "NADIR/DSK/UNPRIORITIZED", "MARS", 0.0, "IAU_MARS", "NONE", "MARS BARYCENTER")) isa Symbol
         end
         # Regression: dskd02 of a segment of data type 3 read past the segment (BoundsError).

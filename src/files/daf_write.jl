@@ -459,7 +459,7 @@ function dafena(h::DAFHandle)
     (_daf_word_ok(sumrec[3], 0, 125 ÷ ss - 1) && _daf_word_ok(sumrec[1], 0, typemax(Int32))) || throw(
         SpiceError(
             :baddaf,
-            "dafena: summary record $bward of $(h.path) has the control words $(sumrec[1:3])"
+            "dafena: summary record $bward of $(h.path) has the control words $(sumrec[1]), $(sumrec[2]) and $(sumrec[3])"
         )
     )
     narray = Int(sumrec[3])

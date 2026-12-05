@@ -3151,7 +3151,8 @@ group("9. DAF access, SPK and CK writers") do
         furnsh(cx, pinf)
         try
             SPICE.furnsh(pinf)
-            @test spkezr(cx, -10, 1.0e9, "J2000", "NONE", 399)[1] == collect(SPICE.spkezr("-10", 1.0e9, "J2000", "NONE", "399")[1])
+            # The C library of Windows rounds the conic propagation differently.
+            @test isapprox(spkezr(cx, -10, 1.0e9, "J2000", "NONE", 399)[1], collect(SPICE.spkezr("-10", 1.0e9, "J2000", "NONE", "399")[1]); rtol = 1.0e-13)
         finally
             SPICE.kclear()
         end
