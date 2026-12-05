@@ -96,6 +96,10 @@ import Random
         add_ephemeris!(probe, ctx, -1000, 399, "J2000", -10.0, 10.0)
         @test kdata(ctx, 3)[1] == "ephemeris of body -1000 (2)"
         @test throws_kind(() -> add_ephemeris!(probe, ctx, -1001, 399, "J2000", -10.0, 10.0; name = "ephemeris of body -1000"), :badarg)
+        # Regression: a file loaded under the name of a provider made spkpvn read the provider.
+        unload(ctx, spk)
+        add_ephemeris!(probe, ctx, -1001, 399, "J2000", -10.0, 10.0; name = spk)
+        @test throws_kind(() -> furnsh(ctx, spk), :badarg)
         kclear(ctx)
         @test ktotal(ctx) == 0
         @test_throws SpiceError spkezr(ctx, -1000, 0.0, "J2000", "NONE", 399)

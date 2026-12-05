@@ -323,7 +323,7 @@ function add_ephemeris!(
         _provider_register_jets(F)
         p = EphemerisProvider(n, b, c, fr, Float64(t0), Float64(t1), f, :SPK, kb, F)
         list = copy(ks.loaded)
-        push!(list, Loaded(n, "", p))
+        push!(list, Loaded(n, "", p, true))
         _pool_x_swap_loaded!(ctx, list, Loaded[])
     end
     return nothing
@@ -459,7 +459,7 @@ function add_frame!(
         list = copy(ks.loaded)
         _provider_register_rotations(F)
         fp = FrameProvider(String(name), p, Int32(id), c, r, f, :TEXT, F)
-        push!(list, Loaded(p, "", fp))
+        push!(list, Loaded(p, "", fp, true))
         _pool_x_swap_loaded!(ctx, list, Loaded[])
     end
     return nothing

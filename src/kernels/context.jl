@@ -312,6 +312,8 @@ Throws `SpiceError`:
 - `:dafnegaddr` for an old DAF file whose first summary has an address below 1, as in
   CSPICE;
 - the kinds that [`ldpool`](@ref) lists, for a malformed assignment in a text kernel;
+- `:badarg` if `path`, or a file that a meta-kernel lists, is the name of a loaded kernel
+  in memory or provider (see [`load_samples!`](@ref), [`add_ephemeris!`](@ref));
 - `:pathmismatch` for a meta-kernel whose numbers of `PATH_SYMBOLS` and `PATH_VALUES`
   differ;
 - `:nomoreroom` for a meta-kernel that would load more than 5300 files with itself.
@@ -340,6 +342,16 @@ function furnsh(ctx::SpiceContext, path::AbstractString)
         defs = @atomic ctx.timedefs
         old = KernelSet(ctx)
         entries = load_entries(path, defs.yearbound, defs.check, old.pool)
+        # A file must not take the name of a kernel in memory: the name is the key of `spkpvn`.
+        i = findfirst(e -> any(o -> o.memory && o.path == e.path, old.loaded), entries)
+        if i !== nothing
+            _release_entries!(entries)
+            throw(
+                SpiceError(
+                    :badarg, "furnsh: a kernel in memory named $(repr(entries[i].path)) is loaded; unload it first"
+                )
+            )
+        end
         list = copy(old.loaded)
         append!(list, entries)
         try

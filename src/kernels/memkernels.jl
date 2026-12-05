@@ -109,7 +109,7 @@ function furnsh(ctx::SpiceContext, h::DAFHandle; name::AbstractString, bodies = 
         ks = KernelSet(ctx)
         _check_new_name(ks, "furnsh", name)
         list = copy(ks.loaded)
-        push!(list, Loaded(String(name), "", daf))
+        push!(list, Loaded(String(name), "", daf, true))
         _pool_x_swap_loaded!(ctx, list, Loaded[])
     end
     return nothing

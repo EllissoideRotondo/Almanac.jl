@@ -270,13 +270,16 @@ file is not taken for a provider.
     Loaded
 
 One entry of the load list of a `KernelSet`, in load order. `source` is the path of
-the meta-kernel that caused the load, or `""` for a kernel loaded directly.
+the meta-kernel that caused the load, or `""` for a kernel loaded directly. `memory` is
+true for a kernel built in memory or a provider, whose `path` is a name and not a file.
 """
 struct Loaded
     path::String
     source::String
     content::Union{DAF, TextKernel, DSKFile, EKFile, EphemerisProvider, FrameProvider}
+    memory::Bool
 end
+Loaded(path, source, content) = Loaded(path, source, content, false)
 
 """
     FrameDef
