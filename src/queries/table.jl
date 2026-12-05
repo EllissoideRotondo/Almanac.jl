@@ -136,8 +136,9 @@ function _tab_last(t0::Float64, len::Float64)
         hi = _tab_ord(_tab_unord(hi) + step)
         step *= 2
     end
-    while hi - lo > 1                          # invariant: lo inside, hi outside
-        m = lo + (hi - lo) >> 1
+    # Int128: across 0 the distance of the ordered integers passes typemax(Int64).
+    while Int128(hi) - lo > 1                  # invariant: lo inside, hi outside
+        m = Int64((Int128(lo) + hi) >> 1)
         _tab_unord(m) - t0 <= len ? (lo = m) : (hi = m)
     end
     return _tab_unord(lo)

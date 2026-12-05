@@ -190,10 +190,15 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
         for (a, len) in (
                 (-86400.0, 86400.0), (-1.0e9, 1.0e9 + 1.0e-3), (-1.0e-3, 1.0e-3), (-5.0e-324, 5.0e-324),
                 (-1.0e300, 1.0e300), (0.0, 1.0e-300), (-10.0, 20.0), (1.0e20, 1.0),
+                # Regression: across 0 from 1e9 on, the bisection overflowed and gave (t0, t0).
+                (-1.2150524458859851e9, 3.497807094313191e9), (-3.0e9, 2.0e9), (-3.0e15, 5.0e15),
+                (-3.0e15, 2.0e15), (-1.0e300, 1.7e300), (-1.7e300, 1.0e300),
             )
             hi = table_span(Almanac.EphemerisTable(zeros(6), a, len, 1, 2, 301, 399, 1, 0.0))[2]
             @test hi - a <= len < nextfloat(hi) - a
         end
+        span = Almanac.EphemerisTable(zeros(24), -1.2150524458859851e9, 3.497807094313191e9 / 4, 4, 2, 3, 0, 1, 0.0)
+        @test table_span(span)[2] == Almanac._tab_last(span.t0, 4 * span.dt) > 2.28e9
         @test table_span(ephemeris_table(ctx, 301, -86400.0, 0.0, "J2000", "NONE", 399))[2] >= 0.0
         @test 0.0 <= table_span(rotation_table(ctx, "J2000", "IAU_EARTH", -86400.0, 0.0))[2] < 1.0e-9
     end
