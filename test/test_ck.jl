@@ -283,6 +283,10 @@ group(
         @test ckmeta(ctx, -99001, "SCLK") == CKFix.SC_TDB
         @test ckmeta(ctx, -77003, "SCLK") == -77           # the default rule
         @test throws_kind(() -> ckmeta(ctx, -77001, "CLOCK"), :unknownckmeta)
+        # Regression: a zero-padded ID in the name was read as the ID.
+        padded = SpiceContext()
+        pipool(padded, "CK_-077950_SCLK", [-5])
+        @test ckmeta(padded, -77950, "SCLK") == -77
     end
 
     @apart @testset "ckgp and ckgpav" begin

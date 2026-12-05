@@ -124,8 +124,10 @@ function build_sclk(pool::AbstractDict)
     prefix = "SCLK_DATA_TYPE_"
     for (name, value) in pool
         startswith(name, prefix) || continue
-        n = tryparse(Int32, SubString(name, ncodeunits(prefix) + 1))
-        n === nothing && continue
+        s = SubString(name, ncodeunits(prefix) + 1)
+        n = tryparse(Int32, s)
+        # `scty01_` reads only SCLK_DATA_TYPE_<n>, so SCLK_DATA_TYPE_077 is not clock -77.
+        (n === nothing || string(n) != s) && continue
         # The type is the first value, rounded, as `gipool_(name, 1, 1, ...)` of `scty01_`.
         _gipool_first(value, name; strict = false) == 1 || continue
         clock = _sclk_build(pool, -n)

@@ -884,7 +884,8 @@ function build_ckmeta(pool::AbstractDict)
         m = match(r"^CK_(-?\d+)_(SCLK|SPK)$", name)
         m === nothing && continue
         id = tryparse(Int32, m.captures[1])
-        id === nothing && continue
+        # `ckmeta_` reads only CK_<id>_SCLK, so CK_-077950_SCLK is not CK -77950.
+        (id === nothing || string(id) != m.captures[1]) && continue
         # `gipool_(name, 1, 1, ...)`: the first value, rounded
         v = _gipool_first(value, name; strict = false)
         v === nothing && continue

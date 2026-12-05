@@ -204,6 +204,17 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
         lmpool(other, ["SCLK_DATA_TYPE_90 = ( 2 )"])
         @test sctype(other, -90) == 2
         @test throws_kind(() -> sct2e(other, -90, 0.0), :notsupported)
+        # Regression: SCLK_DATA_TYPE_096 made a clock -96, which CSPICE does not read.
+        lmpool(
+            other, [
+                "SCLK_DATA_TYPE_096 = ( 1 )", "SCLK01_TIME_SYSTEM_96 = ( 1 )",
+                "SCLK01_N_FIELDS_96 = ( 2 )", "SCLK01_MODULI_96 = ( 4294967296 256 )",
+                "SCLK01_OFFSETS_96 = ( 0 0 )", "SCLK01_OUTPUT_DELIM_96 = ( 1 )",
+                "SCLK_PARTITION_START_96 = ( 0.0 )", "SCLK_PARTITION_END_96 = ( 2560000.0 )",
+                "SCLK01_COEFFICIENTS_96 = ( 0.0 0.0 1.0 )",
+            ]
+        )
+        @test throws_kind(() -> sct2e(other, -96, 1000.0), :kernelvarnotfound)
         # A clock of type 1 whose partition start and end lists have different lengths
         # (`zzscup01` signals NUMPARTSUNEQUAL), one that has its type only, and one with a
         # zero modulus (`scld01` signals VALUEOUTOFRANGE). All are set in the pool of the two
