@@ -351,12 +351,17 @@ function spkder(
         ::Val{N}
     ) where {N}
     _check_jet_order(N, "spkder")
-    return spk_jet(
-        ks, body_code(ks, targ), check_epoch(et), frame_id(ks, ref),
-        body_code(ks, obs), Val(N)
-    )
+    t, e, r, o = body_code(ks, targ), check_epoch(et), frame_id(ks, ref), body_code(ks, obs)
+    jet = spk_jet(ks, t, e, r, o, Val(N))
+    N >= 2 || return jet
+    return _spkder_state(jet, spk_jet(ks, t, e, r, o, Val(1)))
 end
 @_context_forms spkder(targ::NameOrID, et::Real, ref::NameOrID, obs::NameOrID, v::Val)
+
+# Orders 0 and 1 of a geometric jet of order 2 or more replaced by the state of `spkezr`
+# (`state`, the jet of order 1), whose velocity takes the `sxform` rate of the frames.
+@inline _spkder_state(jet::Tuple, state::NTuple{2, Any}) =
+    Base.setindex(Base.setindex(jet, state[1], 1), state[2], 2)
 
 """
     spkgeo([ctx,] targ::Integer, et, ref, obs::Integer) -> (state, lt)

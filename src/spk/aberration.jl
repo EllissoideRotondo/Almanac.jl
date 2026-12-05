@@ -705,17 +705,21 @@ condition.
 Order 0 is the position of [`spkezr`](@ref), to rounding. With `CN` or `CN+S` it can
 differ from the position of [`spkpos`](@ref) by up to 2e-11 relative, as that of
 `spkezr` does (see [Known limits of accuracy](@ref)). Every higher order is the exact
-derivative of that position as a function of `et`. The exceptions are the SPK types
+derivative of that position as a function of `et`, except order 1 in the frames named
+below. The other exceptions are the SPK types
 whose velocity is not the derivative of their position: types 3, 8, 9, 10, 14 and 15,
 and the subtypes 0 and 1 of types 18 and 19. For these types, order 1 of a geometric
 position is the velocity that the segment stores or computes, as in `spkezr`, and the
-higher orders are its derivatives. A dual-number epoch gives the same derivatives as
-this call.
+higher orders are its derivatives.
 
-Order 1 is the velocity of `spkezr` for a geometric state. With an `LT` correction it
-differs from that velocity, because CSPICE approximates the rate of the light time;
+For a geometric state, orders 0 and 1 are the state of `spkezr` for every `N`. In a
+frame whose `sxform` rate is not the derivative of its rotation (CK, PCK and dynamic
+frames, see [`pxder`](@ref)), order 1 is then not the derivative of order 0, and the
+orders from 2 on are the exact derivatives. With an `LT` correction, order 1 differs
+from the velocity of `spkezr`, because CSPICE approximates the rate of the light time;
 [Differences from `spkezr` and `sxform`](@ref "Differences from spkezr and sxform")
-gives the size of the difference.
+gives the size of the difference. A dual-number epoch gives the values of this call,
+and derivative parts that are the exact derivatives of the values of the lower order.
 
 With a correction, the function differentiated is, in the inertial frame centered at
 the solar system barycenter,
@@ -758,10 +762,11 @@ function spkder(
         obs::NameOrID, ::Val{N}
     ) where {N}
     _check_jet_order(N, "spkder")
-    return abcorr_jet(
-        ks, body_code(ks, targ), check_epoch(et), frame_id(ks, ref),
-        Aberration(abcorr), body_code(ks, obs), Val(N)
-    )
+    t, e, r = body_code(ks, targ), check_epoch(et), frame_id(ks, ref)
+    corr, o = Aberration(abcorr), body_code(ks, obs)
+    jet = abcorr_jet(ks, t, e, r, corr, o, Val(N))
+    (N >= 2 && corr.geometric) || return jet
+    return _spkder_state(jet, abcorr_jet(ks, t, e, r, corr, o, Val(1)))
 end
 @_context_forms spkder(
     targ::NameOrID, et::Real, ref::NameOrID, abcorr::AbcorrArg, obs::NameOrID, v::Val

@@ -64,12 +64,15 @@ matrix, or a tuple of a vector and the light time). The epoch can be any real nu
 that the point accepts, so a rule also works when the epoch is a `ForwardDiff.Dual`
 (forward mode over a reverse-mode rule). No allocation.
 """
+# Order 1 of `spk_jet` and `abcorr_jet` at `Val(1)` is the `sxform` rate, which is not the
+# derivative of order 0 in CK and dynamic frames; a jet of order 2 or more is exact, so
+# the derivatives come from one of order at least 2.
 function _ad_rule(
         ::typeof(spk_jet), ks::KernelSet, targ::Int32, et::Real, ref::Int32,
         obs::Int32, ::Val{N}
     ) where {N}
-    jet = spk_jet(ks, targ, et, ref, obs, Val(N + 1))
-    return spk_jet(ks, targ, et, ref, obs, Val(N)), Base.tail(jet)
+    jet = spk_jet(ks, targ, et, ref, obs, Val(max(N + 1, 2)))
+    return spk_jet(ks, targ, et, ref, obs, Val(N)), ntuple(k -> jet[k + 1], Val(N + 1))
 end
 
 # The plans give the values of `spk_jet`, `frame_rotation` and `frame_jet` to the last
@@ -106,8 +109,8 @@ function _ad_rule(
         ::typeof(abcorr_jet), ks::KernelSet, targ::Int32, et::Real, ref::Int32,
         corr::Aberration, obs::Int32, ::Val{N}
     ) where {N}
-    jet = abcorr_jet(ks, targ, et, ref, corr, obs, Val(N + 1))
-    return abcorr_jet(ks, targ, et, ref, corr, obs, Val(N)), Base.tail(jet)
+    jet = abcorr_jet(ks, targ, et, ref, corr, obs, Val(max(N + 1, 2)))
+    return abcorr_jet(ks, targ, et, ref, corr, obs, Val(N)), ntuple(k -> jet[k + 1], Val(N + 1))
 end
 
 function _ad_rule(
@@ -189,13 +192,20 @@ end
 # Called by the methods of the derivative points for the number type of an extension (see
 # `@_ad_epoch_methods`).
 
+# The values are those of the plain call, as in `_ad_rule`; the derivative parts come
+# from an exact jet of order at least 2.
 function _ad_spk_jet(
         ks::KernelSet, targ::Int32, et::T, ref::Int32, obs::Int32,
         v::Val{N}
     ) where {T <: Real, N}
-    jet = spk_jet(ks, targ, primal(et), ref, obs, Val(N + _ad_order(T)))
-    return _ad_lift_jet(jet, et, v)
+    t = primal(et)
+    jet = spk_jet(ks, targ, t, ref, obs, Val(max(N + _ad_order(T), 2)))
+    return _ad_lift_plain(jet, spk_jet(ks, targ, t, ref, obs, v), et)
 end
+
+"Orders 0 to N at the epoch `x`, with the values `plain` and the derivative parts of `jet`."
+@inline _ad_lift_plain(jet::Tuple, plain::NTuple{M, Any}, x::Real) where {M} =
+    ntuple(i -> _ad_lift(i - 1, Base.setindex(jet, plain[i], i), x), Val(M))
 
 # The value is that of the plain call, which differs from order 0 of the series of
 # `rotation_jet` in the last bits for a dynamic frame; the partials are the exact jet.
@@ -249,8 +259,9 @@ function _ad_abcorr_jet(
         ks::KernelSet, targ::Int32, et::T, ref::Int32, corr::Aberration,
         obs::Int32, v::Val{N}
     ) where {T <: Real, N}
-    jet = abcorr_jet(ks, targ, primal(et), ref, corr, obs, Val(N + _ad_order(T)))
-    return _ad_lift_jet(jet, et, v)
+    t = primal(et)
+    jet = abcorr_jet(ks, targ, t, ref, corr, obs, Val(max(N + _ad_order(T), 2)))
+    return _ad_lift_plain(jet, abcorr_jet(ks, targ, t, ref, corr, obs, v), et)
 end
 
 # The value is that of the plain call, as for a `Dual`.
