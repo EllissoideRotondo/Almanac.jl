@@ -209,10 +209,15 @@ tuples, static vectors or vectors.
 
 Throws `SpiceError`:
 - `:badarg` unless `geophs` has 8 elements and `elems` has 10;
+- `:badarg` if `et` or the element epoch `elems[10]` is infinite or NaN;
 - `:noleapseconds` if no leap-second kernel is loaded;
 - `:suborbital`, `:badmeanmotion`, `:badmeccentricity`, `:badmsemimajor`,
   `:badpeccentricity`, `:badsemilatus` or `:orbitdecay`, as CSPICE, for elements that
   cannot be propagated.
+
+!!! warning "Difference from CSPICE"
+    CSPICE returns NaN for a NaN epoch and, for a resonant deep-space orbit, does not
+    return at an infinite epoch. Almanac throws `SpiceError(:badarg)` for both.
 
 See [`getelm`](@ref) for an example.
 
@@ -223,6 +228,10 @@ See [`getelm`](@ref) for an example.
 function evsgp4(ks::KernelSet, et::Real, geophs, elems)
     g = _tle_tuple("evsgp4", "geophs", geophs, Val(8))
     e = _tle_tuple("evsgp4", "elems", elems, Val(10))
+    # The deep-space integration of CSPICE does not end for an infinite time.
+    (isfinite(primal(et)) && isfinite(e[10])) || throw(
+        SpiceError(:badarg, "evsgp4: the epoch $(primal(et)) or the element epoch $(e[10]) is not finite")
+    )
     p, v = _t10_propagate(_lsk(ks), g, e, et)
     return vcat(p, v)
 end

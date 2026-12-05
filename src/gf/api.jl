@@ -396,11 +396,16 @@ Throws the errors of [`gfdist`](@ref), and `SpiceError` with the kind
   equatorial radii differ;
 - `:unknownframe` if `frame` is not known (`:noframe` with the geodetic and
   planetographic systems);
-- `:badframe` if, for these two systems, the center of `frame` has no radii loaded.
+- `:badframe` if, for these two systems, the center of `frame` has no radii loaded;
+- `:invalidvalue` if `refval` is infinite in a search on a longitude or a right
+  ascension.
 
 !!! warning "Difference from CSPICE"
     A NaN `step`, `tol`, `adjust` or `refval` throws, as described in
     [`gfdist`](@ref). CSPICE accepts it.
+
+    An infinite `refval` throws in a search on a longitude or a right ascension. CSPICE
+    accepts it, and searches with a NaN in place of its sine and cosine.
 
 # Examples
 The example needs a leap seconds kernel and an SPK with the Earth and the Sun.

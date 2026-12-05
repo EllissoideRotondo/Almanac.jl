@@ -64,6 +64,7 @@ error or the correct result.
 | `ckr06` (`ckgp`, `ckgpav`, on CK type 6) | On moving to the next mini-segment, rounds its clock rate to a whole number and keeps it, so later derivatives are wrong | The stored rate | `ck` |
 | `ckbsr` (`ckgp`, `ckgpav`) | Keeps the last segment found: `ckgp` right after `ckgpav` reuses it, although a segment of higher priority covers the request | No state between calls | `ck` |
 | `ckr05` (`ckgp`, `ckgpav`, on CK type 5) | After a request in a gap between interpolation intervals, keeps that interval, so a later request finds no pointing where a new process finds some | No state between calls | `ck` |
+| `zzsgp4` (`evsgp4`) | For a resonant deep-space orbit, the integration does not return at an infinite epoch; a NaN epoch gives NaN | `:badarg` for an epoch or element epoch that is not finite | `sgp4` |
 | `zzsgp4` (`evsgp4`, SPK type 10) | An eccentricity above 1 gives no error, and the constants of the previous element set are kept | `:invalidelements` | `sgp4` |
 | f2c `open` (`dafopw`, `dasopw`) | A file that the process may not write is opened for read without an error, so the open for write succeeds and the first write fails | `:fileopenfail` at the open | `dafwrite` |
 
@@ -87,6 +88,7 @@ error or the correct result.
 | `gfsstp`, `gfstol`, `zzgfsolvx`, `zzgfudb`, `zzgfcslv` (`gfstol` and the GF searches with `step` and `tol`) | Take a NaN step or tolerance, since only `<= 0` is tested, and run the search with it | The kind and the place of the check of a value `<= 0`: `:invalidstep`, `:invalidtolerance`, `:valueoutofrange` for a coordinate of `gfevnt` | `gf_solver`, `gf_quantities` |
 | `zzgfrelx`, `zzgflong` (`gfuds`, `gfdist`, `gfposc` and the other GF searches with `adjust`) | Take a NaN or infinite `adjust` for ABSMIN and ABSMAX, since only `adjust < 0` and, for the other relations, `adjust != 0` are tested | `:invalidvalue` for every relation, the kind that CSPICE gives for the other relations | `gf_solver` |
 | `zzgfrelx`, `zzgflong` (`gfuds`, `gfdist`, `gfposc` and the other GF searches with `refval`) | Take a NaN reference value: every comparison with it is false, so `<`, `>` and `=` find no event | `:invalidvalue` for every relation | `gf_solver`, `gf_posc` |
+| `zzgflong` (`gfposc`, `gfsubc`, `gfsntc` on a longitude or right ascension) | Takes an infinite reference value, whose sine and cosine are NaN | `:invalidvalue` for every relation | `gf_posc` |
 | `wnunid`, `wnintd` | The flag that selects the window of the next interval has no initial value. If the first comparison of endpoints (left endpoints in `wnunid`, right endpoints in `wnintd`) is with a NaN, neither test is true and the flag keeps an undefined value: `wnunid` can then loop forever | The flag starts on `b`, so the call ends | `windows` |
 | `wnsumd` | Where rounding makes the variance of the interval lengths negative (intervals of equal length), the standard deviation is NaN | 0 | `windows` |
 | `vperp_c` | The header says that a zero `b` gives `a`; the code gives the zero vector | `a`, as the header says | `math_vectors` |
