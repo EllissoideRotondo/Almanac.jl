@@ -217,6 +217,9 @@ group("14. math: coordinates", Kernels.PCK11) do
             # rounding errors, in CSPICE as here
             rect = outcome(() -> xfmsta(ctx, s, isys, "RECTANGULAR", "EARTH"))
             pole = !(rect isa Symbol) && hypot(rect[1], rect[2]) < 1.0e-6 * hypot(rect[1], rect[2], rect[3])
+            # Rates on the negative z axis and at the origin differ from CSPICE (tested below).
+            !(rect isa Symbol) && rect[1] == rect[2] == 0 && rect[3] <= 0 &&
+                osys in ("LATITUDINAL", "SPHERICAL", "GEODETIC", "PLANETOGRAPHIC") && continue
             versus!(t, pole ? :xfmsta_pole : :xfmsta, () -> xfmsta(ctx, s, isys, osys, b), () -> CS.xfmsta(s, isys, osys, b))
         end
         s = SVector(3100.0, -4200.0, 2500.0, 1.0, 2.0, -3.0)
@@ -233,6 +236,11 @@ group("14. math: coordinates", Kernels.PCK11) do
         @test throws_kind(() -> xfmsta(ctx, s, "RECTANGULAR", "GEODETIC", "NOSUCHBODY"), :idcodenotfound)
         @test throws_kind(() -> xfmsta(ctx, [0.0, 0, 1, 1, 0, 0], "RECTANGULAR", "SPHERICAL", "EARTH"), :invalidstate)
         @test xfmsta(ctx, [0.0, 0, 2, 0, 0, 3], "RECTANGULAR", "LATITUDINAL", "EARTH") == [2.0, 0.0, pi / 2, 3.0, 0.0, 0.0]
+        # Regression (CSPICE defect): the rate of the distance and of the altitude had the sign
+        # of dz/dt on the negative z axis and at the origin.
+        @test xfmsta(ctx, [0.0, 0, -2, 0, 0, 3], "RECTANGULAR", "LATITUDINAL", "EARTH")[4] == -3.0
+        @test xfmsta(ctx, [0.0, 0, 0, 0, 0, -3], "RECTANGULAR", "SPHERICAL", "EARTH")[4] == 3.0
+        @test xfmsta(ctx, [0.0, 0, -7000, 0, 0, 3], "RECTANGULAR", "PLANETOGRAPHIC", "EARTH")[6] == -3.0
         # The C wrappers reject an empty string (CHKFSTR) before any other
         # check, for each string argument in order; an ID body is not a string.
         @test throws_kind(() -> xfmsta(ctx, [1.0], "", "POLAR", "EARTH"), :emptystring)

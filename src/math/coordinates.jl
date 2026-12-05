@@ -911,6 +911,12 @@ Throws:
 - `SpiceError(:numericoverflow)` if a velocity component would overflow.
 - `SpiceError(:badarg)` if `istate` does not have 6 elements.
 
+!!! warning "Difference from CSPICE"
+    On the z axis, CSPICE gives the rate of z as the rate of the distance (latitudinal
+    and spherical systems) and of the altitude (geodetic and planetographic systems),
+    which has the wrong sign on the negative z axis. Almanac gives the rate of `|z|`,
+    and `|dz/dt|` at the origin.
+
 # Examples
 A point on the x axis that moves along y has a longitude rate:
 ```jldoctest
@@ -994,16 +1000,19 @@ function xfmsta(
             )
         )
         z0 = zero(T)
-        if osys == 2
-            return _m_state(_m_sv3(T, _m_reccyl(ipos)), SVector(z0, z0, ivel[3]))
-        elseif osys == 3
-            return _m_state(_m_sv3(T, _m_reclat(ipos, false)), SVector(ivel[3], z0, z0))
+        osys == 2 && return _m_state(_m_sv3(T, _m_reccyl(ipos)), SVector(z0, z0, ivel[3]))
+        # The rate of the distance and of the altitude is that of |z|, which CSPICE takes
+        # as the rate of z also on the negative z axis.
+        z, vz = primal(ipos[3]), ivel[3]
+        rate = (z > 0.0 || (z == 0.0 && primal(vz) >= 0.0)) ? vz : -vz
+        if osys == 3
+            return _m_state(_m_sv3(T, _m_reclat(ipos, false)), SVector(rate, z0, z0))
         elseif osys == 4
-            return _m_state(_m_sv3(T, _m_recsph(ipos)), SVector(ivel[3], z0, z0))
+            return _m_state(_m_sv3(T, _m_recsph(ipos)), SVector(rate, z0, z0))
         elseif osys == 5
-            return _m_state(_m_sv3(T, _m_recgeo(ipos, re, f)), SVector(z0, z0, ivel[3]))
+            return _m_state(_m_sv3(T, _m_recgeo(ipos, re, f)), SVector(z0, z0, rate))
         end
-        return _m_state(_m_sv3(T, recpgr(ks, body, ipos, re, f)), SVector(z0, z0, ivel[3]))
+        return _m_state(_m_sv3(T, recpgr(ks, body, ipos, re, f)), SVector(z0, z0, rate))
     end
     if osys == 2
         jac = _m_sm3(T, _m_invort(_m_drdcyl(_m_reccyl(ipos)...)))

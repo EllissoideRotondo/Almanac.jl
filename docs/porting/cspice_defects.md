@@ -92,6 +92,7 @@ error or the correct result.
 | `wnunid`, `wnintd` | The flag that selects the window of the next interval has no initial value. If the first comparison of endpoints (left endpoints in `wnunid`, right endpoints in `wnintd`) is with a NaN, neither test is true and the flag keeps an undefined value: `wnunid` can then loop forever | The flag starts on `b`, so the call ends | `windows` |
 | `wnsumd` | Where rounding makes the variance of the interval lengths negative (intervals of equal length), the standard deviation is NaN | 0 | `windows` |
 | `vperp_c` | The header says that a zero `b` gives `a`; the code gives the zero vector | `a`, as the header says | `math_vectors` |
+| `xfmsta` | On the z axis, takes the rate of z as the rate of the distance (latitudinal, spherical) and of the altitude (geodetic, planetographic), with the wrong sign on the negative z axis and at the origin | The rate of `\|z\|`, and `\|dz/dt\|` at the origin | `math_coordinates` |
 | `vsepg_c` | Loses up to half the digits near 0 and π; the branch on the dot product of the vectors as given underflows for tiny vectors (π/2 for two equal vectors of norm 1e-200) | The method of `vsep`, with the branch on the dot product of the unit vectors | `math_vectors` |
 | `vprjp_c`, `vprjpi_c`, `pjelpl_c`, `inedpl_c` | The header lists `NONUNITNORMAL` (`vprjp_c`, `vprjpi_c`), `INVALIDPLANE` (`inedpl_c`) or an error for a plane that is not valid (`pjelpl_c`); the C code does not check the normal of the plane | No check, as the code | `math_ellipsoid` |
 
