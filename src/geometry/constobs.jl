@@ -281,8 +281,8 @@ Throws `SpiceError`:
 - `:idcodenotfound` if a body name is not known;
 - `:unknownframe` if `outref` or `obsref` is not known;
 - `:notsupported` if `refloc` is not one of the three values;
-- `:badarg` if `obssta` does not have 6 elements, or if `et` is not finite (CSPICE does
-  not check this);
+- `:badarg` if `obssta` does not have 6 elements, if `et` is not finite (CSPICE does
+  not check this), or if `obsepc` carries derivatives (a `ForwardDiff.Dual`);
 - the kinds of [`spkezr`](@ref) for SPK or frame data that are not loaded.
 
 See also [`spkcpo`](@ref), [`spkcvt`](@ref), [`azlcpo`](@ref).
@@ -305,7 +305,7 @@ function spkcvo(
     corr, ctrcde, trgcde, orfcde, evltyp =
         _geo_cv_args(ks, abcorr, obsctr, "observer center", target, "target", outref, refloc)
     pos, vel = _geo_state(obssta)
-    f = _GeoFixed(pos, vel, Float64(obsepc), ctrcde, _geo_known_frame(ks, obsref))
+    f = _GeoFixed(pos, vel, Float64(_plain_epoch(obsepc, "spkcvo")), ctrcde, _geo_known_frame(ks, obsref))
     return _geo_cv(ks, trgcde, check_epoch(et), orfcde, evltyp, corr, f)
 end
 
@@ -382,7 +382,7 @@ function spkcvt(
     corr, ctrcde, obscde, orfcde, evltyp =
         _geo_cv_args(ks, abcorr, trgctr, "target center", obsrvr, "observer", outref, refloc)
     pos, vel = _geo_state(trgsta)
-    f = _GeoFixed(pos, vel, Float64(trgepc), ctrcde, _geo_known_frame(ks, trgref))
+    f = _GeoFixed(pos, vel, Float64(_plain_epoch(trgepc, "spkcvt")), ctrcde, _geo_known_frame(ks, trgref))
     return _geo_cv(ks, f, check_epoch(et), orfcde, evltyp, corr, obscde)
 end
 

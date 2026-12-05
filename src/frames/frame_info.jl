@@ -478,6 +478,28 @@ function _irf_id(ref::Integer)
 end
 
 """
+    _tis_point(ks, body, et, req, Val(N)) -> NTuple{N+1,Mat3}
+
+Derivative point of `tipbod` and `tisbod`: the matrix from the inertial frame `req` to
+the body-fixed frame of `body` at `et` and its time derivatives of orders 1 to N. At a
+`Float64` epoch orders 0 and 1 are those of `_body_state`, as `tisbod_`; the other
+orders come from `_body_rotation` on a Taylor epoch.
+"""
+function _tis_point(ks::KernelSet, body::Int32, et::T, req::Int32, ::Val{N}) where {T <: Real, N}
+    # The assertions give the result a concrete type, which the rule of Enzyme needs.
+    if et isa Float64 && N <= 1
+        m = _body_state(ks, body, et, req)
+        r, d = map(x -> x.v, m), map(x -> x.d[1], m)
+        return (N == 0 ? (r,) : (r, d))::NTuple{N + 1, Mat3{T}}
+    end
+    m = _body_rotation(ks, body, taylor_var(et, Val(max(N, 1))), req)
+    jet = ntuple(k -> map(x -> derivatives(x)[k], m), Val(N + 1))::NTuple{N + 1, Mat3{T}}
+    et isa Float64 || return jet
+    r0, dr0 = _tis_point(ks, body, et, req, Val(1))
+    return Base.setindex(Base.setindex(jet, r0, 1), dr0, 2)
+end
+
+"""
     _tis_jet(ks, ref, body, et) -> (R, dR)
 
 Return the matrix from the inertial frame `ref` to the body-fixed frame of `body`
@@ -487,12 +509,7 @@ constant rotation from `ref` to J2000.
 """
 function _tis_jet(ks::KernelSet, ref::NameOrID, body::Integer, et::Real)
     req = _irf_id(ref)
-    t = check_epoch(et)
-    # `tisbod_`: the matrix of the native frame of the PCK data, times `irfrot_` from
-    # `req` to that frame if the two differ
-    m = t isa Float64 ? _body_state(ks, _int32_arg(body), t, req) :
-        _body_rotation(ks, _int32_arg(body), taylor_var(t, Val(1)), req)
-    return map(x -> x.v, m), map(x -> x.d[1], m)
+    return _tis_point(ks, _int32_arg(body), check_epoch(et), req, Val(1))
 end
 
 """
@@ -530,7 +547,8 @@ function tipbod(ks::KernelSet, ref::NameOrID, body::Integer, et::Real)
     ref = _int32_arg_or(ref)
     body = _int32_arg(body)
     _chkfstr("tipbod", "string `ref`", ref)       # CHKFSTR of tipbod_c
-    return _tis_jet(ks, ref, body, et)[1]
+    req = _irf_id(ref)
+    return _tis_point(ks, body, check_epoch(et), req, Val(0))[1]
 end
 
 """

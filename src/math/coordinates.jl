@@ -862,6 +862,13 @@ end
     return nothing
 end
 
+# A 3-vector or a 3 by 3 matrix of the element type `T`, built from its elements: Zygote
+# has no rule for the constructors of StaticArrays from a tuple.
+@inline _m_sv3(::Type{T}, v) where {T} = SVector{3, T}(v[1], v[2], v[3])
+@inline _m_sm3(::Type{T}, m) where {T} = SMatrix{3, 3, T, 9}(
+    m[1, 1], m[2, 1], m[3, 1], m[1, 2], m[2, 2], m[3, 2], m[1, 3], m[2, 3], m[3, 3]
+)
+
 """
     xfmsta([ctx,] istate, icosys, ocosys, body) -> SVector{6}
 
@@ -957,26 +964,26 @@ function xfmsta(
     rates = SVector(s[4], s[5], s[6])
     if isys == 1
         ipos = SVector{3, T}(c1, c2, c3)
-        ivel = SVector{3, T}(rates)
+        ivel = _m_sv3(T, rates)
     else
         if isys == 2
-            ipos = SVector{3, T}(_m_cylrec(c1, c2, c3))
-            jac = SMatrix{3, 3, T, 9}(_m_drdcyl(c1, c2, c3))
+            ipos = _m_sv3(T, _m_cylrec(c1, c2, c3))
+            jac = _m_sm3(T, _m_drdcyl(c1, c2, c3))
         elseif isys == 3
-            ipos = SVector{3, T}(_m_latrec(c1, c2, c3))
-            jac = SMatrix{3, 3, T, 9}(_m_drdlat(c1, c2, c3))
+            ipos = _m_sv3(T, _m_latrec(c1, c2, c3))
+            jac = _m_sm3(T, _m_drdlat(c1, c2, c3))
         elseif isys == 4
-            ipos = SVector{3, T}(_m_sphrec(c1, c2, c3))
-            jac = SMatrix{3, 3, T, 9}(_m_drdsph(c1, c2, c3))
+            ipos = _m_sv3(T, _m_sphrec(c1, c2, c3))
+            jac = _m_sm3(T, _m_drdsph(c1, c2, c3))
         elseif isys == 5
-            ipos = SVector{3, T}(_m_georec(c1, c2, c3, re, f))
-            jac = SMatrix{3, 3, T, 9}(_m_drdgeo(promote(c1, c2, c3, re, f)...))
+            ipos = _m_sv3(T, _m_georec(c1, c2, c3, re, f))
+            jac = _m_sm3(T, _m_drdgeo(promote(c1, c2, c3, re, f)...))
         else
-            ipos = SVector{3, T}(pgrrec(ks, body, c1, c2, c3, re, f))
-            jac = SMatrix{3, 3, T, 9}(drdpgr(ks, body, c1, c2, c3, re, f))
+            ipos = _m_sv3(T, pgrrec(ks, body, c1, c2, c3, re, f))
+            jac = _m_sm3(T, drdpgr(ks, body, c1, c2, c3, re, f))
         end
         _m_xfm_overflow(jac, rates)
-        ivel = SVector{3, T}(_m_mxv(jac, rates))
+        ivel = _m_sv3(T, _m_mxv(jac, rates))
     end
     osys == 1 && return _m_state(ipos, ivel)
     if abs(primal(ipos[1])) + abs(primal(ipos[2])) == 0.0
@@ -988,31 +995,31 @@ function xfmsta(
         )
         z0 = zero(T)
         if osys == 2
-            return _m_state(SVector{3, T}(_m_reccyl(ipos)), SVector(z0, z0, ivel[3]))
+            return _m_state(_m_sv3(T, _m_reccyl(ipos)), SVector(z0, z0, ivel[3]))
         elseif osys == 3
-            return _m_state(SVector{3, T}(_m_reclat(ipos, false)), SVector(ivel[3], z0, z0))
+            return _m_state(_m_sv3(T, _m_reclat(ipos, false)), SVector(ivel[3], z0, z0))
         elseif osys == 4
-            return _m_state(SVector{3, T}(_m_recsph(ipos)), SVector(ivel[3], z0, z0))
+            return _m_state(_m_sv3(T, _m_recsph(ipos)), SVector(ivel[3], z0, z0))
         elseif osys == 5
-            return _m_state(SVector{3, T}(_m_recgeo(ipos, re, f)), SVector(z0, z0, ivel[3]))
+            return _m_state(_m_sv3(T, _m_recgeo(ipos, re, f)), SVector(z0, z0, ivel[3]))
         end
-        return _m_state(SVector{3, T}(recpgr(ks, body, ipos, re, f)), SVector(z0, z0, ivel[3]))
+        return _m_state(_m_sv3(T, recpgr(ks, body, ipos, re, f)), SVector(z0, z0, ivel[3]))
     end
     if osys == 2
-        jac = SMatrix{3, 3, T, 9}(_m_invort(_m_drdcyl(_m_reccyl(ipos)...)))
-        opos = SVector{3, T}(_m_reccyl(ipos))
+        jac = _m_sm3(T, _m_invort(_m_drdcyl(_m_reccyl(ipos)...)))
+        opos = _m_sv3(T, _m_reccyl(ipos))
     elseif osys == 3
-        jac = SMatrix{3, 3, T, 9}(_m_invort(_m_drdlat(_m_reclat(ipos, false)...)))
-        opos = SVector{3, T}(_m_reclat(ipos, false))
+        jac = _m_sm3(T, _m_invort(_m_drdlat(_m_reclat(ipos, false)...)))
+        opos = _m_sv3(T, _m_reclat(ipos, false))
     elseif osys == 4
-        jac = SMatrix{3, 3, T, 9}(_m_invort(_m_drdsph(_m_recsph(ipos)...)))
-        opos = SVector{3, T}(_m_recsph(ipos))
+        jac = _m_sm3(T, _m_invort(_m_drdsph(_m_recsph(ipos)...)))
+        opos = _m_sv3(T, _m_recsph(ipos))
     elseif osys == 5
-        jac = SMatrix{3, 3, T, 9}(_m_dgeodr(ipos, re, f))
-        opos = SVector{3, T}(_m_recgeo(ipos, re, f))
+        jac = _m_sm3(T, _m_dgeodr(ipos, re, f))
+        opos = _m_sv3(T, _m_recgeo(ipos, re, f))
     else
-        jac = SMatrix{3, 3, T, 9}(dpgrdr(ks, body, ipos[1], ipos[2], ipos[3], re, f))
-        opos = SVector{3, T}(recpgr(ks, body, ipos, re, f))
+        jac = _m_sm3(T, dpgrdr(ks, body, ipos[1], ipos[2], ipos[3], re, f))
+        opos = _m_sv3(T, recpgr(ks, body, ipos, re, f))
     end
     _m_xfm_overflow(jac, ivel)
     return _m_state(opos, _m_mxv(jac, ivel))
