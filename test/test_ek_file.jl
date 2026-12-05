@@ -114,6 +114,17 @@ group("EK files: segments, summaries and column entries through a handle") do
         hn = ekopr(p)
         @test neo_kind(() -> ekrcei(hn, 1, 1, "ID")) == :invalidformat
         ekcls(hn)
+        # Regression: the writers indexed the file with the damaged pointer.
+        hw = ekopw(p)
+        @test neo_kind(() -> ekdelr(hw, 1, 1)) == :invalidformat
+        ekcls(hw)
+        # Regression: a damaged head of the free list of integer pages gave a BoundsError.
+        cp(paths[1], p; force = true)
+        chmod(p, 0o644)
+        h = dasopw(p)
+        dasudi(h, 15, 16, Int32[1, 9999])
+        dascls(h)
+        @test neo_kind(() -> ekopw(p)) == :invalidformat
         # Regression: a key count of the segment tree past the file size allocated it.
         cp(paths[1], p; force = true)
         chmod(p, 0o644)

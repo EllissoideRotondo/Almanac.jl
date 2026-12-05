@@ -151,6 +151,7 @@ function ekopw(path::AbstractString)
     h = dasopw(path)
     try
         _ek_check(h, h.path, "ekopw")
+        _ekw_file_check(h)
     catch
         h.isopen = false                 # the file is not an EK: close without a write
         _open_unregister!(h)

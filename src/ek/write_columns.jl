@@ -360,6 +360,7 @@ end
 end
 
 @inline function _ekw_putn(h::DASHandle, t::Int, addr::Int, val::Real)
+    _ekw_addr_check(h, t, addr)
     if t == 2
         h.dps[addr] = val
     else
@@ -764,6 +765,7 @@ function _ekw_de456(h::DASHandle, segdsc::Vector{Int32}, coldsc::Vector{Int32}, 
     ptrloc = recptr + _EK_DPTBAS + Int(coldsc[_EK_ORDIDX])
     datptr = Int(h.ints[ptrloc])
     if datptr > 0
+        _ekw_addr_check(h, t, datptr, t == 1 ? 5 : 1)
         nwords = t == 3 ? Int(h.ints[datptr]) : t == 2 ? round(Int, h.dps[datptr]) :
             Int(coldsc[_EK_LENIDX]) * _ek_gei(h.chars, datptr)
         h.ints[ptrloc] = _EK_UNINIT
