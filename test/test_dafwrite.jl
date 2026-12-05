@@ -2121,7 +2121,13 @@ group("9. DAF access, SPK and CK writers") do
             nfiles += 1
             nbytes += r.bytes
             # Regression: a line that ends at character 1000 left stale text after the mark.
-            longlines && @test r.bytes
+            # The 24 bytes after the 1000 characters of a record are left out: CSPICE leaves
+            # whatever its buffer held there.
+            comrecs(path) = (
+                b = read(path); fward = Int(reinterpret(Int32, b[77:80])[1]);
+                [b[((r - 1) * 1024 + 1):((r - 1) * 1024 + 1000)] for r in 2:(fward - 1)]
+            )
+            longlines && @test comrecs(pc) == comrecs(pn)
             # Cross direction: each engine appends to the file of the other.
             hc = SPICE.dafopw(pn)
             SPICE.dafac(hc, ["appended by CSPICE", " to the Almanac file"])
