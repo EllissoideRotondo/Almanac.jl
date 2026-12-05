@@ -1110,6 +1110,9 @@ function dsk_part_11(env)
     # gives INDEXOUTOFRANGE, DASNOSUCHADDRESS or no error, depending on earlier calls;
     # Almanac always gives the first, and CSPICE is not asked.
     @test neo_kind(() -> dski02(h, d, 1, 2, 1)) === :indexoutofrange
+    # Regression: a start of another integer type than Int gave a raw MethodError.
+    @test dski02(h, d, 9, UInt(2), 3) == dski02(h, d, 9, 2, 3)
+    @test dskd02(h, d, 19, Int128(2), 3) == dskd02(h, d, 19, 2, 3)
     for (item, start, room) in (
             (19, 1, 0), (14, 1, 1), (20, 1, 1), (19, 0, 1), (19, 3 * nv + 1, 1),
             (15, 25, 1), (16, 7, 1), (17, 4, 1), (18, 2, 1),

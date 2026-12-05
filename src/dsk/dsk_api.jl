@@ -333,7 +333,7 @@ function _dsk_i02(
         throw(SpiceError(:notsupported, "dski02: the keyword $item is not recognized"))
     end
     n = _dsk_fetch_count("dski02", "item $item", start, room, size)
-    _dsk_in_segment("dski02", off + start + n - 1, seg.dladsc.ibase + seg.dladsc.isize, length(ints))
+    _dsk_in_segment("dski02", off + Int(start) + n - 1, seg.dladsc.ibase + seg.dladsc.isize, length(ints))
     return Int[ints[off + start + i - 1] for i in 1:n]
 end
 
@@ -368,7 +368,7 @@ function _dsk_d02(
         throw(SpiceError(:notsupported, "dskd02: the keyword $item is not recognized"))
     end
     n = _dsk_fetch_count("dskd02", "item $item", start, room, size)
-    _dsk_in_segment("dskd02", off + start + n - 1, seg.dladsc.dbase + seg.dladsc.dsize, length(dps))
+    _dsk_in_segment("dskd02", off + Int(start) + n - 1, seg.dladsc.dbase + seg.dladsc.dsize, length(dps))
     return Float64[dps[off + start + i - 1] for i in 1:n]
 end
 
