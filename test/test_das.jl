@@ -195,6 +195,13 @@ group("11. DAS files and DLA segment lists") do
         # An empty file, and a file with one data type only.
         e = joinpath(dir, "empty.das")
         dascls(dasonw(e, "TEST", "empty", 0))
+        # Regression: the name of a new handle was not cut to the 60 characters of the file.
+        hl = dasonw(joinpath(dir, "longname.das"), "TEST", "n"^70, 0)
+        @test dasrfr(hl)[2] == "n"^60
+        dascls(hl)
+        hr = dasopr(joinpath(dir, "longname.das"))
+        @test dasrfr(hr)[2] == "n"^60
+        dascls(hr)
         ch = c_dasopr(e)
         @test c_daslla(ch) == (0, 0, 0)
         @test c_dashfs(ch) == (h2 = dasopr(e); s = dashfs(h2); dascls(h2); s)
@@ -259,6 +266,10 @@ group("11. DAS files and DLA segment lists") do
         h = dasopw(path)
         @test neo_kind(() -> dasopw(path)) === :fileopenconflict
         dascls(h)
+        # `dasopw` claims the file before it reads it; a read that fails frees the claim.
+        bad = joinpath(dir, "notdas.das")
+        write(bad, fill(UInt8(0x78), 3000))
+        @test neo_kind(() -> dasopw(bad)) === neo_kind(() -> dasopw(bad)) !== :fileopenconflict
         ch = c_dasopw(path)
         @test c_kind(() -> c_dasopw(path)) === :fileopenconflict
         c_dascls(ch)
@@ -327,7 +338,9 @@ group("11. DAS files and DLA segment lists") do
         for _ in 1:500
             v = V3(randn(rng, 3)) * 8
             d = V3(randn(rng, 3)) * 2 - v
-            check!(fails, dskxsi(ctx, false, 499, (), 0.0, "IAU_MARS", v, d) == dskxsi(ref, false, 499, (), 0.0, "IAU_MARS", v, d), "dskxsi", v, d)
+            # the segments differ in their file only
+            hit(c) = (r = dskxsi(c, false, 499, (), 0.0, "IAU_MARS", v, d); r === nothing ? r : (r[1], r[2].dskdsc, r[3]))
+            check!(fails, hit(ctx) == hit(ref), "dskxsi", v, d)
         end
         @test isempty(fails)
     end
@@ -389,6 +402,19 @@ group("11. DAS files and DLA segment lists") do
         d, cd = dlafns(h, d), SPICE.dlafns(ch, cd)
         @test (d.isize, d.dbase, d.dsize) == (1, 2, 5) && dla_tuple(d) == dla_tuple(cd)
         c_dascls(ch)
+        dascls(h)
+        # Regression: a last pointer outside the file gave a BoundsError after dlabns had
+        # appended; a far base word gave an InexactError in dlaens, which wraps as SPICELIB.
+        h = dasopw(g)
+        last = Int(dasrdi(h, 3, 3)[1])
+        dasudi(h, 3, 3, [10^6])
+        n = daslla(h)
+        @test throws_kind(() -> dlabns(h), :dasnosuchaddress)
+        @test daslla(h) == n
+        dasudi(h, 3, 3, [last])
+        dasudi(h, last + 2, last + 2, [-2^31 + 1])
+        dlaens(h)
+        @test dasrdi(h, last + 3, last + 3)[1] == Almanac._wrap32(n[3] + 2^31 - 1)
         dascls(h)
     end
 

@@ -674,7 +674,7 @@ See also [`nvp2pl`](@ref), [`psv2pl`](@ref), [`pl2nvc`](@ref), [`SpicePlane`](@r
 - [NAIF documentation of `nvc2pl_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/nvc2pl_c.html)
 """
 nvc2pl(normal::AbstractVector, konst::Real) =
-    SpicePlane(_m_nvc2pl(_m_v3(normal), _m_f(konst))...)
+    SpicePlane(_m_nvc2pl(_m_v3(normal), _m_f(konst), true)...)
 
 """
     nvp2pl(normal, point) -> SpicePlane
@@ -877,7 +877,7 @@ end
             "both the first and the second degree coefficients are zero"
         )
     )
-    scale = max(abs(primal(a)), abs(primal(b)), abs(primal(c)))
+    scale = _m_fmax(abs(primal(c)), _m_fmax(abs(primal(a)), abs(primal(b))))   # `MaxAbs`
     zeroed = (primal(a) != 0.0 && primal(a) / scale == 0.0) ||
         (primal(b) != 0.0 && primal(b) / scale == 0.0) ||
         (primal(c) != 0.0 && primal(c) / scale == 0.0)
@@ -906,11 +906,12 @@ end
 
 "Unit vector of two components with the scaling of `vhatg_c`."
 @inline function _m_hat2(x, y)
-    scale = max(abs(primal(x)), abs(primal(y)))
+    scale = _m_fmax(abs(primal(x)), abs(primal(y)))       # `MaxAbs` of `vnormg_c`
     scale == 0.0 && return zero(x) - zero(y), zero(x) - zero(y)
     t1 = x / scale
     t2 = y / scale
     vmag = scale * sqrt(t1 * t1 + t2 * t2)
+    primal(vmag) > 0.0 || return zero(x) - zero(y), zero(x) - zero(y)
     return x / vmag, y / vmag
 end
 
@@ -919,7 +920,7 @@ end
     o = one(T)
     z = zero(T)
     primal(s12) == 0.0 && return s11, s22, (o, z, z, o)
-    scale = max(abs(primal(s11)), abs(primal(s12)), abs(primal(s22)))
+    scale = _m_fmax(_m_fmax(abs(primal(s11)), abs(primal(s12))), abs(primal(s22)))   # `MaxAbs`
     a = s11 / scale
     b = s12 / scale
     c = s22 / scale
@@ -934,10 +935,10 @@ end
     return d1 * scale, d2 * scale, (e1, -e2, e2, e1)
 end
 
-@inline function _m_saelgv(vec1::SVector{3}, vec2::SVector{3})
-    n1 = _m_norm(vec1)
-    n2 = _m_norm(vec2)
-    scale = max(abs(primal(n1)), abs(primal(n2)))
+@inline function _m_saelgv(vec1::SVector{3}, vec2::SVector{3}, c::Bool = false)
+    n1 = _m_norm(vec1, c)                         # `vnorm_c` of `saelgv_c` with `c`
+    n2 = _m_norm(vec2, c)
+    scale = _m_fmax(abs(primal(n1)), abs(primal(n2)))
     scale == 0.0 && return zero(vec1) - zero(vec2), zero(vec1) - zero(vec2)
     t1 = vec1 / scale - zero(vec2)
     t2 = vec2 / scale - zero(vec1)
@@ -974,10 +975,10 @@ See also [`cgv2el`](@ref).
 
 - [NAIF documentation of `saelgv_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/saelgv_c.html)
 """
-saelgv(vec1::AbstractVector, vec2::AbstractVector) = _m_saelgv(_m_v3(vec1), _m_v3(vec2))
+saelgv(vec1::AbstractVector, vec2::AbstractVector) = _m_saelgv(_m_v3(vec1), _m_v3(vec2), true)
 
-@inline function _m_cgv2el(center::SVector{3}, vec1::SVector{3}, vec2::SVector{3})
-    smajor, sminor = _m_saelgv(vec1, vec2)
+@inline function _m_cgv2el(center::SVector{3}, vec1::SVector{3}, vec2::SVector{3}, c::Bool = false)
+    smajor, sminor = _m_saelgv(vec1, vec2, c)   # `c`: `saelgv_c`, else `saelgv_`
     return SpiceEllipse(center, smajor, sminor)
 end
 
@@ -998,7 +999,7 @@ See also [`el2cgv`](@ref), [`SpiceEllipse`](@ref).
 - [NAIF documentation of `cgv2el_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/cgv2el_c.html)
 """
 cgv2el(center::AbstractVector, vec1::AbstractVector, vec2::AbstractVector) =
-    _m_cgv2el(_m_v3(center), _m_v3(vec1), _m_v3(vec2))
+    _m_cgv2el(_m_v3(center), _m_v3(vec1), _m_v3(vec2), true)
 
 """
     el2cgv(ellipse) -> (center, smajor, sminor)
@@ -1019,7 +1020,7 @@ el2cgv(ellipse::SpiceEllipse) = ellipse.center, ellipse.semimajor, ellipse.semim
     point, span1, span2 = pl2psv(plane)
     T = typeof(point[1] * a * b * c)
     none = SpiceEllipse(zero(SVector{3, T}), zero(SVector{3, T}), zero(SVector{3, T}))
-    maxrad = max(abs(primal(a)), abs(primal(b)), abs(primal(c)))
+    maxrad = _m_fmax(abs(primal(c)), _m_fmax(abs(primal(a)), abs(primal(b))))   # `MaxAbs`
     primal(_m_norm(point)) > maxrad && return false, none
     ds = SVector(1.0 / a, 1.0 / b, 1.0 / c)
     inv = SVector(a, b, c)
@@ -1032,7 +1033,7 @@ el2cgv(ellipse::SpiceEllipse) = ellipse.center, ellipse.semimajor, ellipse.semim
     primal(dist) > 1.0 && return false, none
     t = 1.0 - dist * dist
     rcircl = primal(t) <= 0.0 ? zero(t) : primal(t) >= 1.0 ? one(t) : sqrt(t)
-    return true, _m_cgv2el(inv .* center, inv .* (rcircl * vec1), inv .* (rcircl * vec2))
+    return true, _m_cgv2el(inv .* center, inv .* (rcircl * vec1), inv .* (rcircl * vec2), true)
 end
 
 """
@@ -1168,7 +1169,7 @@ end
     # `vperp_c` gives zero for a zero second argument; `recip` false is the division of
     # the Fortran `pjelpl_` (`vperp_`)
     perp(v) = _m_iszero(plane.normal) ? zero(v) - zero(plane.normal) : _m_perp(v, plane.normal, recip)
-    return _m_cgv2el(_m_vprjp(elin.center, plane), perp(elin.semimajor), perp(elin.semiminor))
+    return _m_cgv2el(_m_vprjp(elin.center, plane), perp(elin.semimajor), perp(elin.semiminor), true)
 end
 
 """
@@ -1260,7 +1261,7 @@ function edlimb(a::Real, b::Real, c::Real, viewpt::AbstractVector)
         )
     )
     # The limb is in the plane of the points x with (x ⋅ grad at the view point) = 1.
-    u, mag = _m_unorm(SVector(v[1] / scla2, v[2] / sclb2, v[3] / sclc2))
+    u, mag = _m_unorm(SVector(v[1] / scla2, v[2] / sclb2, v[3] / sclc2), true)   # `nvc2pl_c`
     primal(mag) == 0.0 && throw(SpiceError(:zerovector, "the normal of a plane must not be zero"))
     found, limb = _m_inedpl(scla, sclb, sclc, _m_plane(u, 1.0 / mag))
     found || throw(
@@ -1637,7 +1638,7 @@ function edterm(
     obsrvr isa AbstractString && _chkfstr("edterm", "string `obsrvr`", obsrvr)
     # `npts < 1`: below, as CSPICE
     npts >= 1 && _int32_arg(npts, "number of terminator points")
-    frcode = fixref isa Integer ? Int(fixref) : _namfrm(ks, fixref)
+    frcode = fixref isa Integer ? Int(_int32_arg(fixref, "frame ID")) : _namfrm(ks, fixref)
     frcode == 0 && throw(SpiceError(:notranslation, "the frame $fixref has no frame ID code"))
     fd = frame_def(ks, frcode)
     trgid = _m_bodyid(ks, target, :notranslation)
@@ -1652,7 +1653,7 @@ function edterm(
     trgrad = _positive_radii(ks, trgid)
     srcrad = _positive_radii(ks, srcid)
     r = max(srcrad[1], srcrad[2], srcrad[3])
-    t0 = Float64(et)
+    t0 = Float64(_plain_epoch(et, "edterm"))
     corr = _spk_abcorr(abcorr)
     trgpos, lttarg = spkpos(ks, Int(trgid), t0, frcode, abcorr, Int(obsid))
     trgepc = corr.uselt ? (corr.transmit ? t0 + lttarg : t0 - lttarg) : t0

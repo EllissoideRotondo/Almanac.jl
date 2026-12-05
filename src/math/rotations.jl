@@ -3,12 +3,6 @@
 # `j`), as in the CSPICE C interface; where the branch logic of CSPICE reads single
 # elements, a comment gives the f2c column-major index.
 
-"`acos` that returns NaN outside [-1, 1], as the C library does."
-@inline _m_acos(x::Real) = abs(primal(x)) > 1.0 ? x * NaN : acos(x)
-
-"`asin` that returns NaN outside [-1, 1], as the C library does."
-@inline _m_asin(x::Real) = abs(primal(x)) > 1.0 ? x * NaN : asin(x)
-
 @inline _m_next(a::Integer) = Int(a) % 3 + 1
 
 "The factor `delta(a, b)` of `m2eul_` and `xf2eul_`: 1 if `b` follows `a` in the cycle, else -1."
@@ -254,9 +248,10 @@ function xf2eul(xform::AbstractMatrix, axisa::Integer, axisb::Integer, axisc::In
         r5 = abs(primal(ca)) > abs(primal(sa)) ? -o2 / ca : d * o3 / sa
         return SVector(e1 - zero(o1), e2 - zero(o1), e3 - zero(o1), zero(o1), r5, -u * o1), false
     end
-    r4 = -o1 + (u * d * sa / v) * o2 + (u * ca / v) * o3
-    r5 = -ca * o2 + (d * sa) * o3
-    r6 = (-d * sa / v) * o2 + (-ca / v) * o3
+    # The products of `mxv_` with the zeros of the matrix, which a NaN or Inf rate keeps
+    r4 = (-1.0) * o1 + (u * d * sa / v) * o2 + (u * ca / v) * o3
+    r5 = 0.0 * o1 + (-ca) * o2 + (d * sa) * o3
+    r6 = 0.0 * o1 + (-d * sa / v) * o2 + (-ca / v) * o3
     return SVector(e1 - zero(r4), e2 - zero(r4), e3 - zero(r4), r4, r5, r6), true
 end
 

@@ -106,7 +106,7 @@ function getelm(ks::KernelSet, frstyr::Integer, lines)
             "getelm: `lines` must hold two lines, it holds $(length(lines))"
         )
     )
-    raw = (String(lines[1]), String(lines[2]))
+    raw = (String(lines[firstindex(lines)]), String(lines[firstindex(lines) + 1]))
     (isascii(raw[1]) && isascii(raw[2])) ||
         _tle_error("A line of the TLE pair has a character that is not ASCII.")
     ln = (_tle_pad(raw[1], 69), _tle_pad(raw[2], 69))
@@ -163,7 +163,7 @@ function getelm(ks::KernelSet, frstyr::Integer, lines)
     year = _wrap32(div(first, 100) * 100 + Int(yr))
     year < first && (year = _wrap32(year + 100))
     # The leap seconds are needed only now, as in zzgetelm_, after all the checks.
-    l = _lsk(ks)
+    l = _lsk_table(ks)
     # A year or day outside the 32-bit integers wraps, as in CSPICE.
     epoch = _ttrans(l, _TT_YDD, _TT_TDB, _tvec(year, day), Val(true))[1]
     return epoch, SVector{10, Float64}(ndt20, ndd60, bstar, incl, node0, ecc, omega, mo, no, epoch)
@@ -209,10 +209,15 @@ tuples, static vectors or vectors.
 
 Throws `SpiceError`:
 - `:badarg` unless `geophs` has 8 elements and `elems` has 10;
+- `:badarg` if `et` or the element epoch `elems[10]` is infinite or NaN;
 - `:noleapseconds` if no leap-second kernel is loaded;
 - `:suborbital`, `:badmeanmotion`, `:badmeccentricity`, `:badmsemimajor`,
   `:badpeccentricity`, `:badsemilatus` or `:orbitdecay`, as CSPICE, for elements that
   cannot be propagated.
+
+!!! warning "Difference from CSPICE"
+    CSPICE returns NaN for a NaN epoch and, for a resonant deep-space orbit, does not
+    return at an infinite epoch. Almanac throws `SpiceError(:badarg)` for both.
 
 See [`getelm`](@ref) for an example.
 
@@ -223,7 +228,11 @@ See [`getelm`](@ref) for an example.
 function evsgp4(ks::KernelSet, et::Real, geophs, elems)
     g = _tle_tuple("evsgp4", "geophs", geophs, Val(8))
     e = _tle_tuple("evsgp4", "elems", elems, Val(10))
-    p, v = _t10_propagate(_lsk(ks), g, e, et)
+    # The deep-space integration of CSPICE does not end for an infinite time.
+    (isfinite(primal(et)) && isfinite(e[10])) || throw(
+        SpiceError(:badarg, "evsgp4: the epoch $(primal(et)) or the element epoch $(e[10]) is not finite")
+    )
+    p, v = _t10_propagate(_lsk_table(ks), g, e, et)
     return vcat(p, v)
 end
 @_context_forms evsgp4(et::Real, geophs, elems)

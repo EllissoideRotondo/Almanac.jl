@@ -19,19 +19,24 @@ const _DAF_EOL = 0x00                     # end of a comment line
 _handle_isopen(@nospecialize(h)) = getfield(h, :isopen)::Bool
 
 """
-    _open_register!(h, path, writable, who; check=writable) -> h
+    _open_register!(h, path, writable, who; check=writable, settled=false) -> h
 
 Enter the open handle `h` of the existing file `path` in the table of open files. With
 `check`, throw `SpiceError(:fileopenconflict)` if another open handle has the same file
-(the same device and inode, under any path); `h` is then not entered.
+(the same device and inode, under any path); `h` is then not entered. With `settled`,
+first wait while a writer moves the bytes of the file of `h.io` in place
+(`_rewrite_claim!`), so that `h` reads the file only before or after such a move.
 """
 function _open_register!(
         h, path::AbstractString, writable::Bool, who::AbstractString;
-        check::Bool = writable
+        check::Bool = writable, settled::Bool = false
     )
     @assert isopen(h)
-    dev, ino = _file_id(path)
+    dev, ino = settled ? _file_id(h.io) : _file_id(path)
     lock(_OPEN_FILES_LOCK) do
+        while settled && (dev, ino) in _REWRITING      # invariant: the lock is held
+            wait(_REWRITE_DONE)
+        end
         if check
             for (ref, odev, oino, ow) in _OPEN_FILES
                 # invariant: no handle before `ref` has the file open
@@ -53,6 +58,12 @@ function _open_register!(
     end
     return h
 end
+
+# A place in the table of open files, held for a handle while it is built (`dasopw`).
+mutable struct _OpenClaim
+    isopen::Bool
+end
+Base.isopen(c::_OpenClaim) = c.isopen
 
 function _open_unregister!(h)
     lock(_OPEN_FILES_LOCK) do
@@ -210,10 +221,13 @@ function _daf_read_at!(h::DAFHandle, buf::Vector{UInt8}, offset::Integer)
     return readbytes!(h.io, buf)
 end
 
+# A record number past the end of the file would overflow its byte offset.
+_daf_rec_in_file(h::DAFHandle, recno::Integer) = 1 <= recno <= cld(_daf_size(h), _DAF_RECLEN)
+
 "The 1024 bytes of record `recno` (zero-filled past the end of file) and the count of bytes read."
 function _daf_raw_record(h::DAFHandle, recno::Integer)
     raw = zeros(UInt8, _DAF_RECLEN)
-    recno >= 1 || return raw, 0
+    _daf_rec_in_file(h, recno) || return raw, 0
     n = _daf_read_at!(h, raw, (Int(recno) - 1) * _DAF_RECLEN)
     return raw, n
 end
@@ -264,7 +278,7 @@ end
 "The first 1000 bytes of character record `recno` (blank-filled past the end of file) and whether all were read."
 function _daf_crec(h::DAFHandle, recno::Integer)
     rec = fill(UInt8(' '), _DAF_CRECLEN)
-    recno >= 1 || return rec, false
+    _daf_rec_in_file(h, recno) || return rec, false
     n = _daf_read_at!(h, rec, (Int(recno) - 1) * _DAF_RECLEN)
     return rec, n == _DAF_CRECLEN
 end
@@ -465,7 +479,7 @@ See also [`dafopw`](@ref), [`dafbfs`](@ref), [`dafgda`](@ref), [`dafec`](@ref),
 function dafopr(path::AbstractString)
     nd, ni, swap = _daf_probe(path, "dafopr")
     io = _open_read(path, "dafopr")
-    return _open_register!(_daf_handle(path, io, false, swap, nd, ni), path, false, "dafopr")
+    return _open_register!(_daf_handle(path, io, false, swap, nd, ni), path, false, "dafopr"; settled = true)
 end
 
 """
@@ -584,6 +598,11 @@ function getfat(path::AbstractString)
             "getfat: attempt to read the first 12 bytes of the file $path failed"
         )
     )
+    # Of a short file, CSPICE reads the first line only.
+    if length(head) < 12
+        nl = findfirst(==(UInt8('\n')), head)
+        nl === nothing || (head = head[1:(nl - 1)])
+    end
     for i in eachindex(head)
         (head[i] < 0x20 || head[i] > 0x7e) && (head[i] = UInt8(' '))
     end
@@ -657,12 +676,12 @@ function dafps(dc::AbstractVector{<:Real}, ic::AbstractVector{<:Integer})
         )
     )
     sum = zeros(Float64, _daf_sumsize(nd, ni))
-    for j in 1:nd
-        sum[j] = Float64(dc[j])
+    for (j, x) in enumerate(dc)
+        sum[j] = Float64(x)
     end
     ints = reinterpret(Int32, sum)
-    for j in 1:ni                        # invariant: integers 1 .. j-1 are packed
-        ints[2nd + j] = Int32(ic[j])
+    for (j, x) in enumerate(ic)          # invariant: integers 1 .. j-1 are packed
+        ints[2nd + j] = Int32(x)
     end
     return sum
 end
@@ -674,8 +693,8 @@ Unpack the array summary `sum` into its `nd` double precision components and its
 integer components, as
 `dafus_c`.
 
-Throws `SpiceError(:dafinvalidparams)` if `sum` has fewer than `nd + (ni + 1) ÷ 2`
-doubles.
+Throws `SpiceError(:dafinvalidparams)` unless `0 <= nd <= 125` and `0 <= ni <= 250`
+(the limits of a DAF summary) and `sum` has at least `nd + (ni + 1) ÷ 2` doubles.
 
 See also [`dafps`](@ref), [`dafgs`](@ref).
 
@@ -684,7 +703,7 @@ See also [`dafps`](@ref), [`dafgs`](@ref).
 - [NAIF documentation of `dafus_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafus_c.html)
 """
 function dafus(sum::AbstractVector{<:Real}, nd::Integer, ni::Integer)
-    (nd >= 0 && ni >= 0 && length(sum) >= _daf_sumsize(nd, ni)) || throw(
+    (0 <= nd <= 125 && 0 <= ni <= 250 && length(sum) >= _daf_sumsize(nd, ni)) || throw(
         SpiceError(
             :dafinvalidparams, "dafus: a summary of $(length(sum)) doubles does not hold " *
                 "ND = $nd, NI = $ni"
@@ -699,6 +718,33 @@ end
 
 # --- Array search ---
 
+"Whether the control word `x` of a DAF is a whole number in `lo:hi`."
+_daf_word_ok(x::Float64, lo::Integer, hi::Integer) = isfinite(x) && x == trunc(x) && lo <= x <= hi
+
+"""
+    _daf_chain(h, fward, bward, lastrec, who) -> Vector{Int}
+
+The summary records of `h` from `fward`, in the order of the chain. Throws
+`SpiceError(:baddaf)` unless every record is in `2:lastrec-1` after the one before it,
+its backward link is the record before it, and the last one is `bward`.
+"""
+function _daf_chain(h::DAFHandle, fward::Integer, bward::Integer, lastrec::Integer, who::AbstractString)
+    recs = Int[]
+    bad(msg) = throw(SpiceError(:baddaf, "$who: $msg in $(h.path)"))
+    prev, rec = 0, Int(fward)
+    while rec != 0          # invariant: `recs` are increasing records with valid links
+        (prev < rec && 2 <= rec < lastrec) || bad("the summary record $rec is out of order")
+        drec, found = _daf_drec(h, rec)
+        found || bad("the summary record $rec is missing")
+        (drec[2] == prev && _daf_word_ok(drec[1], 0, lastrec)) ||
+            bad("the summary record $rec has the links $(drec[1]) and $(drec[2])")
+        push!(recs, rec)
+        prev, rec = rec, Int(drec[1])
+    end
+    (!isempty(recs) && recs[end] == bward) || bad("the last summary record is not $bward")
+    return recs
+end
+
 "Load summary record `recno` into the search buffer of `h`; throws `SpiceError(:recordnotfound)`."
 function _daf_load_sumrec!(h::DAFHandle, recno::Int, who::AbstractString)
     rec, found = _daf_sumrec(h, recno)
@@ -710,11 +756,8 @@ function _daf_load_sumrec!(h::DAFHandle, recno::Int, who::AbstractString)
     )
     copyto!(h.sbuf, rec)
     maxsum = 125 ÷ _daf_sumsize(h.nd, h.ni)
-    nsum = rec[3]
-    (
-        isfinite(rec[1]) && isfinite(rec[2]) && 0 <= nsum <= maxsum && nsum == trunc(nsum) &&
-            rec[1] >= 0 && rec[2] >= 0
-    ) || throw(
+    nrec = _daf_size(h) ÷ _DAF_RECLEN
+    (_daf_word_ok(rec[1], 0, nrec) && _daf_word_ok(rec[2], 0, nrec) && _daf_word_ok(rec[3], 0, maxsum)) || throw(
         SpiceError(
             :baddaf,
             "$who: summary record $recno of $(h.path) has the control words [$(join(view(rec, 1:3), ", "))]"
@@ -723,7 +766,7 @@ function _daf_load_sumrec!(h::DAFHandle, recno::Int, who::AbstractString)
     h.sthis = recno
     h.snext = Int(rec[1])
     h.sprev = Int(rec[2])
-    h.snsum = Int(nsum)
+    h.snsum = Int(rec[3])
     return nothing
 end
 

@@ -4,19 +4,20 @@
 # selection reads the parsed `SwitchFrame` only and does not allocate.
 
 """
-    _sw_times(ks, key) -> Vector{Float64}
+    _sw_times(ks, key, defs) -> Vector{Float64}
 
 Return the values of the pool variable `key` as ET seconds: numbers as they are,
-strings through `str2et` (which needs a leap-second kernel), as `zzswffet_`.
+strings through `str2et` with the time defaults `defs` (which needs a leap-second
+kernel), as `zzswffet_`.
 """
-function _sw_times(ks::KernelSet, key::AbstractString)
+function _sw_times(ks::KernelSet, key::AbstractString, defs::TimeDefaults)
     v = ks.pool[key]
     v isa Vector{Float64} && return copy(v)
-    return Float64[_str2et(ks, s) for s in v]
+    return Float64[_str2et(ks, s, defs) for s in v]
 end
 
 """
-    _sw_parse(ks, fd) -> SwitchFrame
+    _sw_parse(ks, fd, defs) -> SwitchFrame
 
 Return the definition of the class 6 frame `fd` from the pool of `ks`, with the
 checks of `zzswffet_`: the base frame list `FRAME_<id>_ALIGNED_WITH` (names or IDs,
@@ -25,9 +26,9 @@ every base with a frame specification) and the optional `FRAME_<id>_START` and
 function does not throw: a definition that is not valid gives a `SwitchFrame` with
 `errkind !== :none`, and a use of the frame throws that error.
 """
-function _sw_parse(ks::KernelSet, fd::FrameDef)
+function _sw_parse(ks::KernelSet, fd::FrameDef, defs::TimeDefaults)
     try
-        return _sw_parse_checked(ks, fd)
+        return _sw_parse_checked(ks, fd, defs)
     catch err
         err isa SpiceError || rethrow()
         return SwitchFrame(
@@ -38,7 +39,7 @@ function _sw_parse(ks::KernelSet, fd::FrameDef)
 end
 
 "Like `_sw_parse`, but throw the `SpiceError` of the first check that fails."
-function _sw_parse_checked(ks::KernelSet, fd::FrameDef)
+function _sw_parse_checked(ks::KernelSet, fd::FrameDef, defs::TimeDefaults)
     pool, id = ks.pool, fd.id
     kalign, kstart, kstop = "FRAME_$(id)_ALIGNED_WITH", "FRAME_$(id)_START", "FRAME_$(id)_STOP"
     list = get(pool, kalign, nothing)
@@ -102,8 +103,8 @@ function _sw_parse_checked(ks::KernelSet, fd::FrameDef)
         )
         push!(classes, r[2])
     end
-    starts = hasstart ? _sw_times(ks, kstart) : Float64[]
-    stops = hasstart ? _sw_times(ks, kstop) : Float64[]
+    starts = hasstart ? _sw_times(ks, kstart, defs) : Float64[]
+    stops = hasstart ? _sw_times(ks, kstop, defs) : Float64[]
     if hasstart
         k = findfirst(i -> starts[i] >= stops[i], 1:n)
         k === nothing || throw(

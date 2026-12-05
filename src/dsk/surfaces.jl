@@ -517,6 +517,7 @@ function _dsk_latsrf(
         ks::KernelSet, tols::DSKTolerances, method::AbstractString, target, et::Real,
         fixref, lonlat
     )
+    _plain_epoch(et, "latsrf")
     trgcde, fixfid, shape, srflst = _dsk_surface_setup(ks, method, target, fixref)
     npts = _dsk_count(lonlat, 2)
     out = Vector{Vec3{Float64}}(undef, npts)
@@ -600,6 +601,7 @@ function _dsk_srfnrm(
         ks::KernelSet, tols::DSKTolerances, method::AbstractString, target, et::Real,
         fixref, srfpts
     )
+    _plain_epoch(et, "srfnrm")
     trgcde, fixfid, shape, srflst = _dsk_surface_setup(ks, method, target, fixref)
     npts = _dsk_count(srfpts, 3)
     out = Vector{Vec3{Float64}}(undef, npts)

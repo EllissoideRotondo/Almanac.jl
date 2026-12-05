@@ -163,7 +163,7 @@ function _dsk_cxbrut(
         locaxi = -axis
     end
     locaxi = _m_hat(locaxi)
-    cosang = cos(locang)
+    cosang = _m_cos(locang)
     off1 = endpt1 - apex
     off2 = endpt2 - apex
     state1 = _m_dot(_m_hat(off1), locaxi) >= cosang
@@ -246,7 +246,7 @@ function _dsk_incnsg(
     angle < 0.0 && _throw_spice(:invalidangle, "the cone angle must be non-negative")
     udir, dmag = _m_unorm(endpt2 - endpt1)
     dmag == 0.0 && _throw_spice(:endpointsmatch, "the end points of the segment coincide")
-    cosang = cos(angle)
+    cosang = _m_cos(angle)
     locang = angle
     if cosang < 0.0
         cosang = -cosang
@@ -382,7 +382,7 @@ end
 "`zzelnaxx`: the x and y intercepts of the normal line of the ellipse `a`, `b` at planetodetic latitude `lat`."
 @inline function _dsk_elnaxx(a::Float64, b::Float64, lat::Float64)
     (a > 0.0 && b > 0.0) || _throw_spice(:nonpositiveaxis, "the semi-axis lengths must be positive")
-    slat, clat = sincos(lat)
+    slat, clat = _m_sincos(lat)
     ept = _m_ednmpt(a, b, b, Vec3{Float64}(clat, slat, 0.0))
     d1 = b / a
     d2 = a / b
@@ -555,7 +555,7 @@ function _dsk_inlat(p::Vec3{Float64}, b::NTuple{6, Float64}, margin::Float64, ex
     end
     if exclud != 1
         if lat <= _HALFPI - 1.0e-8 && lat >= -_HALFPI + 1.0e-8
-            _dsk_lon_in(lon, b, margin, cos(lat)) || return false
+            _dsk_lon_in(lon, b, margin, _m_cos(lat)) || return false
         else
             _dsk_nrmlon(b[1], b[2], 1.0e-12)       # the bounds are still validated
         end
@@ -646,7 +646,7 @@ function _dsk_inpdt(
         relmax = _dsk_pdcmpl(re, f, p, _HALFPI - 1.0e-8)
         relmin = _dsk_pdcmpl(re, f, p, -_HALFPI + 1.0e-8)
         if relmax != 1 && relmin != -1
-            _dsk_lon_in(lon, b, margin, cos(pcnlat)) || return false
+            _dsk_lon_in(lon, b, margin, _m_cos(pcnlat)) || return false
         end
     end
     return true
@@ -762,8 +762,8 @@ turn.
         maxlon::Float64, maxr::Float64, margin::Float64, nxpts::Int, xpt::Vec3{Float64},
         mndist::Float64
     ) where {F}
-    if cos(maxlon - minlon) < 1.0
-        smin, cmin = sincos(minlon)
+    if _m_cos(maxlon - minlon) < 1.0
+        smin, cmin = _m_sincos(minlon)
         westb = Vec3{Float64}(smin, -cmin, 0.0)
         s = (_m_norm(vertex) + maxr) * 1.1
         nx, srfx = _dsk_zzinrypl(vertex, udir, westb, 0.0, s)
@@ -778,7 +778,7 @@ turn.
                 end
             end
         end
-        smax, cmax = sincos(maxlon)
+        smax, cmax = _m_sincos(maxlon)
         eastb = Vec3{Float64}(-smax, cmax, 0.0)
         nx, srfx = _dsk_zzinrypl(vertex, udir, eastb, 0.0, s)
         if nx == 1 && inside(srfx)
@@ -1078,7 +1078,7 @@ end
     )
     hdlon = (maxlon - minlon) / 2
     midlon = minlon + hdlon
-    shd, chd = sincos(hdlon)
+    shd, chd = _m_sincos(hdlon)
     lr = hdlon <= _HALFPI ? outrad - inrad * chd : (1.0 - chd) * outrad
     lt = hdlon > _HALFPI ? outrad * 2.0 : outrad * 2.0 * shd
     lz = maxz - minz
@@ -1108,8 +1108,8 @@ function _dsk_latbox(b::NTuple{6, Float64})
     minlon, maxlon, minlat, maxlat = _dsk_box_lonlat(b)
     minr = b[5]
     maxr = b[6]
-    smin, cmin = sincos(minlat)
-    smax, cmax = sincos(maxlat)
+    smin, cmin = _m_sincos(minlat)
+    smax, cmax = _m_sincos(maxlat)
     if minlat >= 0.0
         outrad = cmin * maxr
         inrad = cmax * minr
@@ -1122,7 +1122,7 @@ function _dsk_latbox(b::NTuple{6, Float64})
         minz = maxr * smin
     else
         outrad = maxr
-        inrad = cos(max(abs(maxlat), abs(minlat))) * minr
+        inrad = _m_cos(max(abs(maxlat), abs(minlat))) * minr
         maxz = maxr * smax
         minz = maxr * smin
     end
@@ -1268,7 +1268,7 @@ function _dsk_descr(dps::Vector{Float64}, d::DLADescr, path::AbstractString)
                 "doubles ($path)"
         )
     )
-    (d.dbase >= 0 && d.dbase + d.dsize <= length(dps)) || throw(
+    (d.dbase >= 0 && d.dbase <= length(dps) - d.dsize) || throw(   # no wrap for a huge base
         SpiceError(
             :dasnosuchaddress,
             "the doubles $(d.dbase + 1):$(d.dbase + d.dsize) of a DLA segment are not in $path"
@@ -1290,7 +1290,7 @@ The fixed-size items of the type 2 segment `d`, as `dskb02` reads them. Throws
 `SpiceError(:dasnosuchaddress)` if the fixed-size items are not inside the arrays.
 """
 function _dsk_header(ints::Vector{Int32}, dps::Vector{Float64}, d::DLADescr, path::AbstractString)
-    (d.ibase >= 0 && d.ibase + 10 <= length(ints) && d.dbase >= 0 && d.dbase + 34 <= length(dps)) ||
+    (d.ibase >= 0 && d.ibase <= length(ints) - 10 && d.dbase >= 0 && d.dbase <= length(dps) - 34) ||
         throw(
         SpiceError(
             :dasnosuchaddress,
@@ -1334,8 +1334,8 @@ function _dsk_segment(
     )
     dsc = _dsk_descr(dps, d, path)
     (
-        d.ibase >= 0 && d.isize >= 0 && d.ibase + d.isize <= length(ints) &&
-            d.dbase + d.dsize <= length(dps)
+        d.ibase >= 0 && d.isize >= 0 && d.ibase <= length(ints) - d.isize &&
+            d.dbase <= length(dps) - d.dsize
     ) || throw(
         SpiceError(
             :dasnosuchaddress,
@@ -1352,7 +1352,7 @@ function _dsk_segment(
     if dsc.dtype == 2
         hdr = _dsk_header(ints, dps, d, path)
         ok = hdr.nv >= 0 && hdr.np >= 0 && hdr.voxnpt >= 0 && hdr.voxnpl >= 0 &&
-            hdr.vtxnpl >= 0 && hdr.nvxtot >= 0 && hdr.cgscal >= 1
+            hdr.vtxnpl >= 0 && hdr.nvxtot >= 0 && 1 <= hdr.cgscal <= 2^20    # the cube fits Int
         ok = ok && 34 + 3 * hdr.nv <= d.dsize &&
             10 + 3 * hdr.np + hdr.voxnpt + hdr.voxnpl + hdr.nv + hdr.vtxnpl +
             _dsk_ncgr(hdr) <= d.isize
@@ -1365,9 +1365,9 @@ function _dsk_segment(
             )
         )
     end
-    seg = DSKSegment(Int32(file), d, dsc, ctr, rad, hdr, _DSK_NOTOP)
+    seg = DSKSegment(Int32(file), UInt64(0), d, dsc, ctr, rad, hdr, _DSK_NOTOP)
     (scan && dsc.dtype == 2) || return seg
-    return DSKSegment(Int32(file), d, dsc, ctr, rad, hdr, _dsk_voxtop(ints, seg))
+    return DSKSegment(Int32(file), UInt64(0), d, dsc, ctr, rad, hdr, _dsk_voxtop(ints, seg))
 end
 
 """
@@ -1453,6 +1453,12 @@ function _dsk_sift_down!(h::Vector{Int}, i::Int)
     return
 end
 
+# The `fileid` of a `DSKFile`.
+function _dsk_fileid(path::AbstractString)
+    st = stat(path)
+    return hash((st.device, st.inode, st.size, st.mtime, st.ctime))
+end
+
 """
     open_dsk(path) -> DSKFile
 
@@ -1476,7 +1482,7 @@ function open_dsk(path::AbstractString)
         _das_release!(h)                 # see `_unmap!`
         rethrow()
     end
-    return DSKFile(String(path), :DSK, h.ints, h.dps, segs)
+    return DSKFile(String(path), :DSK, h.ints, h.dps, segs, _dsk_fileid(path))
 end
 
 # Offsets of the variable-size integer items of a type 2 segment (the address before
@@ -2062,8 +2068,8 @@ function _dsk_sph(ks::KernelSet, segs::Vector{DSKSegment}, bodyid::Int32, srflst
         end
         ctrmnr = offmag <= sgminr ? sgminr - offmag : offmag >= sgmaxr ? offmag - sgmaxr : 0.0
         sgmaxr += offmag
-        minr = min(minr, ctrmnr)
-        maxr = max(maxr, sgmaxr)
+        minr = _f2c_min(minr, ctrmnr)        # MIN and MAX of f2c: a NaN bound is not kept
+        maxr = _f2c_max(maxr, sgmaxr)
     end
     maxr < 0.0 && _dsk_no_segments(bodyid, srflst)
     return minr, maxr
@@ -2103,7 +2109,7 @@ the vertex moved onto the outer bounding sphere; it is used for the segments in 
 frame `fixfid` that come before the first segment of another frame, as in CSPICE.
 """
 @inline function _dsk_collect!(
-        hitseg::AbstractVector{Int}, hitdst::AbstractVector{Float64}, ks::KernelSet,
+        hitseg, hitdst, ks::KernelSet,
         segs::Vector{DSKSegment}, tols::DSKTolerances, bodyid::Int32, srflst,
         et::Float64, fixfid::Int32, vertex::Vec3{Float64}, sphvtx::Vec3{Float64},
         raydir::Vec3{Float64}
@@ -2150,7 +2156,7 @@ end
 The sort is not stable; equal values come in the order that `orderd` gives them, which
 is the order in which `zzdskbux` searches segments with equal entry distances.
 """
-@inline function _dsk_orderd!(iorder::AbstractVector{Int}, a::AbstractVector{Float64}, n::Int)
+@inline function _dsk_orderd!(iorder, a, n::Int)
     for i in 1:n
         @inbounds iorder[i] = i
     end
@@ -2167,8 +2173,7 @@ of the next segment. `xpt` is in the frame `fixfid`, and `segidx` indexes `segs`
 """
 @inline function _dsk_search(
         ks::KernelSet, segs::Vector{DSKSegment}, tols::DSKTolerances,
-        hitseg::AbstractVector{Int}, hitdst::AbstractVector{Float64},
-        iorder::AbstractVector{Int}, nhit::Int, multfr::Bool, et::Float64, fixfid::Int32,
+        hitseg, hitdst, iorder, nhit::Int, multfr::Bool, et::Float64, fixfid::Int32,
         vertex::Vec3{Float64}, sphvtx::Vec3{Float64}, raydir::Vec3{Float64}
     )
     found = false
@@ -2236,8 +2241,9 @@ function _dsk_bux_ray(
         xfnd, sphvtx = _m_surfpt(vertex, raydir, maxrad, maxrad, maxrad)
         xfnd || return nohit
     end
-    hitseg = MVector{_DSK_HITBUF, Int}(undef)
-    hitdst = MVector{_DSK_HITBUF, Float64}(undef)
+    # `_StackVec`s stay on the stack also with `--check-bounds=yes`, unlike `MVector`s
+    hitseg = _StackVec{_DSK_HITBUF, Int}(undef)
+    hitdst = _StackVec{_DSK_HITBUF, Float64}(undef)
     nhit, multfr = _dsk_collect!(
         hitseg, hitdst, ks, segs, tols, bodyid, srflst, et, fixfid, vertex, sphvtx, raydir
     )
@@ -2245,7 +2251,7 @@ function _dsk_bux_ray(
     nhit > _DSK_HITBUF && return _dsk_bux_heap(
         ks, tols, segs, nhit, bodyid, srflst, et, fixfid, vertex, sphvtx, raydir
     )
-    iorder = MVector{_DSK_HITBUF, Int}(undef)
+    iorder = _StackVec{_DSK_HITBUF, Int}(undef)
     _dsk_orderd!(iorder, hitdst, nhit)
     return _dsk_search(
         ks, segs, tols, hitseg, hitdst, iorder, nhit, multfr, et, fixfid, vertex,

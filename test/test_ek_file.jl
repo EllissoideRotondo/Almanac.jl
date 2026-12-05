@@ -114,6 +114,39 @@ group("EK files: segments, summaries and column entries through a handle") do
         hn = ekopr(p)
         @test neo_kind(() -> ekrcei(hn, 1, 1, "ID")) == :invalidformat
         ekcls(hn)
+        # Regression: the writers indexed the file with the damaged pointer.
+        hw = ekopw(p)
+        @test neo_kind(() -> ekdelr(hw, 1, 1)) == :invalidformat
+        ekcls(hw)
+        # Regression: a damaged head of the free list of integer pages gave a BoundsError.
+        cp(paths[1], p; force = true)
+        chmod(p, 0o644)
+        h = dasopw(p)
+        dasudi(h, 15, 16, Int32[1, 9999])
+        dascls(h)
+        @test neo_kind(() -> ekopw(p)) == :invalidformat
+        # Regression: a damaged metadata base of a segment gave a BoundsError in ekappr.
+        cp(paths[1], p; force = true)
+        chmod(p, 0o644)
+        hr = ekopr(p)
+        _, base = Almanac._ek_mloc(hr, 1)
+        ekcls(hr)
+        h = dasopw(p)
+        dasudi(h, base + Almanac._EK_IMDIDX, base + Almanac._EK_IMDIDX, Int32[10^8])
+        dascls(h)
+        @test neo_kind(() -> ekopw(p)) == :invalidformat
+        # Regression: through a handle of dasopw the writers gave a BoundsError.
+        h = dasopw(p)
+        @test neo_kind(() -> ekappr(h, 1)) == :invalidformat
+        dascls(h)
+        # Regression: a key count of the segment tree past the file size allocated it.
+        cp(paths[1], p; force = true)
+        chmod(p, 0o644)
+        h = dasopw(p)
+        root = Almanac._ek_ibase(Almanac._ek_segtree(h)) + Almanac._EK_TRNKEY
+        dasudi(h, root, root, Int32[typemax(Int32)])
+        dascls(h)
+        @test neo_kind(() -> furnsh(SpiceContext(), p)) == :bug
     end
 end
 

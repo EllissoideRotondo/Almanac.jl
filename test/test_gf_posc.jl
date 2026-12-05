@@ -325,6 +325,10 @@ end
                 () -> gfposc(ctx, "MOON", "J2000", "NONE", "EARTH", sys, crd, rel, NaN, 0.0, day, w)
             ) === :invalidvalue
         end
+        # Regression: an infinite reference value of a longitude gave a DomainError of cos.
+        @test neo_kind(
+            () -> gfposc(ctx, "MOON", "J2000", "NONE", "EARTH", "LATITUDINAL", "LONGITUDE", "LOCMAX", -Inf, 0.0, day, cn)
+        ) === :invalidvalue
         # names are read without regard to case and blanks
         a = gfposc(ctx, "MOON", "J2000", "NONE", "EARTH", "RA/DEC", "RIGHT ASCENSION", "=", 1.0, 0.0, day, cn)
         @test gfposc(

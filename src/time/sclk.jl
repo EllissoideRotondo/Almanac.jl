@@ -124,8 +124,10 @@ function build_sclk(pool::AbstractDict)
     prefix = "SCLK_DATA_TYPE_"
     for (name, value) in pool
         startswith(name, prefix) || continue
-        n = tryparse(Int32, SubString(name, ncodeunits(prefix) + 1))
-        n === nothing && continue
+        s = SubString(name, ncodeunits(prefix) + 1)
+        n = tryparse(Int32, s)
+        # `scty01_` reads only SCLK_DATA_TYPE_<n>, so SCLK_DATA_TYPE_077 is not clock -77.
+        (n === nothing || string(n) != s) && continue
         # The type is the first value, rounded, as `gipool_(name, 1, 1, ...)` of `scty01_`.
         _gipool_first(value, name; strict = false) == 1 || continue
         clock = _sclk_build(pool, -n)
@@ -574,7 +576,8 @@ output delimiter of the clock between the fields: the character `.`, `:`, `-`, `
 blank that `SCLK01_OUTPUT_DELIM_<-sc>` selects with 1 to 5. This is the inverse of
 [`sctiks`](@ref).
 
-Throws `SpiceError(:valueoutofrange)` if `ticks` is negative.
+Throws `SpiceError(:valueoutofrange)` if `ticks` is negative, or if the moduli and
+offsets of the clock give a field no finite width.
 Also throws the SCLK kernel errors of [`sct2e`](@ref).
 
 # References
@@ -585,7 +588,7 @@ function scfmt(ks::KernelSet, sc::Integer, ticks::Real)
     clock = _sclk(ks, sc)
     nfield = Int(clock.nfield)
     cmptks = _sclk_cmptks(clock)
-    rem = _dnint(Float64(ticks))
+    rem = _dnint(Float64(_plain_epoch(ticks, "scfmt")))
     (rem < 0 || !isfinite(rem)) && throw(
         SpiceError(
             :valueoutofrange,
@@ -601,6 +604,14 @@ function scfmt(ks::KernelSet, sc::Integer, ticks::Real)
     delim = _SCLK_OUTPUT_DELIM[clock.delim]
     io = IOBuffer()
     for i in 1:nfield       # invariant: fields 1:i-1 are written, rem is what they leave
+        span = clock.moduli[i] + clock.offsets[i] - 1.0 + 0.5
+        # The product of the moduli or the logarithm of the width is out of range
+        (isfinite(cmptks[i]) && isfinite(span) && span > 0.0) || throw(
+            SpiceError(
+                :valueoutofrange,
+                "the moduli and offsets of the clock $sc give field $i no finite width"
+            )
+        )
         value = if i < nfield
             v = trunc(rem / cmptks[i]) + clock.offsets[i]
             # `DMOD`: where rem / cmptks rounds up to a whole number, this is negative,
@@ -610,7 +621,7 @@ function scfmt(ks::KernelSet, sc::Integer, ticks::Real)
         else
             rem + clock.offsets[i]
         end
-        width = trunc(Int, log10(clock.moduli[i] + clock.offsets[i] - 1.0 + 0.5)) + 1
+        width = trunc(Int, log10(span)) + 1
         i > 1 && print(io, delim)
         print(io, lpad(_sclk_field_digits(value), width, '0'))
     end
@@ -768,7 +779,7 @@ function scdecd(ks::KernelSet, sc::Integer, sclkdp::Real)
     clock = _sclk(ks, sc)
     pstart, _, ptotls = _sclk_partitions(clock, false)
     nparts = length(pstart)
-    ticks = _dnint(Float64(sclkdp))
+    ticks = _dnint(Float64(_plain_epoch(sclkdp, "scdecd")))
     part = ticks == ptotls[nparts] ? nparts : searchsortedlast(ptotls, ticks) + 1
     (ticks < 0 || part > nparts || isnan(ticks)) && throw(
         SpiceError(

@@ -99,7 +99,11 @@ radrec(range::Real, ra::Real, dec::Real) = _m_latrec(_m_f(range), _m_f(ra), _m_f
 # --- spherical ------------------------------------------------------------------------
 
 @inline function _m_recsph(v::SVector{3})
-    big = _m_maxabs(v)
+    # The largest magnitude as the CSPICE library computes it for a NaN: the first
+    # `max` ignores a NaN, the second is that of f2c (measured against `recsph_c`).
+    a1, a2 = abs(primal(v[1])), abs(primal(v[2]))
+    m12 = isnan(a1) ? a2 : isnan(a2) ? a1 : _f2c_max(a1, a2)
+    big = _f2c_max(m12, abs(primal(v[3])))
     z0 = zero(atan(v[1] / 1.0))
     big > 0.0 || return z0, z0, z0
     x = v[1] / big
@@ -162,7 +166,7 @@ sphrec(r::Real, colat::Real, slon::Real) = _m_sphrec(_m_f(r), _m_f(colat), _m_f(
 # --- cylindrical ----------------------------------------------------------------------
 
 @inline function _m_reccyl(v::SVector{3})
-    big = max(abs(primal(v[1])), abs(primal(v[2])))
+    big = _m_fmax(abs(primal(v[1])), abs(primal(v[2])))   # `MaxAbs` of `reccyl_c`
     z0 = zero(atan(v[1] / 1.0))
     big == 0.0 && return z0, z0, v[3] + z0
     x = v[1] / big
@@ -213,10 +217,14 @@ See also [`reccyl`](@ref), [`drdcyl`](@ref).
 """
 cylrec(r::Real, clon::Real, z::Real) = _m_cylrec(_m_f(r), _m_f(clon), _m_f(z))
 
-"Radius of the point (r, z) with the scaling of `cyllat_c`; zero at the origin."
-@inline function _m_hypot(r, z)
-    big = max(abs(primal(r)), abs(primal(z)))
-    big > 0.0 || return zero(sqrt(one(r) * one(z)))
+"""
+Radius of the point (r, z) with the scaling of `cyllat_c` and `cylsph_c`; zero at the origin.
+The largest magnitude is the f2c `max`, which drops a NaN in second place; `cyllat_` then
+tests `big > 0` and `cylsph_` tests `big == 0`, which differ for a NaN (`positive`).
+"""
+@inline function _m_hypot(r, z, positive::Bool)
+    big = _f2c_max(abs(primal(r)), abs(primal(z)))
+    (positive ? !(big > 0.0) : big == 0.0) && return zero(sqrt(one(r) * one(z)))
     x = r / big
     y = z / big
     return big * sqrt(x * x + y * y)
@@ -238,7 +246,7 @@ See also [`latcyl`](@ref), [`reclat`](@ref), [`reccyl`](@ref).
 """
 function cyllat(r::Real, clon::Real, z::Real)
     r, clon, z = promote(_m_f(r), _m_f(clon), _m_f(z))
-    rho = _m_hypot(r, z)
+    rho = _m_hypot(r, z, true)
     lat = primal(rho) == 0.0 ? zero(atan(z, r)) : atan(z, r)
     return rho - zero(lat), clon - zero(lat), lat
 end
@@ -279,7 +287,7 @@ See also [`sphcyl`](@ref), [`recsph`](@ref).
 """
 function cylsph(r::Real, clon::Real, z::Real)
     r, clon, z = promote(_m_f(r), _m_f(clon), _m_f(z))
-    rh = _m_hypot(r, z)
+    rh = _m_hypot(r, z, false)
     th = primal(rh) == 0.0 ? zero(atan(r, z)) : atan(r, z)
     return rh - zero(th), th, clon - zero(th)
 end
@@ -854,6 +862,13 @@ end
     return nothing
 end
 
+# A 3-vector or a 3 by 3 matrix of the element type `T`, built from its elements: Zygote
+# has no rule for the constructors of StaticArrays from a tuple.
+@inline _m_sv3(::Type{T}, v) where {T} = SVector{3, T}(v[1], v[2], v[3])
+@inline _m_sm3(::Type{T}, m) where {T} = SMatrix{3, 3, T, 9}(
+    m[1, 1], m[2, 1], m[3, 1], m[1, 2], m[2, 2], m[3, 2], m[1, 3], m[2, 3], m[3, 3]
+)
+
 """
     xfmsta([ctx,] istate, icosys, ocosys, body) -> SVector{6}
 
@@ -895,6 +910,12 @@ Throws:
   not along it; the output rates are then not defined.
 - `SpiceError(:numericoverflow)` if a velocity component would overflow.
 - `SpiceError(:badarg)` if `istate` does not have 6 elements.
+
+!!! warning "Difference from CSPICE"
+    On the z axis, CSPICE gives the rate of z as the rate of the distance (latitudinal
+    and spherical systems) and of the altitude (geodetic and planetographic systems),
+    which has the wrong sign on the negative z axis. Almanac gives the rate of `|z|`,
+    and `|dz/dt|` at the origin.
 
 # Examples
 A point on the x axis that moves along y has a longitude rate:
@@ -949,26 +970,26 @@ function xfmsta(
     rates = SVector(s[4], s[5], s[6])
     if isys == 1
         ipos = SVector{3, T}(c1, c2, c3)
-        ivel = SVector{3, T}(rates)
+        ivel = _m_sv3(T, rates)
     else
         if isys == 2
-            ipos = SVector{3, T}(_m_cylrec(c1, c2, c3))
-            jac = SMatrix{3, 3, T, 9}(_m_drdcyl(c1, c2, c3))
+            ipos = _m_sv3(T, _m_cylrec(c1, c2, c3))
+            jac = _m_sm3(T, _m_drdcyl(c1, c2, c3))
         elseif isys == 3
-            ipos = SVector{3, T}(_m_latrec(c1, c2, c3))
-            jac = SMatrix{3, 3, T, 9}(_m_drdlat(c1, c2, c3))
+            ipos = _m_sv3(T, _m_latrec(c1, c2, c3))
+            jac = _m_sm3(T, _m_drdlat(c1, c2, c3))
         elseif isys == 4
-            ipos = SVector{3, T}(_m_sphrec(c1, c2, c3))
-            jac = SMatrix{3, 3, T, 9}(_m_drdsph(c1, c2, c3))
+            ipos = _m_sv3(T, _m_sphrec(c1, c2, c3))
+            jac = _m_sm3(T, _m_drdsph(c1, c2, c3))
         elseif isys == 5
-            ipos = SVector{3, T}(_m_georec(c1, c2, c3, re, f))
-            jac = SMatrix{3, 3, T, 9}(_m_drdgeo(promote(c1, c2, c3, re, f)...))
+            ipos = _m_sv3(T, _m_georec(c1, c2, c3, re, f))
+            jac = _m_sm3(T, _m_drdgeo(promote(c1, c2, c3, re, f)...))
         else
-            ipos = SVector{3, T}(pgrrec(ks, body, c1, c2, c3, re, f))
-            jac = SMatrix{3, 3, T, 9}(drdpgr(ks, body, c1, c2, c3, re, f))
+            ipos = _m_sv3(T, pgrrec(ks, body, c1, c2, c3, re, f))
+            jac = _m_sm3(T, drdpgr(ks, body, c1, c2, c3, re, f))
         end
         _m_xfm_overflow(jac, rates)
-        ivel = SVector{3, T}(_m_mxv(jac, rates))
+        ivel = _m_sv3(T, _m_mxv(jac, rates))
     end
     osys == 1 && return _m_state(ipos, ivel)
     if abs(primal(ipos[1])) + abs(primal(ipos[2])) == 0.0
@@ -979,32 +1000,35 @@ function xfmsta(
             )
         )
         z0 = zero(T)
-        if osys == 2
-            return _m_state(SVector{3, T}(_m_reccyl(ipos)), SVector(z0, z0, ivel[3]))
-        elseif osys == 3
-            return _m_state(SVector{3, T}(_m_reclat(ipos, false)), SVector(ivel[3], z0, z0))
+        osys == 2 && return _m_state(_m_sv3(T, _m_reccyl(ipos)), SVector(z0, z0, ivel[3]))
+        # The rate of the distance and of the altitude is that of |z|, which CSPICE takes
+        # as the rate of z also on the negative z axis.
+        z, vz = primal(ipos[3]), ivel[3]
+        rate = (z > 0.0 || (z == 0.0 && primal(vz) >= 0.0)) ? vz : -vz
+        if osys == 3
+            return _m_state(_m_sv3(T, _m_reclat(ipos, false)), SVector(rate, z0, z0))
         elseif osys == 4
-            return _m_state(SVector{3, T}(_m_recsph(ipos)), SVector(ivel[3], z0, z0))
+            return _m_state(_m_sv3(T, _m_recsph(ipos)), SVector(rate, z0, z0))
         elseif osys == 5
-            return _m_state(SVector{3, T}(_m_recgeo(ipos, re, f)), SVector(z0, z0, ivel[3]))
+            return _m_state(_m_sv3(T, _m_recgeo(ipos, re, f)), SVector(z0, z0, rate))
         end
-        return _m_state(SVector{3, T}(recpgr(ks, body, ipos, re, f)), SVector(z0, z0, ivel[3]))
+        return _m_state(_m_sv3(T, recpgr(ks, body, ipos, re, f)), SVector(z0, z0, rate))
     end
     if osys == 2
-        jac = SMatrix{3, 3, T, 9}(_m_invort(_m_drdcyl(_m_reccyl(ipos)...)))
-        opos = SVector{3, T}(_m_reccyl(ipos))
+        jac = _m_sm3(T, _m_invort(_m_drdcyl(_m_reccyl(ipos)...)))
+        opos = _m_sv3(T, _m_reccyl(ipos))
     elseif osys == 3
-        jac = SMatrix{3, 3, T, 9}(_m_invort(_m_drdlat(_m_reclat(ipos, false)...)))
-        opos = SVector{3, T}(_m_reclat(ipos, false))
+        jac = _m_sm3(T, _m_invort(_m_drdlat(_m_reclat(ipos, false)...)))
+        opos = _m_sv3(T, _m_reclat(ipos, false))
     elseif osys == 4
-        jac = SMatrix{3, 3, T, 9}(_m_invort(_m_drdsph(_m_recsph(ipos)...)))
-        opos = SVector{3, T}(_m_recsph(ipos))
+        jac = _m_sm3(T, _m_invort(_m_drdsph(_m_recsph(ipos)...)))
+        opos = _m_sv3(T, _m_recsph(ipos))
     elseif osys == 5
-        jac = SMatrix{3, 3, T, 9}(_m_dgeodr(ipos, re, f))
-        opos = SVector{3, T}(_m_recgeo(ipos, re, f))
+        jac = _m_sm3(T, _m_dgeodr(ipos, re, f))
+        opos = _m_sv3(T, _m_recgeo(ipos, re, f))
     else
-        jac = SMatrix{3, 3, T, 9}(dpgrdr(ks, body, ipos[1], ipos[2], ipos[3], re, f))
-        opos = SVector{3, T}(recpgr(ks, body, ipos, re, f))
+        jac = _m_sm3(T, dpgrdr(ks, body, ipos[1], ipos[2], ipos[3], re, f))
+        opos = _m_sv3(T, recpgr(ks, body, ipos, re, f))
     end
     _m_xfm_overflow(jac, ivel)
     return _m_state(opos, _m_mxv(jac, ivel))

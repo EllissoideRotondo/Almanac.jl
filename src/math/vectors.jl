@@ -140,7 +140,7 @@ See also [`vhat`](@ref), [`unorm`](@ref), [`vdist`](@ref), [`vnormg`](@ref).
 
 - [NAIF documentation of `vnorm_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/vnorm_c.html)
 """
-vnorm(v1::AbstractVector) = _m_norm(_m_v3(v1))
+vnorm(v1::AbstractVector) = _m_norm(_m_v3(v1), true)
 
 """
     vhat(v1) -> SVector{3}
@@ -157,7 +157,7 @@ See also [`unorm`](@ref), [`dvhat`](@ref), [`vhatg`](@ref).
 
 - [NAIF documentation of `vhat_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/vhat_c.html)
 """
-vhat(v1::AbstractVector) = _m_hat(_m_v3(v1))
+vhat(v1::AbstractVector) = _m_hat(_m_v3(v1), true)
 
 """
     unorm(v1) -> (vout::SVector{3}, vmag)
@@ -180,7 +180,7 @@ See also [`vhat`](@ref), [`vnorm`](@ref), [`unormg`](@ref).
 
 - [NAIF documentation of `unorm_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/unorm_c.html)
 """
-unorm(v1::AbstractVector) = _m_unorm(_m_v3(v1))
+unorm(v1::AbstractVector) = _m_unorm(_m_v3(v1), true)
 
 """
     vdist(v1, v2)
@@ -221,7 +221,7 @@ See also [`dvsep`](@ref), [`vsepg`](@ref).
 
 - [NAIF documentation of `vsep_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/vsep_c.html)
 """
-vsep(v1::AbstractVector, v2::AbstractVector) = _m_vsep(_m_v3(v1), _m_v3(v2))
+vsep(v1::AbstractVector, v2::AbstractVector) = _m_vsep(_m_v3(v1), _m_v3(v2), true)
 
 """
     vrel(v1, v2)
@@ -1274,8 +1274,9 @@ See also [`vdot`](@ref).
 function vdotg(v1::AbstractVector, v2::AbstractVector)
     _m_samelen(v1, v2)
     dot = zero(_m_f(zero(eltype(v1))) * _m_f(zero(eltype(v2))))
-    @inbounds for i in eachindex(v1, v2)       # invariant: dot is the sum of terms before i
-        dot += _m_f(v1[i]) * _m_f(v2[i])
+    o1, o2 = firstindex(v1) - 1, firstindex(v2) - 1     # the axes may differ
+    @inbounds for i in 1:length(v1)            # invariant: dot is the sum of terms before i
+        dot += _m_f(v1[o1 + i]) * _m_f(v2[o2 + i])
     end
     return dot
 end
@@ -1283,7 +1284,7 @@ end
 @inline function _m_maxabsg(v::AbstractVector)
     scale = 0.0
     @inbounds for x in v                       # invariant: scale bounds the elements seen
-        scale = max(scale, abs(primal(x)))
+        scale = _m_fmax(scale, abs(primal(x)))   # `MaxAbs` of `vnormg_c`
     end
     return scale
 end
@@ -1346,7 +1347,7 @@ function unormg(v1::AbstractVector)
         return _m_gmap(x -> _m_f(x) / vmag, v1), vmag
     end
     z = zero(vmag)
-    return _m_gmap(x -> _m_f(x) * z, v1), vmag
+    return _m_gmap(x -> z + zero(_m_f(x)), v1), vmag
 end
 
 """
@@ -1376,7 +1377,9 @@ method of [`vsep`](@ref). The result is 0 if a vector is zero.
 
 !!! warning "Difference from CSPICE"
     `vsepg_c` of CSPICE N0067 can lose up to half of the digits near 0 and pi, so the
-    results of the two differ there.
+    results of the two differ there. It also takes the branch on the dot product of the
+    vectors as given, which underflows for tiny vectors: `vsepg_c` gives pi/2 for two
+    equal vectors of norm 1e-200, and `vsepg` gives 0.
 
 Throws `SpiceError(:badarg)` if the lengths differ.
 
@@ -1389,17 +1392,22 @@ function vsepg(v1::AbstractVector, v2::AbstractVector)
     mag1 = vnormg(v1)
     mag2 = vnormg(v2)
     (primal(mag1) == 0.0 || primal(mag2) == 0.0) && return zero(asin(zero(mag1 * mag2)))
-    d = primal(vdotg(v1, v2))
-    r1 = 1.0 / mag1
-    r2 = 1.0 / mag2
+    o1, o2 = firstindex(v1) - 1, firstindex(v2) - 1
+    # The branch on the dot product of the unit vectors: that of `v1` and `v2` can
+    # underflow to 0 or overflow to NaN.
+    d = 0.0
+    @inbounds for i in 1:length(v1)            # invariant: d is the sum of the products seen
+        d += (primal(_m_f(v1[o1 + i])) / primal(mag1)) * (primal(_m_f(v2[o2 + i])) / primal(mag2))
+    end
     d == 0.0 && return Float64(pi) / 2 - zero(asin(zero(mag1 * mag2)))
     sgn = d > 0.0 ? -1.0 : 1.0
     acc = zero(mag1 * mag2)
-    @inbounds for i in eachindex(v1, v2)       # invariant: acc is the sum of squares seen
-        t = _m_f(v1[i]) * r1 + sgn * (_m_f(v2[i]) * r2)
+    # Unit components by division, as `unorm_`: the reciprocal of a subnormal norm is Inf
+    @inbounds for i in 1:length(v1)            # invariant: acc is the sum of squares seen
+        t = _m_f(v1[o1 + i]) / mag1 + sgn * (_m_f(v2[o2 + i]) / mag2)
         acc += t * t
     end
-    half = 2.0 * asin(0.5 * sqrt(acc))
+    half = 2.0 * _m_asin(0.5 * sqrt(acc))
     return d > 0.0 ? half : Float64(pi) - half
 end
 

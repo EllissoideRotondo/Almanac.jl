@@ -19,7 +19,7 @@ const ERROR_KINDS = (
     :baddladescriptor, :badeccentricity, :badendpoints,
     :badfinevoxelscale, :badframe, :badframeclass, :badframecount,
     :badframespec, :badframespec2, :badgeometry, :badgm, :badindex, :badinitstate,
-    :badkernel, :badlatitudebounds, :badlatituderange, :badlatusrectum, :badlimblocusmix,
+    :badkernel, :badlatitudebounds, :badlatituderange, :badlatusrectum, :badleapseconds, :badlimblocusmix,
     :badlongituderange, :badmeanmotion, :badmeccentricity, :badmethodsyntax, :badmsemimajor,
     :badnumber, :badorbit, :badpartnumber, :badpeccentricity, :badperiapsevalue,
     :badplatecount, :badpriorityspec, :badquatsign, :badradius, :badradiuscount,

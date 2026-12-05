@@ -911,9 +911,10 @@ function build_names(pool::AbstractDict{String, PoolValue})
     code2name = Dict{Int32, String}()
     names = get(pool, "NAIF_BODY_NAME", nothing)
     codes = get(pool, "NAIF_BODY_CODE", nothing)
-    # `zzbodker_` reads the codes with `gipool_` (room 14983) before its checks.
+    # `zzbodker_` reads the codes with `gipool_` before its checks; the list has no size
+    # limit here, so every code is checked.
     if codes isa Vector{Float64}
-        for i in 1:min(length(codes), 14983)
+        for i in eachindex(codes)
             _gipool_value(codes[i]) === nothing && _gipool_range_error("NAIF_BODY_CODE", i, codes[i])
         end
     end
@@ -1028,7 +1029,7 @@ function body_name(ks::KernelSet, code::Integer)::Union{String, Nothing}
     _fits_int32(code) || return nothing
     c = Int32(code)
     n = get(ks.code2name, c, nothing)
-    n === nothing || return n
+    n === nothing || return isempty(n) ? nothing : n     # "": a `boddef` took the name
     n = get(BUILTIN_CODE2NAME, c, nothing)
     # A built-in name that the pool or `boddef` gives to another code does not name this
     # code, as in `zzbodc2n` of CSPICE. The lookup normalizes `n`.

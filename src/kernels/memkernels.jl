@@ -64,8 +64,9 @@ those of [`boddef`](@ref) and the built-in names; among kernels, the later one w
 
 Throws `SpiceError`:
 
-- `:emptystring` or `:blankfilename` if `name` is empty or blank, `:badarg` if a name of
-  `bodies` is blank or its code is not a 32-bit integer;
+- `:emptystring` or `:blankfilename` if `name` is empty or blank, `:badarg` if a kernel
+  named `name` is loaded, or if a name of `bodies` is blank or its code is not a 32-bit
+  integer;
 - `:dafnosuchhandle` if `handle` is closed;
 - `:dafinvalidaccess` if `handle` has a file (load the file by its path);
 - `:dafnewconflict` if an array is being added (`dafbna` without `dafena`);
@@ -105,8 +106,10 @@ function furnsh(ctx::SpiceContext, h::DAFHandle; name::AbstractString, bodies = 
         )
     )
     lock(ctx.lock) do
-        list = copy(KernelSet(ctx).loaded)
-        push!(list, Loaded(String(name), "", daf))
+        ks = KernelSet(ctx)
+        _check_new_name(ks, "furnsh", name)
+        list = copy(ks.loaded)
+        push!(list, Loaded(String(name), "", daf, true))
         _pool_x_swap_loaded!(ctx, list, Loaded[])
     end
     return nothing
@@ -225,7 +228,7 @@ Load the states `states` (km, km/s) of `body` relative to `center` in `frame` at
 `ets` (seconds past J2000 TDB, increasing) into `ctx` as a kernel named `name`, with no
 file; queries interpolate between them. This call has no CSPICE counterpart.
 
-The kernel holds one SPK segment from `ets[1]` to `ets[end]`: type 13 (Hermite
+The kernel holds one SPK segment from `first(ets)` to `last(ets)`: type 13 (Hermite
 interpolation, which uses the velocities) for `method = :hermite`, type 9 (Lagrange
 interpolation) for `:lagrange`, with polynomials of degree `degree`. Type 13 needs an odd
 `degree` in `1:27` and at least `(degree + 1) ÷ 2` states; type 9 a `degree` in `1:27` and
@@ -238,7 +241,8 @@ names of `bodies`. A trajectory with jumps (burns) needs one call per arc.
 
 Throws `SpiceError`:
 
-- `:emptystring` or `:blankfilename` if `name` is empty or blank;
+- `:emptystring` or `:blankfilename` if `name` is empty or blank, `:badarg` if a kernel
+  named `name` is loaded;
 - `:invalidargument` if `method` is not `:hermite` or `:lagrange`;
 - `:toofewstates` if `ets` is empty;
 - `:badarg` if `body`, `center` or `frame` is an integer that is not a 32-bit integer;
@@ -284,7 +288,7 @@ function load_samples!(
     b, c = _resolve_body(ks, body, kb), _resolve_body(ks, center, kb)
     writer = method === :hermite ? spkw13 : spkw09
     _load_segment!(ctx, name, segid, kb) do h, id
-        writer(ctx, h, b, c, frame, ets[1], ets[end], id, degree, states, ets)
+        writer(ctx, h, b, c, frame, first(ets), last(ets), id, degree, states, ets)
     end
     return nothing
 end
@@ -319,12 +323,14 @@ An `ODESolution` goes in through a closure; see
 
 Throws `SpiceError`:
 
-- `:emptystring` or `:blankfilename` if `name` is empty or blank;
-- `:badarg` unless `t0 < t1` are finite, `2 <= ncoef <= 28`, `tol > 0` and
-  `maxintervals >= 1`, and if `body`, `center` or `frame` is an integer that is not a
+- `:emptystring` or `:blankfilename` if `name` is empty or blank, `:badarg` if a kernel
+  named `name` is loaded;
+- `:badarg` unless `t0 < t1` are finite, `t1 - t0` is finite and holds `ncoef` distinct
+  epochs, `2 <= ncoef <= 28`, `tol > 0` and `maxintervals >= 1`, and if `body`, `center` or `frame` is an integer that is not a
   32-bit integer;
 - `:badarraysize` if `f` returns something other than three or six numbers;
-- `:noconvergence` if `maxintervals` intervals do not reach the tolerance;
+- `:noconvergence` if `maxintervals` intervals, or the shortest intervals with distinct
+  epochs, do not reach the tolerance;
 - `:idcodenotfound` for an unknown body name, and the errors of `f`.
 
 A call that throws leaves `ctx` unchanged.
@@ -360,16 +366,19 @@ function load_function!(
     kb = _kernel_bodies(who, bodies)
     ks = KernelSet(ctx)
     bc, cc = _resolve_body(ks, body, kb), _resolve_body(ks, center, kb)
-    n = length(f(a))
+    # A result that is not an array or a tuple counts as -1 numbers.
+    _count(r) = r isa Union{AbstractArray, Tuple} ? length(r) : -1
+    n = _count(f(a))
     function checked(et, ::Val{N}) where {N}
         r = f(et)
-        length(r) == N || throw(
+        _count(r) == N || throw(
             SpiceError(
                 :badarraysize,
-                "$who: the function returned $(length(r)) numbers at ET $et s; it must return $n"
+                "$who: the function returned $(_count(r)) numbers at ET $et s; it must return $n"
             )
         )
-        return SVector{N, Float64}(ntuple(k -> Float64(r[k]), Val(N))...)
+        i = firstindex(r)
+        return SVector{N, Float64}(ntuple(k -> Float64(r[i + k - 1]), Val(N))...)
     end
     if n == 6
         coef, dt, nint, poserr, velerr = _tab_refine(

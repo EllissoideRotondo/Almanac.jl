@@ -350,7 +350,8 @@ its segment descriptors in file order.
 `data` is memory-mapped for a file of native byte order and a byte-swapped copy
 otherwise. Every segment has finite epochs and `1 <= baddr <= eaddr <= length(data)`, and
 a fixed-interval Chebyshev segment has its directory values checked (`_daf_directory`).
-The ID words `DAF/SPK`, `DAF/PCK`, `DAF/CK` and the old `NAIF/DAF` are accepted.
+The ID words `DAF/SPK`, `DAF/PCK`, `DAF/CK` and the old `NAIF/DAF` and `NAIF/NIP` are
+accepted.
 `names` holds the array names in file order.
 
 Throws `SpiceError(:filenotfound)` for a missing file, `SpiceError(:fileopenfailed)` for
@@ -454,11 +455,13 @@ function _daf_parse(
         done = false
         try
             # --- file record ---------------------------------------------------------
-            idword = rstrip(String(raw[1:8]))
+            idword = String(rstrip(String(raw[1:8])))
+            # `idw2at_` takes NAIF/NIP as NAIF/DAF
+            idword == "NAIF/NIP" && (idword = "NAIF/DAF")
             idword in ("DAF/SPK", "DAF/PCK", "DAF/CK", "NAIF/DAF") || throw(
                 SpiceError(
-                    :baddaf, "ID word $(repr(idword)) is not DAF/SPK, DAF/PCK, DAF/CK or " *
-                        "NAIF/DAF in $path"
+                    :baddaf, "ID word $(repr(idword)) is not DAF/SPK, DAF/PCK, DAF/CK, " *
+                        "NAIF/DAF or NAIF/NIP in $path"
                 )
             )
             little = _daf_little(io, raw, path, "furnsh")
@@ -531,14 +534,9 @@ function _daf_parse(
                 )
                 for i in 1:nsum
                     off = base + 8 * (3 + (i - 1) * ss)
+                    # Infinite bounds load, as in CSPICE; a NaN bound covers no epoch.
                     t0 = _daf_f64(raw, off, little)
                     t1 = _daf_f64(raw, off + 8, little)
-                    (isfinite(t0) && isfinite(t1)) || throw(
-                        SpiceError(
-                            :baddaf,
-                            "segment $(length(segments) + 1) has non-finite epochs in $path"
-                        )
-                    )
                     ic = ntuple(j -> _daf_i32(raw, off + 16 + 4 * (j - 1), little), 6)
                     push!(names, _daf_name(raw, rec, i, ss))
                     if idword == "NAIF/DAF" && ni == 6 && length(names) == 1

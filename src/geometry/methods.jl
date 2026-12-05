@@ -195,7 +195,7 @@ function _geo_dskshape(ks::KernelSet, tols::DSKTolerances, trgcde::Int32, fixfid
         true, trgcde, fixfid, 0.0, 0.0, 0.0, maxrad, srflst, tols, segs,
         _dsk_segments_ok(ks, segs)
     )
-    @assert !isempty(sh.segs) && sh.maxrad >= 0.0
+    @assert !isempty(sh.segs)     # `maxrad` is NaN for a NaN radius bound, as in CSPICE
     return sh
 end
 

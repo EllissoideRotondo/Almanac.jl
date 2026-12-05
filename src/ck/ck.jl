@@ -398,12 +398,13 @@ function _ck_eval04(
     @inbounds mid, rad, packed = data[a], data[a + 1], data[a + 2]
     ncf = _ck04_counts(packed, x -> _ck_int(x, RoundToZero))
     cb = a + 2                                  # coefficient j of a set is data[cb+j]
-    # A count of zero reads the coefficient after the set, as `chbval_`.
+    # A count of zero reads the coefficient after the set, as `chbval_` with degree -1;
+    # the view then holds that one word, which `cb + nused + 1 <= seg.eaddr` covers.
     nused = ncf[1] + ncf[2] + ncf[3] + ncf[4]
     seg.avflag && needav && (nused += ncf[5] + ncf[6] + ncf[7])
     (all(>=(0), ncf) && cb + nused + 1 <= seg.eaddr) || _ck_bad04("the coefficients")
     s = (clkout - mid) / rad
-    chb(cb, n) = _m_cheb(view(data, (cb + 1):(cb + n)), s, Val(0))[1]   # `chbval_`
+    chb(cb, n) = _m_cheb(view(data, (cb + 1):(cb + max(n, 1))), s, Val(0))[1]   # `chbval_`
     q0 = chb(cb, ncf[1]); cb += ncf[1]
     q1 = chb(cb, ncf[2]); cb += ncf[2]
     q2 = chb(cb, ncf[3]); cb += ncf[3]
@@ -439,7 +440,7 @@ scheme as `lgrind_` (`_neville_d!`). `w` and `dw` are work vectors of length `>=
 Requires `1 <= n` and distinct abscissae.
 """
 @inline function _ck_lagrange!(
-        w::MVector{_CK5_MAXN, T}, dw::MVector{_CK5_MAXN, T},
+        w::AbstractVector{T}, dw::AbstractVector{T},
         data::Vector{Float64}, xb::Int, yb::Int, stride::Int, n::Int,
         sg::MVector{_CK5_MAXN, Float64}, x::T
     ) where {T <: Real}
@@ -458,7 +459,7 @@ abscissae `data[xb+j]`, `j = 1:n`, as `hrmint_` (`_hermite_table!`). `w` and `dw
 work vectors of length `>= 2n`. Requires `1 <= n <= 12` and distinct abscissae.
 """
 @inline function _ck_hermite!(
-        w::MVector{_CK5_MAXN, T}, dw::MVector{_CK5_MAXN, T},
+        w::AbstractVector{T}, dw::AbstractVector{T},
         data::Vector{Float64}, xb::Int, yb::Int, doff::Int, stride::Int, n::Int,
         rate::Float64, x::T
     ) where {T <: Real}
@@ -523,8 +524,8 @@ in the number type of `t` and the quaternion is normalized. `av` is zero unless
     # The work buffers hold 24 values, two for each point of a Hermite window.
     1 <= n <= (lagrange ? _CK5_MAXN : _CK5_MAXN ÷ 2) ||
         _throw_spice(:baddaf, "CK type 5 or 6 window with a wrong packet count")
-    w = MVector{_CK5_MAXN, T}(undef)
-    dw = MVector{_CK5_MAXN, T}(undef)
+    w = _work_vector(Val(_CK5_MAXN), T)
+    dw = _work_vector(Val(_CK5_MAXN), T)
     sg = MVector{_CK5_MAXN, Float64}(undef)
     # Signs that make each quaternion the closer of ±q to its predecessor. The
     # Lagrange subtypes apply them; the Hermite subtypes require all to be +1.
@@ -883,7 +884,8 @@ function build_ckmeta(pool::AbstractDict)
         m = match(r"^CK_(-?\d+)_(SCLK|SPK)$", name)
         m === nothing && continue
         id = tryparse(Int32, m.captures[1])
-        id === nothing && continue
+        # `ckmeta_` reads only CK_<id>_SCLK, so CK_-077950_SCLK is not CK -77950.
+        (id === nothing || string(id) != m.captures[1]) && continue
         # `gipool_(name, 1, 1, ...)`: the first value, rounded
         v = _gipool_first(value, name; strict = false)
         v === nothing && continue

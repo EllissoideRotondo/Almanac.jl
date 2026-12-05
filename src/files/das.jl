@@ -50,7 +50,10 @@ mutable struct DASHandle
     free::Int
     lastrc::NTuple{3, Int}
     lastwd::NTuple{3, Int}
+    ekchecked::Bool                  # the EK writers checked the words; a DAS write clears it
 end
+DASHandle(path, file, writable, isopen, idword, ifname, nresvr, nresvc, ncomr, ncomc, resv, comments, chars, dps, ints, free, lastrc, lastwd) =
+    DASHandle(path, file, writable, isopen, idword, ifname, nresvr, nresvc, ncomr, ncomc, resv, comments, chars, dps, ints, free, lastrc, lastwd, false)
 
 function Base.show(io::IO, h::DASHandle)
     return print(
@@ -187,7 +190,24 @@ function _das_load(path::AbstractString, who::AbstractString, writable::Bool)
 end
 
 # `_das_load` of the file `path` open as `io`: the file record and the body come from `io`.
+# A check that fails while the size of the file changes (`dascls` writes it in place) is
+# made again, at most `_DAF_OPEN_TRIES` times in all, as `_open_daf` does.
 function _das_load(io::IOStream, path::AbstractString, who::AbstractString, writable::Bool)
+    attempt = 1
+    while true
+        # invariant: `attempt - 1` loads failed a check, each during a change of the size
+        nbytes = filesize(io)
+        try
+            return _das_load_once(io, path, who, writable)
+        catch e
+            (e isa SpiceError && attempt < _DAF_OPEN_TRIES && filesize(io) != nbytes) || rethrow()
+            attempt += 1
+        end
+    end
+    return
+end
+
+function _das_load_once(io::IOStream, path::AbstractString, who::AbstractString, writable::Bool)
     frec, swap = _das_probe(io, path, who)
     idword = String(frec[1:8])
     ifname = String(rstrip(String(frec[9:68]), [' ', '\0']))
@@ -489,14 +509,23 @@ has the file open, and `:fileopenfail` if the file is not writable.
 - [NAIF documentation of `dasopw_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dasopw_c.html)
 """
 function dasopw(path::AbstractString)
-    h = _das_load(path, "dasopw", true)
-    (uperm(path) & 0x02) != 0 || throw(
-        SpiceError(
-            :fileopenfail,
-            "dasopw: the file $path cannot be opened for write"
+    _chk_filename("dasopw", path)
+    _isfile(path) || throw(SpiceError(:filenotfound, "dasopw: the file $path does not exist"))
+    # The file is claimed before it is read, so that no other handle writes it meanwhile.
+    claim = _open_register!(_OpenClaim(true), path, true, "dasopw")
+    try
+        h = _das_load(path, "dasopw", true)
+        (uperm(path) & 0x02) != 0 || throw(
+            SpiceError(
+                :fileopenfail,
+                "dasopw: the file $path cannot be opened for write"
+            )
         )
-    )
-    return _open_register!(h, path, true, "dasopw")
+        return _open_register!(h, path, true, "dasopw"; check = false)
+    finally
+        claim.isopen = false
+        _open_unregister!(claim)
+    end
 end
 
 """
@@ -551,13 +580,19 @@ function dasonw(
     )
     idword = rpad("DAS/" * ttype[1:min(4, lastindex(ttype))], 8)
     h = DASHandle(
-        String(path), _new_file_path(path), true, true, idword, String(rstrip(ifname)), 0, 0, Int(ncomr),
+        String(path), _new_file_path(path), true, true, idword, String(rstrip(_cut_bytes(ifname, 60))), 0, 0, Int(ncomr),
         0, UInt8[], zeros(UInt8, Int(ncomr) * _DAS_RECLEN), UInt8[], Float64[], Int32[],
         0, (0, 0, 0), (0, 0, 0)
     )
     _das_layout!(h)
     try
-        open(path, "w") do io
+        # Exclusive creation, as dafonw: a file made meanwhile by another caller is kept.
+        fd = Base.Filesystem.open(
+            path, Base.Filesystem.JL_O_CREAT | Base.Filesystem.JL_O_EXCL |
+                Base.Filesystem.JL_O_WRONLY, 0o644
+        )
+        close(fd)
+        open(path, "r+") do io
             write(io, _das_file_record(h))
             write(io, h.comments)
             write(io, zeros(Int32, 256))
@@ -870,6 +905,7 @@ an example.
 """
 function dasadd(h::DASHandle, data::AbstractVector{<:Real})
     _das_check_write(h, "dasadd")
+    h.ekchecked = false
     append!(h.dps, data)
     return nothing
 end
@@ -900,6 +936,7 @@ Throws `SpiceError(:valueoutofrange)` if a value does not fit in 32 bits.
 """
 function dasadi(h::DASHandle, data::AbstractVector{<:Integer})
     _das_check_write(h, "dasadi")
+    h.ekchecked = false
     _das_check_int32("dasadi", data)
     append!(h.ints, data)
     return nothing
@@ -918,6 +955,7 @@ runs.
 """
 function dasadc(h::DASHandle, data::AbstractString)
     _das_check_write(h, "dasadc")
+    h.ekchecked = false
     append!(h.chars, codeunits(data))
     return nothing
 end
@@ -942,6 +980,7 @@ function dasudd(h::DASHandle, first::Integer, last::Integer, data::AbstractVecto
     _das_check_open(h, "dasudd")
     _das_check_update(h, "dasudd", first, last, length(h.dps))
     _das_check_write(h, "dasudd")
+    h.ekchecked = false
     first > last && return nothing
     length(data) >= last - first + 1 || throw(SpiceError(:badarg, "dasudd: data is too short"))
     copyto!(h.dps, first, data, firstindex(data), last - first + 1)
@@ -969,6 +1008,7 @@ function dasudi(h::DASHandle, first::Integer, last::Integer, data::AbstractVecto
     _das_check_open(h, "dasudi")
     _das_check_update(h, "dasudi", first, last, length(h.ints))
     _das_check_write(h, "dasudi")
+    h.ekchecked = false
     first > last && return nothing
     length(data) >= last - first + 1 || throw(SpiceError(:badarg, "dasudi: data is too short"))
     _das_check_int32("dasudi", view(data, firstindex(data):(firstindex(data) + (last - first))))
@@ -1000,6 +1040,7 @@ function dasudc(h::DASHandle, first::Integer, last::Integer, data::AbstractStrin
     _das_check_open(h, "dasudc")
     _das_check_update(h, "dasudc", first, last, length(h.chars))
     _das_check_write(h, "dasudc")
+    h.ekchecked = false
     first > last && return nothing
     units = codeunits(data)
     length(units) >= last - first + 1 || throw(SpiceError(:badarg, "dasudc: data is too short"))

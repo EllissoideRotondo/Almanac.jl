@@ -132,17 +132,19 @@ function _provider_jet(p::EphemerisProvider, f::F, et::T, ::Val{N}) where {F, T 
     if N <= 1
         s = f(et)
         _provider_check(p, s, et)
-        r = Vec3{T}(_tc(T, s[1]), _tc(T, s[2]), _tc(T, s[3]))
-        v = Vec3{T}(_tc(T, s[4]), _tc(T, s[5]), _tc(T, s[6]))
+        b = firstindex(s) - 1          # an offset vector reads from its first index
+        r = Vec3{T}(_tc(T, s[b + 1]), _tc(T, s[b + 2]), _tc(T, s[b + 3]))
+        v = Vec3{T}(_tc(T, s[b + 4]), _tc(T, s[b + 5]), _tc(T, s[b + 6]))
         return ntuple(k -> k == 1 ? r : v, Val(N + 1))::NTuple{N + 1, Vec3{T}}
     end
     s = f(taylor_var(et, Val(N - 1)))
     _provider_check(p, s, et)
+    b = firstindex(s) - 1
     # a name of its own: a variable that both branches assign is boxed in the closures
-    r0 = Vec3{T}(_tc(T, _tvalue(s[1])), _tc(T, _tvalue(s[2])), _tc(T, _tvalue(s[3])))
-    dx = _tderivs(T, s[4], Val(N - 1))
-    dy = _tderivs(T, s[5], Val(N - 1))
-    dz = _tderivs(T, s[6], Val(N - 1))
+    r0 = Vec3{T}(_tc(T, _tvalue(s[b + 1])), _tc(T, _tvalue(s[b + 2])), _tc(T, _tvalue(s[b + 3])))
+    dx = _tderivs(T, s[b + 4], Val(N - 1))
+    dy = _tderivs(T, s[b + 5], Val(N - 1))
+    dz = _tderivs(T, s[b + 6], Val(N - 1))
     return ntuple(k -> k == 1 ? r0 : Vec3{T}(dx[k - 1], dy[k - 1], dz[k - 1]), Val(N + 1))::NTuple{N + 1, Vec3{T}}
 end
 
@@ -180,6 +182,8 @@ and for a code that is not a 32-bit integer.
 function _kernel_bodies(who::AbstractString, bodies)
     out = Tuple{String, Int32}[]
     for p in bodies
+        first(p) isa AbstractString ||
+            throw(SpiceError(:badarg, "$who: the name of a pair of `bodies` is not a string"))
         nm = String(strip(first(p)))
         isempty(nm) && throw(SpiceError(:badarg, "$who: a body name of `bodies` is blank"))
         code = last(p)
@@ -193,17 +197,32 @@ end
 """
     _resolve_body(ks, x, bodies) -> Int32
 
-Return the code of the body `x`: a name of the pairs `bodies` (the later pair first),
-else the code that `body_code` gives in `ks`.
+Return the code of the body `x`: a name of the kernel pool (`NAIF_BODY_NAME`), else a
+name of the pairs `bodies` (the later pair first), else the code that `body_code` gives
+in `ks`. This is the rank of the names of a loaded kernel.
 """
 function _resolve_body(ks::KernelSet, x::NameOrID, bodies::Vector{Tuple{String, Int32}})
     if x isa AbstractString
+        pool2code = build_names(_pool_x_namepool(ks.pool, true))[1]
+        c = _pool_name_lookup(pool2code, ncodeunits(x) > _BODY_MAXL ? _body_norm(x) : x)
+        c === nothing || return c
         n = normalize_name(x)
         for i in length(bodies):-1:1
             normalize_name(bodies[i][1]) == n && return bodies[i][2]
         end
     end
     return body_code(ks, x)
+end
+
+"The name `base`, or `base` followed by \" (k)\" with the smallest `k >= 2`, that no loaded kernel of `ks` has."
+function _default_provider_name(ks::KernelSet, base::String)
+    taken(n) = any(e -> e.path == n, ks.loaded)
+    taken(base) || return base
+    k = 2
+    while taken("$base ($k)")   # invariant: the names with 2:k-1 are taken
+        k += 1
+    end
+    return "$base ($k)"
 end
 
 """
@@ -217,7 +236,8 @@ The body is then available to every call that reads SPK data. It enters the list
 kernels as a file named `name` with one SPK segment, so the rules of a file hold: it has
 priority over the files loaded before it, outside `[t0, t1]` the files that cover the body
 apply, and [`unload`](@ref) with `name` removes it. An empty `name` stands for
-`"ephemeris of body <code>"`, with the NAIF code of `body`.
+`"ephemeris of body <code>"`, with the NAIF code of `body`, followed by `" (2)"`,
+`" (3)"`, ... when that name is loaded.
 
 `bodies`, pairs such as `["MYSAT" => -1001]`, are body names that hold while the
 body is loaded, as for [`furnsh`](@ref) of a handle; `body` and `center` may be
@@ -244,7 +264,8 @@ known to `ctx` at the call. This call has no CSPICE counterpart.
 
 Throws `SpiceError`:
 
-- `:badarg` if `body`, `center` or `frame` is an integer that is not a 32-bit integer;
+- `:badarg` if `body`, `center` or `frame` is an integer that is not a 32-bit integer,
+  or if a kernel named `name` is loaded;
 - `:idcodenotfound` for an unknown body or center name;
 - `:unknownframe` for an unknown frame;
 - `:baddescrtimes` if `t1 < t0`;
@@ -297,11 +318,12 @@ function add_ephemeris!(
                 "add_ephemeris!: body $b cannot be its own center"
             )
         )
-        n = isempty(name) ? "ephemeris of body $b" : String(name)
+        n = isempty(name) ? _default_provider_name(ks, "ephemeris of body $b") : String(name)
+        isempty(name) || _check_new_name(ks, "add_ephemeris!", n)
         _provider_register_jets(F)
         p = EphemerisProvider(n, b, c, fr, Float64(t0), Float64(t1), f, :SPK, kb, F)
         list = copy(ks.loaded)
-        push!(list, Loaded(n, "", p))
+        push!(list, Loaded(n, "", p, true))
         _pool_x_swap_loaded!(ctx, list, Loaded[])
     end
     return nothing
@@ -437,7 +459,7 @@ function add_frame!(
         list = copy(ks.loaded)
         _provider_register_rotations(F)
         fp = FrameProvider(String(name), p, Int32(id), c, r, f, :TEXT, F)
-        push!(list, Loaded(p, "", fp))
+        push!(list, Loaded(p, "", fp, true))
         _pool_x_swap_loaded!(ctx, list, Loaded[])
     end
     return nothing

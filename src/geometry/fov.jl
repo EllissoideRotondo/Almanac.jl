@@ -129,8 +129,8 @@ function _geo_getfov(ks::KernelSet, instid::Integer, room::Integer)
             b, bmag = _m_unorm(bsight)
             b1 = _m_hat(_m_perp(refvec, bsight, true))
             b2 = _m_cross(b, b1)
-            sinran, cosran = sincos(refang)
-            sincan, coscan = sincos(crsang)
+            sinran, cosran = _m_sincos(refang)
+            sincan, coscan = _m_sincos(crsang)
             (cosran < 1.0e-15 || coscan < 1.0e-15) && _throw_spice(
                 :badboundary,
                 "the half angles of the instrument $instid must be below 90 degrees"

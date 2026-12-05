@@ -6,6 +6,8 @@
 # The sizes agree, `length(coef) == k * ncoef * nint` tested without a product that can
 # wrap, and the span from `t0` to `t0 + nint * dt` is finite.
 function _table_check(coef::AbstractVector, t0::Real, dt::Real, nint::Integer, ncoef::Integer, k::Int)
+    _plain_epoch(t0, "table")
+    _plain_epoch(dt, "table")
     (nint >= 1 && ncoef >= 1 && isfinite(t0) && isfinite(dt) && dt > 0) || return false
     n = length(coef)
     (n % k == 0 && (n ÷ k) % ncoef == 0 && (n ÷ k) ÷ ncoef == nint) || return false
@@ -119,17 +121,32 @@ the records of the kernels covers whole records, so its span can be wider.
 # example when `t0 < 0 < t1`).
 @inline _tab_inside(t0::Float64, len::Float64, t::Float64) = 0.0 <= t - t0 <= len
 
-# The last epoch `et` with `et - t0 <= len`, the end of the span of a table.
+# The last epoch `et` with `et - t0 <= len`, the end of the span of a table. `et - t0`
+# rounded is monotonic in `et`, so a bisection on the order of the doubles finds it; near
+# 0 a walk by single ulps could take 1e18 steps.
 function _tab_last(t0::Float64, len::Float64)
+    @assert len >= 0.0
     stop = t0 + len
-    while stop - t0 > len                      # rounded up: step back
-        stop = prevfloat(stop)
+    stop - t0 <= len && !(nextfloat(stop) - t0 <= len) && return stop
+    # t0 is inside; if stop is inside too, step up until a point is outside.
+    lo, hi = stop - t0 <= len ? (_tab_ord(stop), _tab_ord(stop)) : (_tab_ord(t0), _tab_ord(stop))
+    step = max(abs(stop - t0), floatmin())
+    while _tab_unord(hi) - t0 <= len           # invariant: lo is inside; ends at Inf at most
+        lo = hi
+        hi = _tab_ord(_tab_unord(hi) + step)
+        step *= 2
     end
-    while nextfloat(stop) - t0 <= len          # invariant: stop - t0 <= len
-        stop = nextfloat(stop)
+    # Int128: across 0 the distance of the ordered integers passes typemax(Int64).
+    while Int128(hi) - lo > 1                  # invariant: lo inside, hi outside
+        m = Int64((Int128(lo) + hi) >> 1)
+        _tab_unord(m) - t0 <= len ? (lo = m) : (hi = m)
     end
-    return stop
+    return _tab_unord(lo)
 end
+
+# The doubles as integers in the same order, and back (-0.0 goes to 0.0)
+_tab_ord(x::Float64) = (i = reinterpret(Int64, x); i < 0 ? -(i & typemax(Int64)) : i)
+_tab_unord(i::Int64) = i < 0 ? -reinterpret(Float64, -i) : reinterpret(Float64, i)
 
 Base.show(io::IO, tab::EphemerisTable{T}) where {T} = print(
     io, "EphemerisTable{", T, "}(",
@@ -163,7 +180,7 @@ epoch outside the table gives the extrapolation of the nearest interval.
 See also [`table_position`](@ref), [`table_state`](@ref).
 """
 Base.@propagate_inbounds function table_jet(tab::EphemerisTable{T}, et::Real, v::Val{N}) where {T, N}
-    N isa Int && N >= 0 || throw(SpiceError(:badarg, "table_jet: the order must be an integer >= 0"))
+    _check_jet_order(N, "table_jet")
     t = primal(et)
     @boundscheck _tab_inside(tab.t0, tab.nint * tab.dt, t) || _throw_table_range()
     i = clamp(unsafe_trunc(Int, (t - tab.t0) / tab.dt), 0, tab.nint - 1)
@@ -282,9 +299,21 @@ function _tab_native_grid(ks::KernelSet, targ::Int32, ref::Int32, obs::Int32, t0
     dt, origin = short.intlen, short.init
     whole(x) = abs(x - round(x)) <= 1.0e-9
     all(s -> whole((s.init - origin) / dt) && whole(s.intlen / dt), chain) || return nothing
-    i0 = floor(Int, (t0 - origin) / dt)
-    i1 = max(i0 + 1, ceil(Int, (t1 - origin) / dt))
+    q0, q1 = (t0 - origin) / dt, (t1 - origin) / dt
+    # A directory word that does not fit the records (INTLEN of 1e-20) gives no grid.
+    (isfinite(q0) && isfinite(q1) && abs(q0) < 2.0^52 && abs(q1) < 2.0^52) || return nothing
+    i0 = floor(Int, q0)
+    i1 = max(i0 + 1, ceil(Int, q1))
+    # The quotients are rounded: move the ends until the span holds t0 and t1 exactly,
+    # with the test of `_tab_inside`.
+    while origin + i0 * dt > t0     # invariant: i0 moves down, at most a few steps
+        i0 -= 1
+    end
+    while !(t1 - (origin + i0 * dt) <= (i1 - i0) * dt)
+        i1 += 1
+    end
     start, nint = origin + i0 * dt, i1 - i0
+    nint <= Int(short.nrec) + 1 || return nothing
     stop = start + nint * dt
     slack = 1.0e-9 * dt
     # The chains of both bodies up to their common root, which `_tab_chain` cuts.
@@ -379,22 +408,38 @@ function _tab_fit(
     return coef, maxerr, scale, velerr
 end
 
+"Whether the `n` node epochs of `_tab_fit` in the first and the last of `nint` intervals are distinct."
+function _tab_nodes_distinct(start::Float64, dt::Float64, nint::Int, n::Int)
+    radius = dt / 2
+    for i in (0, nint - 1)
+        mid = start + (2i + 1) * radius
+        prev = Inf
+        for j in 1:n    # invariant: the nodes before `j` decrease strictly
+            et = mid + radius * cospi((j - 0.5) / n)
+            et < prev || return false
+            prev = et
+        end
+    end
+    return true
+end
+
 "Default of the `maxintervals` keyword of the fits: the largest number of intervals."
 const _TAB_MAXINTERVALS = 65536
 
 """
     _tab_checks(who, t0, t1, ncoef, tol, maxintervals, maxcoef = typemax(Int)) -> (a, b)
 
-The argument checks of a fit, in this order: finite epochs `t0 < t1`, `2 <= ncoef <=
-maxcoef`, a positive `tol` or `nothing`, `maxintervals >= 1`. Return the epochs as
+The argument checks of a fit, in this order: finite epochs `t0 < t1` with a finite
+difference, `2 <= ncoef <= maxcoef`, a positive `tol` or `nothing`, `maxintervals >= 1`,
+and `ncoef` distinct node epochs on `t0` to `t1`. Return the epochs as
 `Float64`; throw `SpiceError(:badarg)` for the first check that fails.
 """
 function _tab_checks(
         who::AbstractString, t0::Real, t1::Real, ncoef::Integer, tol, maxintervals::Integer,
         maxcoef::Int = typemax(Int)
     )
-    a, b = Float64(t0), Float64(t1)
-    (isfinite(a) && isfinite(b) && a < b) ||
+    a, b = Float64(_plain_epoch(t0, who)), Float64(_plain_epoch(t1, who))
+    (isfinite(a) && isfinite(b) && a < b && isfinite(b - a)) ||
         throw(SpiceError(:badarg, "$who: the epochs must be finite, with t0 < t1"))
     2 <= ncoef <= maxcoef || throw(
         SpiceError(
@@ -404,6 +449,8 @@ function _tab_checks(
     )
     (tol === nothing || tol > 0) || throw(SpiceError(:badarg, "$who: tol must be positive"))
     maxintervals >= 1 || throw(SpiceError(:badarg, "$who: maxintervals must be at least 1"))
+    _tab_nodes_distinct(a, b - a, 1, Int(ncoef)) ||
+        throw(SpiceError(:badarg, "$who: the span is too short for $ncoef distinct nodes"))
     return a, b
 end
 
@@ -427,6 +474,9 @@ function _tab_refine(
     nint, previous = 1, Inf
     while true     # invariant: no number of intervals below `nint` was accepted
         dt = (b - a) / nint
+        _tab_nodes_distinct(a, dt, nint, ncoef) || throw(
+            SpiceError(:noconvergence, "$who: $nint intervals are too short for distinct nodes")
+        )
         coef, maxerr, scale, velerr = _tab_fit(f, a, dt, nint, ncoef, vc; split = split)
         goal = tol === nothing ? 1.0e-12 * scale : Float64(tol)
         floor_reached = tol === nothing && maxerr <= 1.0e-6 * scale && maxerr > previous / 4
@@ -474,8 +524,10 @@ Two methods give the coefficients:
   small steps of an aberration-corrected position at the record boundaries.
 
 Throws `SpiceError(:badarg)` if the epochs are not finite with `t0 < t1`, if
-`ncoef < 2`, `tol <= 0` or `maxintervals < 1`. Throws `SpiceError(:noconvergence)` if
-`maxintervals` intervals do not reach the goal, and the errors of [`spkpos`](@ref) if
+`t1 - t0` is too short for `ncoef` distinct epochs or overflows, if `ncoef < 2`,
+`tol <= 0` or `maxintervals < 1`. Throws `SpiceError(:noconvergence)` if
+`maxintervals` intervals, or the shortest intervals with distinct epochs, do not reach
+the goal, and the errors of [`spkpos`](@ref) if
 the kernels do not cover `t0` to `t1`.
 
 # Examples
@@ -516,7 +568,7 @@ function ephemeris_table(
         tab = EphemerisTable(coef, a, dt, nint, ncoef, t, o, f, maxerr)
     end
     lo, hi = table_span(tab)
-    @assert lo <= a && b <= hi + 1.0e-9 * tab.dt "the table does not cover the request"
+    @assert lo <= a && b <= hi "the table does not cover the request"
     return tab
 end
 @_context_forms ephemeris_table(
@@ -669,7 +721,7 @@ Throws `SpiceError(:badarg)` unless `N` is an `Int` >= 0, and
 `SpiceError(:spkinsuffdata)` if `et` is outside [`table_span`](@ref)`(tab)`.
 """
 Base.@propagate_inbounds function table_rotation_jet(tab::RotationTable{T}, et::Real, v::Val{N}) where {T, N}
-    N isa Int && N >= 0 || throw(SpiceError(:badarg, "table_rotation_jet: the order must be an integer >= 0"))
+    _check_jet_order(N, "table_rotation_jet")
     t = primal(et)
     @boundscheck _tab_inside(tab.t0, tab.nint * tab.dt, t) || _throw_table_range()
     i = clamp(unsafe_trunc(Int, (t - tab.t0) / tab.dt), 0, tab.nint - 1)
@@ -719,8 +771,10 @@ by four. `pxform` then limits the accuracy: the rotation angle of many turns has
 rounding error above the goal. Read `maxerr` for the error that was reached.
 
 Throws `SpiceError(:badarg)` if the epochs are not finite with `t0 < t1`, if
-`ncoef < 2`, `tol <= 0` or `maxintervals < 1`. Throws `SpiceError(:noconvergence)` if
-`maxintervals` intervals do not reach the goal, and the errors of [`pxform`](@ref) if
+`t1 - t0` is too short for `ncoef` distinct epochs or overflows, if `ncoef < 2`,
+`tol <= 0` or `maxintervals < 1`. Throws `SpiceError(:noconvergence)` if
+`maxintervals` intervals, or the shortest intervals with distinct epochs, do not reach
+the goal, and the errors of [`pxform`](@ref) if
 the kernels do not cover `t0` to `t1`.
 
 # Examples

@@ -140,7 +140,7 @@ function _prop2b_root(
         bound::Float64, kind::Symbol
     )
     (t < 0.0 || t > 0.0) || return 0.0     # neither branch of `prop2b`
-    x = clamp(t / bq, -bound, bound)
+    x = _m_brcktd(t / bq, -bound, bound)     # `brcktd_`: the ends may be reversed
     _, c1, c2, c3 = _stumpff(f * x * x, kind)
     kfun = _kfun_grouped(x, br0, b2rv, bq, c1, c2, c3)
     lower = upper = 0.0
@@ -151,7 +151,7 @@ function _prop2b_root(
             upper = lower
             lower *= 2.0
             oldx = x
-            x = clamp(lower, -bound, bound)
+            x = _m_brcktd(lower, -bound, bound)
             x == oldx && _conic_error(
                 "the time interval is too long for two-body " *
                     "propagation", kind
@@ -166,7 +166,7 @@ function _prop2b_root(
             lower = upper
             upper *= 2.0
             oldx = x
-            x = clamp(upper, -bound, bound)
+            x = _m_brcktd(upper, -bound, bound)
             x == oldx && _conic_error(
                 "the time interval is too long for two-body " *
                     "propagation", kind

@@ -151,6 +151,8 @@ function ekopw(path::AbstractString)
     h = dasopw(path)
     try
         _ek_check(h, h.path, "ekopw")
+        _ekw_file_check(h)
+        h.ekchecked = true
     catch
         h.isopen = false                 # the file is not an EK: close without a write
         _open_unregister!(h)
@@ -458,6 +460,7 @@ function ekbseg(
         h::DASHandle, tabnam::AbstractString, cnames::AbstractVector{<:AbstractString},
         decls::AbstractVector{<:AbstractString}
     )
+    Base.require_one_based_indexing(cnames, decls)
     _chkfstr("ekbseg", "table name", tabnam)         # CHKFSTR of ekbseg_c
     _ekw_check(h, "ekbseg")
     # 32 characters, as `ekbseg` checks; the file has room for 64 (`_EK_TNAMSZ`).
@@ -679,6 +682,7 @@ function _ekw_locate(
     )
     _chkfstr(who, "column name", column)
     _ek_check_read(h, who)
+    h.writable && _ekw_words_check(h)
     segdsc = Vector{Int32}(_ek_sdsc(h, segno))
     coldsc = _ekw_cdsc(h, segdsc, column)
     _ek_check_type(h, who, column, coldsc[_EK_TYPIDX], types, segno, recno)
@@ -717,7 +721,15 @@ end
 _ekw_cvals(vals::AbstractVector) = Vector{UInt8}[_ekw_bytes(v) for v in vals]
 _ekw_cval1(vals::AbstractVector) = isempty(vals) ? UInt8[] : _ekw_bytes(first(vals))
 # A value that the file type `T` cannot hold is an error before anything is written.
-_ekw_num(::Type{T}, v) where {T} = convert(T, v)
+_ekw_num(::Type{T}, v::Real) where {T} = convert(T, v)
+_ekw_num(::Type{T}, v) where {T} =
+    throw(SpiceError(:badarg, "the value $(repr(v)) is not a number"))
+function _ekw_num(::Type{Int32}, v::Real)
+    (isinteger(v) && _fits_int32(v)) || throw(
+        SpiceError(:valueoutofrange, "the value $v is not a 32-bit integer of an EK file")
+    )
+    return Int32(v)
+end
 function _ekw_num(::Type{Int32}, v::Integer)
     _fits_int32(v) || throw(
         SpiceError(
@@ -1142,7 +1154,12 @@ function _ekw_fast_counts(
         if size == -1
             least = class == 6 ? 0 : 1
             for r in 1:nrows  # invariant: the entry sizes of the rows before r are valid
-                n = Int(entszs[r])
+                e = entszs[r]
+                # The file stores a size in 32 bits; this bound also keeps the sum below exact.
+                (e isa Real && isinteger(e) && typemin(Int32) <= e <= typemax(Int32)) || throw(
+                    SpiceError(:invalidcount, "$who: entry size $e of row $r is not a 32-bit integer")
+                )
+                n = Int(e)
                 if nullok && nlflgs[r] != 0
                     n < 0 && throw(
                         SpiceError(
@@ -1243,6 +1260,7 @@ function ekaclc(
         h::DASHandle, segno::Integer, column::AbstractString, cvals::AbstractVector,
         entszs::AbstractVector, nlflgs::AbstractVector, rcptrs::EKFastLoad
     )
+    Base.require_one_based_indexing(cvals, entszs, nlflgs)
     segdsc, coldsc = _ekw_fast_locate(h, "ekaclc", segno, column, rcptrs, (_EK_CHR,))
     class = coldsc[_EK_CLSIDX]
     (class == 3 || class == 6 || class == 9) || _ekw_notsupported(coldsc, column)
@@ -1267,6 +1285,7 @@ function _ekw_fast_n(
         column::AbstractString, nvals::AbstractVector, entszs::AbstractVector,
         nlflgs::AbstractVector, rcptrs::EKFastLoad
     ) where {T}
+    Base.require_one_based_indexing(nvals, entszs, nlflgs)
     segdsc, coldsc = _ekw_fast_locate(h, who, segno, column, rcptrs, types)
     class = coldsc[_EK_CLSIDX]
     kind = class == 1 || class == 2 ? 1 : class == 4 || class == 5 ? 2 :

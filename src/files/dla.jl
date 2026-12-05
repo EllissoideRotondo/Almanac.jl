@@ -116,6 +116,8 @@ function dlabns(h::DASHandle)
     _das_check_write(h, "dlabns")
     _dla_check(h.ints, h.path)
     first, last = Int(h.ints[2]), Int(h.ints[3])
+    # A damaged pointer throws here, before the descriptor is appended.
+    last != _DLA_NULPTR && _dla_descr(h.ints, last, h.path)
     lastc, lastd, lasti = daslla(h)
     this = lasti + 1
     dasadi(
@@ -148,9 +150,10 @@ function dlaens(h::DASHandle)
     this = Int(h.ints[3])
     d = _dla_descr(h.ints, this, h.path)
     lastc, lastd, lasti = daslla(h)
-    h.ints[this + 3] = lasti - d.ibase
-    h.ints[this + 5] = lastd - d.dbase
-    h.ints[this + 7] = lastc - d.cbase
+    # 32-bit differences, as in SPICELIB, for a base word that a damaged file holds
+    h.ints[this + 3] = _wrap32(lasti - d.ibase)
+    h.ints[this + 5] = _wrap32(lastd - d.dbase)
+    h.ints[this + 7] = _wrap32(lastc - d.cbase)
     return nothing
 end
 

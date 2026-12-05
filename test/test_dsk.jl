@@ -479,7 +479,7 @@ function dsk_plate_buffer(dir)
             hd.nv, hd.np, hd.nvxtot, hd.vtxbds, hd.voxsiz, hd.voxori, (0, 0, 0), hd.cgscal,
             hd.vtxnpl, hd.voxnpt, hd.voxnpl
         )
-        badseg = DSKSegment(seg.file, seg.dladsc, seg.dskdsc, seg.boxctr, seg.boxrad, bad, seg.voxtop)
+        badseg = DSKSegment(seg.file, seg.fileid, seg.dladsc, seg.dskdsc, seg.boxctr, seg.boxrad, bad, seg.voxtop)
         ints = KernelSet(ctx).dskfiles[seg.file].ints
         @test Almanac._dsk_voxtop(ints, badseg) == Almanac._DSK_NOTOP
     finally
@@ -618,6 +618,7 @@ function dsk_part_5(env)
     @test dskb02(seg)[1:2] == dskz02(seg)
     @test dskp02(seg, plid, 1) == dskp02(ctx, seg, plid, 1) == [shape_r[2][plid]]
     @test dskv02(seg, 3, 2) == dskv02(ks, seg, 3, 2) == shape_r[1][3:4]
+    @test dskv02(seg, 3, big(2)^70) == dskv02(seg, 3, typemax(Int))   # regression: InexactError
     @test dskn02(seg, plid) == dskn02(ctx, seg, plid) == dskn02(ks, seg, plid)
     @test dski02(seg, 2, 1, 1) == dski02(ctx, seg, 2, 1, 1) == [length(shape_r[2])]
     @test dskd02(seg, 19, 1, 3) == dskd02(ks, seg, 19, 1, 3) == collect(shape_r[1][1])
@@ -680,6 +681,7 @@ function dsk_part_6(env)
     @test pltar(ev, P3[]) == 0.0
     @test neo_kind(() -> pltar(ev[1:2], [P3(1, 2, 1)])) === :toofewvertices
     @test neo_kind(() -> pltar(ev, [P3(1, 2, 0)])) === :indexoutofrange
+    @test neo_kind(() -> pltar(ev, [[1.5, 2.0, 3.0]])) === :badarg
     @test neo_kind(() -> pltvol(ev[1:3], ep[1:4])) === :toofewvertices
     @test neo_kind(() -> pltvol(ev, ep[1:3])) === :toofewplates
     @test neo_kind(() -> pltvol(ev, [P3(1, 2, 3), P3(1, 2, 3), P3(1, 2, 3), P3(1, 2, length(ev) + 1)])) === :indexoutofrange
@@ -987,6 +989,12 @@ function dsk_part_10(env)
     # loaded twice gives the same answers.
     furnsh(c2, files[:b][2])
     @test dskxsi(c2, false, 499, [5], 0.0, "IAU_MARS", v, -v)[1] == xpt
+    # Regression: a segment of an unloaded file read the file loaded at its place.
+    c3 = neo_context([tk, spk, files[:b][1]])
+    seg3 = dskxsi(c3, false, 499, [5], 0.0, "IAU_MARS", v, -v)[2]
+    unload(c3, files[:b][1])
+    furnsh(c3, cp(files[:b][1], joinpath(dir, "b_copy.bds"); force = true))
+    @test neo_kind(() -> dskv02(c3, seg3, 1, 1)) === :nosuchhandle
     unload(c2, files[:a][1])
     unload(c2, files[:b][2])
     @test neo_kind(() -> dskxsi(c2, false, 499, (), 0.0, "IAU_MARS", v, -v)) === :nodsksegments
@@ -1102,6 +1110,9 @@ function dsk_part_11(env)
     # gives INDEXOUTOFRANGE, DASNOSUCHADDRESS or no error, depending on earlier calls;
     # Almanac always gives the first, and CSPICE is not asked.
     @test neo_kind(() -> dski02(h, d, 1, 2, 1)) === :indexoutofrange
+    # Regression: a start of another integer type than Int gave a raw MethodError.
+    @test dski02(h, d, 9, UInt(2), 3) == dski02(h, d, 9, 2, 3)
+    @test dskd02(h, d, 19, Int128(2), 3) == dskd02(h, d, 19, 2, 3)
     for (item, start, room) in (
             (19, 1, 0), (14, 1, 1), (20, 1, 1), (19, 0, 1), (19, 3 * nv + 1, 1),
             (15, 25, 1), (16, 7, 1), (17, 4, 1), (18, 2, 1),
@@ -1199,6 +1210,10 @@ function dsk_part_12(env)
     @test neo_kind(() -> dskrb2(s.verts, s.plates, 2, zeros(10))) === :notsupported
     @test neo_kind(() -> dskrb2(s.verts, s.plates, 4, [-1.0, 0.1])) === :valueoutofrange
     @test neo_kind(() -> dskrb2(s.verts, s.plates, 4, [1.0, 1.0])) === :valueoutofrange
+    # Regressions: a short corpar or a plate of two or of fractional numbers gave raw errors.
+    @test dskrb2(s.verts, s.plates, 4, [3.0]) == dskrb2(s.verts, s.plates, 4, [3.0, 0.0])
+    @test neo_kind(() -> dskrb2(s.verts, [[1, 2]], 3, zeros(10))) === :badarg
+    @test nmi2(plates = [[1.5, 2.0, 3.0]]) === :badarg
 
     function w02_kinds(;
             bounds = s.bounds, first = s.first, last = s.last, dclass = s.dclass,
@@ -1314,6 +1329,8 @@ function dsk_part_12(env)
     # CSPICE defect that Almanac fixes: the fine voxel count is a 32-bit product there, so
     # 1000 x 1000 x 4295 voxels pass as 32704.
     @test w02(s.plates, (x = Int.(spaixi); x[1:3] .= (1000, 1000, 4295); x)) === :valueoutofrange
+    # Regression: 10^8 voxels on each axis wrapped the 64-bit product (a DomainError).
+    @test w02(s.plates, (x = Int.(spaixi); x[1:3] .= 10^8; x)) === :valueoutofrange
     @test daslla(wh) == before
     dskcls(wh)
     @test neo_kind(() -> dskopn(files[:a][1], "x", 0)) === :fileopenfail
@@ -1859,6 +1876,41 @@ group("12. DSK type 2 against CSPICE") do
         dasudd(h, d.dbase + 1, d.dbase + 1, [1.0e300])
         dascls(h)
         @test throws_kind(() -> furnsh(SpiceContext(), p), :invalidformat)
+        # Regression: a coarse scale whose cube wraps gave a DivideError in furnsh.
+        cp(files[:a][1], p; force = true)
+        chmod(p, 0o644)
+        h = dasopw(p)
+        d = dlabfs(h)
+        dasudi(h, d.ibase + 7, d.ibase + 7, Int32[2^22])
+        dascls(h)
+        @test throws_kind(() -> furnsh(SpiceContext(), p), :invalidformat)
+        # Regressions, descriptor doubles of a latitudinal segment: an infinite or huge
+        # longitude bound gave a DomainError of sincos in furnsh (CSPICE loads the file),
+        # and a NaN maximum radius an AssertionError in the DSK shape of subpnt.
+        # One file each: Windows cannot replace a file that a context maps.
+        for (k, x) in ((17, -Inf), (18, 1.0e308), (22, NaN))
+            pk = joinpath(dir, "damaged_$k.bds")
+            cp(files[:a][1], pk; force = true)
+            chmod(pk, 0o644)
+            h = dasopw(pk)
+            d = dlabfs(h)
+            dasudd(h, d.dbase + k, d.dbase + k, [x])
+            dascls(h)
+            c = neo_context([tk, spk, pk])
+            @test neo_kind(() -> subpnt(c, "NADIR/DSK/UNPRIORITIZED", "MARS", 0.0, "IAU_MARS", "NONE", "MARS BARYCENTER")) isa Symbol
+        end
+        # Regression: dskd02 of a segment of data type 3 read past the segment (BoundsError).
+        p3 = joinpath(dir, "type3.bds")
+        rm(p3; force = true)
+        h = dskopn(p3, "type 3", 0)
+        dlabns(h)
+        dasadd(h, [1, 499, 1, 3, 10014, 1, zeros(10)..., -pi, pi, -pi / 2, pi / 2, 1.0, 2.0, -1.0e9, 1.0e9])
+        dasadi(h, Int32[1])
+        dlaens(h)
+        dskcls(h)
+        h = dasopr(p3)
+        @test throws_kind(() -> dskd02(h, dlabfs(h), 16, 1, 6), :dasnosuchaddress)
+        dascls(h)
     end
 end
 

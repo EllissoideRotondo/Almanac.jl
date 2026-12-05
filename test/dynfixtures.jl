@@ -544,6 +544,7 @@ const ERROR_FRAMES = [
     ("DT_DISTUNITS", :incompatibleunits), ("DT_BLANKUNITS", :unitsnotrec),
     ("DT_LONGABCORR", :spkinvalidoption), ("DT_BADVELCORR", :invalidoption),
     ("DT_CONST_BADCORR", :invalidoption), ("DT_CONST_RL", :spkinvalidoption), ("DT_CONST_RL_J2000", :none),
+    ("DT_PARALLEL0", :dependentvectors), ("DT_INF_RA", :none),
 ]
 
 """
@@ -713,6 +714,32 @@ function error_kernel()
     # inertial, and accepted in an inertial frame, where the light time is not used.
     print(io, head("DT_CONST_RL", 1850119, 5), twovec(1850119, constsec(1850119, "IAU_EARTH", "RL")))
     print(io, head("DT_CONST_RL_J2000", 1850120, 5), twovec(1850120, constsec(1850120, "J2000", "RL")))
+    # Parallel vectors without the separation test; a constant RA/DEC vector
+    print(
+        io, head("DT_PARALLEL0", 1850141, 5), twovec(
+            1850141, """
+                   FRAME_1850141_SEC_AXIS = 'Y'
+                   FRAME_1850141_SEC_VECTOR_DEF = 'OBSERVER_TARGET_POSITION'
+                   FRAME_1850141_SEC_OBSERVER = 'SUN'
+                   FRAME_1850141_SEC_TARGET = 'EARTH'
+                   FRAME_1850141_SEC_ABCORR = 'NONE'
+                   FRAME_1850141_ANGLE_SEP_TOL = 0.0
+            """
+        )
+    )
+    print(
+        io, head("DT_INF_RA", 1850142, 5), twovec(
+            1850142, """
+                   FRAME_1850142_SEC_AXIS = 'Z'
+                   FRAME_1850142_SEC_VECTOR_DEF = 'CONSTANT'
+                   FRAME_1850142_SEC_FRAME = 'J2000'
+                   FRAME_1850142_SEC_SPEC = 'RA/DEC'
+                   FRAME_1850142_SEC_UNITS = 'HOURANGLE'
+                   FRAME_1850142_SEC_RA = 2.0
+                   FRAME_1850142_SEC_DEC = 0.0
+            """
+        )
+    )
     println(io, "\n\\begintext")
     write(path, take!(io))
     return PATHS[:err] = path

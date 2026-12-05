@@ -77,6 +77,11 @@ function ad_cases(ctx, tab, rtab, ray)
         "lookups" => t -> 1.0e6 * bodvrd(ctx, "EARTH", "GM")[1] / norm(
             spkpos(ctx, bodn2c(ctx, "MOON"), t + str2et(ctx, "2000-01-01T12:00:00"), "J2000", "NONE", "EARTH")[1]
         ),
+        # Regressions: tisbod bypassed the derivative points, xfmsta built static arrays
+        # from tuples, and string checks and settings were not constants.
+        "tisbod, xfmsta, ltime, settings" => t -> sum(W66 .* tisbod(ctx, "J2000", 399, t)) +
+            1.0e-5 * xfmsta(spkezr(ctx, "MOON", t, "J2000", "NONE", "EARTH")[1], "RECTANGULAR", "LATITUDINAL", " ")[1] +
+            1.0e3 * ltime(ctx, t, 399, "->", 301)[2] + 1.0e-30 * (ktotal(ctx) + dskgtl(ctx, 1)),
     ]
     full = [
         "spkgeo" => t -> wsum(W6, spkgeo(ctx, 301, t, "J2000", 399)[1]),

@@ -249,7 +249,7 @@ function pck03b(
         h::DAFHandle, segid::AbstractString, body::Integer, frame::NameOrID, first::Real,
         last::Real, chbdeg::Integer
     )
-    _seg_int32(body => "frame class ID", frame => "frame")
+    _seg_int32(body => "frame class ID", frame => "frame", chbdeg => "degree")
     who = "pck03b"
     chbdeg < 0 && throw(
         SpiceError(

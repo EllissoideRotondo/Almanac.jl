@@ -23,7 +23,7 @@ the positive semi-axes `a`, `b`, `c`: `surfpt_` divides the direction by the sem
 (surfpt.c, lines 384 to 386), and a quotient is infinite (the direction 1e300 with a
 semi-axis below about 1e-8). `vperp_` then divides infinity by infinity, and the macro
 `max` of f2c (f2c.h, line 392) drops the NaN in `vproj_` (vproj.c, lines 262 and 266), so
-CSPICE returns "not found" or the vertex. Almanac returns a point of NaN. Contract: the
+CSPICE returns "not found" or the vertex. Almanac takes the same `max`. Contract: the
 function makes the same three divisions and no other call.
 """
 ray_overflows(u, a, b, c) = a > 0 && b > 0 && c > 0 && !all(isfinite, (u[1] / a, u[2] / b, u[3] / c))
@@ -122,7 +122,7 @@ group("15. math: ellipsoids, planes and ellipses", Kernels.FULL_SET_FILES...) do
         # Fixed case of the guard: the direction divided by a semi-axis is infinite.
         xo = surfpt([0.0, 0.0, 1.0e-7], [1.0e300, 1.0e300, 1.0e300], 2.0e-9, 2.0e-9, 5.0e-8)
         @test ray_overflows([1.0e300, 1.0e300, 1.0e300], 2.0e-9, 2.0e-9, 5.0e-8) &&
-            !ray_overflows([1.0e300, 1.0e300, 1.0e300], 3.0, 2.0, 1.0) && (xo === nothing || all(isnan, xo))
+            !ray_overflows([1.0e300, 1.0e300, 1.0e300], 3.0, 2.0, 1.0) && xo === nothing
         # the foot of the normal: outside, the offset is along the outward normal
         p = SVector(3.0, -4.0, 5.0)
         np, alt = nearpt(p, 3.0, 2.0, 1.0)
@@ -250,6 +250,9 @@ group("15. math: ellipsoids, planes and ellipses", Kernels.FULL_SET_FILES...) do
         end
         @test npsgpt([0.0, 0, 0], [2.0, 0, 0], [1.0, 3, 0]) == ([1.0, 0.0, 0.0], 3.0)
         @test incnsg([0.0, 0, 0], [0.0, 0, 1], pi / 4, [-2.0, 0, 1], [2.0, 0, 1])[1] == 2
+        # Regression: an infinite angle gave a DomainError of cos; `incnsg_` finds no point.
+        @test incnsg([0.0, 0, 0], [0.0, 0, 1], Inf, [-2.0, 0, 1], [2.0, 0, 1])[1] ==
+            CS.incnsg_([0.0, 0, 0], [0.0, 0, 1], Inf, [-2.0, 0, 1], [2.0, 0, 1])[2] == 0
         @test flat(nvc2pl([0.0, 0, 2.0], -6.0)) == [0.0, 0.0, -1.0, 3.0]
         @test throws_kind(() -> nvc2pl([0.0, 0, 0], 1.0), :zerovector)
         @test throws_kind(() -> nvp2pl([0.0, 0, 0], [1.0, 2, 3]), :zerovector)
@@ -386,6 +389,9 @@ group("15. math: ellipsoids, planes and ellipses", Kernels.FULL_SET_FILES...) do
         @test trgepc < 1.0e8
         @test edterm(ctx, "UMBRAL", "SUN", "MOON", 1.0e8, "IAU_MOON", Aberration("LT+S"), "EARTH", 12) == (trgepc, obspos, trm)
         @test throws_kind(() -> edterm(ctx, "SHADOW", "SUN", "MOON", 0.0, "IAU_MOON", "NONE", "EARTH", 3), :notsupported)
+        @test throws_kind(() -> edterm(ctx, "UMBRAL", "SUN", "MOON", Almanac.taylor_var(0.0, Val(1)), "IAU_MOON", "NONE", "EARTH", 3), :badarg)
+        # Regression: a frame ID outside 64 bits gave an InexactError.
+        @test throws_kind(() -> edterm(ctx, "UMBRAL", "SUN", "MOON", 0.0, Int128(2)^70, "NONE", "EARTH", 3), :badarg)
         @test throws_kind(() -> edterm(ctx, "UMBRAL", "SUN", "MOON", 0.0, "IAU_EARTH", "NONE", "EARTH", 3), :invalidfixref)
         @test throws_kind(() -> edterm(ctx, "UMBRAL", "SUN", "MOON", 0.0, "IAU_MOON", "NONE", "EARTH", 0), :invalidsize)
         # An empty string is SPICE(EMPTYSTRING) of edterm_c, before any other

@@ -95,7 +95,8 @@ function prop2b(gm::Real, pvinit::AbstractVector, dt::Real)
     # The input is checked, so `_prop2b` fails only for a long `dt`. The kind is an
     # argument, not a catch block: AllocCheck counts the `ijl_setjmp` of a catch block on
     # Windows as an allocation.
-    p, v = _prop2b(mu, pos, vel, _m_f(dt), :dtoutofrange)
+    # At least Float64: a narrower dt (Float32, a Dual of Int) holds the root too coarsely.
+    p, v = _prop2b(mu, pos, vel, _m_f(dt) * 1.0, :dtoutofrange)
     return _m_state(p, v)
 end
 
@@ -360,7 +361,9 @@ function oscltx(state::AbstractVector, et::Real, mu::Real)
                 b = (limit / _TWOPI)^0.66666666666666663
                 mucubr = mu^0.33333333333333331
                 cmptau = primal(mu) >= 1.0 ? primal(a / mucubr) < b : primal(a) < b * primal(mucubr)
-                cmptau && (tau = _TWOPI * (a / mucubr)^1.5 - zero(T))
+                # `pow_dd` of a negative base is NaN, where `^` throws a DomainError
+                q = a / mucubr
+                cmptau && (tau = primal(q) < 0.0 ? zero(T) + NaN : _TWOPI * q^1.5 - zero(T))
             end
         end
     end

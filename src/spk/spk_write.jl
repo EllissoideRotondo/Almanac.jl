@@ -1601,14 +1601,16 @@ function _seg_minis(
     pktend = 0
     eepix = 0
     for i in 1:nintvl                    # invariant: mini-segments 1 .. i-1 are valid
-        n = Int(npkts[i])
+        x = npkts[i]    # saturated by comparison, which is exact for mixed signs
+        n = x > typemax(Int) ? typemax(Int) : x < typemin(Int) ? typemin(Int) : Int(x)
         n < 2 && throw(
             SpiceError(
                 :toofewpackets, "$who: at least 2 packets are " *
                     "required for $(par.kname); $n were supplied in mini-segment $i"
             )
         )
-        subtyp = Int(subtps[i])
+        x = subtps[i]
+        subtyp = x < 0 ? -1 : x > par.maxsub ? par.maxsub + 1 : Int(x)
         (subtyp < 0 || subtyp > par.maxsub) && throw(
             SpiceError(
                 :invalidsubtype,
@@ -1637,16 +1639,17 @@ function _seg_minis(
             )
         )
         winsizes[i] = winsiz
-        pktbeg = pktend + 1
-        pktend = pktbeg - 1 + n * pktsiz
-        bepix = eepix + 1
-        eepix = bepix - 1 + n
-        (length(ep) >= eepix && length(pk) >= pktend) || throw(
+        # Compared with what is left, so that a huge count does not wrap the sums.
+        (n <= length(ep) - eepix && n <= (length(pk) - pktend) ÷ pktsiz) || throw(
             SpiceError(
                 :badarg,
                 "$who: `$(par.times)` or `packts` is shorter than the packet counts require"
             )
         )
+        pktbeg = pktend + 1
+        pktend = pktbeg - 1 + n * pktsiz
+        bepix = eepix + 1
+        eepix = bepix - 1 + n
         for k in bepix:(eepix - 1)
             ep[k] >= ep[k + 1] && throw(
                 SpiceError(
@@ -1747,6 +1750,7 @@ function spkw19(
         npkts::AbstractVector{<:Integer}, subtps::AbstractVector{<:Integer},
         degres::AbstractVector{<:Integer}, packts, epochs, ivlbds, sellst::Bool
     )
+    Base.require_one_based_indexing(npkts, subtps, degres)
     _seg_int32(body => "body", center => "center", frame => "frame")
     who = "spkw19"
     _daf_check_write(h, who)
@@ -1855,7 +1859,7 @@ function spk14b(
         ctx::SegContext, h::DAFHandle, segid::AbstractString, body::Integer,
         center::Integer, frame::NameOrID, first::Real, last::Real, chbdeg::Integer
     )
-    _seg_int32(body => "body", center => "center", frame => "frame")
+    _seg_int32(body => "body", center => "center", frame => "frame", chbdeg => "degree")
     who = "spk14b"
     _seg_begin(who, h, frame, segid)
     chbdeg < 0 && throw(

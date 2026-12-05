@@ -1908,6 +1908,8 @@ group("9. DAF access, SPK and CK writers") do
         a = writer_case("spk14").gen(rng, 3)
         p = joinpath(dir, "w14_object.bsp")
         h = neo_open(:spk, p, "W14")
+        # Regression: a degree outside 32 bits gave a BoundsError at the first spk14a.
+        @test throws_kind(() -> spk14b(h, a.segid, a.body, a.center, a.frame, a.first, a.last, 2^62), :badarg)
         w = spk14b(h, a.segid, a.body, a.center, a.frame, a.first, a.last, a.degree)
         @test throws_kind(() -> spk14a(w, 0, Float64[], Float64[]), :invalidargument)
         # Coefficients that are not numbers give `:badarg`.
@@ -1939,6 +1941,9 @@ group("9. DAF access, SPK and CK writers") do
         @test occursin("0 records", sprint(show, w))
         # The input arrays stay as they were (`ckw04a_` changes them).
         sz, dat = copy(a.pktsiz), copy(a.pktdat)
+        # Regression: a packet size of 1e30 or a count outside 64 bits gave an InexactError.
+        @test throws_kind(() -> ckw04a(w, 1, [1.0e30], [1.0], [0.0]), :badarg)
+        @test throws_kind(() -> ckw04a(w, Int128(2)^70, [1.0], [1.0], [0.0]), :badarg)
         ckw04a(w, a.pktsiz, a.pktdat, a.sclkdp)
         @test a.pktsiz == sz && a.pktdat == dat
         ckw04e(w, a.endtim)
@@ -2115,6 +2120,14 @@ group("9. DAF access, SPK and CK writers") do
             @test neo_dump(pn).comments == stored([before; after; last])
             nfiles += 1
             nbytes += r.bytes
+            # Regression: a line that ends at character 1000 left stale text after the mark.
+            # The 24 bytes after the 1000 characters of a record are left out: CSPICE leaves
+            # whatever its buffer held there.
+            comrecs(path) = (
+                b = read(path); fward = Int(reinterpret(Int32, b[77:80])[1]);
+                [b[((r - 1) * 1024 + 1):((r - 1) * 1024 + 1000)] for r in 2:(fward - 1)]
+            )
+            longlines && @test comrecs(pc) == comrecs(pn)
             # Cross direction: each engine appends to the file of the other.
             hc = SPICE.dafopw(pn)
             SPICE.dafac(hc, ["appended by CSPICE", " to the Almanac file"])
@@ -2302,6 +2315,8 @@ group("9. DAF access, SPK and CK writers") do
         @test throws_kind(() -> Almanac.dafonw(joinpath(dir, "p.daf"), "SPK", 2, 1, "X", 0), :dafinvalidparams)
         @test throws_kind(() -> Almanac.dafonw(joinpath(dir, "p.daf"), "SPK", 124, 6, "X", 0), :dafinvalidparams)
         @test throws_kind(() -> Almanac.dafonw(joinpath(dir, "p.daf"), "SPK", 2, 6, "X", -1), :dafnoresv)
+        # Regression: a free address past 32 bits gave an InexactError after the file was made.
+        @test throws_kind(() -> Almanac.dafonw(joinpath(dir, "p.daf"), "SPK", 2, 6, "X", 16777213), :dafnoresv)
         @test !ispath(joinpath(dir, "p.daf"))
         # `dafonw` checks the file type first and the name in `zzddhopn`, so a
         # blank name is refused after the other checks.
@@ -2386,6 +2401,20 @@ group("9. DAF access, SPK and CK writers") do
         @test isempty(fails)
         # Odd integer count
         @test dafus(dafps([1.5], [7, -8, 9]), 1, 3) == ([1.5], [7, -8, 9])
+        # Regression: vectors indexed from 0 gave a BoundsError (dafps) or a shifted summary (dafbna).
+        @test isequal(dafps(ZeroBased([1.5]), ZeroBased([7, -8, 9])), dafps([1.5], [7, -8, 9]))
+        pz = joinpath(dir, "zero_based_summary.bsp")
+        hz = spkopn(pz, "ZERO", 0)
+        sz = dafps([0.0, 1.0], [-5, 399, 1, 9, 0, 0])
+        dafbna(hz, ZeroBased(sz), "ZERO")
+        dafada(hz, [1.0])
+        dafena(hz)
+        dafcls(hz)
+        hz = dafopr(pz)
+        dafbfs(hz)
+        daffna(hz)
+        @test dafus(dafgs(hz), 2, 6)[1] == [0.0, 1.0]
+        dafcls(hz)
         @test SPICE.dafus(dafps([1.5], [7, -8, 9]), 1, 3) == ([1.5], [7, -8, 9])
         @test throws_kind(() -> dafps([1.0], [2^40]), :dafinvalidparams)
         @test throws_kind(() -> dafus([1.0, 2.0], 2, 6), :dafinvalidparams)
@@ -2413,6 +2442,16 @@ group("9. DAF access, SPK and CK writers") do
         @test reinterpret(UInt64, dafgsr(h, fward, 1, 128)) == reinterpret(UInt64, SPICE.dafgsr(hc, fward, 1, 128))
         @test dafgsr(h, fward, 4, 8) == fwd[1]
         @test dafgsr(h, 10^6, 1, 128) === nothing
+        @test dafgsr(h, typemax(Int), 1, 128) === nothing   # regression: the offset wrapped
+        # Regression: a huge packet count wrapped the sums that the length check uses.
+        hs = spkops()
+        @test throws_kind(() -> spkw19(hs, -5, 399, "J2000", 0.0, 1.0, "x", [2, typemax(Int) - 1], [0, 0], [3, 3], zeros(100), [0.0, 1, 2, 3], [0.0, 1.0, 2.0], true), :badarg)
+        # Regression: counts and subtypes outside Int gave a raw InexactError.
+        @test throws_kind(() -> spkw19(hs, -5, 399, "J2000", 0.0, 1.0, "x", Int128[-(Int128(2)^70)], [0], [3], zeros(100), [0.0, 1], [0.0, 1.0], true), :toofewpackets)
+        @test throws_kind(() -> spkw19(hs, -5, 399, "J2000", 0.0, 1.0, "x", [2], Int128[-(Int128(2)^70)], [3], zeros(100), [0.0, 1], [0.0, 1.0], true), :invalidsubtype)
+        # Regression: unsigned counts and subtypes gave an InexactError on Julia 1.10.
+        @test spkw19(hs, -5, 399, "J2000", 0.0, 1.0, "x", UInt[2], UInt[0], UInt[3], zeros(24), [0.0, 1.0], [0.0, 1.0], true) === nothing
+        dafcls(hs)
         @test throws_kind(() -> dafgsr(h, fward, 0, 128), :dafinvalidparams)
         # A read handle cannot write.
         @test throws_kind(() -> dafbna(h, fwd[1], "X"), :dafinvalidaccess)
@@ -2643,6 +2682,19 @@ group("9. DAF access, SPK and CK writers") do
             e.msg
         end
         @test endswith(msg, ": 0") && endswith(cmsg, ": 0")
+        # Regression: the old ID word NAIF/NIP, which `idw2at_` takes as NAIF/DAF, was refused.
+        pnip = joinpath(dir, "old_nip.bsp")
+        h = spkopn(pnip, "NIP", 0)
+        spkw08(h, 1000, 10, "J2000", 0.0, 9.0, "S", 3, [Float64[i, 0, 0, 0, 0, 0] for i in 1:10], 0.0, 1.0)
+        spkcls(h)
+        b = read(pnip)
+        b[1:8] = codeunits("NAIF/NIP")
+        write(pnip, b)
+        @test spkezr(neo_context([pnip]), 1000, 4.5, "J2000", "NONE", 10)[1] isa SVector{6, Float64}
+        # Regression: of a file under 12 bytes only the first line counts, as in CSPICE.
+        pshort = joinpath(dir, "short_two_lines.txt")
+        write(pshort, " \nDAF/SPK")
+        @test getfat(pshort) == SPICE.getfat(pshort)
         # Without the string, a DAF without summaries has no byte order.
         pe = joinpath(dir, "no_bff_empty.bsp")
         dafcls(spkopn(pe, "EMPTY", 0))
@@ -3051,6 +3103,70 @@ group("9. DAF access, SPK and CK writers") do
         finally
             SPICE.kclear()
         end
+        # Regression: two summaries over the same data with other spans gave the identifier
+        # of the wrong one; a segment of data type -1 was taken for an ephemeris provider.
+        p = joinpath(dir, "shared_data.bsp")
+        h = spkopn(p, "SHARED", 0)
+        for (name, ic) in (("FIRST", [-7, 399, 1, 8, 0, 0]), ("SECOND", [-7, 399, 1, -1, 0, 0]))
+            dafbna(h, dafps([0.0, 10.0], ic), name)
+            dafada(h, [1.0, 2.0, 3.0])
+            dafena(h)
+        end
+        dafcls(h)
+        h = dafopw(p)
+        dafbfs(h)
+        daffna(h)
+        _, ic1 = dafus(dafgs(h), 2, 6)
+        daffna(h)
+        dafrs(h, dafps([20.0, 30.0], [-7, 399, 1, 8, ic1[5], ic1[6]]))
+        dafcls(h)
+        cx = SpiceContext()
+        add_ephemeris!(et -> SVector(7000.0, 0, 0, 0, 7.5, 0), cx, 3, 399, 1, 0.0, 100.0)
+        furnsh(cx, p)
+        @test spksfs(cx, -7, 5.0)[3] == "FIRST" && spksfs(cx, -7, 25.0)[3] == "SECOND"
+        h = spkopn(joinpath(dir, "type_minus_one.bsp"), "MINUS", 0)
+        dafbna(h, dafps([0.0, 10.0], [-8, 399, 1, -1, 0, 0]), "MINUS ONE")
+        dafada(h, [1.0])
+        dafena(h)
+        dafcls(h)
+        furnsh(cx, joinpath(dir, "type_minus_one.bsp"))
+        @test neo_kind(() -> spkezr(cx, -8, 5.0, "J2000", "NONE", 399)) !== :none
+        # Regression: infinite segment bounds were refused at load; CSPICE loads them,
+        # and a NaN bound covers no epoch.
+        pinf = joinpath(dir, "infinite_bounds.bsp")
+        h = spkopn(pinf, "INF", 0)
+        for body in (-10, -11)
+            spkw15(h, body, 399, "J2000", 0.0, 100.0, "S", 0.0, [0.0, 0, 1], [1.0, 0, 0], 7000.0, 0.1, 0.0, [0.0, 0, 1], 398600.4418, 0.0, 6378.0)
+        end
+        spkcls(h)
+        h = dafopw(pinf)
+        dafbfs(h)
+        for t in ([-Inf, Inf], [NaN, 100.0])
+            daffna(h)
+            _, ic = dafus(dafgs(h), 2, 6)
+            dafrs(h, dafps(t, ic))
+        end
+        dafcls(h)
+        cx = SpiceContext()
+        furnsh(cx, pinf)
+        try
+            SPICE.furnsh(pinf)
+            # The C library of Windows rounds the conic propagation differently.
+            @test isapprox(spkezr(cx, -10, 1.0e9, "J2000", "NONE", 399)[1], collect(SPICE.spkezr("-10", 1.0e9, "J2000", "NONE", "399")[1]); rtol = 1.0e-13)
+        finally
+            SPICE.kclear()
+        end
+        @test neo_kind(() -> spkezr(cx, -11, 50.0, "J2000", "NONE", 399)) === :spkinsuffdata
+        # Regression: a type 2 record of radius 0 gave NaN; spke02 signals INVALIDRADIUS.
+        prad = joinpath(dir, "radius_zero.bsp")
+        h = spkopn(prad, "RADIUS", 0)
+        spkw02(h, -9, 399, "J2000", 0.0, 100.0, "R", 100.0, [[7000.0, 1.0, 0.0, 0.0, 0.0, 0.0]], 0.0)
+        spkcls(h)
+        b = read(prad)
+        at = findfirst(i -> b[i:(i + 15)] == reinterpret(UInt8, [50.0, 50.0]), 1:(length(b) - 15))
+        b[(at + 8):(at + 15)] .= reinterpret(UInt8, [0.0])
+        write(prad, b)
+        @test throws_kind(() -> spkezr(neo_context([prad]), -9, 10.0, "J2000", "NONE", 399), :invalidradius)
     end
 
     @apart @testset "spksub: input checks against CSPICE" begin
@@ -3289,6 +3405,36 @@ group("9. DAF access, SPK and CK writers") do
         @test all(r -> all(iszero, b[((r - 1) * 1024 + 1001):(r * 1024)]), [2:5; 7])
     end
 
+    @apart @testset "a damaged chain of summary records" begin
+        # Regression: a cycle in the chain hung dafac and dafdc, and a summary count of 1e30
+        # gave an InexactError in dafena. Each throws before it changes the file record or a
+        # summary record (dafada has written the data of the array).
+        p = joinpath(dir, "damaged_chain.bsp")
+        h = spkopn(p, "CHAIN", 0)
+        spkw08(h, 1000, 10, "J2000", 0.0, 9.0, "S", 3, [Float64[i, 0, 0, 0, 0, 0] for i in 1:10], 0.0, 1.0)
+        spkcls(h)
+        plain = read(p)
+        h = dafopw(p)
+        dafac(h, ["comment"])
+        dafcls(h)
+        commented = read(p)       # the summary record is record 3
+        newarray(h) = (dafbna(h, dafps([0.0, 9.0], [1, 10, 1, 8, 0, 0]), "X"); dafada(h, [1.0]); dafena(h))
+        for (good, rec, word, value, call) in (
+                (plain, 2, 1, 2.0, h -> dafac(h, ["y"^3500])), (commented, 3, 1, 3.0, dafdc),
+                (plain, 2, 3, 1.0e30, newarray),
+            )
+            bytes = copy(good)
+            at = (rec - 1) * 1024 + 8 * (word - 1)
+            bytes[(at + 1):(at + 8)] = reinterpret(UInt8, [value])
+            write(p, bytes)
+            h = dafopw(p)
+            @test throws_kind(() -> call(h), :baddaf)
+            dafcls(h)
+            n = call === newarray ? rec * 1024 : length(bytes)
+            @test read(p)[1:n] == bytes[1:n]
+        end
+    end
+
     # `dafac` and `dafdc` leave the data of a loaded file as it was, so a
     # context that loaded the file reads the same bytes through its map. Windows may refuse
     # to replace a mapped file: the call then throws and leaves the file as it was. Either
@@ -3499,6 +3645,15 @@ group("9. DAF access, SPK and CK writers") do
         r = dafopr(q)
         @test !Almanac._rewrite_claim!(Almanac._file_id(q), nothing; handles = true)
         dafcls(r)
+        # Regression: a read handle opened during a move read a half-moved file.
+        Almanac._rewrite_claim!(id, nothing; handles = false, force = true)
+        t = @async dafopr(p)
+        for _ in 1:20
+            yield()
+        end
+        @test !istaskdone(t)
+        Almanac._rewrite_release!(id)
+        dafcls(fetch(t))
     end
 
     # The size and the maps come from one handle. A summary past the mapped length makes

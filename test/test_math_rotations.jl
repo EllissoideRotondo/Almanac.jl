@@ -96,6 +96,12 @@ group("13. math: rotations") do
             versus!(t, :xf2eul, () -> xf2eul(xr, ax...), () -> CS.xf2eul(xr, ax...))
         end
         @test isempty(fails)
+        # Regression: an Inf rate gave finite angle rates where the zero products of `mxv_` give NaN.
+        r = Matrix(CS.rotate(0.3, 1)) * Matrix(CS.rotate(0.4, 2))
+        dr = zeros(3, 3)
+        dr[1, 1] = Inf
+        xi = [r zeros(3, 3); dr r]
+        @test isequal(collect(xf2eul(xi, 3, 2, 1)[1]), collect(CS.xf2eul(xi, 3, 2, 1)[1]))
         # Fixed cases near the degenerate middle angle (see `euler_roundtrip_limit`): the
         # error is far above rounding but inside the limit, and CSPICE has the same error.
         for (e, ax) in (

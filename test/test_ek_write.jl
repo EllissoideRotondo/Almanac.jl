@@ -1162,10 +1162,20 @@ group("EK write: input checks give the errors of CSPICE") do
     @test neo_kind(() -> Almanac.ekdelr(h, s2, 1)) === :invalidtype
     @test neo_kind(() -> Almanac.ekacei(h, s2, 1, "K", [1], false)) === :indexoutofrange
     @test neo_kind(() -> Almanac.ekbseg(h, "T", ["A", "B"], one)) === :invalidcount
+    # Regression: entry sizes whose sum wraps, and vectors indexed from 0, threw raw errors
+    # and left the fast load that could then not be finished.
+    s3, r3 = Almanac.ekifld(h, "C", 2, ["V"], ["DATATYPE = INTEGER, SIZE = VARIABLE"])
+    @test neo_kind(() -> Almanac.ekacli(h, s3, "V", [1, 2], [2^62, 2^62], falses(2), r3)) === :invalidcount
+    @test_throws ArgumentError Almanac.ekacli(h, s3, "V", [1, 2], ZeroBased([1, 1]), falses(2), r3)
+    # Regression: a size below typemin(Int32) gave a raw InexactError.
+    @test neo_kind(() -> Almanac.ekacli(h, s3, "V", [1, 2], [-1.0e300, 1.0], falses(2), r3)) === :invalidcount
+    # Regression: entry sizes of type Float64 gave a raw MethodError.
+    Almanac.ekacli(h, s3, "V", [1, 2], [1.0, 1.0], falses(2), r3)
+    Almanac.ekffld(h, s3, r3)
     ekcls(h)
     @test neo_kind(() -> Almanac.ekopn(path, "OWN")) === :fileopenfail
     hr = c_ekopr(path)
-    @test c_eknseg(hr) == 2
+    @test c_eknseg(hr) == 3
     @test c_ekrcei(hr, 1, 3, "K") == ([3], false)
     @test c_ekrced(hr, 1, 2, "D") == ([2.0], false)
     @test c_ekrcei(hr, 2, 2, "K") == ([8], false)
@@ -1242,6 +1252,9 @@ group("EK write: a new record has no entries until they are written") do
     h = ekopw(cp(paths["n"], joinpath(dir, "n_range.bes")))
     r = ekappr(h, 1)
     @test neo_kind(() -> ekacei(h, 1, r, "I", [2^31], false)) === :valueoutofrange
+    # Regressions: a fraction and a string gave InexactError and MethodError.
+    @test neo_kind(() -> ekacei(h, 1, r, "I", [1.5], false)) === :valueoutofrange
+    @test neo_kind(() -> ekacei(h, 1, r, "I", ["x"], false)) === :badarg
     @test neo_kind(() -> ekrcei(h, 1, r, "I")) === :uninitializedvalue
     dascls(h)
     @test ekw_diff(paths["c"], paths["n"])[1] == 0

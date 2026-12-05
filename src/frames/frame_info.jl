@@ -261,7 +261,7 @@ function _ccifrm_pool(ks::KernelSet, frclss::Integer, clssid::Integer)
         (id isa Vector{Float64} && !isempty(id)) ||
             bad(key, "associated integer class ID assignment was not found")
         _gipool_first(id, key * "_ID") == clssid || continue
-        name = get(ks.pool, key[1:(end - 6)] * "_NAME", nothing)
+        name = get(ks.pool, chop(key; tail = 6) * "_NAME", nothing)
         (name isa Vector{String} && !isempty(name)) ||
             bad(key, "associated frame name assignment was not found")
         # `prefix_` puts `FRAME_` before the name in 32 characters: the key keeps the
@@ -478,6 +478,34 @@ function _irf_id(ref::Integer)
 end
 
 """
+    _tis_point(ks, body, et, req, Val(N)) -> NTuple{N+1,Mat3}
+
+Derivative point of `tipbod` and `tisbod`: the matrix from the inertial frame `req` to
+the body-fixed frame of `body` at `et` and its time derivatives of orders 1 to N. At a
+`Float64` epoch orders 0 and 1 are those of `_body_state`, as `tisbod_`; the other
+orders come from `_body_rotation` on a Taylor epoch (`_tis_taylor`).
+"""
+function _tis_point(ks::KernelSet, body::Int32, et::T, req::Int32, ::Val{N}) where {T <: Real, N}
+    if et isa Float64 && N <= 1
+        ms = _body_state(ks, body, et, req)
+        r = map(x -> x.v, ms)
+        N == 0 && return (r,)
+        return (r, map(x -> x.d[1], ms))
+    end
+    jet = _tis_taylor(ks, body, et, req, Val(N))
+    et isa Float64 || return jet
+    r0, dr0 = _tis_point(ks, body, et, req, Val(1))
+    return Base.setindex(Base.setindex(jet, r0, 1), dr0, 2)
+end
+
+# The exact jet of order N of `_body_rotation`, from a Taylor epoch; the AD rules take
+# their derivatives from it, as those of `frame_rotation` take them from `rotation_jet`.
+function _tis_taylor(ks::KernelSet, body::Int32, et::Real, req::Int32, ::Val{N}) where {N}
+    mt = _body_rotation(ks, body, taylor_var(et, Val(max(N, 1))), req)
+    return ntuple(k -> map(x -> derivatives(x)[k], mt), Val(N + 1))
+end
+
+"""
     _tis_jet(ks, ref, body, et) -> (R, dR)
 
 Return the matrix from the inertial frame `ref` to the body-fixed frame of `body`
@@ -487,12 +515,7 @@ constant rotation from `ref` to J2000.
 """
 function _tis_jet(ks::KernelSet, ref::NameOrID, body::Integer, et::Real)
     req = _irf_id(ref)
-    t = check_epoch(et)
-    # `tisbod_`: the matrix of the native frame of the PCK data, times `irfrot_` from
-    # `req` to that frame if the two differ
-    m = t isa Float64 ? _body_state(ks, _int32_arg(body), t, req) :
-        _body_rotation(ks, _int32_arg(body), taylor_var(t, Val(1)), req)
-    return map(x -> x.v, m), map(x -> x.d[1], m)
+    return _tis_point(ks, _int32_arg(body), check_epoch(et), req, Val(1))
 end
 
 """
@@ -530,7 +553,8 @@ function tipbod(ks::KernelSet, ref::NameOrID, body::Integer, et::Real)
     ref = _int32_arg_or(ref)
     body = _int32_arg(body)
     _chkfstr("tipbod", "string `ref`", ref)       # CHKFSTR of tipbod_c
-    return _tis_jet(ks, ref, body, et)[1]
+    req = _irf_id(ref)
+    return _tis_point(ks, body, check_epoch(et), req, Val(0))[1]
 end
 
 """

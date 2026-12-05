@@ -109,8 +109,9 @@ an atomic reference to one of them is a single word.
   plain epoch, which matters for angles of many turns.
 - **Remainders.** Where CSPICE calls `d_mod`, use `f2c_dmod`, never `rem`: the exact
   remainder moved the state of SPK type 15 by 3e-12 relative after 3e5 revolutions.
-- **Providers.** An `EphemerisProvider` segment has `dtype == PROVIDER_DTYPE` (-1). Any
-  code that reads `ks.daf[seg.file]` must test for this first. A `FrameProvider` frame
+- **Providers.** An `EphemerisProvider` segment has `dtype == PROVIDER_DTYPE` (-1) and
+  `file == 0`; test both with `_is_provider(seg)`, because a file can hold a segment of data
+  type -1. Any code that reads `ks.daf[seg.file]` must test for this first. A `FrameProvider` frame
   has class 7, so dispatch on dynamic frames with `class == 5 || class == 6`, never
   `class >= 5`.
 - **Frame chains.** A chain is followed to its first common frame, as in `zzrefch0_`:
@@ -172,7 +173,8 @@ an atomic reference to one of them is a single word.
   derivative points are `spk_jet`, `frame_rotation`, `frame_jet`, `_exact_frame_jet`
   (`pxder`), `abcorr_jet`, `abcorr_position` and `abcorr_state`, and the evaluators of
   the chain plans (`_spk_plan_jet`, `_plan_rotation`, `_plan_frame_jet`); the derivative
-  of each is the next order of its jet. `_deltet_eval` (`deltet`) is a derivative point
+  of each is the next order of its jet (for `spk_jet` and `abcorr_jet`, of a jet of
+  order 2 or more, because order 1 at `Val(1)` is the `sxform` rate). `_deltet_eval` (`deltet`) is a derivative point
   whose derivative is the number 0, because Zygote returns a zero tangent as `nothing`. The bisections of `nearpt` and `prop2b` (`_m_nearpt_plain`,
   `_prop2b_root`) are in `_AD_CONSTANT`; their callers take the derivative of the root
   by Newton steps in the number type, one for `Float64` through `_ad_pin(a, p)` (value

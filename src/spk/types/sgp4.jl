@@ -120,16 +120,16 @@ function _sgp4_dscom(
     zcosgs = 0.1945905
     zsings = -0.98088458
     eccm = ecco
-    snodm, cnodm = sincos(nodeo)
-    sinomm, cosomm = sincos(argpo)
-    sinim, cosim = sincos(inclo)
+    snodm, cnodm = _m_sincos(nodeo)
+    sinomm, cosomm = _m_sincos(argpo)
+    sinim, cosim = _m_sincos(inclo)
     emsq = eccm * eccm
     betasq = 1.0 - emsq
     rtemsq = sqrt(betasq)
     # EPOCH + 18261.5 is the count of days from 1899 December 31 12:00.
     day = epoch + 18261.5 + 0.0 / 1440.0
     xnodce = f2c_dmod(4.523602 - day * 9.2422029e-4, _TWOPI)
-    stem, ctem = sincos(xnodce)
+    stem, ctem = _m_sincos(xnodce)
     zcosil = 0.91375164 - ctem * 0.03568096
     zsinil = sqrt(1.0 - zcosil * zcosil)
     zsinhl = stem * 0.089683511 / zsinil
@@ -139,7 +139,7 @@ function _sgp4_dscom(
     zy = zcoshl * ctem + zsinhl * 0.91744867 * stem
     zx = atan(zx, zy)
     zx = gam + zx - xnodce
-    zsingl, zcosgl = sincos(zx)
+    zsingl, zcosgl = _m_sincos(zx)
     c = (; cosim, sinim, cosomm, sinomm, emsq, betasq, rtemsq, eccm, xnoi = 1.0 / no)
     sun = _sgp4_lsterms(zcosgs, zsings, zcosis, zsinis, cnodm, snodm, c1ss, c)
     moon = _sgp4_lsterms(
@@ -417,7 +417,7 @@ function _sgp4_init(
     omeosq = 1.0 - eccsq
     rteosq = sqrt(max(omeosq, 0.0))
     omeosq < 0.0 && (rteosq = NaN)
-    sinio, cosio = sincos(inclo)
+    sinio, cosio = _m_sincos(inclo)
     cosio2 = cosio * cosio
     ak = _sgp4_realpow(xke / no, x2o3)
     d1 = j2 * 0.75 * (cosio2 * 3.0 - 1.0) / (rteosq * omeosq)
@@ -475,7 +475,7 @@ function _sgp4_init(
             j2 * tsi / (ao * psisq) *
             (
             con41 * -3.0 * (1.0 - eeta * 2.0 + etasq * (1.5 - eeta * 0.5)) +
-                x1mth2 * 0.75 * (etasq * 2.0 - eeta * (etasq + 1.0)) * cos(argpo * 2.0)
+                x1mth2 * 0.75 * (etasq * 2.0 - eeta * (etasq + 1.0)) * _m_cos(argpo * 2.0)
         )
     )
     cc5 = coef1 * 2.0 * ao * omeosq * ((etasq + eeta) * 2.75 + 1.0 + eeta * etasq)
@@ -491,7 +491,7 @@ function _sgp4_init(
     nodedot = xhdot1 +
         (temp2 * 0.5 * (4.0 - cosio2 * 19.0) + temp3 * 2.0 * (3.0 - cosio2 * 7.0)) * cosio
     xpidot = argpdot + nodedot
-    omgcof = bstar * cc3 * cos(argpo)
+    omgcof = bstar * cc3 * _m_cos(argpo)
     xmcof = 0.0
     ecco > 1.0e-4 && (xmcof = -x2o3 * coef * bstar / eeta)
     xnodcf = omeosq * 3.5 * xhdot1 * cc1
@@ -503,7 +503,7 @@ function _sgp4_init(
         j3oj2 * -0.25 * sinio * (cosio * 5.0 + 3.0) / temp4
     end
     aycof = j3oj2 * -0.5 * sinio
-    sinmao, cosmao = sincos(mo)
+    sinmao, cosmao = _m_sincos(mo)
     d = eta * cosmao + 1.0
     delmo = d * (d * d)
     x7thm1 = cosio2 * 7.0 - 1.0
@@ -602,9 +602,9 @@ same from the epoch, so the result is the same.
     while true
         if ds.irez != 2
             # Terms of the near-synchronous resonance.
-            s1, c1 = sincos(xli - fasx2)
-            s2, c2 = sincos((xli - fasx4) * 2.0)
-            s3, c3 = sincos((xli - fasx6) * 3.0)
+            s1, c1 = _m_sincos(xli - fasx2)
+            s2, c2 = _m_sincos((xli - fasx4) * 2.0)
+            s3, c3 = _m_sincos((xli - fasx6) * 3.0)
             xndt = ds.del1 * s1 + ds.del2 * s2 + ds.del3 * s3
             xldot = xni + ds.xfact
             xnddt = ds.del1 * c1 + ds.del2 * 2.0 * c2 + ds.del3 * 3.0 * c3
@@ -614,16 +614,16 @@ same from the epoch, so the result is the same.
             xomi = r.argpo + r.argpdot * atime
             x2omi = xomi + xomi
             x2li = xli + xli
-            s01, c01 = sincos(x2omi + xli - g22)
-            s02, c02 = sincos(xli - g22)
-            s03, c03 = sincos(xomi + xli - g32)
-            s04, c04 = sincos(-xomi + xli - g32)
-            s05, c05 = sincos(x2omi + x2li - g44)
-            s06, c06 = sincos(x2li - g44)
-            s07, c07 = sincos(xomi + xli - g52)
-            s08, c08 = sincos(-xomi + xli - g52)
-            s09, c09 = sincos(xomi + x2li - g54)
-            s10, c10 = sincos(-xomi + x2li - g54)
+            s01, c01 = _m_sincos(x2omi + xli - g22)
+            s02, c02 = _m_sincos(xli - g22)
+            s03, c03 = _m_sincos(xomi + xli - g32)
+            s04, c04 = _m_sincos(-xomi + xli - g32)
+            s05, c05 = _m_sincos(x2omi + x2li - g44)
+            s06, c06 = _m_sincos(x2li - g44)
+            s07, c07 = _m_sincos(xomi + xli - g52)
+            s08, c08 = _m_sincos(-xomi + xli - g52)
+            s09, c09 = _m_sincos(xomi + x2li - g54)
+            s10, c10 = _m_sincos(-xomi + x2li - g54)
             xndt = ds.d2201 * s01 + ds.d2211 * s02 +
                 ds.d3210 * s03 + ds.d3222 * s04 +
                 ds.d4410 * s05 + ds.d4422 * s06 +
@@ -669,8 +669,8 @@ Lyddane form; the choice follows the plain value of the inclination.
     zns = 1.19459e-5
     znl = 1.5835218e-4
     zm = p.zmos + zns * t
-    zf = zm + zes * 2.0 * sin(zm)
-    sinzf, coszf = sincos(zf)
+    zf = zm + zes * 2.0 * _m_sin(zm)
+    sinzf, coszf = _m_sincos(zf)
     f2 = sinzf * 0.5 * sinzf - 0.25
     f3 = sinzf * -0.5 * coszf
     ses = p.se2 * f2 + p.se3 * f3
@@ -679,8 +679,8 @@ Lyddane form; the choice follows the plain value of the inclination.
     sghs = p.sgh2 * f2 + p.sgh3 * f3 + p.sgh4 * sinzf
     shs = p.sh2 * f2 + p.sh3 * f3
     zm = p.zmol + znl * t
-    zf = zm + zel * 2.0 * sin(zm)
-    sinzf, coszf = sincos(zf)
+    zf = zm + zel * 2.0 * _m_sin(zm)
+    sinzf, coszf = _m_sincos(zf)
     f2 = sinzf * 0.5 * sinzf - 0.25
     f3 = sinzf * -0.5 * coszf
     sel = p.ee2 * f2 + p.e3 * f3
@@ -695,7 +695,7 @@ Lyddane form; the choice follows the plain value of the inclination.
     ph = shs + shl
     inclp = inclp + pinc
     eccp = eccp + pe
-    sinip, cosip = sincos(inclp)
+    sinip, cosip = _m_sincos(inclp)
     if primal(inclp) >= 0.2
         ph = ph / sinip
         pgh = pgh - cosip * ph
@@ -704,7 +704,7 @@ Lyddane form; the choice follows the plain value of the inclination.
         mp = mp + pl
     else
         # Periodics with the Lyddane modification.
-        sinop, cosop = sincos(nodep)
+        sinop, cosop = _m_sincos(nodep)
         alfdp = sinip * sinop
         betdp = sinip * cosop
         dalf = ph * cosop + pinc * cosip * sinop
@@ -749,7 +749,7 @@ computed before the last step, so the result is the iterate before that step.
     while temp >= 1.0e-12 && iter < 10     # invariant: `e` is the iterate before `eo1`
         iter += 1
         e = eo1
-        sineo1, coseo1 = sincos(eo1)
+        sineo1, coseo1 = _m_sincos(eo1)
         tem5 = 1.0 - coseo1 * axnl - sineo1 * aynl
         tem5 = (u - aynl * coseo1 + axnl * sineo1 - eo1) / tem5
         temp = abs(tem5)
@@ -791,7 +791,7 @@ Earth radius).
     templ = r.t2cof * t2
     if !r.dosimp
         delomg = r.omgcof * t
-        d = r.eta * cos(xmdf) + 1.0
+        d = r.eta * _m_cos(xmdf) + 1.0
         delm = r.xmcof * (d * (d * d) - r.delmo)
         temp = delomg + delm
         mm = xmdf + temp
@@ -799,7 +799,7 @@ Earth radius).
         t3 = t2 * t
         t4 = t3 * t
         tempa = tempa - r.d2 * t2 - r.d3 * t3 - r.d4 * t4
-        tempe = tempe + r.bstar * r.cc5 * (sin(mm) - r.sinmao)
+        tempe = tempe + r.bstar * r.cc5 * (_m_sin(mm) - r.sinmao)
         templ = templ + r.t3cof * t3 + t4 * (r.t4cof + t * r.t5cof)
     end
     xn = convert(T, r.no)
@@ -838,7 +838,7 @@ Earth radius).
     argpp = argpm
     nodep = nodem
     mp = mm
-    sinip, cosip = sincos(inclm)
+    sinip, cosip = _m_sincos(inclm)
     aycof = convert(T, r.aycof)
     xlcof = convert(T, r.xlcof)
     con41 = convert(T, r.con41)
@@ -857,7 +857,7 @@ Earth radius).
                 "indicate a bad TLE set."
         )
         # Long-period periodics of a deep-space orbit.
-        sinip, cosip = sincos(xincp)
+        sinip, cosip = _m_sincos(xincp)
         aycof = r.j3oj2 * -0.5 * sinip
         xlcof = if abs(primal(cosip) + 1.0) > 1.5e-12
             r.j3oj2 * -0.25 * sinip * (cosip * 5.0 + 3.0) / (cosip + 1.0)
@@ -865,7 +865,7 @@ Earth radius).
             r.j3oj2 * -0.25 * sinip * (cosip * 5.0 + 3.0) / temp4
         end
     end
-    sargpp, cargpp = sincos(argpp)
+    sargpp, cargpp = _m_sincos(argpp)
     axnl = eccp * cargpp
     temp = 1.0 / (am * (1.0 - eccp * eccp))
     aynl = eccp * sargpp + temp * aycof
@@ -874,11 +874,11 @@ Earth radius).
     u = f2c_dmod(xl - nodep, _TWOPI)
     eo1 = convert(T, _sgp4_kepler(primal(u), primal(axnl), primal(aynl)))
     for _ in 1:_ad_order(T)       # invariant: one more derivative order of eo1 is exact
-        s, c = sincos(eo1)
+        s, c = _m_sincos(eo1)
         res = u - aynl * c + axnl * s - eo1
         eo1 = eo1 + _with_primal(res, 0.0) / (1.0 - c * axnl - s * aynl)
     end
-    sineo1, coseo1 = sincos(eo1)
+    sineo1, coseo1 = _m_sincos(eo1)
     # Short-period preliminary quantities.
     ecose = axnl * coseo1 + aynl * sineo1
     esine = axnl * sineo1 - aynl * coseo1
@@ -912,9 +912,9 @@ Earth radius).
     mv = rdotl - xn * temp1 * x1mth2 * sin2u / r.xke
     rvdot = rvdotl + xn * temp1 * (x1mth2 * cos2u + con41 * 1.5) / r.xke
     # Orientation vectors.
-    sinsu, cossu = sincos(su)
-    snod, cnod = sincos(xnode)
-    sini, cosi = sincos(xinc)
+    sinsu, cossu = _m_sincos(su)
+    snod, cnod = _m_sincos(xnode)
+    sini, cosi = _m_sincos(xinc)
     xmx = -snod * cosi
     xmy = cnod * cosi
     ux = xmx * sinsu + cnod * cossu

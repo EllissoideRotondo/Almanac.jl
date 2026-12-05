@@ -424,7 +424,9 @@ Return the epoch `et` (seconds past J2000 TDB) as a string in the form of the pi
 `pictur`, as
 `timout_c`.
 
-A leap-second kernel must be loaded. The picture is copied to the result with each
+The constants of a leap-second kernel must be loaded (`DELTET/DELTA_T_A`, `DELTET/K`,
+`DELTET/EB` and `DELTET/M`); the table of leap seconds is needed only for a UTC epoch
+or a calendar component. The picture is copied to the result with each
 mark replaced by its component. Marks are case sensitive:
 
 | Mark                                  | Component                                             |
@@ -464,7 +466,8 @@ that of a wrapped day number, as in CSPICE.
 
 Throws `SpiceError`:
 - `:emptystring` if `pictur` is the empty string;
-- `:missingtimeinfo` if no leap-second kernel is loaded;
+- `:missingtimeinfo` if the constants of a leap-second kernel are not loaded;
+- `:noleapseconds` if the picture needs the table of leap seconds and it is not loaded;
 - `:valueoutofrange` if `et` is infinite or NaN;
 - `:valueoutofrange` if `et = ±floatmax()` and the picture writes an hour, a minute, a
   second, `JULIAND`, `SP2000` or `SP1950`. These components overflow there.
@@ -499,7 +502,7 @@ function timout(
                 "string (a blank picture gives a blank string)"
         )
     )
-    l = _lsk(ks, :missingtimeinfo)
+    l = _lsk_constants(ks, :missingtimeinfo)
     isfinite(primal(et)) || _timout_nonfinite(primal(et))
     # The picture, left justified, with one blank after it: the blank closes the last
     # numeric component.
@@ -703,8 +706,8 @@ function timout(
                 if timfmt != 2
                     # Fraction of the unit: where the epoch lies between the start of
                     # this unit and the start of the next one.
-                    pt = _ttrans(l, intyp, bastyp, Tuple(ptvec), Val(true))
-                    nt = _ttrans(l, intyp, bastyp, Tuple(ntvec), Val(true))
+                    pt = _ttrans(_lsk_table(ks, :noleapseconds), intyp, bastyp, Tuple(ptvec), Val(true))
+                    nt = _ttrans(_lsk_table(ks, :noleapseconds), intyp, bastyp, Tuple(ntvec), Val(true))
                     delta = max(1.0, nt[1] - pt[1])
                     value += clamp((myet - pt[1]) / delta, 0.0, 1.0)
                 end
@@ -717,10 +720,10 @@ function timout(
             numtyp = type
             if !have[type]
                 if type == _TC_WKDAY
-                    tv = _ttrans(l, bastyp, ywfmt, _tvec(myet), Val(true))
+                    tv = _ttrans(_lsk_table(ks, :noleapseconds), bastyp, ywfmt, _tvec(myet), Val(true))
                     if timtyp == _ID_UTCP
                         tv = _ttrans(
-                            l, _TT_YMWDF, _TT_YMWDF,
+                            _lsk_table(ks, :noleapseconds), _TT_YMWDF, _TT_YMWDF,
                             (tv[1], tv[2], tv[3], tv[4], tv[5] + hoff, tv[6] + moff, 0.0),
                             Val(true),
                         )
@@ -728,18 +731,18 @@ function timout(
                     values[_TC_WKDAY] = tv[4]
                     have[_TC_WKDAY] = true
                 elseif type == _TC_SP2000 || type == _TC_SP1950
-                    values[_TC_SP2000] = _ttrans(l, bastyp, _TT_FORMAL, _tvec(myet), Val(true))[1]
+                    values[_TC_SP2000] = _ttrans(_lsk_table(ks, :noleapseconds), bastyp, _TT_FORMAL, _tvec(myet), Val(true))[1]
                     values[_TC_SP1950] = values[_TC_SP2000] + sp1950
                     have[_TC_SP2000] = have[_TC_SP1950] = true
                 elseif type == _TC_JD
-                    values[_TC_JD] = _ttrans(l, bastyp, _TT_JDUTC, _tvec(myet), Val(true))[1]
+                    values[_TC_JD] = _ttrans(_lsk_table(ks, :noleapseconds), bastyp, _TT_JDUTC, _tvec(myet), Val(true))[1]
                     have[_TC_JD] = true
                 else
-                    tv = _ttrans(l, bastyp, ymdfmt, _tvec(myet), Val(true))
+                    tv = _ttrans(_lsk_table(ks, :noleapseconds), bastyp, ymdfmt, _tvec(myet), Val(true))
                     values[_TC_SC] = tv[6]
                     if timtyp == _ID_UTCP
                         tv = _ttrans(
-                            l, _TT_YMDF, _TT_YMDF,
+                            _lsk_table(ks, :noleapseconds), _TT_YMDF, _TT_YMDF,
                             (tv[1], tv[2], tv[3], tv[4] + hoff, tv[5] + moff, 0.0, tv[7]),
                             Val(true),
                         )
@@ -876,8 +879,8 @@ function timout(
                 end
                 if dozone && timfmt != 2
                     keep = type == _TC_SC
-                    ptvec = _to_unzone(l, ptvec, hoff, moff, keep, values[_TC_SC])
-                    ntvec = _to_unzone(l, ntvec, hoff, moff, keep, values[_TC_SC])
+                    ptvec = _to_unzone(_lsk_table(ks, :noleapseconds), ptvec, hoff, moff, keep, values[_TC_SC])
+                    ntvec = _to_unzone(_lsk_table(ks, :noleapseconds), ntvec, hoff, moff, keep, values[_TC_SC])
                 end
             end
         end
@@ -1009,7 +1012,7 @@ function et2utc(ks::KernelSet, et::Real, format::AbstractString, prec::Integer):
     )
     # The Julian date comes from `ttrans_` (NOLEAPSECONDS), the other forms start with
     # `unitim_` (MISSINGTIMEINFO).
-    l = _lsk(ks, fmt == 3 ? :noleapseconds : :missingtimeinfo)
+    l = _lsk_table(ks, fmt == 3 ? :noleapseconds : :missingtimeinfo)
     p = Int(clamp(prec, 0, 14))
     x = primal(et)
     isfinite(x) || _et2utc_nonfinite(x)

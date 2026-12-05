@@ -139,6 +139,7 @@ end
 @inline _StackVec{N, T}(::UndefInitializer) where {N, T} = _StackVec{N, T}(MVector{N, T}(undef))
 
 Base.length(::_StackVec{N}) where {N} = N
+Base.firstindex(::_StackVec) = 1
 @inline function Base.getindex(v::_StackVec{N, T}, i::Int) where {N, T}
     1 <= i <= N || _stackvec_index_error(i, N)
     m = v.data

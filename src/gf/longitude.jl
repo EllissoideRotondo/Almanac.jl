@@ -92,7 +92,8 @@ reference value `2 pi - refval`). The proxy searches use the tolerance
   searched with a function without a jump there, and the regions that lie wholly below
   the reference value are added.
 
-The checks are those of `_gf_checkadjust` and `_gf_checkref`. An inequality whose
+The checks are those of `_gf_checkadjust` and `_gf_checkref`, and an infinite `refval`
+throws `:invalidvalue`. An inequality whose
 reference value is on the branch cut is decided without a search: for a coordinate in
 [0, 2 pi) with `cos(refval) == 1`, `<` gives the empty window and `>` gives `cnfine`;
 for a coordinate in (-pi, pi] with `cos(refval) == -1`, `<` gives `cnfine` and `>` the
@@ -106,6 +107,10 @@ function _gf_long(
     run = _gf_withtol(run0, loctol)
     _gf_checkadjust(rel, adjust)
     _gf_checkref(refval)
+    # CSPICE takes the sine and cosine of an infinite angle, which are NaN.
+    isinf(refval) && throw(
+        SpiceError(:invalidvalue, "the reference value of a longitude or right ascension is infinite")
+    )
     card(cnfine) == 0 && return Window()
     sys = q.sys
     if sys == _GF_CYLINDRICAL || sys == _GF_PLANETOGRAPHIC || sys == _GF_RADEC

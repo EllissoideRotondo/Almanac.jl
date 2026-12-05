@@ -165,6 +165,8 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
         @test throws_kind(() -> scdecd(ctx, sc, -1.0), :valueoutofrange)
         @test throws_kind(() -> scdecd(ctx, sc, mx + 1.0), :valueoutofrange)
         @test throws_kind(() -> scfmt(ctx, sc, -1.0), :valueoutofrange)
+        # Regression: a tick count with derivatives gave a raw MethodError.
+        @test throws_kind(() -> scdecd(ctx, sc, Almanac.taylor_var(1.0e6, Val(1))), :badarg)
         @test throws_kind(() -> sctiks(ctx, sc, "  "), :invalidsclkstring)
         @test throws_kind(() -> sctiks(ctx, sc, "1.2.3"), :invalidsclkstring)
         @test throws_kind(() -> sctiks(ctx, sc, "12.x"), :invalidsclkstring)
@@ -202,6 +204,17 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
         lmpool(other, ["SCLK_DATA_TYPE_90 = ( 2 )"])
         @test sctype(other, -90) == 2
         @test throws_kind(() -> sct2e(other, -90, 0.0), :notsupported)
+        # Regression: SCLK_DATA_TYPE_096 made a clock -96, which CSPICE does not read.
+        lmpool(
+            other, [
+                "SCLK_DATA_TYPE_096 = ( 1 )", "SCLK01_TIME_SYSTEM_96 = ( 1 )",
+                "SCLK01_N_FIELDS_96 = ( 2 )", "SCLK01_MODULI_96 = ( 4294967296 256 )",
+                "SCLK01_OFFSETS_96 = ( 0 0 )", "SCLK01_OUTPUT_DELIM_96 = ( 1 )",
+                "SCLK_PARTITION_START_96 = ( 0.0 )", "SCLK_PARTITION_END_96 = ( 2560000.0 )",
+                "SCLK01_COEFFICIENTS_96 = ( 0.0 0.0 1.0 )",
+            ]
+        )
+        @test throws_kind(() -> sct2e(other, -96, 1000.0), :kernelvarnotfound)
         # A clock of type 1 whose partition start and end lists have different lengths
         # (`zzscup01` signals NUMPARTSUNEQUAL), one that has its type only, and one with a
         # zero modulus (`scld01` signals VALUEOUTOFRANGE). All are set in the pool of the two
@@ -341,6 +354,12 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
             @test endswith(scfmt(big, -94, 1.0e15 + 10.0), "0100000000000000:0")
         finally
             foreach(SPICE.dvpool, names)
+        end
+        # Regressions: moduli whose product overflows, and an offset below -modulus, gave
+        # an InexactError and a DomainError of log10 (CSPICE signals an error).
+        for (moduli, offsets) in (("1000000000 1D300 1D300", "0 0 0"), ("1000000000 256 0", "0 -300 0"))
+            lmpool(big, ["SCLK01_N_FIELDS_94 = 3", "SCLK01_MODULI_94 = ( $moduli )", "SCLK01_OFFSETS_94 = ( $offsets )"])
+            @test throws_kind(() -> scfmt(big, -94, 1.0e5), :valueoutofrange)
         end
     end
 

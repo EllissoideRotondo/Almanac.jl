@@ -4,17 +4,19 @@
 empty_kernelset() = build_kernelset(Loaded[])
 
 """
-    build_kernelset(loaded, edited=nothing, bodydefs=[]) -> KernelSet
+    build_kernelset(loaded, edited=nothing, bodydefs=[], defs=TimeDefaults()) -> KernelSet
 
 Build the snapshot of the load list `loaded` (load order) from the contents of its
 entries, without reading a file. `edited` is a pool that takes the place of the pool of
 the text kernels (`nothing` for none): one with direct edits, or the reload of `unload`.
-`bodydefs` are the name and code pairs of `boddef`.
+`bodydefs` are the name and code pairs of `boddef`, and `defs` the time defaults with
+which the times of switch frames are read.
 """
 function build_kernelset(
         loaded::Vector{Loaded},
         edited::Union{Nothing, Dict{String, PoolValue}} = nothing,
-        bodydefs::Vector{Tuple{String, Int32}} = Tuple{String, Int32}[]
+        bodydefs::Vector{Tuple{String, Int32}} = Tuple{String, Int32}[],
+        defs::TimeDefaults = TimeDefaults()
     )
     daf = Vector{Float64}[]
     spk = Dict{Int32, Vector{Segment}}()
@@ -69,7 +71,7 @@ function build_kernelset(
         (c isa DAF || c isa EphemerisProvider) && append!(kbodies, c.bodies)
     end
     _pool_x_bodydefs!(name2code, code2name, kbodies)
-    _pool_x_bodydefs!(name2code, code2name, bodydefs)
+    _pool_x_defaults!(name2code, code2name, bodydefs)
     frames, framename2id = build_frames(npool, name2code)
     for (i, entry) in enumerate(loaded)     # frames of add_frame!, later ones first
         p = entry.content
@@ -89,7 +91,7 @@ function build_kernelset(
             Tuple{String, Int32}[], dskfiles, _dsk_segment_table(dskfiles), ekfiles,
             _ek_build_tables(ekfiles)
         ),
-        edited !== nothing, bodydefs
+        edited !== nothing, bodydefs, defs
     )
 end
 
@@ -310,6 +312,8 @@ Throws `SpiceError`:
 - `:dafnegaddr` for an old DAF file whose first summary has an address below 1, as in
   CSPICE;
 - the kinds that [`ldpool`](@ref) lists, for a malformed assignment in a text kernel;
+- `:badarg` if `path`, or a file that a meta-kernel lists, is the name of a loaded kernel
+  in memory or provider (see [`load_samples!`](@ref), [`add_ephemeris!`](@ref));
 - `:pathmismatch` for a meta-kernel whose numbers of `PATH_SYMBOLS` and `PATH_VALUES`
   differ;
 - `:nomoreroom` for a meta-kernel that would load more than 5300 files with itself.
@@ -338,6 +342,16 @@ function furnsh(ctx::SpiceContext, path::AbstractString)
         defs = @atomic ctx.timedefs
         old = KernelSet(ctx)
         entries = load_entries(path, defs.yearbound, defs.check, old.pool)
+        # A file must not take the name of a kernel in memory: the name is the key of `spkpvn`.
+        i = findfirst(e -> any(o -> o.memory && o.path == e.path, old.loaded), entries)
+        if i !== nothing
+            _release_entries!(entries)
+            throw(
+                SpiceError(
+                    :badarg, "furnsh: a kernel in memory named $(repr(entries[i].path)) is loaded; unload it first"
+                )
+            )
+        end
         list = copy(old.loaded)
         append!(list, entries)
         try
@@ -395,6 +409,14 @@ function unload(ctx::SpiceContext, path::AbstractString)
         end
         _pool_x_swap_unloaded!(ctx, list)
     end
+    return nothing
+end
+
+# The name is the key of `spksfs` and `spkpvn`, so a kernel built in memory takes a new one.
+function _check_new_name(ks::KernelSet, who::AbstractString, name::AbstractString)
+    any(e -> e.path == name, ks.loaded) && throw(
+        SpiceError(:badarg, "$who: a kernel named $(repr(name)) is loaded; unload it or choose another name")
+    )
     return nothing
 end
 

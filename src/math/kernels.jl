@@ -27,6 +27,13 @@ const _JD2000 = 2451545.0
 # where those of Base throw a `DomainError`. The value is unchanged for a finite angle.
 @inline _m_sincos(x::Real) = sincos(ifelse(isinf(primal(x)), x - x, x))
 @inline _m_sin(x::Real) = sin(ifelse(isinf(primal(x)), x - x, x))
+@inline _m_cos(x::Real) = cos(ifelse(isinf(primal(x)), x - x, x))
+
+"`acos` that returns NaN outside [-1, 1], as the C library does."
+@inline _m_acos(x::Real) = abs(primal(x)) > 1.0 ? x * NaN : acos(x)
+
+"`asin` that returns NaN outside [-1, 1], as the C library does."
+@inline _m_asin(x::Real) = abs(primal(x)) > 1.0 ? x * NaN : asin(x)
 
 # The readers below take the first element at index 1 and refuse other indices
 # (`ArgumentError`), as `src/math/polynomials.jl` does.
@@ -77,8 +84,14 @@ end
 
 @inline _m_state(p::SVector{3}, v::SVector{3}) = SVector(p[1], p[2], p[3], v[1], v[2], v[3])
 
+# The largest magnitude with the max of each C routine, which drops a NaN in its own way:
+# `max(max(|v1|, |v2|), |v3|)` of f2c (`vnorm_`, `vproj_`, `ucrss_c`), and
+# `MaxAbs(v1, MaxAbs(v2, v3))` of the C wrappers (`vnorm_c`, `vproj_c`, `reclat_c`).
+@inline _m_fmax(a, b) = a >= b ? a : b
 @inline _m_maxabs(v::SVector{3}) =
-    max(abs(primal(v[1])), abs(primal(v[2])), abs(primal(v[3])))
+    _m_fmax(_m_fmax(abs(primal(v[1])), abs(primal(v[2]))), abs(primal(v[3])))
+@inline _m_maxabs_c(v::SVector{3}) =
+    _m_fmax(abs(primal(v[1])), _m_fmax(abs(primal(v[2])), abs(primal(v[3]))))
 
 @inline _m_iszero(v::SVector{3}) =
     primal(v[1]) == 0.0 && primal(v[2]) == 0.0 && primal(v[3]) == 0.0
@@ -95,9 +108,9 @@ end
 "`sqrt(a ⋅ a)`, without the scaling of `vnorm`, for every element type (no comparison)."
 @inline _norm3(a) = sqrt(_m_dot(a, a))
 
-"Norm with the scaling by the largest component of `vnorm`."
-@inline function _m_norm(v::SVector{3, T}) where {T}
-    vmax = _m_maxabs(v)
+"Norm with the scaling by the largest component of `vnorm_` (`vnorm_c` with `c`)."
+@inline function _m_norm(v::SVector{3, T}, c::Bool = false) where {T}
+    vmax = c ? _m_maxabs_c(v) : _m_maxabs(v)
     vmax == 0.0 && return zero(T)
     a = v[1] / vmax
     b = v[2] / vmax
@@ -107,25 +120,28 @@ end
 
 "Norm of `(s1, s2, s3, s4)` as `vnormg_`: the components are divided by the largest magnitude before they are squared."
 @inline function _m_vnormg4(s1::T, s2::T, s3::T, s4::T) where {T <: Real}
-    smax = max(abs(primal(s1)), abs(primal(s2)), abs(primal(s3)), abs(primal(s4)))
+    smax = zero(abs(primal(s1)))                 # `vnormg_` takes |s| only if it is larger
+    for a in (abs(primal(s1)), abs(primal(s2)), abs(primal(s3)), abs(primal(s4)))
+        a > smax && (smax = a)
+    end
     smax == 0.0 && return zero(T)
     a1, a2, a3, a4 = s1 / smax, s2 / smax, s3 / smax, s4 / smax
     return smax * sqrt(a1 * a1 + a2 * a2 + a3 * a3 + a4 * a4)
 end
 
-"`(unit vector, norm)` as `unorm`: the zero vector for a zero input."
-@inline function _m_unorm(v::SVector{3})
-    vmag = _m_norm(v)
+"`(unit vector, norm)` as `unorm_` (`unorm_c` with `c`): the zero vector for a zero input."
+@inline function _m_unorm(v::SVector{3}, c::Bool = false)
+    vmag = _m_norm(v, c)
     primal(vmag) > 0.0 || return zero(v), vmag
     return SVector(v[1] / vmag, v[2] / vmag, v[3] / vmag), vmag
 end
 
-@inline _m_hat(v::SVector{3}) = _m_unorm(v)[1]
+@inline _m_hat(v::SVector{3}, c::Bool = false) = _m_unorm(v, c)[1]
 
 "Projection of `a` on `b`: with `recip` the scaling of `vproj_c` (a product with the reciprocal of the largest component), without it the division of `vproj_`."
 @inline function _m_proj(a::SVector{3}, b::SVector{3}, recip::Bool)
-    biga = _m_maxabs(a)
-    bigb = _m_maxabs(b)
+    biga = recip ? _m_maxabs_c(a) : _m_maxabs(a)
+    bigb = recip ? _m_maxabs_c(b) : _m_maxabs(b)
     (biga == 0.0 || bigb == 0.0) && return zero(a) - zero(b)
     t = recip ? (1.0 / biga) * a : a / biga
     r = recip ? (1.0 / bigb) * b : b / bigb
@@ -135,8 +151,8 @@ end
 
 "Component of `a` perpendicular to `b`, with the scaling of `_m_proj`; a zero `b` gives `a`, as `vperp_` does."
 @inline function _m_perp(a::SVector{3}, b::SVector{3}, recip::Bool)
-    biga = _m_maxabs(a)
-    bigb = _m_maxabs(b)
+    biga = recip ? _m_maxabs_c(a) : _m_maxabs(a)
+    bigb = recip ? _m_maxabs_c(b) : _m_maxabs(b)
     biga == 0.0 && return zero(a) - zero(b)
     bigb == 0.0 && return a - zero(b)
     t = recip ? (1.0 / biga) * a : a / biga
@@ -261,7 +277,7 @@ end
 
 "The index triple `(i1, i2, i3)` of `rotate_` for any integer axis (taken modulo 3)."
 @inline function _m_axes(iaxis::Integer)
-    t = mod(Int(iaxis), 3)
+    t = Int(mod(iaxis, 3))
     return t == 1 ? (1, 2, 3) : t == 2 ? (2, 3, 1) : (3, 1, 2)
 end
 
@@ -332,7 +348,7 @@ the division keeps a velocity below about 5.6e-309 finite.
 """
 @inline function _m_dvhat(s::SVector{6}, recip::Bool = true)
     p, v = _m_pv(s)
-    u, len = _m_unorm(p)
+    u, len = _m_unorm(p, recip)
     primal(len) == 0.0 && return _m_state(u, v - zero(u))
     return _m_state(u, (1.0 / len) * _m_perp(v, u, recip))
 end
@@ -353,6 +369,14 @@ end
     return _m_dvhat(_m_dvcrss(a, b), false)
 end
 
+"""
+A work vector of `N` elements of type `T`: an `MVector` (no allocation) for a bits type,
+a `Vector` for another type (`BigFloat`), for which StaticArrays has no uninitialized
+`MVector`.
+"""
+@inline _work_vector(::Val{N}, ::Type{T}) where {N, T} =
+    isbitstype(T) ? MVector{N, T}(undef) : Vector{T}(undef, N)
+
 "`brcktd_`: `x` bracketed between the two ends `e1` and `e2`, in either order."
 @inline _m_brcktd(x::Float64, e1::Float64, e2::Float64) =
     e1 < e2 ? _f2c_max(e1, _f2c_min(e2, x)) : _f2c_max(e2, _f2c_min(e1, x))
@@ -360,36 +384,37 @@ end
 "Distance between two vectors of equal length, as `vdistg_`; the largest difference is taken with the `max` of f2c, which keeps the previous value at a NaN."
 function _m_vdistg(v1::AbstractVector, v2::AbstractVector)
     scale = 0.0
-    @inbounds for i in eachindex(v1, v2)  # invariant: scale bounds the differences seen
-        d = abs(primal(_m_f(v1[i]) - _m_f(v2[i])))
+    o1, o2 = firstindex(v1) - 1, firstindex(v2) - 1     # the axes may differ
+    @inbounds for i in 1:length(v1)       # invariant: scale bounds the differences seen
+        d = abs(primal(_m_f(v1[o1 + i]) - _m_f(v2[o2 + i])))
         scale = _f2c_max(scale, d)
     end
     dist = zero(_m_f(zero(eltype(v1))) - _m_f(zero(eltype(v2)))) / 1.0
     scale == 0.0 && return dist
-    @inbounds for i in eachindex(v1, v2)       # invariant: dist is the sum of squares seen
-        t = (_m_f(v1[i]) - _m_f(v2[i])) / scale
+    @inbounds for i in 1:length(v1)            # invariant: dist is the sum of squares seen
+        t = (_m_f(v1[o1 + i]) - _m_f(v2[o2 + i])) / scale
         dist += t * t
     end
     return scale * sqrt(dist)
 end
 
 "Angle between two unit vectors `u1` and `u2`, with the two-branch arcsine of `vsep`."
-@inline function _m_usep(u1::SVector{3}, u2::SVector{3})
+@inline function _m_usep(u1::SVector{3}, u2::SVector{3}, c::Bool = false)
     d = primal(_m_dot(u1, u2))
     if d > 0.0
-        return 2.0 * asin(0.5 * _m_norm(u1 - u2))
+        return 2.0 * asin(0.5 * _m_norm(u1 - u2, c))
     elseif d < 0.0
-        return Float64(pi) - 2.0 * asin(0.5 * _m_norm(u1 + u2))
+        return Float64(pi) - 2.0 * asin(0.5 * _m_norm(u1 + u2, c))
     end
     return Float64(pi) / 2 - zero(_m_dot(u1, u2))
 end
 
-"Angle between `v1` and `v2` as `vsep_`: zero if one of them is the zero vector."
-@inline function _m_vsep(v1::SVector{3}, v2::SVector{3})
-    u1, m1 = _m_unorm(v1)
-    u2, m2 = _m_unorm(v2)
+"Angle between `v1` and `v2` as `vsep_` (`vsep_c` with `c`): zero if one of them is the zero vector."
+@inline function _m_vsep(v1::SVector{3}, v2::SVector{3}, c::Bool = false)
+    u1, m1 = _m_unorm(v1, c)
+    u2, m2 = _m_unorm(v2, c)
     (primal(m1) == 0.0 || primal(m2) == 0.0) && return zero(asin(_m_dot(u1, u2)))
-    return _m_usep(u1, u2)
+    return _m_usep(u1, u2, c)
 end
 
 # --- quaternions and axis-angle rotations ---------------------------------------------
@@ -521,7 +546,7 @@ as in `reclat_`, which also decide whether the point is on the z axis (`[0, 5e-3
 has the longitude pi/2 in `reclat_` and 0 in `reclat_c`).
 """
 @inline function _m_reclat(v::SVector{3}, scaled::Bool)
-    vmax = _m_maxabs(v)
+    vmax = scaled ? _m_maxabs_c(v) : _m_maxabs(v)
     z0 = zero(atan(v[1] / 1.0))
     vmax > 0.0 || return z0, z0, z0
     x1 = v[1] / vmax
@@ -581,7 +606,8 @@ end
 
 @inline _m_abs(x::Real) = primal(x) < 0.0 ? -x : x
 
-@inline _m_max(x, y) = primal(y) > primal(x) ? y : x
+# `max` of f2c and `MaxVal` of CSPICE, `x >= y ? x : y`
+@inline _m_max(x, y) = primal(x) >= primal(y) ? x : y
 
 @noinline _m_badaxis(a, b, c) = throw(
     SpiceError(
@@ -677,8 +703,8 @@ end
     primal(constant) < 0.0 ? (-normal, -constant) : (normal, constant)
 
 "`nvc2pl_` as a tuple `(normal, constant)`; throws `:zerovector` for a zero `normal`."
-@inline function _m_nvc2pl(normal::SVector{3}, konst)
-    u, mag = _m_unorm(normal)
+@inline function _m_nvc2pl(normal::SVector{3}, konst, c::Bool = false)
+    u, mag = _m_unorm(normal, c)
     primal(mag) == 0.0 && throw(SpiceError(:zerovector, "the normal of a plane must not be zero"))
     return _m_nvc(u, konst / mag)
 end
@@ -873,7 +899,7 @@ Sort `ord[1:n]` in place by the Shell sort of SPICELIB (`orderd`, `zzekjsrt`): `
 tells that item `a` can stay before item `b`. The comparisons and swaps are those of
 CSPICE, so the result is the same also where the sort is not stable.
 """
-@inline function _shellsort!(ord::AbstractVector, n::Int, le::F) where {F}
+@inline function _shellsort!(ord, n::Int, le::F) where {F}
     # not `checkbounds`, whose error captures `ord` and allocates on Julia 1.10
     (firstindex(ord) == 1 && 0 <= n <= length(ord)) || _throw_sort_bounds(n, length(ord))
     gap = n ÷ 2

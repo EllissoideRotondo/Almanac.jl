@@ -76,6 +76,10 @@ import Random
         # Outside: the file
         @test spkezr(ctx, -1000, 20.0, "J2000", "NONE", 399)[1] == probe(20.0)
         @test kinfo(ctx, "shift")[1] == "SPK" && ktotal(ctx, "SPK") == 2
+        # Regression: a state with offset indices gave a BoundsError.
+        c1 = SpiceContext()
+        add_ephemeris!(et -> ZeroBased(collect(probe(et))), c1, -1001, 399, "J2000", -10.0, 10.0)
+        @test spkezr(c1, -1001, 1.0, "J2000", "NONE", 399)[1] == probe(1.0)
         file2, descr, ident = spksfs(ctx, -1000, 0.0)
         @test (file2, ident) == ("shift", "shift")
         @test spkpvn(ctx, file2, descr, 0.0) == (1, shifted(0.0), 399)
@@ -88,6 +92,14 @@ import Random
         @test spkezr(ctx, -1000, 0.0, "J2000", "NONE", 399)[1] == probe(0.0)
         add_ephemeris!(shifted, ctx, -1000, 399, "J2000", -10.0, 10.0)
         @test kdata(ctx, 2)[1:2] == ("ephemeris of body -1000", "SPK")
+        # Regression: two providers of one name made spkpvn read the later for either.
+        add_ephemeris!(probe, ctx, -1000, 399, "J2000", -10.0, 10.0)
+        @test kdata(ctx, 3)[1] == "ephemeris of body -1000 (2)"
+        @test throws_kind(() -> add_ephemeris!(probe, ctx, -1001, 399, "J2000", -10.0, 10.0; name = "ephemeris of body -1000"), :badarg)
+        # Regression: a file loaded under the name of a provider made spkpvn read the provider.
+        unload(ctx, spk)
+        add_ephemeris!(probe, ctx, -1001, 399, "J2000", -10.0, 10.0; name = spk)
+        @test throws_kind(() -> furnsh(ctx, spk), :badarg)
         kclear(ctx)
         @test ktotal(ctx) == 0
         @test_throws SpiceError spkezr(ctx, -1000, 0.0, "J2000", "NONE", 399)
@@ -105,6 +117,8 @@ import Random
         @test kind(() -> add_ephemeris!(ok, ctx, "SSB", 399, "J2000", 0, 1)) === :barycenterephem
         # A code outside 32 bits is `:badarg`.
         @test kind(() -> add_ephemeris!(ok, ctx, 2^40, 399, "J2000", 0, 1)) === :badarg
+        # Regression: a pair `code => name` of `bodies` gave a raw MethodError.
+        @test kind(() -> add_ephemeris!(ok, ctx, -1000, 399, "J2000", 0, 1; bodies = [-1000 => "X"])) === :badarg
         @test ktotal(ctx) == 0
         add_ephemeris!(et -> [1.0, 2.0], ctx, -1000, 399, "J2000", 0, 1)
         @test kind(() -> spkezr(ctx, -1000, 0.5, "J2000", "NONE", 399)) === :badarraysize
@@ -153,8 +167,8 @@ import Random
         @test length(KernelSet(ctx).spk[Int32(-7)]) == 300
         for t in [0:100; 0.5:1:99.5; -1; 101]
             k = findlast(c -> c[1] <= t <= c[2], cover)
-            if k === nothing                       # no SPK file is loaded, only providers
-                @test_throws SpiceError spksfs(ctx, -7, t)
+            if k === nothing   # regression: only providers are loaded, which count as SPK files
+                @test spksfs(ctx, -7, t) === nothing
             else
                 @test spksfs(ctx, -7, t)[1] == "p$k"
             end

@@ -257,8 +257,8 @@ function _dyn_parse_vector(ks::KernelSet, fd::FrameDef, prefix::AbstractString)
             lonitem, latitem = spec == "LATITUDINAL" ? ("LONGITUDE", "LATITUDE") : ("RA", "DEC")
             lon = _dyn_values(pool, id, name, prefix * lonitem, Float64, 1)[1] * f / (180.0 / pi)
             lat = _dyn_values(pool, id, name, prefix * latitem, Float64, 1)[1] * f / (180.0 / pi)
-            slon, clon = sincos(lon)
-            slat, clat = sincos(lat)
+            slon, clon = _m_sincos(lon)
+            slat, clat = _m_sincos(lat)
             dir = SVector{3, Float64}(clon * clat, slon * clat, slat)
         else
             throw(
@@ -457,21 +457,22 @@ KernelSet(
 )
 
 """
-    _dyn_levels(base, edited, bodydefs) -> KernelSet
+    _dyn_levels(base, edited, bodydefs, defs) -> KernelSet
 
 Return the snapshot with the data of `base`, the parsed definitions of its class 5
-and class 6 frames, and the flags `edited` and `bodydefs`. If a dynamic frame exists,
+and class 6 frames (the times of a switch frame read with the time defaults `defs`),
+and the flags `edited` and `bodydefs`. If a dynamic frame exists,
 the result has a chain of `_DYN_LEVELS` inner snapshots (`inner.ks`) with the same data,
 the innermost with `inner === nothing`; otherwise `inner === nothing`. No data are
 copied.
 """
-function _dyn_levels(base::KernelSet, edited::Bool, bodydefs::Vector{Tuple{String, Int32}})
+function _dyn_levels(base::KernelSet, edited::Bool, bodydefs::Vector{Tuple{String, Int32}}, defs::TimeDefaults)
     dyn = Dict{Int32, DynFrame}()
     sw = Dict{Int32, SwitchFrame}()
     for fd in values(base.frames)
         haskey(BUILTIN_FRAMES, fd.id) && continue
         fd.class == 5 && (dyn[fd.id] = _dyn_parse(base, fd))
-        fd.class == 6 && (sw[fd.id] = _sw_parse(base, fd))
+        fd.class == 6 && (sw[fd.id] = _sw_parse(base, fd, defs))
     end
     ks = nothing
     # invariant: `ks` is the snapshot of the level below the one that is built next
@@ -874,13 +875,23 @@ end
 
 Return the position `p` with the stellar aberration for the observer velocity `v`,
 `cos(phi) p + |p| v_perp / c`, the rotation of `stelab_` in closed form (no inverse
-sine), for any number type. Requires `p != 0` and `|v| < c`.
+sine), for any number type. Requires `p != 0`; throws `SpiceError(:dividebyzero)` if the part of `v` normal to `p` is at least `c`.
 """
+@noinline _throw_stelab_cos() = throw(
+    SpiceError(
+        :dividebyzero,
+        "the cosine of the stellar aberration angle is zero: the observer velocity is not " *
+            "realistic"
+    )
+)
+
 @inline function _dyn_stelab(p, v)
     pm = _norm3(p)
     u = p / pm
     vp = v - _m_dot(v, u) * u
-    c = sqrt(1 - _m_dot(vp, vp) / CLIGHT^2)
+    c2 = 1 - _m_dot(vp, vp) / CLIGHT^2
+    primal(c2) > 0 || _throw_stelab_cos()     # as `zzstelab`; sqrt would throw DomainError
+    c = sqrt(c2)
     return c * p + (pm / CLIGHT) * vp
 end
 
@@ -1090,7 +1101,7 @@ function _dyn_twovec(mode, ks::KernelSet, def::DynFrame, et::T) where {T <: Real
     def.v1.negate && (a = -a)
     def.v2.negate && (b = -b)
     sep = _m_vsep(map(primal, a), map(primal, b))
-    sin(sep) < sin(def.minsep) && _dyn_throw_sep(def, sep, et)
+    _m_sin(sep) < _m_sin(def.minsep) && _dyn_throw_sep(def, sep, et)
     x = _dyn_twovec_axes(a, b, Int(def.v1.axis), Int(def.v2.axis))
     def.base == _J2000_FRAME && return x
     return _ck_mxm(mode, _dyn_xf(mode, ks, _J2000_FRAME, def.base, et), x)
@@ -1106,6 +1117,10 @@ arithmetic of CSPICE: for vectors with a derivative (`Taylor{1,Float64}`) that o
 that of `twovec_` (`vhat_`, `ucrss_`), which `zzdynrot_` calls. Requires `i1 != ip`,
 both in 1:3.
 """
+@noinline _dyn_throw_dependent() = throw(
+    SpiceError(:dependentvectors, "the defining vectors of a two-vector frame are linearly dependent")
+)
+
 @inline function _dyn_twovec_axes(a::Vec3{S}, b::Vec3{S}, i1::Int, ip::Int) where {S <: Real}
     i2 = i1 % 3 + 1
     c1 = _m_hat(a)
@@ -1116,6 +1131,7 @@ both in 1:3.
         c2 = _m_ucrss(b, a)
         c3 = _m_ucrss(a, c2)
     end
+    all(iszero, map(primal, c2)) && _dyn_throw_dependent()    # the test of `twovec_`
     return _dyn_axes_matrix(c1, c2, c3, i1)
 end
 
@@ -1136,6 +1152,7 @@ end
         s2 = _m_ducrss(sb, sa)
         s3 = _m_ducrss(sa, s2)
     end
+    s2[1] == s2[2] == s2[3] == 0.0 && _dyn_throw_dependent()    # the test of `zztwovxf_`
     return _dyn_axes_matrix(unpack(s1), unpack(s2), unpack(s3), i1)
 end
 

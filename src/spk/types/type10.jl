@@ -53,8 +53,8 @@ and 1-3-1).
     r = _m_mxm(_m_rotate(ang[1], a), _m_mxm(_m_rotate(ang[2], b), _m_rotate(ang[3], c)))
     l = 6 - a - b
     d = b == a % 3 + 1 ? 1.0 : -1.0
-    sa, ca = sincos(ang[1])
-    sb, cb = sincos(ang[2])
+    sa, ca = _m_sincos(ang[1])
+    sb, cb = _m_sincos(ang[2])
     u, v = a == c ? (cb, d * sb) : (-d * sb, cb)
     o1 = -d * ang[4] + (-d * u) * ang[6]
     o2 = (-d * ca) * ang[5] + (-sa * v) * ang[6]

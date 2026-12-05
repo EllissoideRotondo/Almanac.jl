@@ -40,7 +40,7 @@ product and its derivative with `dvcrss_`, and that intermediate result has an e
 that is not finite (a velocity above about 1e8 with the position 1e-300 becomes
 infinite, and infinity times zero is NaN). CSPICE then returns numbers without meaning:
 the macro `max` of f2c (f2c.h, line 392) drops a NaN operand, so `vperp_` (vperp.c, lines
-178 and 182) can take a NaN velocity for a zero velocity. Almanac returns NaN.
+178 and 182) can take a NaN velocity for a zero velocity. Almanac takes the same `max`.
 Contract: the function repeats the scaling of `ducrss_` and calls `dvcrss_c` only.
 """
 function ducrss_overflows(s1, s2)
@@ -254,6 +254,8 @@ group("12. math: vectors and matrices") do
         @test throws_kind(() -> twovec([1.0, 0, 0], 1, [0.0, 1, 0], 1), :undefinedframe)
         @test throws_kind(() -> twovec([1.0, 0, 0], 0, [0.0, 1, 0], 1), :badindex)
         @test rotate(0.0, 3) == ident() && rotate(0.3, 4) == rotate(0.3, 1)
+        # Regression: an axis outside Int64 gave an InexactError (2^70 mod 3 is 1).
+        @test rotate(0.3, Int128(2)^70) == rotate(0.3, 1)
         # the inverse of a state transformation
         x = eul2xf([0.4, -1.1, 2.0, 1.0e-3, -2.0e-4, 5.0e-5], 3, 1, 3)
         @test invstm(x) * x ≈ I atol = 1.0e-15
@@ -307,8 +309,7 @@ group("12. math: vectors and matrices") do
         sover = [1.0e-300, 0.0, 0.0, 6.340909641677687e7, -6.894680105462036e7, 7.179757811367899e8]
         sunit = [0.0, 0.0, -1.0, 1.0e-300, 0.0, 0.0]
         @test ducrss_overflows(sover, sunit) && twovxf_overflows(sover, 2, sunit, 1) &&
-            ducrss(sover, sunit)[1:3] == CS.ducrss(sover, sunit)[1:3] &&
-            all(isnan, ducrss(sover, sunit)[4:6]) && all(iszero, CS.ducrss(sover, sunit)[4:6])
+            ducrss(sover, sunit) == CS.ducrss(sover, sunit)
         # Fixed case of the guard: the derivative of the unit position is infinite.
         sinf = [1.0e-300, 0.0, 0.0, 0.0, 1.0e300, 0.0]
         sfin = [0.0, 1.0, 0.0, 0.0, 0.0, 0.0]
@@ -369,6 +370,15 @@ group("12. math: vectors and matrices") do
         @test vzerog(Float64[]) === CS.vzerog(Float64[]) === false
         @test throws_kind(() -> vaddg([1.0, 2.0], [1.0]), :badarg)
         @test throws_kind(() -> mxmg(zeros(2, 3), zeros(2, 3)), :badarg)
+        # Regression: equal lengths with other axes threw DimensionMismatch.
+        z, a = ZeroBased([1.0, 0.0, 2.0]), [1.0, 1.0, 0.5]
+        @test (vdotg(z, a), vdistg(z, a), vsepg(z, a)) == (vdotg(z.data, a), vdistg(z.data, a), vsepg(z.data, a))
+        # Regression: a subnormal norm gave a DomainError of asin (1/norm is Inf).
+        @test vsepg([1.0e20], [-1.0e-310]) == Float64(pi)
+        # Regression: the dot product of the vectors as given underflows or overflows
+        # (CSPICE defect for the first case).
+        @test vsepg([1.0e-200, 0, 0], [1.0e-200, 0, 0]) == 0.0
+        @test vsepg([1.0e300, 1.0e200, 0], [1.0e300, -1.0e200, 0]) == vsep([1.0e300, 1.0e200, 0], [1.0e300, -1.0e200, 0])
         # The accuracy defect of `vsepg_c`: for two directions 1e-9 rad apart it loses
         # half of the digits, and Almanac does not.
         u = [1.0, 0.0, 0.0, 0.0]
@@ -421,6 +431,14 @@ group("12. math: vectors and matrices") do
                 :rotvec => e, :vsepg => e
             )
         )
+    end
+
+    @apart @testset "a NaN component takes the max of the C routine" begin
+        # `vhat_c` scales by MaxAbs of the wrapper, `reccyl_c` and `vnormg_c` alike.
+        v = [1.0, NaN, 0.0]
+        @test isequal(vhat(v), SPICE._vhat(v))
+        @test isequal(collect(reccyl([NaN, 1.0, 2.0])), collect(SPICE.reccyl([NaN, 1.0, 2.0])))
+        @test isequal(vnormg([2.0, NaN, 1.0]), SPICE._vnormg([2.0, NaN, 1.0]))
     end
 
     @apart @testset "number types: ForwardDiff and Taylor" begin

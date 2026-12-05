@@ -54,15 +54,24 @@ derivatives to order N, for any epoch number type: `rotation_jet` for a plain ep
 @inline frame_jet(ks::KernelSet, from::Int32, to::Int32, et::Real, ::Val{0}) =
     (frame_rotation(ks, from, to, et),)
 @inline function frame_jet(ks::KernelSet, from::Int32, to::Int32, et::Real, v::Val{N}) where {N}
+    N == 1 && !(et isa Taylor) && return _wide_frame_jet(ks, from, to, et)
     d = map(derivatives, frame_rotation(ks, from, to, taylor_var(et, v)))
     return ntuple(k -> map(x -> x[k], d), Val(N + 1))
 end
 
+# A plain epoch wider than Float64 (BigFloat): the rotation at that epoch, and the rate of
+# `sxform` at `Float64(et)`, which CSPICE takes from the CK and dynamic frame data.
+@noinline function _wide_frame_jet(ks::KernelSet, from::Int32, to::Int32, et::Real)
+    r = frame_rotation(ks, from, to, et)
+    dr = frame_jet(ks, from, to, Float64(et), Val(1))[2]
+    return r, map(x -> convert(eltype(r), x), dr)
+end
+
 "Jet of order N of `seg` at `et` in the segment frame `seg.frame`."
 @inline function segment_jet_native(ks::KernelSet, seg::Segment, et::T, ::Val{N}) where {T <: Real, N}
-    seg.dtype == PROVIDER_DTYPE &&
+    _is_provider(seg) &&
         return provider_jet(ks.loaded[seg.baddr].content::EphemerisProvider, et, Val(N))
-    seg.dtype == Int32(10) && return _t10_jet(_lsk(ks), ks.daf[seg.file], seg, et, Val(N))
+    seg.dtype == Int32(10) && return _t10_jet(_lsk_table(ks), ks.daf[seg.file], seg, et, Val(N))
     return spk_eval(ks.daf[seg.file], seg, et, Val(N))
 end
 
@@ -334,25 +343,6 @@ end
 @inline _epoch_float(et::Real) = et
 @inline _epoch_float(et::Union{Float16, Float32}) = Float64(et)
 
-"""
-    _plain_epoch(et, who) -> et
-
-Return `et` unchanged if it is a plain real number. A call whose result has no
-derivatives (`limbpt`, `occult`, `et2lst`, ...) takes such an epoch only; throws
-`SpiceError(:badarg)` for a number that carries derivatives (a `ForwardDiff.Dual`, a
-`Taylor`), which would otherwise fail later with a `MethodError`.
-"""
-function _plain_epoch(et::Real, who::AbstractString)
-    (!(et isa Taylor) && float(et) isa AbstractFloat) || throw(
-        SpiceError(
-            :badarg,
-            "$who: the epoch must be a plain real number such as a Float64, not a " *
-                "$(nameof(typeof(et))); this call does not give derivatives"
-        )
-    )
-    return et
-end
-
 "A body or a frame given by name or by integer ID."
 const NameOrID = Union{AbstractString, Integer}
 
@@ -369,13 +359,18 @@ function spkder(
         ks::KernelSet, targ::NameOrID, et::Real, ref::NameOrID, obs::NameOrID,
         ::Val{N}
     ) where {N}
-    N isa Int && N >= 0 || throw(SpiceError(:badarg, "spkder: the order must be an integer >= 0"))
-    return spk_jet(
-        ks, body_code(ks, targ), check_epoch(et), frame_id(ks, ref),
-        body_code(ks, obs), Val(N)
-    )
+    _check_jet_order(N, "spkder")
+    t, e, r, o = body_code(ks, targ), check_epoch(et), frame_id(ks, ref), body_code(ks, obs)
+    jet = spk_jet(ks, t, e, r, o, Val(N))
+    N >= 2 || return jet
+    return _spkder_state(jet, spk_jet(ks, t, e, r, o, Val(1)))
 end
 @_context_forms spkder(targ::NameOrID, et::Real, ref::NameOrID, obs::NameOrID, v::Val)
+
+# Orders 0 and 1 of a geometric jet of order 2 or more replaced by the state of `spkezr`
+# (`state`, the jet of order 1), whose velocity takes the `sxform` rate of the frames.
+@inline _spkder_state(jet::Tuple, state::NTuple{2, Any}) =
+    Base.setindex(Base.setindex(jet, state[1], 1), state[2], 2)
 
 """
     spkgeo([ctx,] targ::Integer, et, ref, obs::Integer) -> (state, lt)

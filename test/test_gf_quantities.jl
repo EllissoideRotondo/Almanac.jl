@@ -302,6 +302,11 @@ const GF_DAY = 86400.0
         end
         @test nev == (FULL ? 5 : 1) * length(GF_VARIANTS)
         base = gfdist(ctx, "MOON", "LT+S", "EARTH", "=", 3.9e5, 0.0, GF_DAY, cn)
+        # Regression: values indexed from 0 were read one place off (TARGET got EARTH).
+        @test gfevnt(
+            ctx, GF_DAY, gfrefn, "DISTANCE", tpar[1], ZeroBased(tpar[2]), nod, noi, nol, "=",
+            3.9e5, 1.0e-6, 0.0, cn
+        ) == base
         # the tolerance is an argument of `gfevnt`
         @test gfevnt(
             ctx, GF_DAY, gfrefn, "DISTANCE", tpar..., nod, noi, nol, "=", 3.9e5, 1.0e-3,

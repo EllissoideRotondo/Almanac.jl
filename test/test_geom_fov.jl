@@ -133,6 +133,10 @@ end
         fov_define!(ctx, F, "FOV_SHAPE" => "CIRCLE", B, A, R, "FOV_ANGLE_UNITS" => "FURLONGS", "FOV_REF_ANGLE" => [1.0])
         @test c_kind(() -> g_getfov(FOV_SCRATCH)) !== :none
         @test neo_kind(() -> getfov(ctx, FOV_SCRATCH)) !== :none
+        # Regression: an infinite angle gave a DomainError of sincos; CSPICE gives corners
+        # too (NaN, where Almanac normalizes the NaN vectors to zero).
+        fov_define!(ctx, F, "FOV_SHAPE" => "RECTANGLE", B, A, R, U, "FOV_REF_ANGLE" => [Inf], "FOV_CROSS_ANGLE" => [5.0])
+        @test length(getfov(ctx, FOV_SCRATCH)[4]) == size(g_getfov(FOV_SCRATCH)[4], 2) == 4
         fov_define!(ctx)
     end
 

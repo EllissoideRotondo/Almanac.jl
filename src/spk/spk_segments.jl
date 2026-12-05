@@ -58,7 +58,7 @@ or `nothing` if no loaded segment of `body` covers `et`.
 priority is that of CSPICE: a file loaded later comes first, and in one file a later
 segment comes first.
 
-Throws `SpiceError(:noloadedfiles)` if no SPK file is loaded.
+Throws `SpiceError(:noloadedfiles)` if no SPK file and no ephemeris provider is loaded.
 
 # Examples
 ```jldoctest
@@ -98,7 +98,7 @@ function spksfs(ks::KernelSet, body::Integer, et::Real)
     segs = get(ks.spk, _int32_arg(body), nothing)
     i = segs === nothing ? 0 : find_segment(segs, primal(et))
     if i == 0
-        any(e -> e.content isa DAF && e.content.kind === :SPK, ks.loaded) ||
+        any(e -> (e.content isa DAF && e.content.kind === :SPK) || e.content isa EphemerisProvider, ks.loaded) ||
             throw(
             SpiceError(
                 :noloadedfiles, "spksfs: at least one SPK file needs to be " *
@@ -108,7 +108,7 @@ function spksfs(ks::KernelSet, body::Integer, et::Real)
         return nothing
     end
     seg = segs[i]
-    if seg.dtype == PROVIDER_DTYPE          # a body of add_ephemeris!: its name is the file
+    if _is_provider(seg)                    # a body of add_ephemeris!: its name is the file
         p = ks.loaded[seg.baddr].content::EphemerisProvider
         return p.name, dafps(
                 Float64[seg.t0, seg.t1],
@@ -119,7 +119,9 @@ function spksfs(ks::KernelSet, body::Integer, et::Real)
     daf = entry.content::DAF
     # Of two segments with the same data, the later one has the priority.
     k = findlast(
-        s -> s.baddr == seg.baddr && s.eaddr == seg.eaddr && s.target == seg.target,
+        s -> s.baddr == seg.baddr && s.eaddr == seg.eaddr && s.target == seg.target &&
+            s.center == seg.center && s.frame == seg.frame && s.dtype == seg.dtype &&
+            s.t0 == seg.t0 && s.t1 == seg.t1,
         daf.segments
     )
     descr = dafps(
@@ -177,7 +179,7 @@ function _spkpvn_bounds(dtype::Integer, t0::Float64, t1::Float64, e::Real)
 end
 
 function _spkpvn_state(ks::KernelSet, data::Vector{Float64}, seg::Segment, e::Real)
-    p, v = seg.dtype == Int32(10) ? _t10_jet(_lsk(ks), data, seg, e, Val(1)) :
+    p, v = seg.dtype == Int32(10) ? _t10_jet(_lsk_table(ks), data, seg, e, Val(1)) :
         spk_eval(data, seg, e, Val(1))
     return Int(seg.frame), vcat(p, v), Int(seg.center)
 end
@@ -224,9 +226,9 @@ function _spkpvn_record(h::DAFHandle, dc, ic, t::Float64)
     return rec, seg
 end
 
-"The loaded SPK file with the path `file`; throws `SpiceError(:nosuchhandle)` if there is none."
+"The loaded SPK file with the path `file`, the later one first as in `spksfs`; throws `SpiceError(:nosuchhandle)` if there is none."
 function _spk_loaded(ks::KernelSet, file::AbstractString)
-    for entry in ks.loaded
+    for entry in Iterators.reverse(ks.loaded)
         c = entry.content
         entry.path == file && c isa DAF && c.kind === :SPK && return c
     end

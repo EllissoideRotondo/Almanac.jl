@@ -286,8 +286,10 @@ function ckgr04(h::DAFHandle, descr::AbstractVector{<:Real}, recno::Integer)
         e = b + _cint(d[2]) - _cint(d[1]) - pktoff - 1
     end
     pkt = dafgda(h, b, e)
+    length(pkt) >= 3 || _ck_bad04("a packet")
     counts = _ck04_counts(pkt[3], _cint)
     numall = sum(counts)
+    (all(>=(0), counts) && numall <= length(pkt) - 3) || _ck_bad04("the coefficient counts")
     return [pkt[1]; pkt[2]; Float64.(collect(counts)); pkt[4:(3 + numall)]]
 end
 

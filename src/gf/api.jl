@@ -396,11 +396,16 @@ Throws the errors of [`gfdist`](@ref), and `SpiceError` with the kind
   equatorial radii differ;
 - `:unknownframe` if `frame` is not known (`:noframe` with the geodetic and
   planetographic systems);
-- `:badframe` if, for these two systems, the center of `frame` has no radii loaded.
+- `:badframe` if, for these two systems, the center of `frame` has no radii loaded;
+- `:invalidvalue` if `refval` is infinite in a search on a longitude or a right
+  ascension.
 
 !!! warning "Difference from CSPICE"
     A NaN `step`, `tol`, `adjust` or `refval` throws, as described in
     [`gfdist`](@ref). CSPICE accepts it.
+
+    An infinite `refval` throws in a search on a longitude or a right ascension. CSPICE
+    accepts it, and searches with a NaN in place of its sine and cosine.
 
 # Examples
 The example needs a leap seconds kernel and an SPK with the Earth and the Sun.
@@ -722,7 +727,9 @@ function gfevnt(
             )
         )
     end
-    par(name) = String(strip(qcpars[findfirst(==(name), pnames)], ' '))
+    # The value of a name is at the same place in `qcpars`, whatever its first index.
+    rawpar(name) = qcpars[firstindex(qcpars) + findfirst(==(name), pnames) - 1]
+    par(name) = String(strip(rawpar(name), ' '))
     _gf_relcode(op)
     run = _gf_run(udstep, tol; refine = udrefn, bail, report, threads, checktol = false)
     if quant == "DISTANCE"
@@ -742,7 +749,7 @@ function gfevnt(
         return _gf_search(q, op, refval, adjust, cnfine, run)
     elseif quant == "COORDINATE"
         _gf_cslv_checks(adjust, tol)     # zzgfcslv, before the quantity is set up
-        rawdef = qcpars[findfirst(==("VECTOR DEFINITION"), pnames)]
+        rawdef = rawpar("VECTOR DEFINITION")
         vecdef = normalize_name(rawdef)
         if vecdef == "POSITION"
             q = _gf_position_coordinate(

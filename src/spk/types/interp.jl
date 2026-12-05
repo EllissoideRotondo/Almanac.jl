@@ -171,7 +171,7 @@ function _lagrange(
         seg::Segment, data::Vector{Float64}, pbase::Int, n::Int, xbase::Int,
         x::T
     ) where {T}
-    work = MVector{_MAXWIN, SVector{6, T}}(undef)
+    work = _work_vector(Val(_MAXWIN), SVector{6, T})
     @inbounds for i in 1:n
         a = pbase + 6 * (i - 1)
         work[i] = SVector{6, T}(data[a + 1], data[a + 2], data[a + 3], data[a + 4], data[a + 5], data[a + 6])
@@ -197,8 +197,8 @@ function _hermite(
         seg::Segment, data::Vector{Float64}, pbase::Int, psize::Int, off::Int,
         n::Int, xbase::Int, x::T, dscale::Float64
     ) where {T}
-    w1 = MVector{2 * _MAXWIN, Vec3{T}}(undef)      # column 1 of WORK: values
-    w2 = MVector{2 * _MAXWIN, Vec3{T}}(undef)      # column 2 of WORK: derivatives
+    w1 = _work_vector(Val(2 * _MAXWIN), Vec3{T})      # column 1 of WORK: values
+    w2 = _work_vector(Val(2 * _MAXWIN), Vec3{T})      # column 2 of WORK: derivatives
     @inbounds for k in 1:n
         a = pbase + psize * (k - 1) + off
         w1[2k - 1] = Vec3{T}(data[a + 1], data[a + 2], data[a + 3])

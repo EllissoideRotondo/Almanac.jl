@@ -226,6 +226,12 @@ group(
             check!(fails, ForwardDiff.value.(j) == r, "frame_jet order 0", name, et)
         end
         @test isempty(fails)
+        # Regression: a Dual epoch and spkder of order 2 took the velocity of the exact jet,
+        # not the sxform rate of spkezr (8 percent off in DT_GSE_INERTIAL).
+        et = 1.2345e8
+        s = spkezr(ctx, "MOON", et, "DT_GSE_INERTIAL", "NONE", "EARTH")[1]
+        @test ForwardDiff.value.(spkezr(ctx, "MOON", ForwardDiff.Dual(et, 1.0), "DT_GSE_INERTIAL", "NONE", "EARTH")[1]) == s
+        @test vcat(spkder(ctx, "MOON", et, "DT_GSE_INERTIAL", "EARTH", Val(3))[1:2]...) == s
     end
 
     # With the arithmetic of `zzdynfrm_` (`vhat_`, `dvhat_`, `ducrss_`),
@@ -547,6 +553,16 @@ group(
         )
         @test k7 !== :none
         @test df_oracle_kind(:pxform_c, "J2000", "DT_CLASS7", et) !== :none
+        # Regression: ANGLE_SEP_TOL = Inf gave a DomainError of sin; CSPICE skips the test.
+        pdpool(ctx2, "FRAME_1850120_ANGLE_SEP_TOL", [Inf])
+        SPICE.pdpool("FRAME_1850120_ANGLE_SEP_TOL", [Inf])
+        @test maximum(abs.(pxform(ctx2, "J2000", "DT_CONST_RL_J2000", et) .- SPICE.pxform("J2000", "DT_CONST_RL_J2000", et))) <= 5.0e-10
+        # Regression: an infinite RA gave a DomainError of sincos in pdpool (the snapshot).
+        # Both engines refuse the NaN vector with one kind (the f2c MAX of `vnorm_`).
+        pdpool(ctx2, "FRAME_1850142_SEC_RA", [Inf])
+        SPICE.pdpool("FRAME_1850142_SEC_RA", [Inf])
+        @test neo_kind(() -> pxform(ctx2, "J2000", "DT_INF_RA", et)) ===
+            df_oracle_kind(:pxform_c, "J2000", "DT_INF_RA", et) === :degeneratecase
     end
 
     @apart @testset "angle units, a switch frame with frame IDs and time strings, type and size of an item" begin
@@ -625,6 +641,22 @@ group(
             @test neo_kind(() -> pxform(c, "J2000", name, 0.0)) ===
                 df_oracle_kind(:pxform_c, "J2000", name, 0.0) === kind
         end
+        # Regression: the times of a switch frame did not follow the time defaults of the
+        # context. The stop is 64 s later in UTC than in TDB.
+        fk = joinpath(mktempdir(), "switch_utc.tf")
+        write(
+            fk, "KPL/FK\n\\begindata\n" * DynFix.head("DT_SWITCH_UTC", 1850153, 6) * """
+                       FRAME_1850153_ALIGNED_WITH = ( 10013 )
+                       FRAME_1850153_START = ( '2000 JAN 01 00:00:00' )
+                       FRAME_1850153_STOP = ( '2005 JAN 01 00:00:00' )
+                \\begintext
+                """
+        )
+        cu = neo_context([set..., fk])
+        et = str2et(cu, "2005 JAN 01 00:00:30 TDB")
+        @test pxform(cu, "J2000", "DT_SWITCH_UTC", et) == pxform(cu, "J2000", "IAU_EARTH", et)
+        timdef(cu, "SET", "SYSTEM", "TDB")
+        @test neo_kind(() -> pxform(cu, "J2000", "DT_SWITCH_UTC", et)) === :noframeconnect
     end
 
     @apart @testset "definitions follow furnsh, unload and pool edits" begin

@@ -370,7 +370,7 @@ The frame ID of the pool variable name `key` = `FRAME_<id>_NAME`, with `<id>` wr
 """
 function _frame_name_var_id(key::AbstractString)
     (startswith(key, "FRAME_") && endswith(key, "_NAME") && ncodeunits(key) > 11) || return nothing
-    s = SubString(key, 7, lastindex(key) - 5)
+    s = chop(key; head = 6, tail = 5)      # by characters: a name need not be ASCII
     id = tryparse(Int32, s)
     return (id === nothing || string(id) != s) ? nothing : id
 end

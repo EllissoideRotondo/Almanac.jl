@@ -17,8 +17,17 @@ const _AD_CONSTANT = (
     gdpool, gipool, gcpool, gnpool, dtpool, expool, namfrm, frmnam, frinfo, cidfrm,
     cnmfrm, ccifrm, str2et, utc2et, tparse,
     _spk_abcorr, _geo_method, _body_id, _frame_code, _geo_frinfo,
-    _geo_fixfid, _positive_radii, _geo_shape, _lsk, _unitim_code, _deltet_isutc,
+    _geo_fixfid, _positive_radii, _geo_shape, _lsk, _lsk_table, _lsk_constants, _unitim_code, _deltet_isutc,
     _m_nearpt_plain, _prop2b_root, _spk_plan, _frame_plan,
+    # string checks and parsers, and lookups with `try` blocks, on the way to a point
+    _chkfstr, _m_bodyid, _m_pgrsense, _irf_id, _m_cosys, _m_unit, _ltime_sign, _geo_sepradius,
+    _try_nparsi, _open_kernel,
+    # public calls whose result does not depend on the epoch, or is text
+    bodc2s, szpool, kplfrm, bltfrm, tpictr, timdef, scn2id, scid2n, scdecd, scfmt,
+    sctiks, scencd, scs2e, getfov, getfvn, srfs2c, srfscc, ktotal, kdata, kinfo, badkpv,
+    hx2dp, dp2hx, spkobj, spkcov, pckfrm, dskgtl, et2utc, etcal, timout, sce2s,
+    # results that are integers, flags or text: their derivative is 0 where it exists
+    et2lst, occult, fovtrg,
 )
 
 "The type to dispatch on for the callable `f`: `Type{f}` for a type, `typeof(f)` otherwise."
@@ -41,6 +50,7 @@ const _AD_POINTS = (
     (_spk_plan_jet, (_SPKPlan, Real, Val), 2),
     (_plan_rotation, (_FramePlan, Real), 2),
     (_plan_frame_jet, (_FramePlan, Real, Val), 2),
+    (_tis_point, (KernelSet, Int32, Real, Int32, Val), 3),
 )
 
 # --- value and first derivative at an epoch ---------------------------------------------
@@ -54,12 +64,15 @@ matrix, or a tuple of a vector and the light time). The epoch can be any real nu
 that the point accepts, so a rule also works when the epoch is a `ForwardDiff.Dual`
 (forward mode over a reverse-mode rule). No allocation.
 """
+# Order 1 of `spk_jet` and `abcorr_jet` at `Val(1)` is the `sxform` rate, which is not the
+# derivative of order 0 in CK and dynamic frames; a jet of order 2 or more is exact, so
+# the derivatives come from one of order at least 2.
 function _ad_rule(
         ::typeof(spk_jet), ks::KernelSet, targ::Int32, et::Real, ref::Int32,
         obs::Int32, ::Val{N}
     ) where {N}
-    jet = spk_jet(ks, targ, et, ref, obs, Val(N + 1))
-    return spk_jet(ks, targ, et, ref, obs, Val(N)), Base.tail(jet)
+    jet = spk_jet(ks, targ, et, ref, obs, Val(max(N + 1, 2)))
+    return spk_jet(ks, targ, et, ref, obs, Val(N)), ntuple(k -> jet[k + 1], Val(N + 1))
 end
 
 # The plans give the values of `spk_jet`, `frame_rotation` and `frame_jet` to the last
@@ -96,8 +109,8 @@ function _ad_rule(
         ::typeof(abcorr_jet), ks::KernelSet, targ::Int32, et::Real, ref::Int32,
         corr::Aberration, obs::Int32, ::Val{N}
     ) where {N}
-    jet = abcorr_jet(ks, targ, et, ref, corr, obs, Val(N + 1))
-    return abcorr_jet(ks, targ, et, ref, corr, obs, Val(N)), Base.tail(jet)
+    jet = abcorr_jet(ks, targ, et, ref, corr, obs, Val(max(N + 1, 2)))
+    return abcorr_jet(ks, targ, et, ref, corr, obs, Val(N)), ntuple(k -> jet[k + 1], Val(N + 1))
 end
 
 function _ad_rule(
@@ -117,6 +130,14 @@ function _ad_rule(
     jet = abcorr_jet(ks, targ, et, ref, corr, obs, Val(2))
     r = s[SVector(1, 2, 3)]
     return (s, lt), (vcat(jet[2], jet[3]), _ad_lt_rate(r, jet[2]))
+end
+
+function _ad_rule(
+        ::typeof(_tis_point), ks::KernelSet, body::Int32, et::Real, req::Int32,
+        ::Val{N}
+    ) where {N}
+    jet = _tis_taylor(ks, body, et, req, Val(N + 1))
+    return _tis_point(ks, body, et, req, Val(N)), Base.tail(jet)
 end
 
 # `deltet` rounds the epoch: the derivative is the number 0, because Zygote returns a zero
@@ -171,13 +192,20 @@ end
 # Called by the methods of the derivative points for the number type of an extension (see
 # `@_ad_epoch_methods`).
 
+# The values are those of the plain call, as in `_ad_rule`; the derivative parts come
+# from an exact jet of order at least 2.
 function _ad_spk_jet(
         ks::KernelSet, targ::Int32, et::T, ref::Int32, obs::Int32,
         v::Val{N}
     ) where {T <: Real, N}
-    jet = spk_jet(ks, targ, primal(et), ref, obs, Val(N + _ad_order(T)))
-    return _ad_lift_jet(jet, et, v)
+    t = primal(et)
+    jet = spk_jet(ks, targ, t, ref, obs, Val(max(N + _ad_order(T), 2)))
+    return _ad_lift_plain(jet, spk_jet(ks, targ, t, ref, obs, v), et)
 end
+
+"Orders 0 to N at the epoch `x`, with the values `plain` and the derivative parts of `jet`."
+@inline _ad_lift_plain(jet::Tuple, plain::NTuple{M, Any}, x::Real) where {M} =
+    ntuple(i -> _ad_lift(i - 1, Base.setindex(jet, plain[i], i), x), Val(M))
 
 # The value is that of the plain call, which differs from order 0 of the series of
 # `rotation_jet` in the last bits for a dynamic frame; the partials are the exact jet.
@@ -215,6 +243,14 @@ function _ad_exact_frame_jet(
     return _ad_lift_jet(jet, et, v)
 end
 
+function _ad_tis_point(
+        ks::KernelSet, body::Int32, et::T, req::Int32, v::Val{N}
+    ) where {T <: Real, N}
+    t = primal(et)
+    jet = _tis_taylor(ks, body, t, req, Val(max(N + _ad_order(T), 1)))
+    return _ad_lift_plain(jet, _tis_point(ks, body, t, req, v), et)
+end
+
 function _ad_deltet_eval(ks::KernelSet, et::T, isutc::Bool) where {T <: Real}
     jet = ntuple(i -> i == 1 ? _deltet_eval(ks, primal(et), isutc) : 0.0, Val(_ad_order(T) + 1))
     return _ad_lift(0, jet, et)
@@ -224,8 +260,9 @@ function _ad_abcorr_jet(
         ks::KernelSet, targ::Int32, et::T, ref::Int32, corr::Aberration,
         obs::Int32, v::Val{N}
     ) where {T <: Real, N}
-    jet = abcorr_jet(ks, targ, primal(et), ref, corr, obs, Val(N + _ad_order(T)))
-    return _ad_lift_jet(jet, et, v)
+    t = primal(et)
+    jet = abcorr_jet(ks, targ, t, ref, corr, obs, Val(max(N + _ad_order(T), 2)))
+    return _ad_lift_plain(jet, abcorr_jet(ks, targ, t, ref, corr, obs, v), et)
 end
 
 # The value is that of the plain call, as for a `Dual`.
@@ -292,6 +329,8 @@ macro _ad_epoch_methods(T)
             ) = $A._ad_abcorr_state(ks, targ, et, ref, corr, obs)
             $A._deltet_eval(ks::$KernelSet, et::$T, isutc::Bool) =
                 $A._ad_deltet_eval(ks, et, isutc)
+            $A._tis_point(ks::$KernelSet, body::Int32, et::$T, req::Int32, v::Val) =
+                $A._ad_tis_point(ks, body, et, req, v)
         end
     )
 end

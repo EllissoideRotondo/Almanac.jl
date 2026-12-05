@@ -283,6 +283,10 @@ group(
         @test ckmeta(ctx, -99001, "SCLK") == CKFix.SC_TDB
         @test ckmeta(ctx, -77003, "SCLK") == -77           # the default rule
         @test throws_kind(() -> ckmeta(ctx, -77001, "CLOCK"), :unknownckmeta)
+        # Regression: a zero-padded ID in the name was read as the ID.
+        padded = SpiceContext()
+        pipool(padded, "CK_-077950_SCLK", [-5])
+        @test ckmeta(padded, -77950, "SCLK") == -77
     end
 
     @apart @testset "ckgp and ckgpav" begin
@@ -407,6 +411,22 @@ group(
         @test maximum(abs.(R .- ckgp(ctx, inst, t, 0.0, 1)[1])) <= 1.0e-13
         @test maximum(abs.(X[SOneTo(3), SOneTo(3)] .- ckgpav(ctx, inst, t, 0.0, 1)[1])) <= 1.0e-13
         @test maximum(abs.(R .- X[SOneTo(3), SOneTo(3)])) > 0.1
+    end
+
+    @apart @testset "a BigFloat epoch through CK types 5 and 6" begin
+        # Regression: the work vectors of the interpolation were MVectors, which
+        # StaticArrays cannot leave uninitialized for BigFloat.
+        for case in CK_CASES
+            (case.dtype in (5, 6) && case.sc !== nothing) || continue
+            et = sct2e(ctx, case.sc, ck_tags(case)[2] + 0.25)
+            r = pxform(ctx, "J2000", case.frame, et)
+            @test maximum(abs.(Float64.(pxform(ctx, "J2000", case.frame, big(et))) - r)) <= 1.0e-12
+        end
+        # Regression: a BigFloat epoch gave the exact derivative, not the angular velocity
+        # of the segment (here a type 3 segment, piecewise constant).
+        case = only(c for c in CK_CASES if c.frame == "TESTSC_T3")
+        et = sct2e(ctx, case.sc, ck_tags(case)[2] + 0.25)
+        @test sxform(ctx, "J2000", case.frame, big(et))[4:6, 1:3] == sxform(ctx, "J2000", case.frame, et)[4:6, 1:3]
     end
 
     @apart @testset "pxform, sxform and spkezr with CK frames" begin
@@ -846,6 +866,10 @@ group(
         R = ckfrot(ctx, -77003, ForwardDiff.Dual(et, 1.0))[1]
         J = pxder(ctx, "TESTSC_T3", "J2000", et, Val(1))
         @test maximum(abs.(map(e -> ForwardDiff.partials(e, 1), R) .- J[2])) <= 1.0e-14 * CK_RATE
+        # Regression: calls without derivatives gave a MethodError for a dual number.
+        @test throws_kind(() -> ckfxfm(ctx, -77003, ForwardDiff.Dual(et, 1.0)), :badarg)
+        @test throws_kind(() -> ckgp(ctx, -77003, ForwardDiff.Dual(tk[10], 1.0), 0.0, "J2000"), :badarg)
+        @test throws_kind(() -> ckgpav(ctx, -77003, tk[10], ForwardDiff.Dual(0.5, 1.0), "J2000"), :badarg)
     end
 
     @apart @testset "records of type 2 and type 3 segments" begin
@@ -993,6 +1017,8 @@ group(
         pkts = [[10.0, 5.0, packed, 0.5, 0.1, 0.5, 0.5, 0.5, 0.01, 0.02], [30.0, 15.0, packed, 0.6, -0.1, 0.4, 0.5, 0.5, 0.03, 0.04]]
         meta = [0, 0, 22, 0, 3, 20, 2, 22, 0, 0, 0, 2, 0, 0, 10, 0, 17]
         push!(cases, (4, [pkts[1]; pkts[2]; 5.0; 15.0; Float64.(meta)]))
+        # Regression: counts of 50 coefficients in a packet of 10 doubles gave a BoundsError.
+        push!(cases, (4, [pkts[1][1:2]; 50.0; pkts[1][4:end]; pkts[2]; 5.0; 15.0; Float64.(meta)]))
         p = joinpath(mktempdir(), "ck_odd_segments.bc")
         hw = ckopn(p, "ODD")
         for (t, data) in cases
@@ -1028,6 +1054,7 @@ group(
                 @test x == oracle_ckgr_f(:ckgr04_, hc, descrs[6], k, length(x))
                 @test x == [pkts[k][1:2]; counts; pkts[k][4:end]]
             end
+            @test throws_kind(() -> ckgr04(h, descrs[7], 1), :baddaf)
         finally
             dafcls(h)
             SPICE.dafcls(hc)
@@ -1193,6 +1220,25 @@ group(
             @test avz == r[2]
             @test throws_kind(() -> ckgp(zctx, -77951, 1.5, 0.0, "J2000"), :dividebyzero)
             @test_throws SPICE.SpiceError SPICE.ckgp(-77951, 1.5, 0.0, "J2000")
+        finally
+            SPICE.unload(p)
+        end
+    end
+
+    @apart @testset "a type 4 component with no coefficients" begin
+        # Regression: a count of zero read an empty view (a BoundsError with bounds checks).
+        iv = CKFix.type4_intervals()
+        recs = [CKFix.chebyshev_record(a, b, 0, (9, 8, 9, 0, 7, 7, 6)) for (a, b) in iv]
+        p = CKFix.write_ck("ck04_zero_count.bc") do h
+            CKFix.ckw04(h, iv[1][1], iv[end][2], -77960, "J2000", true, "ZERO Q3", first.(iv), recs)
+        end
+        zctx = SpiceContext()
+        furnsh(zctx, p)
+        SPICE.furnsh(p)
+        try
+            s = (iv[3][1] + iv[3][2]) / 2 + 17.0
+            a, c = ckgpav(zctx, -77960, s, 0.0, "J2000"), SPICE.ckgpav(-77960, s, 0.0, "J2000")
+            @test isequal(a[1], c[1]) && isequal(a[2], c[2])
         finally
             SPICE.unload(p)
         end

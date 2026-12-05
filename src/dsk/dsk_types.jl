@@ -111,6 +111,8 @@ A caller reads these fields:
 """
 struct DSKSegment
     file::Int32
+    # the `fileid` of the loaded file, or 0 outside a kernel set
+    fileid::UInt64
     dladsc::DLADescr
     dskdsc::DSKDescr
     boxctr::SVector{3, Float64}
@@ -132,7 +134,9 @@ One loaded DSK file. `ints[a]` and `dps[a]` are the integer and the double at DA
 address `a` (memory-mapped when the file is segregated and of native byte order, an
 owned converted copy otherwise). `segments` are in file order, so a later segment comes
 first in the search order. `kind` is always `:DSK`. Nothing in a `DSKFile` is modified
-after `furnsh` has built it.
+after `furnsh` has built it. `fileid` is a hash of the device, inode, size and time of
+change of the file, so that a segment of an unloaded file is not taken for a segment of
+another file or of a later version of the file.
 """
 struct DSKFile
     path::String
@@ -140,6 +144,7 @@ struct DSKFile
     ints::Vector{Int32}
     dps::Vector{Float64}
     segments::Vector{DSKSegment}
+    fileid::UInt64
 end
 
 """
@@ -163,8 +168,8 @@ end
 "The tolerances of CSPICE at start."
 DSKTolerances() = DSKTolerances(1.0e-10, 1.0e-8, 1.0e-10, 1.0e-7, 1.0e-12, 1.0e-12)
 
-_dsk_withfile(s::DSKSegment, file::Integer) = DSKSegment(
-    Int32(file), s.dladsc, s.dskdsc, s.boxctr,
+_dsk_withfile(s::DSKSegment, file::Integer, fileid::UInt64) = DSKSegment(
+    Int32(file), fileid, s.dladsc, s.dskdsc, s.boxctr,
     s.boxrad, s.hdr, s.voxtop
 )
 
@@ -180,7 +185,7 @@ function _dsk_segment_table(files::Vector{DSKFile})
     for i in length(files):-1:1
         segs = files[i].segments
         for j in length(segs):-1:1
-            seg = _dsk_withfile(segs[j], i)
+            seg = _dsk_withfile(segs[j], i, files[i].fileid)
             push!(get!(() -> DSKSegment[], table, Int32(seg.dskdsc.center)), seg)
         end
     end

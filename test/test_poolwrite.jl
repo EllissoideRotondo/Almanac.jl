@@ -328,6 +328,27 @@ group(
         @test stpool(ctx, "PW_LONG", 2, "//") == "alone"
         @test stpool(ctx, "PW_LONG", 3, "//") == "x y"
         @test stpool(ctx, "PW_LONG", 4, "//") === nothing
+        # Regression: a string of markers only is empty, as `stpool_c` gives it; one blank
+        # element is one blank.
+        pcpool(ctx, "PW_EMPTY", ["a", "//", "  //"])
+        @test stpool(ctx, "PW_EMPTY", 2, "//") == ""
+        pcpool(ctx, "PW_EMPTY", ["   "])
+        @test stpool(ctx, "PW_EMPTY", 1, "//") == " "
+        # Regression: pcpool kept trailing blanks and 80 characters rather than 80 bytes, and a
+        # blank marker did not join a blank element to the next.
+        pw_both(() -> SPICE.pcpool("PW_BLANKS", ["ab  ", "  c", " ", "d"]), () -> pcpool(ctx, "PW_BLANKS", ["ab  ", "  c", " ", "d"]))
+        @test gcpool(ctx, "PW_BLANKS") == SPICE.gcpool("PW_BLANKS") == ["ab", "  c", "", "d"]
+        @test [stpool(ctx, "PW_BLANKS", n, " ") for n in 1:3] == [SPICE.stpool("PW_BLANKS", n, " ") for n in 1:3]
+        # Regression: a blank string and the blank before a removed marker.
+        pw_both(() -> SPICE.pcpool("PW_PLUS", [" ", "ab +", " "]), () -> pcpool(ctx, "PW_PLUS", [" ", "ab +", " "]))
+        @test [stpool(ctx, "PW_PLUS", n, "+") for n in 1:2] == [SPICE.stpool("PW_PLUS", n, "+") for n in 1:2] == [" ", "ab"]
+        pcpool(ctx, "PW_WIDE", ["é"^60])
+        @test ncodeunits(only(gcpool(ctx, "PW_WIDE"))) == 80
+        # Regression: a frame variable with a character of two bytes gave a StringIndexError.
+        cw = SpiceContext()
+        lmpool(cw, ["FRAME_é_NAME = 'WIDE'", "FRAME_é_CLASS = 4", "FRAME_é_CLASS_ID = 1999"])
+        @test namfrm(cw, "WIDE") == 0
+        @test neo_kind(() -> ccifrm(cw, 4, 1999)) isa Symbol     # a SpiceError or a result
         @test stpool(ctx, "PW_NUM", 1, "//") === nothing
         @test stpool(ctx, "NOT_THERE", 1, "//") === nothing
         @test stpool(ctx, "PW_LONG", 0, "//") === nothing

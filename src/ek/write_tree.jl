@@ -21,8 +21,12 @@ The check of `zzekpgch` for write access: `h` is open (`:dasnosuchhandle`), writ
 @inline function _ekw_check(h::DASHandle, who::AbstractString)
     _das_check_write(h, who)
     _ek_check(h, h.path, who)
+    _ekw_words_check(h)
     return nothing
 end
+
+# A handle of `dasopw`, or one that a DAS write changed, has unchecked words.
+@inline _ekw_words_check(h::DASHandle) = h.ekchecked || (_ekw_file_check(h); h.ekchecked = true)
 
 "Write `val` as five base-128 characters at `buf[at:at+4]` (`prtenc`)."
 @inline function _ekw_enc!(buf::Vector{UInt8}, at::Int, val::Integer)
@@ -107,6 +111,61 @@ function _ekw_pgan(h::DASHandle, t::Int)
     return np + 1, _ek_base(t, np + 1)
 end
 
+# The words of a file that ekopw accepts can address anything; the writers check them.
+@inline function _ekw_addr_check(h::DASHandle, t::Int, a::Integer, n::Integer = 1)
+    len = t == 1 ? length(h.chars) : t == 2 ? length(h.dps) : length(h.ints)
+    (1 <= a && n <= len - a + 1) || throw(
+        SpiceError(:invalidformat, "the EK address $a of type $t is outside the file ($len words)")
+    )
+    return nothing
+end
+
+# A count or a link that a file stores as a double; a damaged one is no integer.
+function _ekw_dp_int(x::Float64)
+    (isfinite(x) && abs(x) < 2.0^53) || throw(SpiceError(:invalidformat, "the EK word $x is not an integer count"))
+    return round(Int, x)
+end
+
+"""
+    _ekw_file_check(h) -> Nothing
+
+The checks of the words that the writers follow without a check of their own: the page
+counts and free lists of each type, and the last page and word of each segment. Throws
+`SpiceError(:invalidformat)` for a damaged file.
+"""
+function _ekw_file_check(h::DASHandle)
+    ints = h.ints
+    bad(msg) = throw(SpiceError(:invalidformat, "damaged EK file $(h.path): $msg"))
+    np = ntuple(3) do t
+        n = Int(ints[_ekw_NPAGE[t]])
+        len = t == 1 ? length(h.chars) : t == 2 ? length(h.dps) : length(h.ints)
+        size = t == 1 ? 1024 : t == 2 ? 128 : 256
+        (n >= 0 && n <= (len - _ek_base(t, 1)) ÷ size) || bad("$n pages of type $t")
+        (0 <= ints[_ekw_NFREE[t]] <= n && 0 <= ints[_ekw_FREEP[t]] <= n) || bad("the free list of type $t")
+        n
+    end
+    for i in 1:_ek_tree_count(ints, _ek_segtree(h))
+        _, base = _ek_mloc(h, i)
+        segdsc = _ek_words(ints, base, _EK_SDSCSZ)      # checked: `base` is a file word
+        for t in 1:3
+            (0 <= segdsc[_ekw_lcp(t)] <= np[t] && 0 <= segdsc[_ekw_lcw(t)] <= _ekw_DSIZE[t]) ||
+                bad("the last page of type $t of segment $i")
+        end
+        # The column descriptors at IMDIDX, and the record pointers with their data pointers.
+        ncols, mbase = Int(segdsc[_EK_NCIDX]), Int(segdsc[_EK_IMDIDX])
+        (1 <= ncols <= _EK_MXCLSG && 0 <= mbase <= length(ints) - _EK_SDSCSZ - ncols * _EK_CDSCSZ) ||
+            bad("the column descriptors of segment $i")
+        for c in 1:ncols
+            ints[mbase + _EK_SDSCSZ + (c - 1) * _EK_CDSCSZ + _EK_ORDIDX] == c || bad("column $c of segment $i")
+        end
+        segdsc[_EK_EKTIDX] == 1 || continue
+        for rp in _ek_tree_values(ints, segdsc[_EK_RTIDX])
+            0 <= rp <= length(ints) - _EK_DPTBAS - ncols || bad("a record pointer of segment $i")
+        end
+    end
+    return nothing
+end
+
 """
     _ekw_pgal(h, t) -> (p, base)
 
@@ -120,6 +179,8 @@ function _ekw_pgal(h::DASHandle, t::Int)
     p > 0 || return _ekw_pgan(h, t)
     base = _ek_base(t, p)
     next = _ekw_getw(h, t, base, _ekw_FIRSTW)
+    0 <= next <= ints[_ekw_NPAGE[t]] ||
+        throw(SpiceError(:invalidformat, "the free list of type $t links to the page $next"))
     ints[_ekw_NFREE[t]] -= 1
     ints[_ekw_FREEP[t]] = next
     return p, base
@@ -157,12 +218,14 @@ or five base-128 characters from that offset in a character page.
 """
 @inline function _ekw_getw(h::DASHandle, t::Int, base::Int, offs::NTuple{3, Int})
     a = base + offs[t]
-    return t == 1 ? _ek_gei(h.chars, a) : t == 2 ? round(Int, h.dps[a]) : Int(h.ints[a])
+    t == 1 || _ekw_addr_check(h, t, a)
+    return t == 1 ? _ek_gei(h.chars, a) : t == 2 ? _ekw_dp_int(h.dps[a]) : Int(h.ints[a])
 end
 
 "Store `n` in the word that `_ekw_getw(h, t, base, offs)` reads."
 @inline function _ekw_setw(h::DASHandle, t::Int, base::Int, offs::NTuple{3, Int}, n::Integer)
     a = base + offs[t]
+    _ekw_addr_check(h, t, a, t == 1 ? 5 : 1)
     if t == 1
         _ekw_sei(h, a, n)
     elseif t == 2

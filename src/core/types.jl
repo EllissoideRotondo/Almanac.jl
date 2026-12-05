@@ -218,18 +218,18 @@ the state (km, km/s) of `body` relative to `center` in frame `frame` for `t0 <= 
 It enters the list of loaded kernels as a file with one SPK segment (`kind` is `:SPK`), so
 the rules of priority and of `unload` are those of a file.
 """
-struct EphemerisProvider
-    name::String
-    body::Int32
-    center::Int32
-    frame::Int32
-    t0::Float64
-    t1::Float64
-    f::Any
-    kind::Symbol
-    bodies::Vector{Tuple{String, Int32}}   # body names that come and go with the provider
+mutable struct EphemerisProvider
+    const name::String
+    const body::Int32
+    const center::Int32
+    const frame::Int32
+    const t0::Float64
+    const t1::Float64
+    const f::Any
+    const kind::Symbol
+    const bodies::Vector{Tuple{String, Int32}}   # body names that come and go with the provider
     # the type of `f` at `add_ephemeris!`, which selects the C pointers
-    ftype::Any
+    const ftype::Any
 end
 
 """
@@ -241,16 +241,16 @@ matrix that takes vectors from frame `id` (named `name`, centered on `center`) t
 kernel), and the frame table gives it class `FRAME_PROVIDER_CLASS` with its index in the
 list of loaded kernels as the class ID.
 """
-struct FrameProvider
-    name::String
-    path::String
-    id::Int32
-    center::Int32
-    relative::Int32
-    f::Any
-    kind::Symbol
+mutable struct FrameProvider
+    const name::String
+    const path::String
+    const id::Int32
+    const center::Int32
+    const relative::Int32
+    const f::Any
+    const kind::Symbol
     # the type of `f` at `add_frame!`, which selects the C pointers
-    ftype::Any
+    const ftype::Any
 end
 
 "Frame class of a `FrameProvider` (CSPICE uses 1 to 6)."
@@ -260,16 +260,26 @@ const FRAME_PROVIDER_CLASS = Int32(7)
 const PROVIDER_DTYPE = Int32(-1)
 
 """
+Whether `seg` is the segment of an `EphemerisProvider`: data type `PROVIDER_DTYPE` and file
+number 0. A file segment has a file number of at least 1, so a segment of data type -1 in a
+file is not taken for a provider.
+"""
+@inline _is_provider(seg) = seg.dtype == PROVIDER_DTYPE && seg.file == Int32(0)
+
+"""
     Loaded
 
 One entry of the load list of a `KernelSet`, in load order. `source` is the path of
-the meta-kernel that caused the load, or `""` for a kernel loaded directly.
+the meta-kernel that caused the load, or `""` for a kernel loaded directly. `memory` is
+true for a kernel built in memory or a provider, whose `path` is a name and not a file.
 """
 struct Loaded
     path::String
     source::String
     content::Union{DAF, TextKernel, DSKFile, EKFile, EphemerisProvider, FrameProvider}
+    memory::Bool
 end
+Loaded(path, source, content) = Loaded(path, source, content, false)
 
 """
     FrameDef
@@ -339,6 +349,8 @@ end
 Contents of a leap-second kernel: `DELTET/DELTA_T_A`, `K`, `EB`, `M` (two values) and
 the `DELTET/DELTA_AT` table as (TAI−UTC seconds, epoch in TDB-like seconds past
 J2000 of the UTC day start as the kernel `@date` gives it) pairs, flattened as stored.
+`ordered` is false if the `TAITAB` of `ttrans_` built from the table is not finite and
+strictly increasing, or a day number of its `DAYTAB` is not a 32-bit integer.
 """
 struct LeapSeconds
     delta_t_a::Float64
@@ -346,6 +358,7 @@ struct LeapSeconds
     eb::Float64
     m::NTuple{2, Float64}
     delta_at::Vector{Float64}
+    ordered::Bool
 end
 
 """

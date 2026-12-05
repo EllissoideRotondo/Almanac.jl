@@ -696,6 +696,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         h = eklef(c, paths[1])
         @test h == paths[1] && ktotal(c, "EK") == 1 && ekntab(c) >= 1
         @test ektnam(c, 1) == ektnam(neo_context([paths[1]]), 1)
+        @test ektnam(c, true) == ektnam(c, 1)    # regression: a Bool index gave an ArgumentError
         ekuef(c, h)
         @test ktotal(c, "EK") == 0 && ekntab(c) == 0
         ekuef(c, h)                                         # not loaded: no change
@@ -1147,6 +1148,33 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
             @test c_kind(() -> c_ekfind(joined)) === :stringtruncated
             @test c_ekfind(order) == (4, false, "")
             @test c_kind(() -> c_ekgi(1, 1)) === :stringtruncated
+        finally
+            SPICE.unload(path)
+        end
+    end
+
+    ek_part("ORDER BY and a join on a double column that holds NaN") do
+        # Regression: the sorts took NaN as equal to every value; `zzekjsrt` compares the
+        # doubles with <= and >=.
+        cols = [EKColSpec("I", :INT), EKColSpec("X", :DP)]
+        rows(v) = Vector{Any}[Any[Any[i], Any[x]] for (i, x) in enumerate(v)]
+        path = c_ek_write(
+            joinpath(mktempdir(), "nan.bes"), [
+                EKSegSpec("NANA", cols, rows([1.0, NaN, 2.0, NaN, 3.0, 2.0, 0.5]), true),
+                EKSegSpec("NANB", cols, rows([2.0, NaN, 1.0, 3.0, NaN, 0.5]), true),
+            ]
+        )
+        c = neo_context([path])
+        try
+            SPICE.furnsh(path)
+            for q in (
+                    "SELECT I FROM NANA ORDER BY X", "SELECT I FROM NANA ORDER BY X DESC",
+                    "SELECT I FROM NANA ORDER BY X, I DESC",
+                    "SELECT A.I, B.I FROM NANA A, NANB B WHERE A.X = B.X",
+                    "SELECT A.I, B.I FROM NANA A, NANB B WHERE A.X < B.X",
+                )
+                @test ek_compare_query(c, q).compat
+            end
         finally
             SPICE.unload(path)
         end
