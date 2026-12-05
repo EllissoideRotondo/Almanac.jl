@@ -398,12 +398,13 @@ function _ck_eval04(
     @inbounds mid, rad, packed = data[a], data[a + 1], data[a + 2]
     ncf = _ck04_counts(packed, x -> _ck_int(x, RoundToZero))
     cb = a + 2                                  # coefficient j of a set is data[cb+j]
-    # A count of zero reads the coefficient after the set, as `chbval_`.
+    # A count of zero reads the coefficient after the set, as `chbval_` with degree -1;
+    # the view then holds that one word, which `cb + nused + 1 <= seg.eaddr` covers.
     nused = ncf[1] + ncf[2] + ncf[3] + ncf[4]
     seg.avflag && needav && (nused += ncf[5] + ncf[6] + ncf[7])
     (all(>=(0), ncf) && cb + nused + 1 <= seg.eaddr) || _ck_bad04("the coefficients")
     s = (clkout - mid) / rad
-    chb(cb, n) = _m_cheb(view(data, (cb + 1):(cb + n)), s, Val(0))[1]   # `chbval_`
+    chb(cb, n) = _m_cheb(view(data, (cb + 1):(cb + max(n, 1))), s, Val(0))[1]   # `chbval_`
     q0 = chb(cb, ncf[1]); cb += ncf[1]
     q1 = chb(cb, ncf[2]); cb += ncf[2]
     q2 = chb(cb, ncf[3]); cb += ncf[3]

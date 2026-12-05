@@ -1215,6 +1215,25 @@ group(
         end
     end
 
+    @apart @testset "a type 4 component with no coefficients" begin
+        # Regression: a count of zero read an empty view (a BoundsError with bounds checks).
+        iv = CKFix.type4_intervals()
+        recs = [CKFix.chebyshev_record(a, b, 0, (9, 8, 9, 0, 7, 7, 6)) for (a, b) in iv]
+        p = CKFix.write_ck("ck04_zero_count.bc") do h
+            CKFix.ckw04(h, iv[1][1], iv[end][2], -77960, "J2000", true, "ZERO Q3", first.(iv), recs)
+        end
+        zctx = SpiceContext()
+        furnsh(zctx, p)
+        SPICE.furnsh(p)
+        try
+            s = (iv[3][1] + iv[3][2]) / 2 + 17.0
+            a, c = ckgpav(zctx, -77960, s, 0.0, "J2000"), SPICE.ckgpav(-77960, s, 0.0, "J2000")
+            @test isequal(a[1], c[1]) && isequal(a[2], c[2])
+        finally
+            SPICE.unload(p)
+        end
+    end
+
     @apart @testset "concurrent readers" begin
         if Threads.nthreads() == 1
             skip_notice("10. concurrent CK readers", "one thread only")
