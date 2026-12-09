@@ -1,0 +1,627 @@
+# Geometry finder, quantities: for each scalar quantity of `gfevnt`, the value and the "is
+# decreasing" test of the CSPICE utilities (`zzgfdiu`, `zzgfspu`, `zzgfrru`, `zzgfpau`).
+
+"A scalar quantity of the geometry finder; see the head of `gf/quantities.jl`."
+abstract type GFQuantity end
+
+"`SpiceError(:bodiesnotdistinct)` if the target `targ` is the observer `obs`; `target` and `obsrvr` are the inputs, for the message."
+function _gf_distinct(targ::Int32, obs::Int32, target, obsrvr)
+    targ == obs && throw(
+        SpiceError(
+            :bodiesnotdistinct,
+            "The observer and target must be distinct objects, but are not: " *
+                "OBSRVR = $obsrvr; TARGET = $target."
+        )
+    )
+    return nothing
+end
+
+# --- distance --------------------------------------------------------------------------
+
+"Distance between observer and target (`zzgfdiu`)."
+struct GFDistance <: GFQuantity
+    ks::KernelSet
+    targ::Int32
+    obs::Int32
+    corr::Aberration
+end
+
+"""
+    GFDistance(ks, target, abcorr, obsrvr)
+
+The checks of `zzgfdiin`: `:idcodenotfound`, `:bodiesnotdistinct`, and the kinds of
+`Aberration`.
+"""
+function GFDistance(ks::KernelSet, target::NameOrID, abcorr::AbcorrArg, obsrvr::NameOrID)
+    targ = _body_id(ks, target, "target object")
+    obs = _body_id(ks, obsrvr, "observer object")
+    _gf_distinct(targ, obs, target, obsrvr)
+    return GFDistance(ks, targ, obs, Aberration(abcorr))
+end
+
+_gf_label(::GFDistance) = "Distance pass # of # "
+
+@inline _gf_value(q::GFDistance, et::Float64) =
+    vnorm(spkpos(q.ks, q.targ, et, _J2000_FRAME, q.corr, q.obs)[1])
+
+@inline function _gf_decreasing(q::GFDistance, et::Float64)
+    r, v = _m_pv(spkezr(q.ks, q.targ, et, _J2000_FRAME, q.corr, q.obs)[1])
+    return vdot(r, v) < 0.0
+end
+
+# --- angular separation ----------------------------------------------------------------
+
+"Angular separation of two targets, each a point or a sphere (`zzgfspu`)."
+struct GFSeparation <: GFQuantity
+    ks::KernelSet
+    bod1::Int32
+    bod2::Int32
+    obs::Int32
+    corr::Aberration
+    rad1::Float64
+    rad2::Float64
+end
+
+function _gf_shape_radius(ks::KernelSet, body::Int32, shape::AbstractString)
+    s = _ljucase(shape)
+    s == "POINT" && return 0.0
+    s == "SPHERE" && return maximum(_positive_radii(ks, body))
+    throw(
+        SpiceError(
+            :notrecognized,
+            "The body shape, $shape is not recognized.  Supported quantities are: POINT, SPHERE."
+        )
+    )
+end
+
+"""
+    GFSeparation(ks, targ1, shape1, frame1, targ2, shape2, frame2, abcorr, obsrvr)
+
+The checks of `zzgfspin`: `:idcodenotfound`, `:bodiesnotdistinct`, the kinds of
+`Aberration`, and `:notrecognized` for a shape other than `POINT` and `SPHERE`. A sphere
+takes the largest radius of its body; the frames are not read, as in CSPICE.
+"""
+function GFSeparation(
+        ks::KernelSet, targ1::NameOrID, shape1::AbstractString, frame1,
+        targ2::NameOrID, shape2::AbstractString, frame2, abcorr::AbcorrArg, obsrvr::NameOrID
+    )
+    b1 = _body_id(ks, targ1, "object name for target 1")
+    b2 = _body_id(ks, targ2, "object name for target 2")
+    obs = _body_id(ks, obsrvr, "object name for the observer")
+    (obs == b1 || obs == b2 || b1 == b2) && throw(
+        SpiceError(
+            :bodiesnotdistinct,
+            "All three objects associated with an ANGULAR SEPARATION search must be " *
+                "distinct. The objects whose angular separation is of interest were $b1 and " *
+                "$b2. The observer was $obs."
+        )
+    )
+    corr = Aberration(abcorr)
+    r1 = _gf_shape_radius(ks, b1, shape1)
+    r2 = _gf_shape_radius(ks, b2, shape2)
+    return GFSeparation(ks, b1, b2, obs, corr, r1, r2)
+end
+
+_gf_label(::GFSeparation) = "Angular separation pass # of #"
+
+"Separation of the limbs: the angle between the positions minus the two angular radii (`zzsepq`)."
+@inline function _gf_value(q::GFSeparation, et::Float64)
+    p1 = spkpos(q.ks, q.bod1, et, _J2000_FRAME, q.corr, q.obs)[1]
+    p2 = spkpos(q.ks, q.bod2, et, _J2000_FRAME, q.corr, q.obs)[1]
+    a1 = _geo_angrad(q.rad1, vnorm(p1), q.obs, q.bod1, 1)
+    a2 = _geo_angrad(q.rad2, vnorm(p2), q.obs, q.bod2, 2)
+    return vsep(p1, p2) - a1 - a2
+end
+
+"""
+    _gf_dhfa(state, bodyr) -> Float64
+
+Time derivative of the half angle that a sphere of radius `bodyr` subtends at the
+observer, for the state `state` of its center, as `dhfa`. Throws
+`SpiceError(:degeneratecase)` for a zero position and `SpiceError(:badgeometry)` if the
+observer is not outside the sphere.
+"""
+@inline function _gf_dhfa(state::SVector{6, Float64}, bodyr::Float64)
+    r, v = _m_pv(state)
+    rmag = vnorm(r)
+    rmag == 0.0 && throw(
+        SpiceError(
+            :degeneratecase,
+            "The position component of the input state vector equals the zero vector."
+        )
+    )
+    p = vhat(r)
+    rngrat = vdot(p, v)
+    base = rmag * rmag - bodyr * bodyr
+    base <= 0.0 && throw(
+        SpiceError(
+            :badgeometry, "Invalid case. The body radius, " *
+                "$bodyr, equals or exceeds the range to the target, $rmag."
+        )
+    )
+    return -(rngrat * bodyr) / (sqrt(base) * rmag)
+end
+
+@inline function _gf_decreasing(q::GFSeparation, et::Float64)
+    s1 = spkezr(q.ks, q.bod1, et, _J2000_FRAME, q.corr, q.obs)[1]
+    s2 = spkezr(q.ks, q.bod2, et, _J2000_FRAME, q.corr, q.obs)[1]
+    dtheta = dvsep(s1, s2)
+    dtheta = dtheta - _gf_dhfa(s1, q.rad1) - _gf_dhfa(s2, q.rad2)
+    return dtheta < 0.0
+end
+
+# --- range rate ------------------------------------------------------------------------
+
+"Range rate of the target relative to the observer (`zzgfrru`)."
+struct GFRangeRate <: GFQuantity
+    ks::KernelSet
+    targ::Int32
+    obs::Int32
+    corr::Aberration
+    dt::Float64
+end
+
+"""
+    GFRangeRate(ks, target, abcorr, obsrvr, dt=1.0)
+
+The checks of `zzgfrrin`: `:idcodenotfound`, `:bodiesnotdistinct`, the kinds of
+`Aberration`, and `:invalidvalue` for `dt == 0`. `dt` is the half interval of the
+numerical derivative.
+"""
+function GFRangeRate(
+        ks::KernelSet, target::NameOrID, abcorr::AbcorrArg, obsrvr::NameOrID,
+        dt::Real = 1.0
+    )
+    targ = _body_id(ks, target, "target object")
+    obs = _body_id(ks, obsrvr, "observer object")
+    _gf_distinct(targ, obs, target, obsrvr)
+    corr = Aberration(abcorr)
+    dt == 0 && throw(
+        SpiceError(
+            :invalidvalue,
+            "The timestep value for the numerical derivative is zero."
+        )
+    )
+    return GFRangeRate(ks, targ, obs, corr, Float64(dt))
+end
+
+_gf_label(::GFRangeRate) = "Range Rate pass # of #"
+
+@inline _gf_value(q::GFRangeRate, et::Float64) =
+    dvnorm(spkezr(q.ks, q.targ, et, _J2000_FRAME, q.corr, q.obs)[1])
+
+"""
+The range rate decreases if its derivative is negative. CSPICE has no acceleration, so
+the derivative of the state is the difference quotient of the states at `et - dt` and
+`et + dt` (`qderiv`), and the derivative of the range rate is
+`acc . rhat + vel . d(rhat)/dt`.
+"""
+@inline function _gf_decreasing(q::GFRangeRate, et::Float64)
+    s0 = spkezr(q.ks, q.targ, et - q.dt, _J2000_FRAME, q.corr, q.obs)[1]
+    s2 = spkezr(q.ks, q.targ, et + q.dt, _J2000_FRAME, q.corr, q.obs)[1]
+    dfdt = (0.5 / q.dt) * s2 + (-0.5 / q.dt) * s0
+    s = spkezr(q.ks, q.targ, et, _J2000_FRAME, q.corr, q.obs)[1]
+    srhat = _m_dvhat(SVector{6, Float64}(s), false)   # f2c `dvhat_`: division, as zzgfrru
+    drvel = vdot(_m_pv(dfdt)[2], _m_pv(srhat)[1]) + vdot(_m_pv(s)[2], _m_pv(srhat)[2])
+    return drvel < 0.0
+end
+
+# --- phase angle -----------------------------------------------------------------------
+
+"Phase angle at the target between the illuminator and the observer (`zzgfpau`)."
+struct GFPhase <: GFQuantity
+    ks::KernelSet
+    targ::Int32
+    illum::Int32
+    obs::Int32
+    corr::Aberration
+end
+
+"""
+    GFPhase(ks, target, illmn, abcorr, obsrvr)
+
+The checks of `zzgfpain`: `:idcodenotfound`, `:bodiesnotdistinct`, and `:invalidoption`
+for a correction that is not a reception correction.
+"""
+function GFPhase(
+        ks::KernelSet, target::NameOrID, illmn::NameOrID, abcorr::AbcorrArg,
+        obsrvr::NameOrID
+    )
+    targ = _body_id(ks, target, "target object")
+    illum = _body_id(ks, illmn, "illuminator object")
+    obs = _body_id(ks, obsrvr, "observer object")
+    (targ == obs || targ == illum || obs == illum) && throw(
+        SpiceError(
+            :bodiesnotdistinct,
+            "The observer, illuminator, and target must be distinct objects, but are not: " *
+                "OBSRVR = $obsrvr, TARGET = $target, are not: ILLUM= $illmn."
+        )
+    )
+    corr = Aberration(abcorr)
+    corr.transmit && throw(
+        SpiceError(
+            :invalidoption, "Invalid aberration correction " *
+                "'$(string(corr))'. Phase angle geometry calculations currently restricted to " *
+                "reception cases."
+        )
+    )
+    return GFPhase(ks, targ, illum, obs, corr)
+end
+
+_gf_label(::GFPhase) = "Phase angle search pass # of #"
+
+"The phase angle as `zzgfpaq` computes it (`_geo_phase`)."
+@inline _gf_value(q::GFPhase, et::Float64) =
+    _geo_phase(q.ks, q.targ, q.illum, q.obs, q.corr, et)
+
+"The phase angle decreases if the angle of `_gf_value` increases (`dvsep`); the velocity of the illuminator is scaled by the rate of the epoch `et - lt`."
+@inline function _gf_decreasing(q::GFPhase, et::Float64)
+    s1, lt = spkezr(q.ks, q.targ, et, _J2000_FRAME, q.corr, q.obs)
+    if q.corr.geometric
+        s2 = spkezr(q.ks, q.illum, et, _J2000_FRAME, q.corr, q.targ)[1]
+    else
+        s = spkezr(q.ks, q.illum, et - lt, _J2000_FRAME, q.corr, q.targ)[1]
+        r1, v1 = _m_pv(s1)
+        dlt = vdot(vhat(r1), v1) / clight()
+        r2, v2 = _m_pv(s)
+        s2 = vcat(r2, (1.0 - dlt) * v2)
+    end
+    return -dvsep(s1, s2) < 0.0
+end
+
+# --- user-defined scalar function ------------------------------------------------------
+
+"A quantity given by two functions of the epoch: the value and the test \"is decreasing\" (`gfuds`)."
+struct GFFunction{F, D} <: GFQuantity
+    udfuns::F
+    udqdec::D
+end
+
+_gf_label(::GFFunction) = ""
+@inline _gf_value(q::GFFunction, et::Float64) = Float64(q.udfuns(et))::Float64
+@inline _gf_decreasing(q::GFFunction, et::Float64) = q.udqdec(et)::Bool
+
+# --- coordinates of a vector -----------------------------------------------------------
+
+const _GF_ZERO3 = zero(Vec3{Float64})
+const _GF_ZERO6 = zero(SVector{6, Float64})
+
+# Coordinate systems, in the order of `zzgfcoq`.
+const _GF_RECTANGULAR = 1
+const _GF_LATITUDINAL = 2
+const _GF_RADEC = 3
+const _GF_SPHERICAL = 4
+const _GF_CYLINDRICAL = 5
+const _GF_GEODETIC = 6
+const _GF_PLANETOGRAPHIC = 7
+
+"Names of the coordinate systems, blanks removed, in the order of the codes."
+const _GF_SYSNMS = (
+    "RECTANGULAR", "LATITUDINAL", "RA/DEC", "SPHERICAL", "CYLINDRICAL",
+    "GEODETIC", "PLANETOGRAPHIC",
+)
+
+"Names of the three coordinates of each system, in the order of the conversion call."
+const _GF_CRDNMS = (
+    ("X", "Y", "Z"), ("RADIUS", "LONGITUDE", "LATITUDE"),
+    ("RANGE", "RIGHT ASCENSION", "DECLINATION"), ("RADIUS", "COLATITUDE", "LONGITUDE"),
+    ("RADIUS", "LONGITUDE", "Z"), ("LONGITUDE", "LATITUDE", "ALTITUDE"),
+    ("LONGITUDE", "LATITUDE", "ALTITUDE"),
+)
+
+"""
+    GFVector
+
+Source of the vector whose coordinate is searched (the `VECTOR DEFINITION` of `gfevnt`).
+A source has the methods
+
+    _gf_vecpos(v, et) -> (position::SVector{3,Float64}, found::Bool)
+    _gf_vecstate(v, et) -> (state::SVector{6,Float64}, found::Bool)
+    _gf_vecframe(v) -> Int32          # frame of the vector
+    _gf_vecexist(v, cnfine, run) -> Window
+
+`_gf_vecexist` is the window of `cnfine` on which the vector exists (`cnfine` itself
+for a vector that always exists). `GFPositionVector` is the source `POSITION`; the
+sources `SUB-OBSERVER POINT` and `SURFACE INTERCEPT POINT` are `GFSubObserverVector` and
+`GFInterceptVector` (`gf/surface.jl`).
+"""
+abstract type GFVector end
+
+"The vector `POSITION`: the position of the target relative to the observer (`zzgfcost`, `zzgfcoq`)."
+struct GFPositionVector <: GFVector
+    ks::KernelSet
+    targ::Int32
+    obs::Int32
+    corr::Aberration
+    ref::Int32
+end
+
+@inline _gf_vecpos(v::GFPositionVector, et::Float64) =
+    (spkpos(v.ks, v.targ, et, v.ref, v.corr, v.obs)[1], true)
+@inline _gf_vecstate(v::GFPositionVector, et::Float64) =
+    (spkezr(v.ks, v.targ, et, v.ref, v.corr, v.obs)[1], true)
+_gf_vecframe(v::GFPositionVector) = v.ref
+_gf_vecexist(::GFPositionVector, cnfine::Window, run::_GFRun) = copy(cnfine)
+
+"""
+    GFCoordinate
+
+One coordinate of a vector in a coordinate system (`zzgfcou`). `sys` is the system code,
+`idx` the place of the coordinate among the three of the system, `re` and `f` the
+equatorial radius and the flattening of the center of the frame (geodetic and
+planetographic systems; else 0), `sense` +1 or -1 for planetographic longitude positive
+east or west (else 0), and `center` the center of the frame of the vector.
+"""
+struct GFCoordinate{V <: GFVector} <: GFQuantity
+    vec::V
+    sys::Int
+    idx::Int
+    re::Float64
+    f::Float64
+    sense::Int
+    center::Int32
+end
+
+"""
+    _gf_sysidx(crdsys, crdnam) -> (sys, idx)
+
+Code of the coordinate system `crdsys` and place of the coordinate `crdnam` among its
+three coordinates, in any case (`zzgfcoin`). Throws `SpiceError(:notsupported)` for
+another system or coordinate.
+"""
+function _gf_sysidx(crdsys::AbstractString, crdnam::AbstractString)
+    csys = _squeeze(crdsys)
+    sys = something(findfirst(==(csys), _GF_SYSNMS), 0)
+    sys == 0 && throw(
+        SpiceError(
+            :notsupported,
+            "The coordinate system $crdsys is not supported."
+        )
+    )
+    crd = normalize_name(crdnam)
+    idx = something(findfirst(==(crd), _GF_CRDNMS[sys]), 0)
+    idx == 0 && throw(
+        SpiceError(
+            :notsupported, "The coordinate name $crdnam belonging " *
+                "to the coordinate system $crdsys is not recognized."
+        )
+    )
+    return sys, idx
+end
+
+"""
+    _gf_geodetic(ks, center, ref, sys, radii) -> (re, f, sense)
+
+The geodetic and planetographic part of `zzgfcoin` and `zzgfcslv`: the equatorial
+radius `re` and the flattening `f` of the body `center` of the frame `ref` with the
+radii `radii`, and the sense of the planetographic longitude (`-1` if it increases to
+the west, else `1`; `0` for the geodetic system). Throws `SpiceError(:notsupported)` if
+the equatorial radii differ.
+"""
+function _gf_geodetic(ks::KernelSet, center::Int32, ref, sys::Int, radii::NTuple{3, Float64})
+    radii[1] == radii[2] || throw(
+        SpiceError(
+            :notsupported, "Central body $center " *
+                "of reference frame $ref has radii $(radii[1]) $(radii[2]) $(radii[3]). " *
+                "Unequal equatorial ellipsoid radii are not supported for " *
+                "$(_GF_SYSNMS[sys]) coordinates."
+        )
+    )
+    re = radii[1]
+    f = (radii[1] - radii[3]) / radii[1]
+    sense = 0
+    if sys == _GF_PLANETOGRAPHIC
+        lon = recpgr(ks, center, SVector(0.0, 1.0, 0.0), re, f)[1]
+        sense = lon > Float64(pi) ? -1 : 1
+    end
+    return re, f, sense
+end
+
+"""
+    GFCoordinate(vec, ks, crdsys, crdnam)
+
+The part of `zzgfcoin` after the checks of the vector: `:notsupported` for an unknown
+system or coordinate. For the geodetic and planetographic systems the center of the
+frame of the vector needs three positive radii with equal equatorial radii (`:noframe`,
+`:badframe`, `:invalidcount`, `:arraytoosmall`, `:badaxislength`, `:notsupported`).
+"""
+function GFCoordinate(
+        vec::GFVector, ks::KernelSet, crdsys::AbstractString,
+        crdnam::AbstractString
+    )
+    sys, idx = _gf_sysidx(crdsys, crdnam)
+    re = 0.0
+    f = 0.0
+    sense = 0
+    center = Int32(0)
+    if sys == _GF_GEODETIC || sys == _GF_PLANETOGRAPHIC
+        ref = _gf_vecframe(vec)
+        info = frinfo(ks, ref)
+        info === nothing && throw(
+            SpiceError(
+                :noframe,
+                "Frame system did not recognize frame $ref."
+            )
+        )
+        center = Int32(info[1])
+        bodfnd(ks, center, "RADII") || throw(
+            SpiceError(
+                :badframe, "No RADII data in " *
+                    "kernel pool for frame '$ref' center body, ID $center. Geodetic and " *
+                    "planetographic coordinates require a reference frame centered on a finite " *
+                    "body. Confirm the proper input frame. Bodies $center may lack radii data in " *
+                    "the kernel pool."
+            )
+        )
+        re, f, sense = _gf_geodetic(ks, center, ref, sys, _positive_radii(ks, center))
+    end
+    return GFCoordinate(vec, sys, idx, re, f, sense, center)
+end
+
+_gf_label(::GFCoordinate) = "Coordinate pass # of #"
+
+"""
+    _gf_coords(q, pos) -> NTuple{3,Float64}
+
+The three coordinates of `pos` in the system of `q`, as `zzgfcoq` converts them: with
+the Fortran `reclat_` and `recrad_`, whose longitude is the arc tangent of the
+components as they are (`reclat_c` and `recrad_c` divide them by the largest one
+first, which changes the last bit of about one longitude in sixteen). The
+planetographic coordinates are those of `recpgr` with the sense `q.sense`, which the
+constructor read from the kernel pool of the snapshot, so no pool lookup is made here.
+"""
+@inline function _gf_coords(q::GFCoordinate, pos::SVector{3, Float64})
+    sys = q.sys
+    sys == _GF_RECTANGULAR && return (pos[1], pos[2], pos[3])
+    sys == _GF_LATITUDINAL && return _m_reclat(pos, false)
+    if sys == _GF_RADEC
+        r, ra, dec = _m_reclat(pos, false)
+        return r, (ra < 0.0 ? ra + _TWOPI : ra), dec
+    end
+    sys == _GF_SPHERICAL && return recsph(pos)
+    sys == _GF_CYLINDRICAL && return reccyl(pos)
+    sys == _GF_GEODETIC && return recgeo(pos, q.re, q.f)
+    # the arithmetic of `recpgr`
+    lon, lat, alt = _m_recgeo(pos, q.re, q.f)
+    lon = q.sense * lon
+    lon < 0.0 && (lon += _TWOPI)
+    lon < 0.0 && (lon = 0.0)
+    lon > _TWOPI && (lon = _TWOPI)
+    return lon, lat, alt
+end
+
+@noinline _gf_notcomputable(et::Float64) = throw(
+    SpiceError(
+        :notcomputable,
+        "Coordinate could not be computed at $(etcal(et)) TDB"
+    )
+)
+
+"Value of the coordinate (`zzgfcog`); throws `SpiceError(:notcomputable)` if the vector does not exist."
+@inline function _gf_value(q::GFCoordinate, et::Float64)
+    pos, found = _gf_vecpos(q.vec, et)
+    found || _gf_notcomputable(et)
+    return _gf_coords(q, pos)[q.idx]::Float64
+end
+
+"`zzrtnmat`: the matrix from the base frame to the frame of the radial, east and north directions of `v`."
+@inline function _gf_rtnmat(v::SVector{3, Float64})
+    (v[1] == 0.0 && v[2] == 0.0) && throw(
+        SpiceError(
+            :degeneratecase,
+            "Input vector ($(v[1]) $(v[2]) $(v[3])) lies on Z-axis; tangential and normal " *
+                "directions are undefined."
+        )
+    )
+    lon = atan(v[2], v[1])
+    slon, clon = sincos(lon)
+    vlon = SVector(clon, slon, 0.0)
+    east = SVector{3, Float64}(ucrss(SVector(0.0, 0.0, 1.0), vlon))
+    north = SVector{3, Float64}(ucrss(v, east))
+    rad = SVector{3, Float64}(vhat(v))
+    return SMatrix{3, 3, Float64, 9}(
+        rad[1], east[1], north[1], rad[2], east[2], north[2],
+        rad[3], east[3], north[3]
+    )
+end
+
+@inline _gf_isign(x::Float64) = x == 0.0 ? 0 : (x < 0.0 ? -1 : 1)
+
+"""
+    _gf_cprx(state, sys, re, f, sense) -> NTuple{3,Int}
+
+Signs (-1, 0, 1) of the time derivatives of the three coordinates of the system `sys`
+for the Cartesian state `state`, as `zzgfcprx`: the velocity is expressed in the frame
+of the local radial, east and north directions, whose components have the signs of the
+derivatives of radius (or altitude), longitude and latitude. On the Z axis the signs of
+the longitude and of the latitude are zero.
+"""
+function _gf_cprx(state::SVector{6, Float64}, sys::Int, re::Float64, f::Float64, sense::Int)
+    if sys == _GF_PLANETOGRAPHIC && sense != 1 && sense != -1
+        throw(SpiceError(:valueoutofrange, "Longitude sense $sense should be 1 or -1."))
+    end
+    pos, v = _m_pv(state)
+    (v[1] == 0.0 && v[2] == 0.0 && v[3] == 0.0) && return (0, 0, 0)
+    vel = SVector{3, Float64}(vhat(v))
+    sys == _GF_RECTANGULAR &&
+        return (_gf_isign(vel[1]), _gf_isign(vel[2]), _gf_isign(vel[3]))
+    if pos[1] == 0.0 && pos[2] == 0.0
+        dpsign = pos[3] != 0.0 ? _gf_isign(vdot(pos, vel)) : 0
+        (sys == _GF_LATITUDINAL || sys == _GF_SPHERICAL || sys == _GF_RADEC) &&
+            return (dpsign, 0, 0)
+        (sys == _GF_GEODETIC || sys == _GF_PLANETOGRAPHIC) && return (0, 0, dpsign)
+        return (0, 0, _gf_isign(vel[3]))
+    end
+    if sys == _GF_GEODETIC || sys == _GF_PLANETOGRAPHIC
+        lon, lat, _ = recgeo(pos, re, f)
+        normal = SVector{3, Float64}(latrec(1.0, lon, lat))
+    elseif sys == _GF_CYLINDRICAL
+        normal = SVector{3, Float64}(vhat(SVector(pos[1], pos[2], 0.0)))
+    else
+        normal = SVector{3, Float64}(vhat(pos))
+    end
+    rtnvel = _m_mxv(_gf_rtnmat(normal), vel)
+    r = (_gf_isign(rtnvel[1]), _gf_isign(rtnvel[2]), _gf_isign(rtnvel[3]))
+    sys == _GF_SPHERICAL && return (r[1], -r[3], r[2])
+    sys == _GF_GEODETIC && return (r[2], r[3], r[1])
+    sys == _GF_PLANETOGRAPHIC && return (r[2] * sense, r[3], r[1])
+    return r
+end
+
+"State of the vector of `q` at `et` (`zzgfcost`); throws `SpiceError(:notcomputable)` if it does not exist."
+@inline function _gf_cstate(q::GFCoordinate, et::Float64)
+    state, found = _gf_vecstate(q.vec, et)
+    found || _gf_notcomputable(et)
+    return state
+end
+
+"The coordinate decreases if the sign of its derivative is -1 (`zzgfcodc`)."
+@inline function _gf_decreasing(q::GFCoordinate, et::Float64)
+    state = _gf_cstate(q, et)
+    return _gf_cprx(state, q.sys, q.re, q.f, q.sense)[q.idx] == -1
+end
+
+# The cosine and sine of a coordinate, the proxy functions of the longitude searches
+# (`zzgfcocg`, `zzgfcosg`, `zzgfcocd`, `zzgfcosd`); the tests read the state position.
+@inline _gf_cosvalue(q::GFCoordinate, et::Float64) = cos(_gf_value(q, et))
+@inline _gf_sinvalue(q::GFCoordinate, et::Float64) = sin(_gf_value(q, et))
+
+@inline function _gf_cosdecreasing(q::GFCoordinate, et::Float64)
+    state = _gf_cstate(q, et)
+    value = _gf_coords(q, _m_pv(state)[1])[q.idx]::Float64
+    return -sin(value) * _gf_cprx(state, q.sys, q.re, q.f, q.sense)[q.idx] < 0.0
+end
+
+@inline function _gf_sindecreasing(q::GFCoordinate, et::Float64)
+    state = _gf_cstate(q, et)
+    value = _gf_coords(q, _m_pv(state)[1])[q.idx]::Float64
+    return cos(value) * _gf_cprx(state, q.sys, q.re, q.f, q.sense)[q.idx] < 0.0
+end
+
+# --- the search of a quantity ------------------------------------------------------------
+
+"The two progress messages of a search of `q`: `#` is the pass, then the number of passes."
+function _gf_prefix(q::GFQuantity, rel::Int, adjust::Real)
+    one = rel == _GF_LOCMIN || rel == _GF_LOCMAX ||
+        (adjust == 0 && (rel == _GF_ABSMIN || rel == _GF_ABSMAX))
+    n = one ? 1 : 2
+    t = _gf_label(q)
+    p(i) = replace(replace(t, "#" => string(i); count = 1), "#" => string(n); count = 1)
+    return (p(1), n == 2 ? p(2) : "")
+end
+
+"""
+    _gf_search(q, relate, refval, adjust, cnfine, run) -> Window
+
+Window of `cnfine` on which the quantity `q` satisfies the relation (`zzgfrelx`).
+"""
+function _gf_search(
+        q::GFQuantity, relate::AbstractString, refval::Real, adjust::Real,
+        cnfine::Window, run::_GFRun
+    )
+    rel = _gf_relcode(relate)
+    return _gf_relx(
+        et -> _gf_value(q, et), et -> _gf_decreasing(q, et), relate, refval,
+        adjust, cnfine, run, _gf_prefix(q, rel, adjust), "done."
+    )
+end

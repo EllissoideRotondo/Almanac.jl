@@ -1,0 +1,185 @@
+name: CI
+on:
+  push:
+    branches: [main]
+    tags: ['*']
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  test:
+    name: Julia ${{ matrix.version }} - ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      actions: write
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['1.10', '1']
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        exclude:
+          - version: '1.10'
+            os: macos-latest
+          - version: '1.10'
+            os: windows-latest
+    env:
+      JULIA_NUM_THREADS: 4
+      ALMANAC_REQUIRE_KERNELS: 1
+      # The AD groups take 11 to 19 minutes of each job, compiling the AD backends, and
+      # `static` checks the source, which is the same on every job. The coverage job runs
+      # all of them on Julia 1; Julia 1.10 keeps Zygote (ChainRulesCore) and the tracked
+      # numbers. A tag or a manual run tests every group on every job.
+      ALMANAC_TEST_EXCLUDE: >-
+        ${{ !(startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch')
+        && (matrix.version == '1.10' && 'ad_enzyme ad_mooncake static'
+        || 'ad_enzyme ad_mooncake ad_zygote ad_tracked static') || '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: ${{ matrix.version }}
+      - uses: julia-actions/cache@v3
+      - name: Cache the test kernels
+        uses: actions/cache@v6
+        with:
+          path: test/data
+          key: kernels-${{ hashFiles('test/kernels.jl') }}
+          # A cache of an older kernel list restores the files it has; the
+          # download script fetches only the missing ones.
+          restore-keys: kernels-
+          # One archive serves every runner, so Windows does not download.
+          enableCrossOsArchive: true
+      - uses: julia-actions/julia-buildpkg@v1
+      - uses: julia-actions/julia-runtest@v1
+        with:
+          coverage: false
+  trim:
+    # Builds the library of test/trim with `juliac --trim=safe`, calls each entry point
+    # from C, and compares every result with the same entry point run in Julia.
+    name: juliac --trim=safe (Julia 1, ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v3
+      - name: Cache the test kernels
+        uses: actions/cache@v6
+        with:
+          path: test/data
+          key: kernels-${{ hashFiles('test/kernels.jl') }}
+          restore-keys: kernels-
+          enableCrossOsArchive: true
+      - name: Download the test kernels
+        run: julia --startup-file=no -e 'include("test/kernels.jl"); Kernels.fetch_kernels()'
+      - name: Install JuliaC and the probe
+        run: |
+          julia --startup-file=no --project=@juliac -e 'using Pkg; Pkg.add(name = "JuliaC", version = "0.3.12")'
+          julia --startup-file=no --project=test/trim -e 'using Pkg; Pkg.instantiate()'
+      - name: Build the library
+        run: >-
+          julia --startup-file=no --project=@juliac -e 'using JuliaC; JuliaC.main(ARGS)' --
+          --output-lib libalmanacprobe --bundle "$RUNNER_TEMP/trim" --trim=safe
+          --compile-ccallable --experimental test/trim
+      - name: Call the library from C and compare with Julia
+        run: |
+          gcc -O1 -o "$RUNNER_TEMP/driver" test/trim/driver.c -ldl
+          mkdir -p "$RUNNER_TEMP/files"
+          "$RUNNER_TEMP/driver" "$RUNNER_TEMP/trim/lib/libalmanacprobe.so" test/data "$RUNNER_TEMP/files" | tee "$RUNNER_TEMP/driver.txt"
+          julia --startup-file=no --project=test/trim test/trim/check.jl "$RUNNER_TEMP/driver.txt" test/data
+  coverage:
+    # Line coverage of src/ and ext/ in one job, sent to Codecov and kept as an
+    # artifact (lcov.info); the manual quotes the figure of this job. It runs every
+    # group, the AD groups included.
+    name: Coverage (Julia 1, ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      actions: write
+      contents: read
+      id-token: write  # Codecov authenticates the upload by OIDC, with no token
+    env:
+      JULIA_NUM_THREADS: 4
+      ALMANAC_REQUIRE_KERNELS: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v3
+      - name: Cache the test kernels
+        uses: actions/cache@v6
+        with:
+          path: test/data
+          key: kernels-${{ hashFiles('test/kernels.jl') }}
+          restore-keys: kernels-
+          enableCrossOsArchive: true
+      - uses: julia-actions/julia-buildpkg@v1
+      - uses: julia-actions/julia-runtest@v1
+        with:
+          coverage: true
+      - uses: julia-actions/julia-processcoverage@v1
+        with:
+          directories: src,ext
+      - name: Line coverage
+        run: |
+          awk -F'[:,]' '/^LH:/ {h += $2} /^LF:/ {f += $2} END {printf "lines hit %d of %d: %.1f %%\n", h, f, 100 * h / f}' lcov.info | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: codecov/codecov-action@v7
+        with:
+          files: lcov.info
+          disable_search: true
+          use_oidc: true
+          # A pull request from a fork gets no OIDC token and uploads without one;
+          # a failed upload does not fail the job.
+          fail_ci_if_error: false
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lcov
+          path: lcov.info
+  ad-lower-bounds:
+    # The AD extensions at the lowest versions that [compat] allows, on the oldest
+    # Julia: the bounds of EnzymeCore and Mooncake are pinned exactly ("=x.y.z"), so a
+    # bound that no longer works fails here. EnzymeCore 0.8.10 is also the oldest
+    # version that the Enzyme extension of DifferentiationInterface 0.7 loads with.
+    name: AD lower bounds (Julia 1.10, ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      actions: write
+      contents: read
+    env:
+      JULIA_NUM_THREADS: 4
+      ALMANAC_REQUIRE_KERNELS: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1.10'
+      - uses: julia-actions/cache@v3
+      - name: Cache the test kernels
+        uses: actions/cache@v6
+        with:
+          path: test/data
+          key: kernels-${{ hashFiles('test/kernels.jl') }}
+          restore-keys: kernels-
+          enableCrossOsArchive: true
+      - name: Pin EnzymeCore and Mooncake to their lower bounds
+        run: |
+          sed -i -E 's/^(EnzymeCore|Mooncake) = "([0-9.]+)"$/\1 = "=\2"/' Project.toml test/Project.toml
+          grep -E '^(EnzymeCore|Mooncake) = ' Project.toml test/Project.toml
+          # JLArrays 0.5 needs KernelAbstractions 0.10, which Mooncake 0.5.1 excludes
+          sed -i '/^JLArrays = /d' test/Project.toml
+      - uses: julia-actions/julia-buildpkg@v1
+      - uses: julia-actions/julia-runtest@v1
+        with:
+          coverage: false
+          test_args: 'ad_mooncake ad_enzyme'

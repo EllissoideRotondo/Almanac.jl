@@ -1,0 +1,1095 @@
+# Coordinate conversions of CSPICE, their Jacobians, state and unit conversion. Angles are
+# in radians; tuple orders are those of CSPICE. A Jacobian has `J[i, j] = d out_i / d in_j`.
+
+
+# --- rectangular, latitudinal, right ascension ----------------------------------------
+
+"""
+    reclat(rectan) -> (radius, lon, lat)
+
+Return the latitudinal coordinates of the rectangular point `rectan`, as
+`reclat_c` of
+CSPICE.
+
+`radius` has the unit of `rectan`. The angles are in radians: the longitude `lon` in
+[-pi, pi], from the x axis toward the y axis, and the latitude `lat` in [-pi/2, pi/2],
+from the xy plane. `lon` is 0 on the z axis, and all three are 0 at the origin.
+
+Throws `SpiceError(:badarg)` if `rectan` does not have 3 elements.
+
+# Examples
+```jldoctest
+julia> reclat([0, 2, 0])
+(2.0, 1.5707963267948966, 0.0)
+
+julia> latrec(2, pi / 2, 0) ≈ [0, 2, 0]
+true
+```
+
+See also [`latrec`](@ref), [`recrad`](@ref), [`recsph`](@ref), [`recgeo`](@ref),
+[`dlatdr`](@ref).
+
+# References
+
+- [NAIF documentation of `reclat_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/reclat_c.html)
+"""
+reclat(rectan::AbstractVector) = _m_reclat(_m_v3(rectan), true)
+
+"""
+    latrec(radius, lon, lat) -> SVector{3}
+
+Return the rectangular coordinates of the point with the latitudinal coordinates
+`radius`, `lon`, `lat` (angles in radians), as
+`latrec_c` of CSPICE.
+
+See also [`reclat`](@ref), which has an example, and [`drdlat`](@ref).
+
+# References
+
+- [NAIF documentation of `latrec_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/latrec_c.html)
+"""
+latrec(radius::Real, lon::Real, lat::Real) = _m_latrec(_m_f(radius), _m_f(lon), _m_f(lat))
+
+"""
+    recrad(rectan) -> (range, ra, dec)
+
+Return the range, the right ascension and the declination of the rectangular point
+`rectan`, as
+`recrad_c` of CSPICE.
+
+The angles are in radians: `ra` in [0, 2 pi] and `dec` in [-pi/2, pi/2]. They differ
+from the result of [`reclat`](@ref) only in the range of the first angle.
+
+Throws `SpiceError(:badarg)` if `rectan` does not have 3 elements.
+
+# Examples
+```jldoctest
+julia> recrad([0, -2, 0])
+(2.0, 4.71238898038469, 0.0)
+```
+
+See also [`radrec`](@ref), [`reclat`](@ref).
+
+# References
+
+- [NAIF documentation of `recrad_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/recrad_c.html)
+"""
+function recrad(rectan::AbstractVector)
+    range, ra, dec = _m_reclat(_m_v3(rectan), true)
+    return range, (primal(ra) < 0.0 ? ra + _TWOPI : ra), dec
+end
+
+"""
+    radrec(range, ra, dec) -> SVector{3}
+
+Return the rectangular coordinates of the point with the range `range`, the right
+ascension `ra` and the declination `dec` (angles in radians), as
+`radrec_c` of CSPICE.
+
+See also [`recrad`](@ref).
+
+# References
+
+- [NAIF documentation of `radrec_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/radrec_c.html)
+"""
+radrec(range::Real, ra::Real, dec::Real) = _m_latrec(_m_f(range), _m_f(ra), _m_f(dec))
+
+# --- spherical ------------------------------------------------------------------------
+
+@inline function _m_recsph(v::SVector{3})
+    # The largest magnitude as the CSPICE library computes it for a NaN: the first
+    # `max` ignores a NaN, the second is that of f2c (measured against `recsph_c`).
+    a1, a2 = abs(primal(v[1])), abs(primal(v[2]))
+    m12 = isnan(a1) ? a2 : isnan(a2) ? a1 : _f2c_max(a1, a2)
+    big = _f2c_max(m12, abs(primal(v[3])))
+    z0 = zero(atan(v[1] / 1.0))
+    big > 0.0 || return z0, z0, z0
+    x = v[1] / big
+    y = v[2] / big
+    z = v[3] / big
+    r = big * sqrt(x * x + y * y + z * z)
+    colat = atan(sqrt(x * x + y * y), z)
+    (primal(v[1]) == 0.0 && primal(v[2]) == 0.0) && return r + z0, colat, z0
+    return r + z0, colat, atan(v[2], v[1])
+end
+
+"""
+    recsph(rectan) -> (r, colat, slon)
+
+Return the spherical coordinates of the rectangular point `rectan`, as
+`recsph_c` of
+CSPICE.
+
+The angles are in radians: the colatitude `colat` in [0, pi], from the positive z axis,
+and the longitude `slon` in [-pi, pi]. `slon` is 0 on the z axis, and all three are 0 at
+the origin.
+
+Throws `SpiceError(:badarg)` if `rectan` does not have 3 elements.
+
+# Examples
+```jldoctest
+julia> recsph([0, 0, -2])
+(2.0, 3.141592653589793, 0.0)
+```
+
+See also [`sphrec`](@ref), [`reclat`](@ref), [`dsphdr`](@ref).
+
+# References
+
+- [NAIF documentation of `recsph_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/recsph_c.html)
+"""
+recsph(rectan::AbstractVector) = _m_recsph(_m_v3(rectan))
+
+@inline function _m_sphrec(r, colat, slon)
+    sl, cl = _m_sincos(slon)
+    sc, cc = _m_sincos(colat)
+    return SVector(r * cl * sc, r * sl * sc, r * cc)
+end
+
+"""
+    sphrec(r, colat, slon) -> SVector{3}
+
+Return the rectangular coordinates of the point with the spherical coordinates `r`,
+`colat`, `slon` (angles in radians), as
+`sphrec_c` of CSPICE.
+
+See also [`recsph`](@ref), [`drdsph`](@ref).
+
+# References
+
+- [NAIF documentation of `sphrec_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/sphrec_c.html)
+"""
+sphrec(r::Real, colat::Real, slon::Real) = _m_sphrec(_m_f(r), _m_f(colat), _m_f(slon))
+
+# --- cylindrical ----------------------------------------------------------------------
+
+@inline function _m_reccyl(v::SVector{3})
+    big = _m_fmax(abs(primal(v[1])), abs(primal(v[2])))   # `MaxAbs` of `reccyl_c`
+    z0 = zero(atan(v[1] / 1.0))
+    big == 0.0 && return z0, z0, v[3] + z0
+    x = v[1] / big
+    y = v[2] / big
+    r = big * sqrt(x * x + y * y)
+    clon = atan(y, x)
+    return r + z0, (primal(clon) < 0.0 ? clon + _TWOPI : clon), v[3] + z0
+end
+
+"""
+    reccyl(rectan) -> (r, clon, z)
+
+Return the cylindrical coordinates of the rectangular point `rectan`, as
+`reccyl_c` of
+CSPICE.
+
+`r` is the distance from the z axis. The longitude `clon` is in radians in [0, 2 pi],
+and it is 0 on the z axis.
+
+Throws `SpiceError(:badarg)` if `rectan` does not have 3 elements.
+
+# Examples
+```jldoctest
+julia> reccyl([0, -2, 3])
+(2.0, 4.71238898038469, 3.0)
+```
+
+See also [`cylrec`](@ref), [`dcyldr`](@ref).
+
+# References
+
+- [NAIF documentation of `reccyl_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/reccyl_c.html)
+"""
+reccyl(rectan::AbstractVector) = _m_reccyl(_m_v3(rectan))
+
+"""
+    cylrec(r, clon, z) -> SVector{3}
+
+Return the rectangular coordinates of the point with the cylindrical coordinates `r`,
+`clon`, `z` (`clon` in radians), as
+`cylrec_c` of CSPICE.
+
+See also [`reccyl`](@ref), [`drdcyl`](@ref).
+
+# References
+
+- [NAIF documentation of `cylrec_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/cylrec_c.html)
+"""
+cylrec(r::Real, clon::Real, z::Real) = _m_cylrec(_m_f(r), _m_f(clon), _m_f(z))
+
+"""
+Radius of the point (r, z) with the scaling of `cyllat_c` and `cylsph_c`; zero at the origin.
+The largest magnitude is the f2c `max`, which drops a NaN in second place; `cyllat_` then
+tests `big > 0` and `cylsph_` tests `big == 0`, which differ for a NaN (`positive`).
+"""
+@inline function _m_hypot(r, z, positive::Bool)
+    big = _f2c_max(abs(primal(r)), abs(primal(z)))
+    (positive ? !(big > 0.0) : big == 0.0) && return zero(sqrt(one(r) * one(z)))
+    x = r / big
+    y = z / big
+    return big * sqrt(x * x + y * y)
+end
+
+"""
+    cyllat(r, clon, z) -> (radius, lon, lat)
+
+Return the latitudinal coordinates of the point with the cylindrical coordinates `r`,
+`clon`, `z`, as
+`cyllat_c` of CSPICE. Angles are in radians. The longitude is returned
+as given.
+
+See also [`latcyl`](@ref), [`reclat`](@ref), [`reccyl`](@ref).
+
+# References
+
+- [NAIF documentation of `cyllat_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/cyllat_c.html)
+"""
+function cyllat(r::Real, clon::Real, z::Real)
+    r, clon, z = promote(_m_f(r), _m_f(clon), _m_f(z))
+    rho = _m_hypot(r, z, true)
+    lat = primal(rho) == 0.0 ? zero(atan(z, r)) : atan(z, r)
+    return rho - zero(lat), clon - zero(lat), lat
+end
+
+"""
+    latcyl(radius, lon, lat) -> (r, clon, z)
+
+Return the cylindrical coordinates of the point with the latitudinal coordinates
+`radius`, `lon`, `lat`, as
+`latcyl_c` of CSPICE. Angles are in radians. The longitude
+is returned as given.
+
+See also [`cyllat`](@ref).
+
+# References
+
+- [NAIF documentation of `latcyl_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/latcyl_c.html)
+"""
+function latcyl(radius::Real, lon::Real, lat::Real)
+    radius, lon, lat = promote(_m_f(radius), _m_f(lon), _m_f(lat))
+    s, c = _m_sincos(lat)
+    return radius * c, lon - zero(c), radius * s
+end
+
+"""
+    cylsph(r, clon, z) -> (radius, colat, slon)
+
+Return the spherical coordinates of the point with the cylindrical coordinates `r`,
+`clon`, `z`, as
+`cylsph_c` of CSPICE. Angles are in radians. The longitude is returned
+as given.
+
+See also [`sphcyl`](@ref), [`recsph`](@ref).
+
+# References
+
+- [NAIF documentation of `cylsph_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/cylsph_c.html)
+"""
+function cylsph(r::Real, clon::Real, z::Real)
+    r, clon, z = promote(_m_f(r), _m_f(clon), _m_f(z))
+    rh = _m_hypot(r, z, false)
+    th = primal(rh) == 0.0 ? zero(atan(r, z)) : atan(r, z)
+    return rh - zero(th), th, clon - zero(th)
+end
+
+"""
+    sphcyl(radius, colat, slon) -> (r, clon, z)
+
+Return the cylindrical coordinates of the point with the spherical coordinates
+`radius`, `colat`, `slon`, as
+`sphcyl_c` of CSPICE. Angles are in radians. The
+longitude is returned as given.
+
+See also [`cylsph`](@ref).
+
+# References
+
+- [NAIF documentation of `sphcyl_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/sphcyl_c.html)
+"""
+function sphcyl(radius::Real, colat::Real, slon::Real)
+    radius, colat, slon = promote(_m_f(radius), _m_f(colat), _m_f(slon))
+    s, c = _m_sincos(colat)
+    return radius * s, slon - zero(c), radius * c
+end
+
+"""
+    sphlat(r, colat, slon) -> (radius, lon, lat)
+
+Return the latitudinal coordinates of the point with the spherical coordinates `r`,
+`colat`, `slon`, as
+`sphlat_c` of CSPICE. Angles are in radians. The latitude is
+`pi/2 - colat`, and the other two values are returned as given.
+
+See also [`latsph`](@ref).
+
+# References
+
+- [NAIF documentation of `sphlat_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/sphlat_c.html)
+"""
+function sphlat(r::Real, colat::Real, slon::Real)
+    r, colat, slon = promote(_m_f(r), _m_f(colat), _m_f(slon))
+    return r, slon, _HALFPI - colat
+end
+
+"""
+    latsph(radius, lon, lat) -> (rho, colat, slon)
+
+Return the spherical coordinates of the point with the latitudinal coordinates
+`radius`, `lon`, `lat`, as
+`latsph_c` of CSPICE. Angles are in radians. The colatitude
+is `pi/2 - lat`, and the other two values are returned as given.
+
+The longitude is the second latitudinal coordinate and the third spherical one:
+```jldoctest
+julia> latsph(2.0, 0.5, 0.0)
+(2.0, 1.5707963267948966, 0.5)
+```
+
+See also [`sphlat`](@ref).
+
+# References
+
+- [NAIF documentation of `latsph_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/latsph_c.html)
+"""
+function latsph(radius::Real, lon::Real, lat::Real)
+    radius, lon, lat = promote(_m_f(radius), _m_f(lon), _m_f(lat))
+    return radius, _HALFPI - lat, lon
+end
+
+# --- geodetic -------------------------------------------------------------------------
+
+@inline function _m_recgeo(v::SVector{3}, re, f)
+    primal(re) > 0.0 || _m_badre(re)
+    primal(f) < 1.0 || _m_badflat(f)
+    c = re - f * re
+    base, alt = _m_nearpt(v, re, re, c)
+    normal = _m_surfnm(re, re, c, base)
+    _, _, lat = _m_reclat(normal, false)
+    lon = (primal(v[1]) == 0.0 && primal(v[2]) == 0.0) ? zero(lat) : atan(v[2], v[1]) - zero(lat)
+    return lon, lat, alt - zero(lat)
+end
+
+"""
+    recgeo(rectan, re, f) -> (lon, lat, alt)
+
+Return the geodetic coordinates of the rectangular point `rectan` relative to a
+spheroid, as
+`recgeo_c` of CSPICE.
+
+The spheroid has the equatorial radius `re` and the flattening `f`; its polar radius is
+`re * (1 - f)`. `lon` and `lat` are in radians. `lat` is the angle between the
+equatorial plane and the outward normal at the surface point nearest to `rectan`, which
+[`nearpt`](@ref) finds. `alt` is the height above that point, in the unit of `re` and
+`rectan`; it is negative inside the spheroid. `lon` is in [-pi, pi], and it is 0 on the
+z axis.
+
+Throws `SpiceError(:valueoutofrange)` if `re <= 0` or `f >= 1`, and
+`SpiceError(:badarg)` if `rectan` does not have 3 elements.
+
+# Examples
+A point 100 km above the equator of the WGS 84 spheroid:
+```jldoctest
+julia> re, f = 6378.137, 1 / 298.257223563;
+
+julia> round.(recgeo([0, 6478.137, 0], re, f); digits=6)
+(1.570796, 0.0, 100.0)
+
+julia> georec(pi / 2, 0, 100, re, f) ≈ [0, 6478.137, 0]
+true
+```
+
+See also [`georec`](@ref), [`recpgr`](@ref), [`dgeodr`](@ref).
+
+# References
+
+- [NAIF documentation of `recgeo_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/recgeo_c.html)
+"""
+recgeo(rectan::AbstractVector, re::Real, f::Real) = _m_recgeo(_m_v3(rectan), _m_f(re), _m_f(f))
+
+"""
+    georec(lon, lat, alt, re, f) -> SVector{3}
+
+Return the rectangular coordinates of the point with the geodetic coordinates `lon`,
+`lat` and `alt`, as
+`georec_c` of CSPICE.
+
+The spheroid has the equatorial radius `re` and the flattening `f`. Angles are in
+radians. The result has the unit of `re` and `alt`.
+
+Throws `SpiceError(:valueoutofrange)` if `re <= 0` or `f >= 1`.
+
+See also [`recgeo`](@ref), which has an example, and [`drdgeo`](@ref).
+
+# References
+
+- [NAIF documentation of `georec_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/georec_c.html)
+"""
+georec(lon::Real, lat::Real, alt::Real, re::Real, f::Real) =
+    _m_georec(_m_f(lon), _m_f(lat), _m_f(alt), _m_f(re), _m_f(f))
+
+# --- planetographic -------------------------------------------------------------------
+
+"""
+    _m_pgrsense(ks, body) -> Int
+
+`1` if the planetographic longitude of `body` is positive east, `-1` if positive west,
+by the rules of [`recpgr`](@ref), as `recpgr_` and `pgrrec_` decide it.
+"""
+function _m_pgrsense(ks::KernelSet, body::NameOrID)
+    id = _m_bodyid(ks, body, :idcodenotfound)
+    kv = get(ks.pool, _body_key(id, "PGR_POSITIVE_LON"), nothing)
+    if kv isa Vector{String} && !isempty(kv)
+        s = _ljucrs4(kv[1])                     # the four characters of `ljucrs_`
+        s == (UInt8('E'), UInt8('A'), UInt8('S'), UInt8('T')) && return 1
+        s == (UInt8('W'), UInt8('E'), UInt8('S'), UInt8('T')) && return -1
+        throw(
+            SpiceError(
+                :invalidoption,
+                "the variable BODY$(id)_PGR_POSITIVE_LON may be EAST or WEST; it is $(kv[1])"
+            )
+        )
+    end
+    id == 399 && return 1
+    pm = get(ks.pool, _body_key(id, "PM"), nothing)
+    (pm isa Vector{Float64} && length(pm) >= 2) || throw(
+        SpiceError(
+            :missingdata,
+            "the prime meridian rate BODY$(id)_PM is required but not available"
+        )
+    )
+    (id == 301 || id == 10) && return 1
+    return pm[2] < 0.0 ? 1 : -1
+end
+
+"The checks of `recpgr_`, `pgrrec_`, `drdpgr_` and `dpgrdr_` after the body string (ID, `re`, `f`), then the sense of the longitude."
+function _m_pgrsense(ks::KernelSet, body::NameOrID, re::Real, f::Real)
+    id = _m_bodyid(ks, body, :idcodenotfound)
+    primal(re) > 0.0 || _m_badre(re)
+    primal(f) < 1.0 || _m_badflat(f)
+    return _m_pgrsense(ks, id)
+end
+
+"""
+    recpgr([ctx,] body, rectan, re, f) -> (lon, lat, alt)
+
+Return the planetographic coordinates of the rectangular point `rectan` relative to the
+spheroid of `body`, as
+`recpgr_c` of CSPICE.
+
+`body` is a name or an ID. `re` is the equatorial radius and `f` the flattening of the
+spheroid. `lat` (radians) and `alt` are the geodetic values of [`recgeo`](@ref). `lon`
+is in radians in [0, 2 pi]; a longitude just below zero can round to 2 pi. Its sense
+comes from the kernel pool of `ctx`, or of [`default_context`](@ref) without `ctx`, by
+the first rule that applies:
+
+1. The variable `BODY<id>_PGR_POSITIVE_LON` (`EAST` or `WEST`) gives the sense, for
+   every body.
+2. For the Earth the longitude is positive east.
+3. For another body the prime meridian `BODY<id>_PM` must be in the pool. For the Moon
+   and the Sun the longitude is then positive east. For the other bodies it is positive
+   west for prograde rotation (the rate `BODY<id>_PM[2]` is positive) and positive east
+   for retrograde rotation.
+
+Throws:
+- `SpiceError(:emptystring)` if `body` is `""`.
+- `SpiceError(:idcodenotfound)` if `body` is a name without an ID.
+- `SpiceError(:valueoutofrange)` if `re <= 0` or `f >= 1`.
+- `SpiceError(:invalidoption)` if the sense variable is not `EAST` or `WEST`.
+- `SpiceError(:missingdata)` if `body` is not the Earth and the sense variable and
+  `BODY<id>_PM` are both absent.
+
+# Examples
+```jldoctest
+julia> ctx = SpiceContext();
+
+julia> pcpool(ctx, "BODY499_PGR_POSITIVE_LON", ["WEST"]);
+
+julia> round.(recpgr(ctx, "MARS", [0, 3496.19, 0], 3396.19, 0.00589); digits=6)
+(4.712389, 0.0, 100.0)
+
+julia> pgrrec(ctx, "MARS", 3pi / 2, 0, 100, 3396.19, 0.00589) ≈ [0, 3496.19, 0]
+true
+```
+
+See also [`pgrrec`](@ref), [`recgeo`](@ref), [`dpgrdr`](@ref).
+
+# References
+
+- [NAIF documentation of `recpgr_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/recpgr_c.html)
+"""
+function recpgr(ks::KernelSet, body::NameOrID, rectan::AbstractVector, re::Real, f::Real)
+    body isa AbstractString && _chkfstr("recpgr", "string `body`", body)
+    v = _m_v3(rectan)
+    sense = _m_pgrsense(ks, body, re, f)
+    lon, lat, alt = _m_recgeo(v, _m_f(re), _m_f(f))
+    lon = sense * lon
+    primal(lon) < 0.0 && (lon += _TWOPI)
+    primal(lon) < 0.0 && (lon = zero(lon))
+    primal(lon) > _TWOPI && (lon = _TWOPI - zero(lon))
+    return lon, lat, alt
+end
+
+"""
+    pgrrec([ctx,] body, lon, lat, alt, re, f) -> SVector{3}
+
+Return the rectangular coordinates of the point with the planetographic coordinates
+`lon`, `lat` and `alt` of `body`, as
+`pgrrec_c` of CSPICE.
+
+`re` is the equatorial radius and `f` the flattening of the spheroid. Angles are in
+radians. The kernel pool of `ctx` (without `ctx`, of [`default_context`](@ref)) gives
+the sense of the longitude, by the rules in [`recpgr`](@ref).
+
+Throws the errors of [`recpgr`](@ref).
+
+See also [`recpgr`](@ref), which has an example, and [`drdpgr`](@ref).
+
+# References
+
+- [NAIF documentation of `pgrrec_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pgrrec_c.html)
+"""
+function pgrrec(ks::KernelSet, body::NameOrID, lon::Real, lat::Real, alt::Real, re::Real, f::Real)
+    body isa AbstractString && _chkfstr("pgrrec", "string `body`", body)
+    sense = _m_pgrsense(ks, body, re, f)
+    return _m_georec(sense * _m_f(lon), _m_f(lat), _m_f(alt), _m_f(re), _m_f(f))
+end
+
+# --- Jacobians ------------------------------------------------------------------------
+
+@noinline _m_onzaxis() = throw(
+    SpiceError(
+        :pointonzaxis,
+        "the Jacobian is not defined for a point on the z axis"
+    )
+)
+
+@inline function _m_drdlat(r, lon, lat)
+    slon, clon = _m_sincos(lon)
+    slat, clat = _m_sincos(lat)
+    return SMatrix{3, 3}(
+        clon * clat, slon * clat, slat - zero(r),
+        -r * slon * clat, r * clon * clat, zero(r * clat),
+        -r * clon * slat, -r * slon * slat, r * clat
+    )
+end
+
+"""
+    drdlat(r, lon, lat) -> SMatrix{3,3}
+
+Return the Jacobian of rectangular coordinates with respect to the latitudinal
+coordinates `(r, lon, lat)`, as
+`drdlat_c` of CSPICE.
+
+See also [`dlatdr`](@ref), [`latrec`](@ref).
+
+# References
+
+- [NAIF documentation of `drdlat_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/drdlat_c.html)
+"""
+drdlat(r::Real, lon::Real, lat::Real) = _m_drdlat(promote(_m_f(r), _m_f(lon), _m_f(lat))...)
+
+"""
+    dlatdr(x, y, z) -> SMatrix{3,3}
+
+Return the Jacobian of the latitudinal coordinates `(radius, lon, lat)` with respect to
+rectangular coordinates, at the point `(x, y, z)`, as
+`dlatdr_c` of CSPICE.
+
+Throws `SpiceError(:pointonzaxis)` if the point is on the z axis.
+
+# Examples
+The two Jacobians at one point are inverses:
+```jldoctest
+julia> dlatdr(1, 1, 0) * drdlat(reclat([1, 1, 0])...) ≈ ident()
+true
+```
+
+See also [`drdlat`](@ref), [`reclat`](@ref).
+
+# References
+
+- [NAIF documentation of `dlatdr_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dlatdr_c.html)
+"""
+function dlatdr(x::Real, y::Real, z::Real)
+    v = SVector(promote(_m_f(x), _m_f(y), _m_f(z))...)
+    (primal(v[1]) == 0.0 && primal(v[2]) == 0.0) && _m_onzaxis()
+    r, lon, lat = _m_reclat(v, false)
+    return _m_invort(_m_drdlat(r, lon, lat))
+end
+
+@inline function _m_drdsph(r, colat, slon)
+    scolat, ccolat = _m_sincos(colat)
+    slong, clong = _m_sincos(slon)
+    return SMatrix{3, 3}(
+        clong * scolat, slong * scolat, ccolat - zero(r),
+        r * clong * ccolat, r * slong * ccolat, -r * scolat,
+        -r * slong * scolat, r * clong * scolat, zero(r * scolat)
+    )
+end
+
+"""
+    drdsph(r, colat, slon) -> SMatrix{3,3}
+
+Return the Jacobian of rectangular coordinates with respect to the spherical
+coordinates `(r, colat, slon)`, as
+`drdsph_c` of CSPICE.
+
+See also [`dsphdr`](@ref), [`sphrec`](@ref), [`drdlat`](@ref).
+
+# References
+
+- [NAIF documentation of `drdsph_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/drdsph_c.html)
+"""
+drdsph(r::Real, colat::Real, slon::Real) = _m_drdsph(promote(_m_f(r), _m_f(colat), _m_f(slon))...)
+
+"""
+    dsphdr(x, y, z) -> SMatrix{3,3}
+
+Return the Jacobian of the spherical coordinates `(r, colat, slon)` with respect to
+rectangular coordinates, at the point `(x, y, z)`, as
+`dsphdr_c` of CSPICE.
+
+Throws `SpiceError(:pointonzaxis)` if the point is on the z axis.
+
+See also [`drdsph`](@ref), [`recsph`](@ref), [`dlatdr`](@ref).
+
+# References
+
+- [NAIF documentation of `dsphdr_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dsphdr_c.html)
+"""
+function dsphdr(x::Real, y::Real, z::Real)
+    v = SVector(promote(_m_f(x), _m_f(y), _m_f(z))...)
+    (primal(v[1]) == 0.0 && primal(v[2]) == 0.0) && _m_onzaxis()
+    r, colat, slon = _m_recsph(v)
+    return _m_invort(_m_drdsph(r, colat, slon))
+end
+
+@inline function _m_drdcyl(r, clon, z)
+    s, c = _m_sincos(clon)
+    z0 = zero(r * c)
+    return SMatrix{3, 3}(c + z0, s + z0, z0, -s * r, c * r, z0, z0, z0, one(z0))
+end
+
+"""
+    drdcyl(r, clon, z) -> SMatrix{3,3}
+
+Return the Jacobian of rectangular coordinates with respect to the cylindrical
+coordinates `(r, clon, z)`, as
+`drdcyl_c` of CSPICE.
+
+See also [`dcyldr`](@ref), [`cylrec`](@ref), [`drdlat`](@ref).
+
+# References
+
+- [NAIF documentation of `drdcyl_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/drdcyl_c.html)
+"""
+drdcyl(r::Real, clon::Real, z::Real) = _m_drdcyl(promote(_m_f(r), _m_f(clon), _m_f(z))...)
+
+"""
+    dcyldr(x, y, z) -> SMatrix{3,3}
+
+Return the Jacobian of the cylindrical coordinates `(r, clon, z)` with respect to
+rectangular coordinates, at the point `(x, y, z)`, as
+`dcyldr_c` of CSPICE.
+
+Throws `SpiceError(:pointonzaxis)` if the point is on the z axis.
+
+See also [`drdcyl`](@ref), [`reccyl`](@ref), [`dlatdr`](@ref).
+
+# References
+
+- [NAIF documentation of `dcyldr_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dcyldr_c.html)
+"""
+function dcyldr(x::Real, y::Real, z::Real)
+    v = SVector(promote(_m_f(x), _m_f(y), _m_f(z))...)
+    (primal(v[1]) == 0.0 && primal(v[2]) == 0.0) && _m_onzaxis()
+    r, clon, zz = _m_reccyl(v)
+    return _m_invort(_m_drdcyl(r, clon, zz))
+end
+
+@inline function _m_drdgeo(lon, lat, alt, re, f)
+    primal(f) < 1.0 || _m_badflat(f)
+    primal(re) > 0.0 || _m_badre(re, :badradius)
+    slat, clat = _m_sincos(lat)
+    slon, clon = _m_sincos(lon)
+    flat = 1.0 - f
+    flat2 = flat * flat
+    g = sqrt(clat * clat + flat2 * slat * slat)
+    g2 = g * g
+    dgdlat = (flat2 - 1.0) * slat * clat / g
+    return SMatrix{3, 3}(
+        -(alt + re / g) * slon * clat,
+        (alt + re / g) * clon * clat,
+        zero(alt + re / g),
+        -re * dgdlat / g2 * clon * clat - (alt + re / g) * clon * slat,
+        -re * dgdlat / g2 * slon * clat - (alt + re / g) * slon * slat,
+        -flat2 * re * dgdlat / g2 * slat + (alt + flat2 * re / g) * clat,
+        clon * clat - zero(alt + re / g),
+        slon * clat - zero(alt + re / g),
+        slat - zero(alt + re / g)
+    )
+end
+
+"""
+    drdgeo(lon, lat, alt, re, f) -> SMatrix{3,3}
+
+Return the Jacobian of rectangular coordinates with respect to the geodetic coordinates
+`(lon, lat, alt)`, as
+`drdgeo_c` of CSPICE.
+
+The spheroid has the equatorial radius `re` and the flattening `f`.
+
+Throws `SpiceError(:valueoutofrange)` if `f >= 1`, and `SpiceError(:badradius)` if
+`re <= 0`.
+
+See also [`dgeodr`](@ref), [`georec`](@ref), [`drdlat`](@ref).
+
+# References
+
+- [NAIF documentation of `drdgeo_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/drdgeo_c.html)
+"""
+drdgeo(lon::Real, lat::Real, alt::Real, re::Real, f::Real) =
+    _m_drdgeo(promote(_m_f(lon), _m_f(lat), _m_f(alt), _m_f(re), _m_f(f))...)
+
+@inline function _m_dgeodr(v::SVector{3}, re, f)
+    primal(f) < 1.0 || _m_badflat(f)
+    primal(re) > 0.0 || _m_badre(re, :badradius)
+    (primal(v[1]) == 0.0 && primal(v[2]) == 0.0) && _m_onzaxis()
+    lon, lat, alt = _m_recgeo(v, re, f)
+    return _m_invort(_m_drdgeo(promote(lon, lat, alt, re, f)...))
+end
+
+"""
+    dgeodr(x, y, z, re, f) -> SMatrix{3,3}
+
+Return the Jacobian of the geodetic coordinates `(lon, lat, alt)` with respect to
+rectangular coordinates, at the point `(x, y, z)`, as
+`dgeodr_c` of CSPICE.
+
+The spheroid has the equatorial radius `re` and the flattening `f`.
+
+Throws `SpiceError(:valueoutofrange)` if `f >= 1`, `SpiceError(:badradius)` if
+`re <= 0`, and `SpiceError(:pointonzaxis)` if the point is on the z axis.
+
+See also [`drdgeo`](@ref), [`recgeo`](@ref), [`dlatdr`](@ref).
+
+# References
+
+- [NAIF documentation of `dgeodr_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dgeodr_c.html)
+"""
+dgeodr(x::Real, y::Real, z::Real, re::Real, f::Real) =
+    _m_dgeodr(SVector(promote(_m_f(x), _m_f(y), _m_f(z))...), _m_f(re), _m_f(f))
+
+"""
+    drdpgr([ctx,] body, lon, lat, alt, re, f) -> SMatrix{3,3}
+
+Return the Jacobian of rectangular coordinates with respect to the planetographic
+coordinates `(lon, lat, alt)` of `body`, as
+`drdpgr_c` of CSPICE. The kernel pool of
+`ctx` (without `ctx`, of [`default_context`](@ref)) gives the sense of the longitude,
+by the rules in [`recpgr`](@ref).
+
+Throws the errors of [`recpgr`](@ref).
+
+See also [`dpgrdr`](@ref), [`pgrrec`](@ref), [`drdgeo`](@ref).
+
+# References
+
+- [NAIF documentation of `drdpgr_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/drdpgr_c.html)
+"""
+function drdpgr(ks::KernelSet, body::NameOrID, lon::Real, lat::Real, alt::Real, re::Real, f::Real)
+    body isa AbstractString && _chkfstr("drdpgr", "string `body`", body)
+    sense = _m_pgrsense(ks, body, re, f)
+    j = _m_drdgeo(promote(sense * _m_f(lon), _m_f(lat), _m_f(alt), _m_f(re), _m_f(f))...)
+    return _m_cols(sense * _m_col(j, 1), _m_col(j, 2), _m_col(j, 3))
+end
+
+"""
+    dpgrdr([ctx,] body, x, y, z, re, f) -> SMatrix{3,3}
+
+Return the Jacobian of the planetographic coordinates `(lon, lat, alt)` of `body` with
+respect to rectangular coordinates, at the point `(x, y, z)`, as
+`dpgrdr_c` of CSPICE.
+The kernel pool of `ctx` (without `ctx`, of [`default_context`](@ref)) gives the sense
+of the longitude, by the rules in [`recpgr`](@ref).
+
+Throws the errors of [`recpgr`](@ref), and `SpiceError(:pointonzaxis)` if the point is
+on the z axis.
+
+See also [`drdpgr`](@ref), [`recpgr`](@ref), [`dgeodr`](@ref).
+
+# References
+
+- [NAIF documentation of `dpgrdr_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dpgrdr_c.html)
+"""
+function dpgrdr(ks::KernelSet, body::NameOrID, x::Real, y::Real, z::Real, re::Real, f::Real)
+    body isa AbstractString && _chkfstr("dpgrdr", "string `body`", body)
+    sense = _m_pgrsense(ks, body, re, f)
+    j = _m_dgeodr(SVector(promote(_m_f(x), _m_f(y), _m_f(z))...), _m_f(re), _m_f(f))
+    return _m_rows(sense * _m_row(j, 1), _m_row(j, 2), _m_row(j, 3))
+end
+
+# Context and default-context forms of the planetographic calls.
+@_context_forms recpgr(body::NameOrID, rectan::AbstractVector, re::Real, f::Real)
+for fn in (:pgrrec, :drdpgr, :dpgrdr)
+    @eval @_context_forms $fn(body::NameOrID, a::Real, b::Real, c::Real, re::Real, f::Real)
+end
+
+# --- state between coordinate systems -------------------------------------------------
+
+const _M_COSYS = (
+    "RECTANGULAR", "CYLINDRICAL", "LATITUDINAL", "SPHERICAL", "GEODETIC",
+    "PLANETOGRAPHIC",
+)
+
+function _m_cosys(name::AbstractString)
+    s = _ucase(filter(!isspace, name))
+    return something(findfirst(==(s), _M_COSYS), 0)
+end
+
+"`SpiceError(:numericoverflow)` if a product of `jac` and `v` would overflow, as `xfmsta_`."
+@inline function _m_xfm_overflow(jac::SMatrix{3, 3}, v::SVector{3})
+    toobig = sqrt(floatmax(Float64) / 100.0)
+    for i in 1:3, j in 1:3
+        sqrt(abs(primal(jac[i, j]))) * sqrt(abs(primal(v[j]))) > toobig &&
+            throw(
+            SpiceError(
+                :numericoverflow,
+                "a product of a Jacobian element and a velocity component would overflow"
+            )
+        )
+    end
+    return nothing
+end
+
+# A 3-vector or a 3 by 3 matrix of the element type `T`, built from its elements: Zygote
+# has no rule for the constructors of StaticArrays from a tuple.
+@inline _m_sv3(::Type{T}, v) where {T} = SVector{3, T}(v[1], v[2], v[3])
+@inline _m_sm3(::Type{T}, m) where {T} = SMatrix{3, 3, T, 9}(
+    m[1, 1], m[2, 1], m[3, 1], m[1, 2], m[2, 2], m[3, 2], m[1, 3], m[2, 3], m[3, 3]
+)
+
+"""
+    xfmsta([ctx,] istate, icosys, ocosys, body) -> SVector{6}
+
+Return the state `istate` converted from the coordinate system `icosys` to the
+coordinate system `ocosys`, as
+`xfmsta_c` of CSPICE.
+
+A state is three coordinates followed by their time derivatives. The names of the
+systems ignore case and blanks. Angles are in radians. A length has the unit of the
+input; with `"GEODETIC"` or `"PLANETOGRAPHIC"` it is in km, the unit of the radii.
+
+| System             | Coordinates                          |
+|:-------------------|:-------------------------------------|
+| `"RECTANGULAR"`    | x, y, z                              |
+| `"CYLINDRICAL"`    | distance from the z axis, lon, z     |
+| `"LATITUDINAL"`    | distance from the origin, lon, lat   |
+| `"SPHERICAL"`      | distance from the origin, colat, lon |
+| `"GEODETIC"`       | lon, lat, alt                        |
+| `"PLANETOGRAPHIC"` | lon, lat, alt                        |
+
+`body` (name or ID) gives the spheroid of the last two systems, from `BODY<id>_RADII`
+in the kernel pool of `ctx`, or of [`default_context`](@ref) without `ctx`. It is not
+read for the other systems, so any name but `""` is enough there. Each output longitude
+has the range of the conversion from rectangular coordinates to its system, such as
+[`reccyl`](@ref); the planetographic one also throws the errors of [`recpgr`](@ref).
+
+Throws:
+- `SpiceError(:emptystring)` if `icosys`, `ocosys` or a name `body` is `""`.
+- `SpiceError(:coordsysnotrec)` if a system name is not known.
+- `SpiceError(:idcodenotfound)` if `body` is needed and is a name without an ID.
+- `SpiceError(:kernelvarnotfound)` if `body` is needed and has no radii in the pool,
+  `SpiceError(:typemismatch)` if they are not numeric.
+- `SpiceError(:invalidcount)` if there are fewer than 3 radii,
+  `SpiceError(:arraytoosmall)` if there are more than 3.
+- `SpiceError(:badaxislength)` if a radius is not positive.
+- `SpiceError(:invalidradius)` if the radii give no finite flattening.
+- `SpiceError(:notsupported)` if the first two radii of `body` differ.
+- `SpiceError(:invalidstate)` if the position is on the z axis and the velocity is
+  not along it; the output rates are then not defined.
+- `SpiceError(:numericoverflow)` if a velocity component would overflow.
+- `SpiceError(:badarg)` if `istate` does not have 6 elements.
+
+!!! warning "Difference from CSPICE"
+    On the z axis, CSPICE gives the rate of z as the rate of the distance (latitudinal
+    and spherical systems) and of the altitude (geodetic and planetographic systems),
+    which has the wrong sign on the negative z axis. Almanac gives the rate of `|z|`,
+    and `|dz/dt|` at the origin.
+
+# Examples
+A point on the x axis that moves along y has a longitude rate:
+```jldoctest
+julia> s = xfmsta([2, 0, 0, 0, 1, 0], "RECTANGULAR", "LATITUDINAL", "EARTH");
+
+julia> s == [2, 0, 0, 0, 0.5, 0]
+true
+```
+
+See also [`reclat`](@ref), [`recgeo`](@ref), [`recpgr`](@ref), [`dlatdr`](@ref).
+
+# References
+
+- [NAIF documentation of `xfmsta_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/xfmsta_c.html)
+"""
+function xfmsta(
+        ks::KernelSet, istate::AbstractVector, icosys::AbstractString,
+        ocosys::AbstractString, body::NameOrID
+    )
+    _chkfstr("xfmsta", "string `icosys`", icosys)
+    _chkfstr("xfmsta", "string `ocosys`", ocosys)
+    body isa AbstractString && _chkfstr("xfmsta", "string `body`", body)
+    s = _m_v6(istate)
+    isys = _m_cosys(icosys)
+    osys = _m_cosys(ocosys)
+    (isys == 0 || osys == 0) && throw(
+        SpiceError(
+            :coordsysnotrec,
+            "a coordinate system of \"$icosys\", \"$ocosys\" is not recognized"
+        )
+    )
+    isys == osys && return s / 1.0
+    T = typeof(atan(s[1] / 1.0))
+    re = 1.0
+    f = 0.0
+    if isys >= 5 || osys >= 5
+        id = _m_bodyid(ks, body, :idcodenotfound)
+        r1, r2, r3 = _positive_radii(ks, id)
+        sqrt(abs(r1 - r3)) / sqrt(abs(r1)) >= sqrt(floatmax(Float64)) &&
+            throw(SpiceError(:invalidradius, "the radii of body $body give no flattening"))
+        r1 == r2 || throw(
+            SpiceError(
+                :notsupported,
+                "body $body has two different equatorial radii; a spheroid is required"
+            )
+        )
+        re = r1
+        f = (r1 - r3) / r1
+    end
+    c1, c2, c3 = s[1], s[2], s[3]
+    rates = SVector(s[4], s[5], s[6])
+    if isys == 1
+        ipos = SVector{3, T}(c1, c2, c3)
+        ivel = _m_sv3(T, rates)
+    else
+        if isys == 2
+            ipos = _m_sv3(T, _m_cylrec(c1, c2, c3))
+            jac = _m_sm3(T, _m_drdcyl(c1, c2, c3))
+        elseif isys == 3
+            ipos = _m_sv3(T, _m_latrec(c1, c2, c3))
+            jac = _m_sm3(T, _m_drdlat(c1, c2, c3))
+        elseif isys == 4
+            ipos = _m_sv3(T, _m_sphrec(c1, c2, c3))
+            jac = _m_sm3(T, _m_drdsph(c1, c2, c3))
+        elseif isys == 5
+            ipos = _m_sv3(T, _m_georec(c1, c2, c3, re, f))
+            jac = _m_sm3(T, _m_drdgeo(promote(c1, c2, c3, re, f)...))
+        else
+            ipos = _m_sv3(T, pgrrec(ks, body, c1, c2, c3, re, f))
+            jac = _m_sm3(T, drdpgr(ks, body, c1, c2, c3, re, f))
+        end
+        _m_xfm_overflow(jac, rates)
+        ivel = _m_sv3(T, _m_mxv(jac, rates))
+    end
+    osys == 1 && return _m_state(ipos, ivel)
+    if abs(primal(ipos[1])) + abs(primal(ipos[2])) == 0.0
+        abs(primal(ivel[1])) + abs(primal(ivel[2])) == 0.0 || throw(
+            SpiceError(
+                :invalidstate,
+                "the position is on the z axis and the velocity is not: the output rates are not defined"
+            )
+        )
+        z0 = zero(T)
+        osys == 2 && return _m_state(_m_sv3(T, _m_reccyl(ipos)), SVector(z0, z0, ivel[3]))
+        # The rate of the distance and of the altitude is that of |z|, which CSPICE takes
+        # as the rate of z also on the negative z axis.
+        z, vz = primal(ipos[3]), ivel[3]
+        rate = (z > 0.0 || (z == 0.0 && primal(vz) >= 0.0)) ? vz : -vz
+        if osys == 3
+            return _m_state(_m_sv3(T, _m_reclat(ipos, false)), SVector(rate, z0, z0))
+        elseif osys == 4
+            return _m_state(_m_sv3(T, _m_recsph(ipos)), SVector(rate, z0, z0))
+        elseif osys == 5
+            return _m_state(_m_sv3(T, _m_recgeo(ipos, re, f)), SVector(z0, z0, rate))
+        end
+        return _m_state(_m_sv3(T, recpgr(ks, body, ipos, re, f)), SVector(z0, z0, rate))
+    end
+    if osys == 2
+        jac = _m_sm3(T, _m_invort(_m_drdcyl(_m_reccyl(ipos)...)))
+        opos = _m_sv3(T, _m_reccyl(ipos))
+    elseif osys == 3
+        jac = _m_sm3(T, _m_invort(_m_drdlat(_m_reclat(ipos, false)...)))
+        opos = _m_sv3(T, _m_reclat(ipos, false))
+    elseif osys == 4
+        jac = _m_sm3(T, _m_invort(_m_drdsph(_m_recsph(ipos)...)))
+        opos = _m_sv3(T, _m_recsph(ipos))
+    elseif osys == 5
+        jac = _m_sm3(T, _m_dgeodr(ipos, re, f))
+        opos = _m_sv3(T, _m_recgeo(ipos, re, f))
+    else
+        jac = _m_sm3(T, dpgrdr(ks, body, ipos[1], ipos[2], ipos[3], re, f))
+        opos = _m_sv3(T, recpgr(ks, body, ipos, re, f))
+    end
+    _m_xfm_overflow(jac, ivel)
+    return _m_state(opos, _m_mxv(jac, ivel))
+end
+@_context_forms xfmsta(
+    istate::AbstractVector, icosys::AbstractString, ocosys::AbstractString, body::NameOrID
+)
+
+# --- units (the table `_M_UNITS` is in `math/kernels.jl`) -----------------------------
+
+"""
+    convrt(x, in, out)
+
+Return the measurement `x` converted from the unit `in` to the unit `out`, as
+`convrt_c` of CSPICE.
+
+| Class    | Units                                                                 |
+|:---------|:----------------------------------------------------------------------|
+| angle    | `RADIANS`, `DEGREES`, `ARCMINUTES`, `ARCSECONDS`, `HOURANGLE`, `MINUTEANGLE`, `SECONDANGLE` |
+| distance | `METERS`, `M`, `KILOMETERS`, `KM`, `CENTIMETERS`, `CM`, `MILLIMETERS`, `MM`, `FEET`, `INCHES`, `YARDS`, `STATUTE_MILES`, `NAUTICAL_MILES`, `AU`, `LIGHTSECS`, `LIGHTYEARS`, `PARSECS` |
+| time     | `SECONDS`, `MINUTES`, `HOURS`, `DAYS`, `JULIAN_YEARS`, `TROPICAL_YEARS`, `YEARS` |
+
+The names ignore case and trailing blanks. `YEARS` is `JULIAN_YEARS`.
+
+Throws `SpiceError(:emptystring)` if `in` or `out` is `""`, `SpiceError(:unitsnotrec)`
+if a unit is not known, and `SpiceError(:incompatibleunits)` if the two units are of
+different classes.
+
+# Examples
+```jldoctest
+julia> convrt(1.5, "HOURS", "MINUTES")
+90.0
+
+julia> convrt(1, "km", "METERS")
+1000.0
+```
+
+# References
+
+- [NAIF documentation of `convrt_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/convrt_c.html)
+"""
+function convrt(x::Real, in::AbstractString, out::AbstractString)
+    _chkfstr("convrt", "string `in`", in)       # CHKFSTR of convrt_c
+    _chkfstr("convrt", "string `out`", out)
+    return _convrt(x, in, out)
+end
+
+# `convrt_` without the checks of `convrt_c`. The readers of kernel variables call it, as
+# SPICELIB calls `convrt_`: there an empty unit is a blank one, which is not recognized.
+function _convrt(x::Real, in::AbstractString, out::AbstractString)
+    i = _m_unit(in)
+    j = _m_unit(out)
+    (i == 0 || j == 0) && throw(
+        SpiceError(
+            :unitsnotrec,
+            "the units \"$in\" or \"$out\" were not recognized"
+        )
+    )
+    _M_UNITS[i][3] === _M_UNITS[j][3] || throw(
+        SpiceError(
+            :incompatibleunits,
+            "cannot convert $in ($(_M_UNITS[i][3])) to $out ($(_M_UNITS[j][3]))"
+        )
+    )
+    return _m_f(x) * _M_UNITS[i][2] / _M_UNITS[j][2]
+end

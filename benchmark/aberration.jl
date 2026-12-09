@@ -1,0 +1,77 @@
+# Aberration benchmark, Almanac against CSPICE (SPICE.jl), as `states.jl` with NONE to CN+S.
+#     julia --startup-file=no --project=benchmark benchmark/aberration.jl
+
+include("common.jl")
+using Almanac
+import SPICE
+include("loops.jl")
+
+require_kernels(Kernels.DE440S)
+
+const EARTH, MOON, J2000 = 399, 301, 1
+
+# Every loop sums one component, so the calls are not removed.
+function loop_alm_ezr(ctx, epochs, abcorr)
+    acc = 0.0
+    for et in epochs
+        s, _ = spkezr(ctx, EARTH, et, J2000, abcorr, MOON)
+        acc += s[1]
+    end
+    return acc
+end
+function loop_alm_pos(ctx, epochs, abcorr)
+    acc = 0.0
+    for et in epochs
+        p, _ = spkpos(ctx, EARTH, et, J2000, abcorr, MOON)
+        acc += p[1]
+    end
+    return acc
+end
+function loop_cspice_pos(epochs, abcorr)
+    acc = 0.0
+    for et in epochs
+        p, _ = SPICE.spkpos("EARTH", et, "J2000", abcorr, "MOON")
+        acc += p[1]
+    end
+    return acc
+end
+
+function main()
+    epochs = anise_epochs()
+    n = length(epochs)
+    SPICE.kclear(); SPICE.furnsh(Kernels.DE440S)
+    ctx = SpiceContext(); furnsh(ctx, Kernels.DE440S)
+
+    # One group per call and correction, so that each Almanac row has its CSPICE row.
+    rows = Row[]
+    for ab in ("NONE", "LT", "LT+S", "CN+S")
+        g = "spkezr $ab"
+        push!(rows, bench_row(g, "Almanac spkezr, string correction", loop_alm_ezr, ctx, epochs, ab; n))
+        push!(rows, bench_row(g, "Almanac spkezr, Aberration", loop_alm_ezr, ctx, epochs, Aberration(ab); n))
+        push!(rows, bench_row(g, "CSPICE spkezr (SPICE.jl)", loop_cspice_ezr, epochs, "EARTH", "J2000", ab, "MOON"; n))
+    end
+    for ab in ("LT+S", "CN+S")
+        g = "spkpos $ab"
+        push!(rows, bench_row(g, "Almanac spkpos", loop_alm_pos, ctx, epochs, ab; n))
+        push!(rows, bench_row(g, "CSPICE spkpos (SPICE.jl)", loop_cspice_pos, epochs, ab; n))
+    end
+    # Jets have no CSPICE counterpart; order 1 is the state of spkezr.
+    for ab in ("LT+S", "CN+S"), N in 1:3
+        push!(rows, bench_row("spkder $ab", "Almanac spkder Val($N)", loop_alm_spkder, ctx, epochs, EARTH, J2000, ab, MOON, Val(N); n))
+    end
+
+    text = run_header("Aberration benchmark: Almanac, CSPICE") * """
+        Kernel: `$(Kernels.DE440S)` only, in both engines.
+        Epochs: 100, evenly spaced from 1900-01-01 12:00 ET to 2099-01-01 12:00 ET (end excluded).
+
+        ## Time per query
+
+        """ * markdown_table(rows)
+    println()
+    println(text)
+    write_results("aberration", text, rows)
+    SPICE.kclear()
+    return rows
+end
+
+main()

@@ -1,0 +1,134 @@
+# Kernels, contexts and the kernel pool
+
+A call that reads kernels takes an optional [`SpiceContext`](@ref) or
+[`KernelSet`](@ref), written `[ctx,]` in its signature. A call that reads no kernel, such
+as `vnorm`, takes no context. [Contexts and threads](@ref) shows contexts in use.
+
+These calls take a `SpiceContext` and refuse a `KernelSet`:
+
+- the calls that change a context: [`furnsh`](@ref), [`unload`](@ref), [`kclear`](@ref),
+  [`eklef`](@ref), [`ekuef`](@ref), [`load_samples!`](@ref), [`load_function!`](@ref),
+  [`add_ephemeris!`](@ref), [`add_frame!`](@ref), the calls of
+  [Changing the kernel pool](@ref) and [`boddef`](@ref);
+- the calls that set or read a setting of a context: [`timdef`](@ref),
+  [`tsetyr`](@ref), [`tparch`](@ref), [`gfstol`](@ref), [`dskstl`](@ref) and
+  [`dskgtl`](@ref).
+
+A call that has a `found` flag in CSPICE returns `nothing` where CSPICE sets the flag to
+false, except these calls:
+
+- [`gdpool`](@ref), [`gipool`](@ref) and [`gcpool`](@ref) throw a
+  [`SpiceError`](@ref) of kind `:kernelvarnotfound`;
+- [`expool`](@ref), [`daffna`](@ref) and [`daffpa`](@ref) return `false`;
+- [`gnpool`](@ref) returns an empty vector.
+
+## Contexts and errors
+
+A call that fails throws a [`SpiceError`](@ref). This abstract type has two subtypes:
+[`SpiceKindError`](@ref) for most failures, and [`SpkInsufficientDataError`](@ref) for
+missing SPK data. Both have the fields `kind` and `msg`.
+
+```@docs
+SpiceContext
+default_context
+KernelSet
+SpiceError
+SpiceKindError
+SpkInsufficientDataError
+Almanac.ERROR_KINDS
+```
+
+## Loading and inspecting kernels
+
+```@docs
+furnsh
+unload
+kclear
+ktotal
+kinfo
+kdata
+tkvrsn
+getfat
+spkobj
+spkobj!
+spkcov
+spkcov!
+```
+
+## Text kernels in JSON
+
+A file named `*.json` is read as a text kernel written as one JSON object, in the
+format of [jsonspice](https://github.com/jacobwilliams/jsonspice), which
+[PEPPER](https://github.com/jacobwilliams/pepper) also reads. [`furnsh`](@ref),
+[`ldpool`](@ref), [`unload`](@ref), [`kinfo`](@ref) and meta-kernels (text kernels
+that list other kernels to load) accept it;
+CSPICE does not. The extension decides the format: a JSON file with another extension
+is read as a classic text kernel, and loads no variable and throws no error, because it has no `\begindata`.
+
+```json
+// lander.json
+{
+    "+NAIF_BODY_NAME": "MY LANDER",
+    "+NAIF_BODY_CODE": -1100,
+    "BODY-1100_RADII": [0.002, 0.002, 0.001],
+    "MY_LANDER_LAUNCH": "@2026-NOV-11/12:00",
+}
+```
+
+- Each member is one assignment. A key `"+NAME"` appends to the variable, like `+=`.
+- Numbers, `true` (1) and `false` (0) are numeric values. Strings are string values,
+  and a string that starts with `@` is a time.
+- An array holds numbers and times, or strings.
+- `//` line comments and trailing commas are allowed; any other JSON5 syntax is an
+  error.
+
+JSON numbers are read correctly rounded, while the numbers of a text kernel are read
+as CSPICE reads them, which can be a few units in the last place off, so one value
+written in the two formats can give pools that differ in the last bits.
+
+## Reading the kernel pool
+
+```@docs
+gdpool
+gcpool
+gipool
+bodvrd
+bodvcd
+bodfnd
+expool
+dtpool
+gnpool
+szpool
+stpool
+badkpv
+```
+
+## Changing the kernel pool
+
+```@docs
+pdpool
+pcpool
+pipool
+dvpool
+lmpool
+ldpool
+clpool
+swpool
+cvpool
+dwpool
+poolversion
+```
+
+## Body and frame names
+
+```@docs
+bodn2c
+bodc2n
+bodc2s
+bods2c
+scn2id
+scid2n
+boddef
+namfrm
+frmnam
+```

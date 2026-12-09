@@ -1,0 +1,7 @@
+Manifest*.toml
+/test/data
+/benchmark/results/
+*.cov
+test/.group_seconds
+/docs/build/
+__pycache__/
