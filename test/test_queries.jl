@@ -181,6 +181,18 @@ end
         @test state_query(ctx, -1000, "J2000", "NONE", 399) isa StateQuery
         q = state_query(ctx, -1000, "J2000", "NONE", 399)
         @test kind(() -> q(t1 + 10)) === kind(() -> spkezr(ctx, -1000, t1 + 10, "J2000", "NONE", 399))
+        # Regression: a frame without a center, which `frinfo` refuses, serves data that
+        # are already in that frame, as in `spkezr`.
+        cinc = SpiceContext()
+        lmpool(
+            cinc, [
+                "FRAME_INCF = 1500077", "FRAME_1500077_NAME = 'INCF'", "FRAME_1500077_CLASS = 4",
+                "FRAME_1500077_CLASS_ID = 1500077", "TKFRAME_1500077_RELATIVE = 'J2000'",
+                "TKFRAME_1500077_SPEC = 'MATRIX'", "TKFRAME_1500077_MATRIX = ( 0 1 0 -1 0 0 0 0 1 )",
+            ]
+        )
+        add_ephemeris!(probe, cinc, -1000, 399, "INCF", t0, t1)
+        @test state_query(cinc, -1000, "INCF", "NONE", 399)(5.0) == spkezr(cinc, -1000, 5.0, "INCF", "NONE", 399)
     end
 
     # The default `show` prints one short line, not the whole snapshot of the

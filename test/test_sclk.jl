@@ -160,6 +160,9 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
         @test throws_kind(() -> sce2t(ctx, sc, 1.0e12), :valueoutofrange)
         # `sce2t` extends the first record to earlier epochs; the result is then negative.
         @test throws_kind(() -> sce2t(ctx, sc, -10.0), :valueoutofrange)
+        # Regression: just before the first tick the result is +0.0, as CSPICE rounds twice.
+        e0 = sct2e(ctx, sc, 0.0) - 1.0e-9
+        @test sce2t(ctx, sc, e0) === SPICE.sce2t(sc, e0) === 0.0
         @test throws_kind(() -> scdecd(ctx, sc, -1.0), :valueoutofrange)
         @test throws_kind(() -> scdecd(ctx, sc, mx + 1.0), :valueoutofrange)
         @test throws_kind(() -> scfmt(ctx, sc, -1.0), :valueoutofrange)

@@ -313,7 +313,7 @@ Throws `SpiceError(:valueoutofrange)` if the rounded value is outside the clock 
     @inbounds c1, c2, c3 = coef[k + 1], coef[k + 2], coef[k + 3]
     c3 <= 0.0 && _sclk_badrate(clock.id)
     rate = 1.0 / (c3 / clock.tikmsc)
-    sclkdp = _dnint(c1 + rate * (partim - c2))
+    sclkdp = _dnint(_dnint(c1 + rate * (partim - c2)))    # twice, as `scet01_`: +0.0, not -0.0
     (sclkdp < _dnint(coef[1]) || sclkdp > clock.mxtick || isnan(sclkdp)) &&
         _sclk_range(clock.id, "the epoch $et")
     return sclkdp

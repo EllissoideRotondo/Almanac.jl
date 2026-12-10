@@ -71,7 +71,7 @@ See also [`rotation_query`](@ref).
 function state_query(ks::KernelSet, targ::NameOrID, ref::NameOrID, abcorr, obs::NameOrID)
     corr = abcorr isa Aberration ? abcorr : Aberration(abcorr)
     t, o, f = body_code(ks, targ), body_code(ks, obs), frame_id(ks, ref)
-    frame_def(ks, f)                         # the frame must be defined
+    _check_frame_known(ks, f)
     return StateQuery(ks, t, o, f, corr)
 end
 @_context_forms state_query(targ::NameOrID, ref::NameOrID, abcorr, obs::NameOrID)

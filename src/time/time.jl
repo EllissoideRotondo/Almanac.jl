@@ -8,19 +8,23 @@ const _HALFD = 43200.0        # `_SPD` and `_JD2000` are in math/kernels.jl
 """
     build_lsk(pool) -> Union{Nothing,LeapSeconds}
 
-Return the leap-second data when `pool` has all of `DELTET/DELTA_T_A`, `DELTET/K`,
-`DELTET/EB` and `DELTET/M` (two values) as numeric variables, and `nothing` otherwise.
-The table `delta_at` is `DELTET/DELTA_AT` if that is a non-empty list of pairs, and
-empty otherwise: `unitim` needs only the four constants, as in CSPICE.
+Return the leap-second data of `pool`, or `nothing` if it has neither the constants nor
+the table. The constants are `DELTET/DELTA_T_A`, `DELTET/K`, `DELTET/EB` and `DELTET/M`
+(two values); they are NaN unless all are numeric variables. The table `delta_at` is
+`DELTET/DELTA_AT` if that is a non-empty list of pairs, and empty otherwise. As in
+CSPICE, `unitim` needs only the constants, and `ttrans` between calendar formats only
+the table.
 """
 function build_lsk(pool::AbstractDict{String, PoolValue})::Union{Nothing, LeapSeconds}
     num(key) = _pool_numbers(pool, key)
     dta, k, eb = num("DELTET/DELTA_T_A"), num("DELTET/K"), num("DELTET/EB")
     m, dat = num("DELTET/M"), num("DELTET/DELTA_AT")
-    (dta === nothing || k === nothing || eb === nothing || m === nothing) && return nothing
-    (isempty(dta) || isempty(k) || isempty(eb) || length(m) < 2) && return nothing
     table = (dat === nothing || length(dat) < 2 || isodd(length(dat))) ? Float64[] : copy(dat)
-    l = LeapSeconds(dta[1], k[1], eb[1], (m[1], m[2]), table, true)
+    has = !any(isnothing, (dta, k, eb, m)) && !isempty(dta) && !isempty(k) && !isempty(eb) &&
+        length(m) >= 2
+    (has || !isempty(table)) || return nothing
+    l = has ? LeapSeconds(dta[1], k[1], eb[1], (m[1], m[2]), table, true) :
+        LeapSeconds(NaN, NaN, NaN, (NaN, NaN), table, true)
     return LeapSeconds(l.delta_t_a, l.k, l.eb, l.m, l.delta_at, _lsk_ordered(l))
 end
 
@@ -67,9 +71,10 @@ end
 "`_lsk` for the conversions of `unitim_`, which need the four constants and not the table."
 function _lsk_constants(ks::KernelSet, kind::Symbol)::LeapSeconds
     l = ks.lsk
-    l === nothing && _throw_nolsk(kind)
+    (l === nothing || !_lsk_has_constants(l)) && _throw_nolsk(kind)
     return l
 end
+_lsk_has_constants(l::LeapSeconds) = !isnan(l.delta_t_a)
 @noinline _throw_nolsk(kind::Symbol) = throw(
     SpiceError(
         kind,
@@ -145,6 +150,7 @@ result of its own type with the derivative 0.
 """
 function _deltet_eval(ks::KernelSet, epoch::Real, isutc::Bool)::Float64
     l = _lsk(ks, :kernelvarnotfound)
+    _lsk_has_constants(l) || _throw_nolsk(:kernelvarnotfound)
     t = primal(epoch)
     dleap = l.delta_at
     dta, k, eb = l.delta_t_a, l.k, l.eb
@@ -577,6 +583,7 @@ end
 
 "Return `epoch` of the uniform scale `i` in the uniform scale `o` with the arithmetic of CSPICE `unitim`. Generic over the number type; does not allocate."
 @inline function _unitim(l::LeapSeconds, epoch::Real, i::Int, o::Int)
+    _lsk_has_constants(l) || _throw_nolsk(:missingtimeinfo)
     t = epoch * 1.0
     i == o && return t
     dta, k, eb = l.delta_t_a, l.k, l.eb

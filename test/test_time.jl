@@ -1027,6 +1027,12 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         @test timout(c4, 5.0e8, "SP2000.### ::TDB") == timout(ctx, 5.0e8, "SP2000.### ::TDB")
         @test throws_kind(() -> timout(c4, 5.0e8, "YYYY ::TDB"), :noleapseconds)
         @test oracle_outcome(() -> SPICE.unitim(0.0, "UTC", "TDB")) === nothing
+        # Regression: with the table and no constants, CSPICE converts a TDB string, which
+        # needs only the table, and refuses the conversions that need the constants.
+        ctab = SpiceContext()
+        pdpool(ctab, "DELTET/DELTA_AT", gdpool(ctx, "DELTET/DELTA_AT"))
+        @test str2et(ctab, "2010-05-01 12:00 TDB") === str2et(ctx, "2010-05-01 12:00 TDB")
+        @test throws_kind(() -> str2et(ctab, "2010-05-01 12:00"), :missingtimeinfo)
         # An infinite epoch gives NaN, as CSPICE does.
         for x in (Inf, -Inf)
             @test isequal(unitim(ctx, x, "TDT", "TDB"), SPICE.unitim(x, "TDT", "TDB"))
