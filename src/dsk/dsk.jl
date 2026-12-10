@@ -1323,12 +1323,14 @@ segment, so that only the pointers inside the data can be out of range later; th
 `SpiceError(:invalidformat)` if they do not fit. The bounding sphere has a NaN radius
 if the coordinate system is not 1, 3 or 4 or its bounds are not valid; a query on
 such a segment then throws the error that CSPICE throws. With `scan`, the voxel
-pointers of a type 2 segment are read once for its `voxtop` (`_dsk_voxtop`); else its
-elements are -1.
+pointers of a type 2 segment are read for its `voxtop` (`_dsk_voxtop`), once for all
+the descriptors of a file with the same addresses, which `scan` (a `Dict`) keeps; else
+its elements are -1.
 """
 function _dsk_segment(
         ints::Vector{Int32}, dps::Vector{Float64}, d::DLADescr, file::Integer,
-        path::AbstractString, scan::Bool = false
+        path::AbstractString,
+        scan::Union{Nothing, Dict{NTuple{4, Int}, NTuple{17, Int}}} = nothing
     )
     dsc = _dsk_descr(dps, d, path)
     (
@@ -1364,8 +1366,9 @@ function _dsk_segment(
         )
     end
     seg = DSKSegment(Int32(file), UInt64(0), d, dsc, ctr, rad, hdr, _DSK_NOTOP)
-    (scan && dsc.dtype == 2) || return seg
-    return DSKSegment(Int32(file), UInt64(0), d, dsc, ctr, rad, hdr, _dsk_voxtop(ints, seg))
+    (scan !== nothing && dsc.dtype == 2) || return seg
+    top = get!(() -> _dsk_voxtop(ints, seg), scan, (d.ibase, d.isize, d.dbase, d.dsize))
+    return DSKSegment(Int32(file), UInt64(0), d, dsc, ctr, rad, hdr, top)
 end
 
 """
@@ -1475,7 +1478,8 @@ function open_dsk(path::AbstractString)
                 "the DAS file $path has the ID word $(repr(h.idword)), not DAS/DSK"
             )
         )
-        DSKSegment[_dsk_segment(h.ints, h.dps, d, 0, path, true) for d in _dla_segments(h.ints, path)]
+        tops = Dict{NTuple{4, Int}, NTuple{17, Int}}()
+        DSKSegment[_dsk_segment(h.ints, h.dps, d, 0, path, tops) for d in _dla_segments(h.ints, path)]
     catch
         _das_release!(h)                 # see `_unmap!`
         rethrow()
@@ -1671,7 +1675,13 @@ function _dsk_x02(
                 nplate = Int(@inbounds ints[offlst + voxptr])
                 (nplate <= 0 || voxptr + nplate <= hdr.voxnpl) ||
                     _dsk_bad_pointer("voxel-plate list end", voxptr + nplate, hdr.voxnpl)
+                over = nref <= _DSK_PLTBUF
                 nref += max(nplate, 0)
+                # The first pass of the limit decides whether CSPICE throws, before the plates
+                (over && nref > _DSK_PLTBUF) && _dsk_plate_overflow(
+                    ints, seg, (ax1, ax2, ax3), (s12, s13), (step1, step2, step3), start, nc,
+                    (nvx, ic1, ic2, ic3, ax2err, ax3err)
+                )
                 for k in 1:nplate
                     # invariant: (have, near, plid, xpt) is the nearest valid hit among
                     # the plates 1 .. k-1 of this voxel
@@ -1805,6 +1815,48 @@ function _dsk_walk_plates(ints::Vector{Int32}, w::_DSKWalk, state, first::Bool, 
     return nc, nref
 end
 
+"The fixed quantities of the walk of the ray in `seg` with axis order `axes`."
+function _dsk_walk(
+        seg::DSKSegment, axes::NTuple{3, Int}, slopes::NTuple{2, Float64}, steps::NTuple{3, Int}
+    )
+    hdr = seg.hdr
+    vg = hdr.vgrext
+    cgscal = hdr.cgscal
+    return _DSKWalk(
+        axes[1], axes[2], slopes..., steps..., vg[axes[1]], vg[axes[2]], vg[axes[3]], cgscal,
+        vg[1] ÷ cgscal, vg[2] ÷ cgscal, _dsk_ncgr(hdr), _dsk_off_cgrptr(seg),
+        _dsk_off_voxptr(seg), _dsk_off_voxlst(seg), hdr.voxnpt, hdr.voxnpl, seg.voxtop
+    )
+end
+
+"""
+    _dsk_plate_overflow(ints, seg, axes, slopes, steps, start, nc, here)
+
+Called when the plate lists of the first `nc` voxels of the walk, to the voxel `here`
+(`(nvx, ic1, ic2, ic3, ax2err, ax3err)`), pass `_DSK_PLTBUF` entries. Throws the error
+of `xdda` or of the plate buffer that CSPICE throws for the whole ray before it tests a
+plate, so that the plates of a damaged or crafted segment are never tested many times.
+Returns `nothing` if the plates of the voxel group that holds `here` fit the buffer.
+"""
+@noinline function _dsk_plate_overflow(
+        ints::Vector{Int32}, seg::DSKSegment, axes::NTuple{3, Int},
+        slopes::NTuple{2, Float64}, steps::NTuple{3, Int}, start, nc::Int, here
+    )
+    vg = seg.hdr.vgrext
+    nvx, ic1, ic2, ic3, ax2err, ax3err = here
+    _dsk_xdda_rest(
+        nvx, ic1, ic2, ic3, ax2err, ax3err, slopes..., steps..., vg[axes[1]], vg[axes[2]],
+        vg[axes[3]]
+    )
+    w = _dsk_walk(seg, axes, slopes, steps)
+    n, total = _dsk_walk_plates(ints, w, start, true, typemax(Int))
+    ngrp1 = max(1, (n + 1) ÷ 2)
+    _, ref1 = _dsk_walk_plates(ints, w, start, true, ngrp1)
+    nc <= ngrp1 && _dsk_plate_buffer_full(ref1)
+    total - ref1 > _DSK_PLTBUF && _dsk_plate_buffer_full(total - ref1)
+    return nothing
+end
+
 @noinline _dsk_plate_buffer_full(n::Int) = _throw_spice(
     :arraytoosmall,
     "the plate lists of a group of voxels of the ray have $n entries; the plate " *
@@ -1831,14 +1883,7 @@ first group is walked again only if the ray has more than `_DSK_PLTBUF` entries 
         slopes::NTuple{2, Float64}, steps::NTuple{3, Int}, start, nc::Int, nref::Int, hit
     )
     @assert nc >= 0 && nref >= 0
-    hdr = seg.hdr
-    vg = hdr.vgrext
-    cgscal = hdr.cgscal
-    w = _DSKWalk(
-        axes[1], axes[2], slopes..., steps..., vg[axes[1]], vg[axes[2]], vg[axes[3]], cgscal,
-        vg[1] ÷ cgscal, vg[2] ÷ cgscal, _dsk_ncgr(hdr), _dsk_off_cgrptr(seg),
-        _dsk_off_voxptr(seg), _dsk_off_voxlst(seg), hdr.voxnpt, hdr.voxnpl, seg.voxtop
-    )
+    w = _dsk_walk(seg, axes, slopes, steps)
     n, total = nc, nref
     if hit !== nothing && w.voxtop[1] >= 0
         left = _dsk_moves_left(hit[1], w.step1, w.n1) + _dsk_moves_left(hit[2], w.step2, w.n2) +

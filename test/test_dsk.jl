@@ -406,6 +406,60 @@ function dsk_part_3(env)
         dascls(lh)
     end
     dsk_plate_buffer(dir)
+    dsk_shared_lists(dir)
+    return nothing
+end
+
+"""
+    dsk_shared_lists(dir)
+
+Regression: a crafted segment whose 2000 voxels share one list of 500 plates, described
+by three DLA descriptors. `dskx02` throws before it tests the plates, as CSPICE does,
+and the file loads with the list read once; both took minutes on larger such files.
+"""
+function dsk_shared_lists(dir)
+    g, l = 2000, 500
+    path = joinpath(dir, "shared.bds")
+    rm(path; force = true)
+    fix = zeros(Int, 100_007)
+    fix[1:7] .= (g, 1, 1, 1, g, l + 1, 0)
+    fix[8:(7 + g)] .= 1:g
+    spaixi = vcat(fix, fill(1, g), l, fill(1, l), zeros(Int, 3))
+    spaixd = [0.0, 1.0, 100.0, 101.0, 100.0, 100.0, 0.0, 0.0, 0.0, 1.0]
+    verts = [0.0 1.0 0.0; 100.0 100.0 101.0; 100.0 100.0 100.0]
+    w = dskopn(path, "shared", 0)
+    dskw02(
+        w, 499, 1, 2, "IAU_MARS", 3, zeros(10), 0.0, Float64(g), 0.0, 101.0, 0.0, 101.0,
+        -1.0e9, 1.0e9, verts, reshape([1, 2, 3], 3, 1), spaixd, spaixi
+    )
+    for _ in 1:2
+        dlabns(w)
+        dlaens(w)
+    end
+    dascls(w)
+    w = dasopw(path)                     # the empty segments get the first descriptor
+    f1 = Int(dasrdi(w, 2, 2)[1])
+    d1 = dasrdi(w, f1, f1 + 7)
+    p = Int(d1[2])
+    while p != -1
+        dasudi(w, p + 2, p + 7, d1[3:8])
+        p = Int(dasrdi(w, p + 1, p + 1)[1])
+    end
+    dascls(w)
+    v, r = V3(0.1, 0.5, 0.5), V3(1.0, 0.0, 0.0)
+    h = dasopr(path)
+    ch = c_dasopr(path)
+    try
+        kind = c_kind(() -> c_dskx02(ch, SPICE.dlabfs(ch), v, r))
+        @test kind === :arraytoosmall
+        @test alm_kind(() -> dskx02(h, dlabfs(h), v, r)) === kind
+        ctx = alm_context([path])
+        segs = KernelSet(ctx).dsk[Int32(499)]
+        @test length(segs) == 3 && all(s -> alm_kind(() -> dskx02(ctx, s, v, r)) === kind, segs)
+    finally
+        c_dascls(ch)
+        dascls(h)
+    end
     return nothing
 end
 

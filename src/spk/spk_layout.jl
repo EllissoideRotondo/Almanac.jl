@@ -279,14 +279,28 @@ end
 # ----------------------------------------------------------------------------------
 
 """
-    _segment_layout(data, kind, seg) -> Segment
+    _segment_layout(data, kind, seg, cache = nothing) -> Segment
 
 `seg`, a segment of a DAF of `kind` (`:SPK` or `:PCK`) over `data`, with its `layout`:
 the layout of an SPK type 10, 14 or 19 or a binary PCK type 3 segment whose meta data
 pass the checks of its evaluator, else zero. Never throws a `SpiceError`: a segment that
-fails the checks throws at evaluation, as in CSPICE.
+fails the checks throws at evaluation, as in CSPICE. The layout depends only on the
+data type and the addresses, so `cache`, a `Dict` for one file, keeps it for summaries
+that share them.
 """
-function _segment_layout(data::Vector{Float64}, kind::Symbol, seg::Segment)
+function _segment_layout(
+        data::Vector{Float64}, kind::Symbol, seg::Segment,
+        cache::Union{Nothing, Dict{NTuple{3, Int}, NTuple{6, Int32}}} = nothing
+    )
+    layout = cache === nothing ? _layout_words(data, kind, seg) :
+        get!(() -> _layout_words(data, kind, seg), cache, (Int(seg.dtype), seg.baddr, seg.eaddr))
+    return Segment(
+        seg.target, seg.center, seg.frame, seg.dtype, seg.t0, seg.t1, seg.file,
+        seg.baddr, seg.eaddr, seg.init, seg.intlen, seg.rsize, seg.nrec, layout
+    )
+end
+
+function _layout_words(data::Vector{Float64}, kind::Symbol, seg::Segment)
     @assert kind === :SPK || kind === :PCK
     zero = ntuple(_ -> Int32(0), Val(6))
     d = seg.dtype
@@ -309,8 +323,5 @@ function _segment_layout(data::Vector{Float64}, kind::Symbol, seg::Segment)
         end
     end
     @assert layout === zero || layout[1] >= 1
-    return Segment(
-        seg.target, seg.center, seg.frame, seg.dtype, seg.t0, seg.t1, seg.file,
-        seg.baddr, seg.eaddr, seg.init, seg.intlen, seg.rsize, seg.nrec, layout
-    )
+    return layout
 end

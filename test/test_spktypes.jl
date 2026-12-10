@@ -485,6 +485,38 @@ group("9. SPK data types against CSPICE") do
         @test throws_kind(() -> spkgeo(cbad, c19.body, c19.t1, 1, EARTH), :notsupported)
     end
 
+    # Regression: 51 summaries of one type 19 segment load with its mini-segments checked
+    # once (they took seconds on larger such files) and evaluate as the segment alone.
+    @apart @testset "summaries that share a segment" begin
+        dir = mktempdir()
+        one, dup = joinpath(dir, "one.bsp"), joinpath(dir, "dup.bsp")
+        m = 20
+        ivl = collect(0.0:m)
+        packts = reduce(vcat, [Float64.(i .+ (1:12)) .* 1.0e3 for i in 1:m])
+        epochs = reduce(vcat, [[i - 1.0, Float64(i)] for i in 1:m])
+        w = spkopn(one, "one", 0)
+        spkw19(w, -1000, 399, "J2000", 0.0, Float64(m), "one", fill(2, m), fill(1, m), fill(1, m), packts, epochs, ivl, true)
+        spkcls(w)
+        raw = read(one)
+        nrec = length(raw) ÷ 1024
+        fward = Int(reinterpret(Int32, raw[77:80])[1])
+        summ = raw[((fward - 1) * 1024 + 25):((fward - 1) * 1024 + 64)]
+        out = copy(raw)
+        for k in 1:2                     # two more summary records of 25 copies each
+            rec = zeros(UInt8, 1024)
+            rec[1:24] .= reinterpret(UInt8, [k < 2 ? nrec + k + 1.0 : 0.0, Float64(k == 1 ? fward : nrec + 1), 25.0])
+            for j in 0:24
+                rec[(25 + 40j):(24 + 40(j + 1))] .= summ
+            end
+            append!(out, rec)
+        end
+        out[((fward - 1) * 1024 + 1):((fward - 1) * 1024 + 8)] .= reinterpret(UInt8, [nrec + 1.0])
+        write(dup, out)
+        c1, c2 = alm_context([one]), alm_context([dup])
+        @test length(KernelSet(c2).spk[Int32(-1000)]) == 51
+        @test all(et -> spkgeo(c2, -1000, et, "J2000", 399) == spkgeo(c1, -1000, et, "J2000", 399), 0.25:1.5:19.75)
+    end
+
     # Regression: the evaluators give the CSPICE kinds for refused values; type 19 rounds
     # its selection flag as `spkr19`. Each case edits a file copy with `change(words, seg)`.
     @apart @testset "segment values refused with the kinds of CSPICE" begin

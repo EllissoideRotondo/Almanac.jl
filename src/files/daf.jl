@@ -506,6 +506,7 @@ function _daf_parse(
             maxsum = (_DAF_RECWORDS - 3) ÷ ss
             segments = Segment[]
             cksegments = CKSegment[]
+            layouts = Dict{NTuple{3, Int}, NTuple{6, Int32}}()    # by data type and addresses
             names = String[]
             rec = fward
             visited = 0
@@ -582,7 +583,7 @@ function _daf_parse(
                         target, center, frame, dtype, t0, t1, Int32(0),
                         b, e, init, intlen, rsize, nrec
                     )
-                    push!(segments, _segment_layout(data, kind, seg))
+                    push!(segments, _segment_layout(data, kind, seg, layouts))
                 end
                 rec = next
             end
