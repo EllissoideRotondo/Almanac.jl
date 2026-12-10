@@ -105,7 +105,10 @@ returns `nothing` in this case, and `ckgp` throws, both as in CSPICE.
     can reuse the segment of the earlier call although a segment of higher priority
     covers the request, a request in a gap of a type 5 segment changes the result of
     later requests, and the clock rate of a type 6 segment is rounded to a whole number
-    after a change of mini-segment.
+    after a change of mini-segment. In a type 5 segment whose last interpolation interval
+    is short, a request that `tol` moves to the end of an interval gives the pointing of
+    the packets, where CSPICE can find none, signal `SPICE(BADQUATSIGN)` or return a wrong
+    angular velocity.
 
 # Examples
 ```julia

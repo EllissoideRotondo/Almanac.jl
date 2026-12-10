@@ -64,6 +64,7 @@ error or the correct result.
 | `ckr06` (`ckgp`, `ckgpav`, on CK type 6) | On moving to the next mini-segment, rounds its clock rate to a whole number and keeps it, so later derivatives are wrong | The stored rate | `ck` |
 | `ckbsr` (`ckgp`, `ckgpav`) | Keeps the last segment found: `ckgp` right after `ckgpav` reuses it, although a segment of higher priority covers the request | No state between calls | `ck` |
 | `ckr05` (`ckgp`, `ckgpav`, on CK type 5) | After a request in a gap between interpolation intervals, keeps that interval, so a later request finds no pointing where a new process finds some | No state between calls | `ck` |
+| `ckr05` (`ckgp`, `ckgpav`, on CK type 5) | A request that the tolerance moves to the end of an interpolation interval, next to a last interval of fewer than half a window of packets, takes the word after the last epoch as a packet: no pointing, `SPICE(BADQUATSIGN)`, or a wrong angular velocity | The window stops at the last packet | `ck` |
 | `zzsgp4` (`evsgp4`) | For a resonant deep-space orbit, the integration does not return at an infinite epoch; a NaN epoch gives NaN | `:badarg` for an epoch or element epoch that is not finite | `sgp4` |
 | `zzsgp4` (`evsgp4`, SPK type 10) | An eccentricity above 1 gives no error, and the constants of the previous element set are kept | `:invalidelements` | `sgp4` |
 | f2c `open` (`dafopw`, `dasopw`) | A file that the process may not write is opened for read without an error, so the open for write succeeds and the first write fails | `:fileopenfail` at the open | `dafwrite` |

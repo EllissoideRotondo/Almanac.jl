@@ -683,7 +683,9 @@ function _ck_eval05seg(
             end
         end
         lsize = min(wndsiz ÷ 2, low)
-        rsize = min(wndsiz ÷ 2, n - high + 1)
+        # `n - low`: after a snap (`low == high`) the window of `ckr05_` takes the word after
+        # the last epoch as packet n + 1; it stops at packet n here.
+        rsize = min(wndsiz ÷ 2, n - high + 1, n - low)
         first = low - lsize + 1
         i = _lstltd(data, eb + first - 1, lsize + rsize, start)
         j = _lstltd(data, eb + first - 1, lsize + rsize, nstart)
@@ -692,7 +694,6 @@ function _ck_eval05seg(
         j > i || _throw_spice(:dafbeggtend, "CK type 5 segment with interval starts out of order")
         first += i
     end
-    # `lsize + rsize` can hold packet n + 1, which `dafgda_` reads from the file
     beg - 1 + (first - 1 + j - i) * packsz <= length(data) ||
         _throw_spice(:baddaf, "CK type 5 window past the end of the file")
     tt = t == p ? sclk : convert(T, t)

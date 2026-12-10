@@ -1198,13 +1198,16 @@ group(
     end
 
     # Regression: the window of `ckr05_` around a one-packet segment holds packet 2,
-    # which was read past the memory map when the segment ends the file (SIGSEGV).
+    # which was read past the memory map when the segment ends the file (SIGSEGV). The
+    # window stops at the last packet, so the moved segment gives the same pointing.
     @apart @testset "a type 5 window past the end of the file" begin
         p = joinpath(mktempdir(), "ck05_end.bc")
         hw = ckopn(p, "END")
         packet = reshape([0.5, 0.5, 0.5, 0.5, fill(0.1, 10)...], 14, 1)
         ckw05(hw, 2, 3, 100.0, 100.0, -77908, "J2000", true, "END", [100.0], packet, 1.0, 1, [100.0])
         ckcls(hw)
+        before = SpiceContext()
+        furnsh(before, cp(p, joinpath(dirname(p), "ck05_before.bc")))
         # Move the segment to the last words of the file and point its summary there.
         raw = read(p)
         s = (reinterpret(Int32, raw[77:80])[1] - 1) * 1024 + 40
@@ -1215,7 +1218,23 @@ group(
         write(p, raw)
         sctx = SpiceContext()
         furnsh(sctx, p)
-        @test throws_kind(() -> ckgpav(sctx, -77908, 100.0, 0.0, "J2000"), :baddaf)
+        want = ckgpav(before, -77908, 100.0, 0.0, "J2000")
+        @test want !== nothing && ckgpav(sctx, -77908, 100.0, 0.0, "J2000") == want
+    end
+
+    # Regression: a request that the tolerance moved to the start of a short last interval
+    # took the word after the last epoch as a packet (angular velocity 2e7 relative off).
+    @apart @testset "a type 5 request moved to a short last interval" begin
+        p = joinpath(mktempdir(), "ck05_short_last.bc")
+        hw = ckopn(p, "SHORT")
+        ticks = [10.0 * (k - 1) + (k >= 19 ? 50.0 : 0.0) for k in 1:20]
+        quats = [[cos(1.0e-3 * t), 0.0, 0.0, sin(1.0e-3 * t)] for t in ticks]
+        ckw05(hw, 1, 7, ticks[1], ticks[end], -77960, "J2000", true, "SHORT", ticks, quats, 1.0, 2, ticks[[1, 19]])
+        ckcls(hw)
+        sctx = SpiceContext()
+        furnsh(sctx, p)
+        cmat, av, clkout = ckgpav(sctx, -77960, ticks[19] - 0.5, 2.0, "J2000")
+        @test (cmat, av, clkout) == ckgpav(sctx, -77960, ticks[19], 0.0, "J2000")
     end
 
     # Regression: a type 5 subtype 3 quaternion that interpolates to zero gives the
