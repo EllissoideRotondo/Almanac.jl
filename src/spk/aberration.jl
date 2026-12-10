@@ -582,7 +582,8 @@ end
 
 "`abcorr_jet`, or `_abcorr_jet` of the mode `_CKExact{true}`, which is not inlined."
 @inline _abcorr_jet_mode(::_CKExact{false}, args...) = abcorr_jet(args...)
-@noinline _abcorr_jet_mode(mode::_CKExact{true}, args...) = _abcorr_jet(mode, args...)
+@noinline _abcorr_jet_mode(mode::_CKExact{true}, args::Vararg{Any, N}) where {N} =
+    _abcorr_jet(mode, args...)
 
 # --- public interface ---------------------------------------------------------------
 

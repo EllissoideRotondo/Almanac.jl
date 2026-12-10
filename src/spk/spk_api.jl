@@ -352,7 +352,7 @@ end
 
 "`spk_jet`, or `_spk_jet` of the mode `_CKExact{true}`, which is not inlined."
 @inline _spk_jet_mode(::_CKExact{false}, args...) = spk_jet(args...)
-@noinline _spk_jet_mode(mode::_CKExact{true}, args...) = _spk_jet(mode, args...)
+@noinline _spk_jet_mode(mode::_CKExact{true}, args::Vararg{Any, N}) where {N} = _spk_jet(mode, args...)
 
 @inline function check_epoch(et::Real)
     isfinite(primal(et)) || throw(SpiceError(:badarg, "the epoch is not finite"))

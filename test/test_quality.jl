@@ -73,6 +73,12 @@ group("8. quality gates", Kernels.FULL_SET_FILES...) do
             @test warm((c, t) -> @allocated(tipbod(c, 1, body, t)), ctx, et) == 0
             @test warm((c, t) -> @allocated(tisbod(c, 1, body, t)), ctx, et) == 0
         end
+        # Regression: the derivative rules reached the jets through a method that Julia did
+        # not specialize.
+        ks = KernelSet(ctx)
+        lts = Almanac.Aberration("LT+S")
+        @test warm((k, t) -> @allocated(Almanac._ad_rule(Almanac.spk_jet, k, Int32(301), t, Int32(iau_earth), Int32(399), Val(1))), ks, et) == 0
+        @test warm((k, t) -> @allocated(Almanac._ad_rule(Almanac.abcorr_state, k, Int32(301), t, Int32(iau_earth), lts, Int32(399))), ks, et) == 0
         # Regression: a provider was boxed again at each call.
         c = SpiceContext()
         add_ephemeris!(t -> SVector(7000.0 + t, 0.0, 0.0, 1.0, 7.5, 0.0), c, -1000, 399, 1, 0.0, 1.0e9)
