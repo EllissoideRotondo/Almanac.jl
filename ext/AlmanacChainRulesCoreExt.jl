@@ -54,6 +54,10 @@ ChainRulesCore.frule((_, Δa, _), ::typeof(_ad_pin), a::Real, p::Float64) = _ad_
 ChainRulesCore.rrule(::typeof(_ad_pin), a::Real, p::Float64) =
     _ad_pin(a, p), ȳ -> (NoTangent(), unthunk(ȳ), NoTangent())
 
+# `primal` drops the derivative, as it does for a `ForwardDiff.Dual`: an epoch of nested
+# AD reaches it in the scales and the decisions of the evaluators.
+ChainRulesCore.@non_differentiable Almanac.primal(::Any)
+
 # Lookups, the snapshot of a context and the parsing of strings have no derivative.
 for f in _AD_CONSTANT
     @eval begin

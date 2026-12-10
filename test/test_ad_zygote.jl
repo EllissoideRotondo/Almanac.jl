@@ -14,5 +14,12 @@ group("ad zygote", Kernels.FULL_SET_FILES..., Kernels.GM_TPC) do
         gradient = true, batched = false, nested = true,
         promote = ("deltet",)
     )
+    # Regression: one Newton step after the root solve of `nearpt` was one too few for
+    # ForwardDiff over Zygote (second derivative 2e-5 relative off).
+    near(t) = sum(subpnt(ctx, "NEAR POINT/ELLIPSOID", "EARTH", t, "IAU_EARTH", "NONE", "MOON")[1])
+    t = epochs[1]
+    ref = ForwardDiff.derivative(s -> ForwardDiff.derivative(near, s), t)
+    d2 = DI.second_derivative(near, DI.SecondOrder(AutoForwardDiff(), AutoZygote()), t)
+    @test ad_reldiff(d2, ref) <= AD_BACKEND_RTOL2
     return nothing
 end

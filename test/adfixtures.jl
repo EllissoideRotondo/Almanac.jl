@@ -202,6 +202,8 @@ function ad_check(
     )
     pos(t) = spkpos(ctx, "MOON", t, "IAU_EARTH", "LT+S", "EARTH")[1]
     range_km(t) = norm(pos(t))
+    # `vnorm`: regression, ForwardDiff over Zygote failed in the scaling of the norm.
+    vrange_km(t) = vnorm(pos(t))
     @testset "$bname" begin
         mine = vcat(filter(c -> !(first(c) in skip), default), filter(c -> first(c) in promote, full))
         cases = FULL ? vcat(default, full) : combine ? ["combined" => ad_combined(mine)] : mine
@@ -242,8 +244,8 @@ function ad_check(
         if nested
             @testset "second derivative" begin
                 t = epochs[1]
-                ref = ForwardDiff.derivative(s -> ForwardDiff.derivative(range_km, s), t)
-                d2 = DI.second_derivative(range_km, DI.SecondOrder(AutoForwardDiff(), backend), t)
+                ref = ForwardDiff.derivative(s -> ForwardDiff.derivative(vrange_km, s), t)
+                d2 = DI.second_derivative(vrange_km, DI.SecondOrder(AutoForwardDiff(), backend), t)
                 @test ad_reldiff(d2, ref) <= AD_BACKEND_RTOL2
             end
         end

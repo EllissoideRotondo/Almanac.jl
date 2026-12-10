@@ -101,7 +101,8 @@ function _prop2b(
     # Derivative parts of x: Newton steps on kfun(x) - dt without its plain value; a
     # `Float64` takes one too (value `x` by `_ad_pin`) for reverse-mode derivatives.
     xt = convert(T, x)
-    for _ in 1:max(1, _ad_order(T))   # invariant: one more derivative order of xt is exact
+    # One step per order of the number type, and one for reverse mode on top of it.
+    for _ in 1:(_ad_order(T) + 1)   # invariant: one more derivative order of xt is exact
         d0, d1, d2, d3 = _stumpff(f * xt * xt, kind)
         kf = _kfun_chained(xt, br0, b2rv, bq, d1, d2, d3)
         brt = br0 * d0 + xt * (b2rv * d1 + xt * (bq * d2))
