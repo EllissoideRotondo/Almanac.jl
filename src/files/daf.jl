@@ -17,7 +17,7 @@ Remove the memory map of `a` now if `_mmap` made it; do nothing for another arra
 exists, so a map that is needed only for a while is removed with this call.
 """
 function _unmap!(a::Array)
-    # `Mmap.mmap` puts the finalizer on the `Memory` of the array from Julia 1.11 on.
+    # `_mmap` puts the finalizer on the `Memory` of the array from Julia 1.11 on.
     @static if isdefined(Base, :Memory)
         finalize(a.ref.mem)
     else
@@ -49,39 +49,112 @@ end
 """
     _mmap(io, A, dims, offset=0) -> A
 
-`Mmap.mmap(io, A, dims, offset)`, with the map counted in `_MAPPED_FILES` until its
-finalizer runs. Waits while a writer moves the bytes of the file in place
-(`_rewrite_claim!`).
+A memory map of `dims` elements of the file of `io` from byte `offset`, as
+`Mmap.mmap(io, A, dims, offset)` maps it, counted in `_MAPPED_FILES` until its finalizer
+runs. Waits while a writer moves the bytes of the file in place (`_rewrite_claim!`).
+Throws an `ArgumentError` if the file is shorter than the map. The finalizer leaves the
+map in place once Julia exits (`_EXITING`), because tasks on other threads may still
+read it while the finalizers run.
 """
 function _mmap(io::IOStream, ::Type{A}, dims::Tuple, offset::Integer = 0) where {A <: Array}
+    T = eltype(A)
+    len = prod(dims) * sizeof(T)
+    len == 0 && return A(undef, dims)
+    @assert isbitstype(T) && len > 0 && offset >= 0
     id = _file_id(io)
     lock(_OPEN_FILES_LOCK)
-    a, count = try
+    region, count = try
         while id in _REWRITING           # invariant: the lock is held
             wait(_REWRITE_DONE)
         end
-        m = Mmap.mmap(io, A, dims, offset)::A
-        if isempty(m)                    # `Mmap.mmap` maps nothing
-            (m, nothing)
-        else
-            filter!(p -> p.second[] > 0, _MAPPED_FILES)  # files without a map
-            c = get!(() -> Threads.Atomic{Int}(0), _MAPPED_FILES, id)
-            Threads.atomic_add!(c, 1)
-            (m, c)
-        end
+        offset + len <= filesize(io) || throw(
+            ArgumentError("the file of $(filesize(io)) bytes is shorter than a map of $(offset + len)")
+        )
+        r = _map_region(io, Int64(offset), len)
+        filter!(p -> p.second[] > 0, _MAPPED_FILES)  # files without a map
+        c = get!(() -> Threads.Atomic{Int}(0), _MAPPED_FILES, id)
+        Threads.atomic_add!(c, 1)
+        (r, c)
     finally
         unlock(_OPEN_FILES_LOCK)
     end
-    count === nothing && return a
-    pin = _pin_file(io)
-    # `Mmap.mmap` puts its finalizer on the `Memory` of the array from Julia 1.11 on.
+    a = unsafe_wrap(A, Ptr{T}(region[1] + (offset - _map_page(offset))), dims)
     owner = @static isdefined(Base, :Memory) ? a.ref.mem : a
-    finalizer(owner) do _
-        Threads.atomic_sub!(count, 1)
-        _unpin_file(pin)
+    finalizer(_MapRelease(region, count, _pin_file(io)), owner)
+    return a
+end
+
+# The finalizer of a map of `_mmap`: no closure, so that nothing is boxed (`--trim=safe`).
+struct _MapRelease{R, P}
+    region::R
+    count::Threads.Atomic{Int}
+    pin::P
+end
+function (f::_MapRelease)(_)
+    try
+        _EXITING[] || _unmap_region(f.region...)
+    finally
+        Threads.atomic_sub!(f.count, 1)
+        _unpin_file(f.pin)
+    end
+    return nothing
+end
+
+"Set by an `atexit` hook: the maps then stay until the process ends."
+const _EXITING = Threads.Atomic{Bool}(false)
+
+# The start of the page (Windows: allocation granule) that holds byte `offset`, as in Mmap.
+function _map_page(offset::Integer)
+    g = Int64(@static Sys.iswindows() ? ccall(:jl_getallocationgranularity, Clong, ()) : ccall(:jl_getpagesize, Clong, ()))
+    return div(Int64(offset), g) * g
+end
+
+@static if Sys.iswindows()
+    # The view of `len` bytes from `offset` (`mmap` of Mmap), the mapping handle with it.
+    function _map_region(io::IOStream, offset::Int64, len::Int)
+        page = _map_page(offset)
+        mlen = offset - page + len
+        size = UInt64(offset + len)
+        ro = !iswritable(io)
+        x = fd(io)
+        h = ccall(:_get_osfhandle, Ptr{Cvoid}, (Cint,), x isa Integer ? Cint(x) : reinterpret(Cint, x))
+        Base.windowserror(:mmap, h == reinterpret(Ptr{Cvoid}, -1))
+        handle = ccall(
+            :CreateFileMappingW, stdcall, Ptr{Cvoid},
+            (Ptr{Cvoid}, Ptr{Cvoid}, Culong, Culong, Culong, Ptr{Cwchar_t}),
+            h, C_NULL, ro ? 0x02 : 0x04, size >> 32, size & typemax(UInt32), C_NULL
+        )  # PAGE_READONLY or PAGE_READWRITE
+        Base.windowserror(:mmap, handle == C_NULL)
+        ptr = ccall(
+            :MapViewOfFile, stdcall, Ptr{Cvoid}, (Ptr{Cvoid}, Culong, Culong, Culong, Csize_t),
+            handle, ro ? 0x04 : 0x02, UInt64(page) >> 32, UInt64(page) & typemax(UInt32), mlen
+        )  # FILE_MAP_READ or FILE_MAP_WRITE
+        Base.windowserror(:mmap, ptr == C_NULL)
+        return UInt(ptr), mlen, handle
+    end
+    function _unmap_region(base::UInt, ::Int, handle::Ptr{Cvoid})
+        ok = ccall(:UnmapViewOfFile, stdcall, Cint, (Ptr{Cvoid},), Ptr{Cvoid}(base)) != 0
+        ok |= ccall(:CloseHandle, stdcall, Cint, (Ptr{Cvoid},), handle) != 0     # as Mmap
+        Base.windowserror(:UnmapViewOfFile, !ok)
         return nothing
     end
-    return a
+else
+    # The map of `len` bytes from `offset`, shared, writable if `io` is (`mmap` of Mmap).
+    function _map_region(io::IOStream, offset::Int64, len::Int)
+        page = _map_page(offset)
+        mlen = offset - page + len
+        prot = iswritable(io) ? Cint(3) : Cint(1)          # PROT_READ | PROT_WRITE, PROT_READ
+        ptr = ccall(
+            :jl_mmap, Ptr{Cvoid}, (Ptr{Cvoid}, Csize_t, Cint, Cint, RawFD, Int64),
+            C_NULL, mlen, prot, Cint(1), RawFD(fd(io)), page
+        )  # MAP_SHARED
+        systemerror("memory mapping failed", reinterpret(Int, ptr) == -1)
+        return UInt(ptr), mlen, nothing
+    end
+    function _unmap_region(base::UInt, mlen::Int, ::Nothing)
+        systemerror("munmap", ccall(:munmap, Cint, (Ptr{Cvoid}, Int), Ptr{Cvoid}(base), mlen) != 0)
+        return nothing
+    end
 end
 
 @static if Sys.iswindows()

@@ -17,12 +17,14 @@ const _PROVIDER_ROTATION_POINTERS = _PointerTable{NTuple{length(_PROVIDER_ROTATI
 
 """
 Empty the tables of C function pointers: those of an earlier process are not valid in a
-loaded package image.
+loaded package image. Keep the memory maps at exit (`_EXITING`).
 """
 function __init__()
     _pointers_reset!(_DYN_POINTERS)
     _pointers_reset!(_PROVIDER_JET_POINTERS)
     _pointers_reset!(_PROVIDER_ROTATION_POINTERS)
+    _EXITING[] = false
+    atexit(() -> (_EXITING[] = true))      # before the finalizers run at exit
     return nothing
 end
 

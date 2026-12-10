@@ -27,7 +27,7 @@ group("static checks: Aqua and ExplicitImports") do
         @test EI.check_no_implicit_imports(Almanac) === nothing
         @test EI.check_no_stale_explicit_imports(Almanac) === nothing
         @test EI.check_all_explicit_imports_via_owners(Almanac) === nothing
-        deps = (Base, Core, Almanac.StaticArrays, Almanac.LinearAlgebra, Almanac.Mmap)
+        deps = (Base, Core, Almanac.StaticArrays, Almanac.LinearAlgebra)
         @test EI.check_all_explicit_imports_are_public(Almanac; from = deps) === nothing
         @test EI.check_all_qualified_accesses_via_owners(Almanac) === nothing
         @test EI.check_no_self_qualified_accesses(Almanac) === nothing

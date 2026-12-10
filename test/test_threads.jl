@@ -149,6 +149,22 @@ group("7. thread safety", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.PCK1
         b = [spkezr(only430, 301, et, "J2000", "NONE", 10) for et in epochs]
         @test all(answers[k] == (isodd(k) ? a : b) for k in 1:16)
     end
+    # Regression: a program that ended while other threads read a kernel crashed, because
+    # the finalizers that run at exit unmapped the kernel under them.
+    @apart @testset "exit while other threads read a kernel" begin
+        script = """
+        using Almanac
+        ctx = SpiceContext(); furnsh(ctx, $(repr(Kernels.DE440S)))
+        for _ in 1:3
+            Threads.@spawn while true
+                spkezr(ctx, 301, 1.0e8, "J2000", "NONE", 399)
+            end
+        end
+        sleep(0.5)
+        """
+        cmd = `$(Base.julia_cmd()) --startup-file=no --threads=4 --project=$(pkgdir(Almanac)) -e $script`
+        @test success(pipeline(cmd; stdout = devnull, stderr = devnull))
+    end
 end
 
 FULL || @eval Base.Experimental.@optlevel -1    # the level of the session again

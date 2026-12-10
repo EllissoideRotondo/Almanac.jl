@@ -2,7 +2,6 @@ module Almanac
 
 using StaticArrays: StaticArrays, MVector, SMatrix, SVector, StaticArray,
     StaticMatrix, StaticVector
-using Mmap: Mmap
 using InlineStrings: String63
 using LinearAlgebra: LinearAlgebra, I, cond, cross, dot, norm, tr
 
