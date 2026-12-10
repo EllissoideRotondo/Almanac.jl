@@ -35,6 +35,7 @@ let
         precompile(spkgeo, (head..., I, F, R, I))
         precompile(pxform, (head..., R, R, F))
         precompile(sxform, (head..., R, R, F))
+        precompile(pxfrm2, (head..., R, R, F, F))
         for N in 0:3
             precompile(pxder, (head..., R, R, F, Val{N}))
         end
@@ -105,6 +106,12 @@ let
     precompile(georec, (F, F, F, F, F))
     precompile(recgeo, (V, F, F))
     precompile(recgeo, (SVector{3, F}, F, F))
+    precompile(reclat, (V,))
+    precompile(reclat, (SVector{3, F},))
+    precompile(oscelt, (V, F, F))
+    precompile(oscelt, (SVector{6, F}, F, F))
+    precompile(oscltx, (V, F, F))
+    precompile(conics, (V, F))
 end
 
 # EK: open, read, query and the record writers.
