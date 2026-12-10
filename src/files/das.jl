@@ -152,7 +152,7 @@ function _das_extent(
         adjacent &= clusters[k - 1][1] + clusters[k - 1][2] == clusters[k][1]
     end
     if adjacent && !swap && !copy
-        return _mmap(io, Vector{T}, (n,), (clusters[1][1] - 1) * _DAS_RECLEN)
+        return _das_mmap(io, Vector{T}, (n,), (clusters[1][1] - 1) * _DAS_RECLEN)
     end
     out = Vector{T}(undef, n)
     nbytes = n * sizeof(T)
@@ -204,6 +204,23 @@ function _das_load(io::IOStream, path::AbstractString, who::AbstractString, writ
     return
 end
 
+# `_mmap`; `:dasfilereadfailed` if the file is shorter, which `_das_load` retries when
+# `dascls` changed the size meanwhile.
+function _das_mmap(io::IOStream, ::Type{A}, dims::Tuple, offset::Integer = 0) where {A}
+    return try
+        _mmap(io, A, dims, offset)
+    catch e
+        e isa ArgumentError || rethrow()
+        throw(
+            SpiceError(
+                :dasfilereadfailed,
+                "file of $(filesize(io)) bytes is shorter than the " *
+                    "$(offset + prod(dims) * sizeof(eltype(A))) bytes read"
+            )
+        )
+    end
+end
+
 function _das_load_once(io::IOStream, path::AbstractString, who::AbstractString, writable::Bool)
     frec, swap = _das_probe(io, path, who)
     idword = String(frec[1:8])
@@ -215,7 +232,7 @@ function _das_load_once(io::IOStream, path::AbstractString, who::AbstractString,
     bad(msg) = throw(SpiceError(:baddasdirectory, "$who: $msg in $path"))
     return let
         nrecords = Int(filesize(io) ÷ _DAS_RECLEN)
-        raw = _mmap(io, Vector{UInt8}, (nrecords * _DAS_RECLEN,))
+        raw = _das_mmap(io, Vector{UInt8}, (nrecords * _DAS_RECLEN,))
         try
             (nresvr >= 0 && ncomr >= 0) ||
                 bad("the file record gives $nresvr reserved and $ncomr comment records")

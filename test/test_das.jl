@@ -428,6 +428,9 @@ group("11. DAS files and DLA segment lists") do
         short = joinpath(dir, "short.das")
         write(short, read(cfile)[1:500])
         @test alm_kind(() -> dasopr(short)) === :filereadfailed
+        # Regression: a map past the end, as when `dascls` shrinks the file during a load,
+        # threw an ArgumentError, which the retry of `_das_load` does not catch.
+        @test open(io -> alm_kind(() -> Almanac._das_mmap(io, Vector{UInt8}, (10_000,))), short) === :dasfilereadfailed
         # A damaged FTP validation string, as a text-mode transfer leaves it.
         damaged = joinpath(dir, "damaged.bds")
         bytes = read(cfile)

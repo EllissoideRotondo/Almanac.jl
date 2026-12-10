@@ -206,9 +206,9 @@ not valid, and the kinds of [`occult`](@ref) for a DSK shape. The errors of
 The example needs a leap seconds kernel, an SPK, and a PCK with the radii and the
 orientation of the Sun and the Moon, loaded with [`furnsh`](@ref).
 ```julia
-cnfine = Window([str2et("2025 JAN 01"), str2et("2026 JAN 01")])
+cnfine = Window([str2et("2024 JAN 01"), str2et("2025 JAN 01")])
 
-# Solar eclipses of 2025 as seen from the center of the Earth, with a step of 3 minutes.
+# Solar eclipses of 2024 as seen from the center of the Earth, with a step of 3 minutes.
 w = gfoclt("ANY", "MOON", "ELLIPSOID", "IAU_MOON", "SUN", "ELLIPSOID", "IAU_SUN", "LT",
     "EARTH", 180.0, cnfine)
 for i in 1:wncard(w)
