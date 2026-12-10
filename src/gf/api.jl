@@ -616,8 +616,8 @@ geometry finder, with a step and a refinement function that the caller supplies.
 
 # Arguments
 - `udstep`: the step in seconds, a positive number or a function `et -> step`. A step
-  function that returns a value that is not positive throws `SpiceError(:invalidstep)`
-  during the search.
+  function that returns a value that is not positive before the end of an interval of
+  the confinement window throws `SpiceError(:invalidstep)`.
 - `udrefn`: the refinement function `(t1, t2, s1, s2) -> t`, which picks the next epoch
   to test in a bracket [`t1`, `t2`] across which the condition changes. It returns an
   epoch in the bracket. `s1` and `s2` are the values (`Bool`) of the condition of the

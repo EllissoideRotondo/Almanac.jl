@@ -99,6 +99,13 @@ const GFI_ANGLES = ("PHASE", "INCIDENCE", "EMISSION")
             )
             @test !isempty(base)
             @test ev(["MOON", "SUN", "EARTH", "LT+S", "IAU_MOON", ang, "ELLIPSOID", " "], sp) == base
+            # Regression: a step function that reaches 0 at the end of the window, where the
+            # step is not used, threw; CSPICE completes the search.
+            @test gfevnt(
+                ctx, et -> min(day, 60 * day - et), gfrefn, "ILLUMINATION ANGLE", names,
+                ["MOON", "SUN", "EARTH", "LT+S", "IAU_MOON", ang, "ELLIPSOID", " "], sp,
+                Int[], Bool[], "<", 1.2, 1.0e-6, 0.0, cn
+            ) == base
             @test ev(
                 [" moon", "sun", "earth ", "lt+s", "iau_moon", lowercase(ang), "ellipsoid", " "],
                 vcat(sp, 7.0)

@@ -82,10 +82,12 @@ end
 _gf_withtol(run::_GFRun, tol::Float64) =
     _GFRun(run.step, run.refine, run.bail, run.report, tol, run.threads)
 
-@inline _gf_step(run::_GFRun{Float64}, et::Float64) = run.step
-@inline function _gf_step(run::_GFRun, et::Float64)
+# The step at `et`. A step that is not positive throws before `finish`, where the search
+# would not advance; at `finish` the step is not used, as in `zzgfsolvx_`.
+@inline _gf_step(run::_GFRun{Float64}, et::Float64, finish::Float64) = run.step
+@inline function _gf_step(run::_GFRun, et::Float64, finish::Float64)
     st = Float64(run.step(et))::Float64
-    st > 0.0 || throw(
+    (st > 0.0 || et >= finish) || throw(
         SpiceError(
             :invalidstep,
             "Step has value $st at epoch $et; step size must be positive."
@@ -162,7 +164,7 @@ function _gf_solve!(
     # invariant: every transition before `svdtim` is recorded; `instat` is the state at
     # `svdtim`, and `begtim` is the start of the open interval if `instat`
     while svdtim < finish
-        cstep || (timest = _gf_step(run, curtim))
+        cstep || (timest = _gf_step(run, curtim, finish))
         curtim = _gf_advance(curtim, timest, finish)
         curste = cond(curtim)::Bool
         # invariant: the state is `savst` at every sample from the last transition to
@@ -172,7 +174,7 @@ function _gf_solve!(
             _gf_repu(run, start, finish, svdtim)
             svdtim = curtim
             savst = curste
-            cstep || (timest = _gf_step(run, curtim))
+            cstep || (timest = _gf_step(run, curtim, finish))
             nxt = curtim < finish ? _gf_advance(curtim, timest, finish) : finish
             # CSPICE evaluates the state at `finish` a second time here; the state is a
             # function of the epoch, so the value in hand is used.
