@@ -460,8 +460,9 @@ end
 The result of `_m_nearpt_plain`, bit for bit, with derivative parts from the
 stationarity condition: the near point is `p_i a_i^2 / (a_i^2 + lambda)`, where
 `lambda`, the root of `sum((p_i a_i / (a_i^2 + lambda))^2) = 1`, is refined by Newton
-steps in the number type (one for `Float64`, through `_ad_pin`, and one more than the order of a `Dual`). The derivative parts
-are zero at the center and where the near point is not unique.
+steps in the number type (two for `Float64`, through `_ad_pin`, and one more than the
+order of a `Dual`). The derivative parts are zero at the center and where the near point
+is not unique.
 """
 function _m_nearpt(positn::SVector{3}, a::Real, b::Real, c::Real)
     p0 = SVector(primal(positn[1]), primal(positn[2]), primal(positn[3]))
@@ -480,8 +481,10 @@ function _m_nearpt(positn::SVector{3}, a::Real, b::Real, c::Real)
     end
     axs = (a * one(T), b * one(T), c * one(T))
     lam = convert(T, lam0)
-    # One step per order of the number type, and one for reverse mode on top of it.
-    for _ in 1:(_ad_order(T) + 1)   # invariant: one more derivative order of lam is exact
+    # Two steps from the plain root make orders 1 to 3 exact, for nested AD of `Float64`
+    # code too; a number type of higher order takes one step per order and one for
+    # reverse mode on top of it.
+    for _ in 1:max(2, _ad_order(T) + 1)   # invariant: one more derivative order of lam is exact
         q = -one(T)
         dq = zero(T)
         for i in 1:3

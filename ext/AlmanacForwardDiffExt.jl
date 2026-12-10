@@ -26,7 +26,9 @@ Return the derivative of order `k` of a function of time at the epoch `x`, where
 This is the method of `_ad_lift` for a `Dual`: it builds the nested duals level by level,
 not as the Taylor sum of the generic method.
 """
-@inline lift(k::Int, jet::Tuple, ::Real) = jet[k + 1]
+@inline lift(k::Int, jet::Tuple, ::AbstractFloat) = jet[k + 1]
+# A value that carries derivatives of another package, such as a `ReverseDiff.TrackedReal`.
+@inline lift(k::Int, jet::Tuple, x::Real) = Almanac._ad_lift(k, jet, x)
 @inline function lift(k::Int, jet::Tuple, x::Dual{T}) where {T}
     v = lift(k, jet, value(x))
     d = lift(k + 1, jet, value(x))

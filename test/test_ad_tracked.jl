@@ -22,5 +22,14 @@ group("ad tracked", Kernels.FULL_SET_FILES..., Kernels.GM_TPC) do
             @test throws_kind(() -> DI.derivative(lst, backend, epochs[1]), :badarg)
         end
     end
+    # Regression: ReverseDiff over ForwardDiff gave a second derivative of 0, because the
+    # tracked value of the `Dual` epoch was taken as a constant.
+    @testset "ReverseDiff over ForwardDiff" begin
+        f(t) = spkpos(ctx, "MOON", t, "J2000", "NONE", "EARTH")[1][1]
+        t = epochs[1]
+        ref = ForwardDiff.derivative(s -> ForwardDiff.derivative(f, s), t)
+        d2 = DI.second_derivative(f, DI.SecondOrder(AutoReverseDiff(), AutoForwardDiff()), t)
+        @test ad_reldiff(d2, ref) <= AD_BACKEND_RTOL2
+    end
     return nothing
 end
