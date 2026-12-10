@@ -78,9 +78,18 @@ end
     return spk_eval(ks.daf[seg.file], seg, et, Val(N))
 end
 
-"`jet` from frame `from` to frame `to` at `et`; `jet` itself if the frames are equal."
-@inline _hop(ks::KernelSet, from::Int32, to::Int32, et, jet::NTuple{M, Any}) where {M} =
-    from == to ? jet : rotate_jet(frame_jet(ks, from, to, et, Val(M - 1)), jet)
+"""
+`jet` from frame `from` to frame `to` at `et`; `jet` itself if the frames are equal. The
+rotation is `frame_jet`, or the exact jet with the CK segments of `mode`.
+"""
+@inline _hop(ks::KernelSet, from::Int32, to::Int32, et, jet::NTuple{M, Any}, mode = _CKExact()) where {M} =
+    from == to ? jet : rotate_jet(_frame_jet(mode, ks, from, to, et, Val(M - 1)), jet)
+
+"`frame_jet`, or for `_CKExact{true}` the exact jet with the CK segments of `sxform`."
+@inline _frame_jet(::_CKExact{false}, ks::KernelSet, from::Int32, to::Int32, et, v::Val) =
+    frame_jet(ks, from, to, et, v)
+@inline _frame_jet(mode::_CKExact{true}, ks::KernelSet, from::Int32, to::Int32, et, v::Val) =
+    _rotation_jet(mode, ks, from, to, et, v)
 
 """
     _chain_add(ks, et, acc, accframe, seg, ::Val{N}) -> (acc, frame)
@@ -90,9 +99,9 @@ in the segment frame, after `acc` is rotated to it when the frames differ. With 
 order a chain of segments in a frame other than J2000 gives the CSPICE state to the
 last bit.
 """
-@inline function _chain_add(ks::KernelSet, et, acc, accframe::Int32, seg::Segment, v::Val)
+@inline function _chain_add(ks::KernelSet, et, acc, accframe::Int32, seg::Segment, v::Val, mode = _CKExact())
     jet = segment_jet_native(ks, seg, et, v)
-    return map(+, _hop(ks, accframe, seg.frame, et, acc), jet), seg.frame
+    return map(+, _hop(ks, accframe, seg.frame, et, acc, mode), jet), seg.frame
 end
 
 """
@@ -114,17 +123,17 @@ changes of `SPKGEO` of CSPICE.
 """
 @inline function _chain_combine(
         ks::KernelSet, et, tjet, tframe::Int32, ojet, oframe::Int32,
-        ref::Int32
+        ref::Int32, mode = _CKExact()
     )
     if tframe == oframe
         jet = map(-, tjet, ojet)
     elseif tframe == ref
-        jet = map(-, tjet, _hop(ks, oframe, ref, et, ojet))
+        jet = map(-, tjet, _hop(ks, oframe, ref, et, ojet, mode))
         oframe = ref
     else
-        jet = map(-, _hop(ks, tframe, oframe, et, tjet), ojet)
+        jet = map(-, _hop(ks, tframe, oframe, et, tjet, mode), ojet)
     end
-    return _hop(ks, oframe, ref, et, jet)
+    return _hop(ks, oframe, ref, et, jet, mode)
 end
 
 @inline function chain_index(chain::NTuple{MAXCHAIN, Int32}, n::Int, body::Int32)
@@ -198,8 +207,12 @@ its time derivatives to order N (no aberration correction). The function does no
 allocate, except for a target chain of more than MAXCHAIN bodies. Throws
 [`SpkInsufficientDataError`](@ref).
 """
-function spk_jet(
-        ks::KernelSet, targ::Int32, et::T, ref::Int32, obs::Int32,
+spk_jet(ks::KernelSet, targ::Int32, et::Real, ref::Int32, obs::Int32, v::Val) =
+    _spk_jet(_CKExact(), ks, targ, et, ref, obs, v)
+
+"`spk_jet` with the CK segments of the mode `_CKExact{AV}` (see `_hop`)."
+@inline function _spk_jet(
+        mode, ks::KernelSet, targ::Int32, et::T, ref::Int32, obs::Int32,
         ::Val{N}
     ) where {T <: Real, N}
     t = primal(et)
@@ -212,7 +225,7 @@ function spk_jet(
     body = targ
     while body != 0 && body != obs
         # invariant: tbody[1:nt] are the bodies reached, tseg[1:nt-1] their segments
-        nt == MAXCHAIN && return spk_jet_long(ks, targ, et, ref, obs, Val(N))
+        nt == MAXCHAIN && return spk_jet_long(ks, targ, et, ref, obs, Val(N), mode)
         segs = get(ks.spk, body, nothing)
         segs === nothing && break
         i = find_segment(segs, t)
@@ -240,7 +253,7 @@ function spk_jet(
         depth > length(ks.spk) && throw_chain_cycle(targ, obs, t)
         seg = segs[i]
         ojet, oframe = depth == 1 ? _chain_first(ks, et, ojet, seg, Val(N)) :
-            _chain_add(ks, et, ojet, oframe, seg, Val(N))
+            _chain_add(ks, et, ojet, oframe, seg, Val(N), mode)
         body = seg.center
         common = chain_index(tbody, nt, body)
     end
@@ -250,10 +263,10 @@ function spk_jet(
     for k in 1:(common - 1)
         seg = ks.spk[tbody[k]][tseg[k]]
         tjet, tframe = k == 1 ? _chain_first(ks, et, tjet, seg, Val(N)) :
-            _chain_add(ks, et, tjet, tframe, seg, Val(N))
+            _chain_add(ks, et, tjet, tframe, seg, Val(N), mode)
     end
     depth == 0 && (oframe = tframe)   # no observer segment: CSPICE takes the target frame
-    return _chain_combine(ks, et, tjet, tframe, ojet, oframe, ref)
+    return _chain_combine(ks, et, tjet, tframe, ojet, oframe, ref, mode)
 end
 
 "Number of bodies of a target chain that `SPKGEO` of CSPICE holds (`CHLEN`)."
@@ -270,7 +283,7 @@ chain only at a body that is kept.
 """
 @noinline function spk_jet_long(
         ks::KernelSet, targ::Int32, et::T, ref::Int32, obs::Int32,
-        ::Val{N}
+        ::Val{N}, mode = _CKExact()
     ) where {T <: Real, N}
     t = primal(et)
     tbody = Int32[targ]
@@ -309,7 +322,7 @@ chain only at a body that is kept.
         depth += 1
         depth > length(ks.spk) && throw_chain_cycle(targ, obs, t)
         ojet, oframe = depth == 1 ? _chain_first(ks, et, ojet, segs[i], Val(N)) :
-            _chain_add(ks, et, ojet, oframe, segs[i], Val(N))
+            _chain_add(ks, et, ojet, oframe, segs[i], Val(N), mode)
         body = segs[i].center
         common = position(body)
     end
@@ -320,22 +333,26 @@ chain only at a body that is kept.
         # added to the sum of the links before it.
         fjet, fframe = _chain_first(ks, et, tjet, tseg[SPKGEO_CHLEN - 1], Val(N))
         for k in SPKGEO_CHLEN:length(tseg)
-            fjet, fframe = _chain_add(ks, et, fjet, fframe, tseg[k], Val(N))
+            fjet, fframe = _chain_add(ks, et, fjet, fframe, tseg[k], Val(N), mode)
         end
         for k in 1:(SPKGEO_CHLEN - 2)
             tjet, tframe = k == 1 ? _chain_first(ks, et, tjet, tseg[k], Val(N)) :
-                _chain_add(ks, et, tjet, tframe, tseg[k], Val(N))
+                _chain_add(ks, et, tjet, tframe, tseg[k], Val(N), mode)
         end
-        tjet, tframe = map(+, _hop(ks, tframe, fframe, et, tjet), fjet), fframe
+        tjet, tframe = map(+, _hop(ks, tframe, fframe, et, tjet, mode), fjet), fframe
     else
         for k in 1:(common - 1)
             tjet, tframe = k == 1 ? _chain_first(ks, et, tjet, tseg[k], Val(N)) :
-                _chain_add(ks, et, tjet, tframe, tseg[k], Val(N))
+                _chain_add(ks, et, tjet, tframe, tseg[k], Val(N), mode)
         end
     end
     depth == 0 && (oframe = tframe)   # no observer segment: CSPICE takes the target frame
-    return _chain_combine(ks, et, tjet, tframe, ojet, oframe, ref)
+    return _chain_combine(ks, et, tjet, tframe, ojet, oframe, ref, mode)
 end
+
+"`spk_jet`, or `_spk_jet` of the mode `_CKExact{true}`, which is not inlined."
+@inline _spk_jet_mode(::_CKExact{false}, args...) = spk_jet(args...)
+@noinline _spk_jet_mode(mode::_CKExact{true}, args...) = _spk_jet(mode, args...)
 
 @inline function check_epoch(et::Real)
     isfinite(primal(et)) || throw(SpiceError(:badarg, "the epoch is not finite"))

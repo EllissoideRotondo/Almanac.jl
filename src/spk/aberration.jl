@@ -194,8 +194,8 @@ const AbcorrArg = Union{AbstractString, Aberration}
 @inline _ssb(ks::KernelSet, body::Int32, et, iref::Int32) =
     spk_jet(ks, body, et, iref, Int32(0), Val(1))
 
-@inline _ssbpos(ks::KernelSet, body::Int32, et, iref::Int32) =
-    spk_jet(ks, body, et, iref, Int32(0), Val(0))[1]
+@inline _ssbpos(ks::KernelSet, body::Int32, et, iref::Int32, mode = _CKExact()) =
+    _spk_jet_mode(mode, ks, body, et, iref, Int32(0), Val(0))[1]
 
 "The position of `_ssbpos` and a zero velocity, as a pair of the type that `_ssb` returns."
 @noinline function _ssbpos_still(ks::KernelSet, body::Int32, et, iref::Int32)
@@ -498,7 +498,7 @@ end
 end
 
 """
-    _lt_series(ks, body, et, t, iref, corr, robs, vobs, ro) -> Vec3{Taylor}
+    _lt_series(ks, body, et, t, iref, corr, robs, vobs, ro, mode) -> Vec3{Taylor}
 
 Series of the light-time corrected position of `body` relative to the observer whose
 barycentric position series is `ro` (state `(robs, vobs)` at `et`); `t` is the epoch
@@ -513,14 +513,14 @@ light time `ltprev` at which `_ltc` evaluated the body, and the coefficients of 
 """
 function _lt_series(
         ks::KernelSet, body::Int32, et, t::Taylor{N, T}, iref::Int32,
-        corr::Aberration, robs, vobs, ro
+        corr::Aberration, robs, vobs, ro, mode = _CKExact()
     ) where {N, T}
     s = _ltsign(corr)
-    geo = _ssbpos(ks, body, t, iref) - ro
+    geo = _ssbpos(ks, body, t, iref, mode) - ro
     # Coincident bodies: the geometric series, as `spkltc` returns the geometric state.
     primal(_m_dot(geo, geo)) == 0 && return geo
     if !corr.converged
-        return _ssbpos(ks, body, t + s * (_norm3(geo) / CLIGHT), iref) - ro
+        return _ssbpos(ks, body, t + s * (_norm3(geo) / CLIGHT), iref, mode) - ro
     end
     q = _ltc(ks, body, et, iref, corr, robs, vobs)
     g = inv(1 - q.k)
@@ -529,10 +529,10 @@ function _lt_series(
     # Newton steps: coefficient n of |p(ℓ)| / c is `k * ℓ_n` plus lower ones, so each step
     # with factor 1 / (1 - k) finalizes one more. invariant: before step j, L[0..j-1] final
     for _ in 1:N
-        F = _norm3(_ssbpos(ks, body, t + s * L, iref) - ro) / CLIGHT
+        F = _norm3(_ssbpos(ks, body, t + s * L, iref, mode) - ro) / CLIGHT
         L = _taylor(l0, map((l, f) -> l + (f - l) * g, L.d, F.d))
     end
-    return _ssbpos(ks, body, t + s * L, iref) - ro
+    return _ssbpos(ks, body, t + s * L, iref, mode) - ro
 end
 
 "Series of the position `p` with stellar aberration for the observer velocity series `vo` (`-vo` for a transmission): `_dyn_stelab`, the formula of `zzstelab`."
@@ -544,21 +544,25 @@ end
 Position of `targ` relative to `obs` in frame `ref` with the correction `corr`, and
 its time derivatives to order N. See `spkder` for what is differentiated.
 """
-function abcorr_jet(
-        ks::KernelSet, targ::Int32, et::T, ref::Int32, corr::Aberration,
+abcorr_jet(ks::KernelSet, targ::Int32, et::Real, ref::Int32, corr::Aberration, obs::Int32, v::Val) =
+    _abcorr_jet(_CKExact(), ks, targ, et, ref, corr, obs, v)
+
+"`abcorr_jet` with the CK segments of the mode `_CKExact{AV}` (see `_hop`)."
+@inline function _abcorr_jet(
+        mode, ks::KernelSet, targ::Int32, et::T, ref::Int32, corr::Aberration,
         obs::Int32, ::Val{N}
     ) where {T <: Real, N}
-    corr.geometric && return spk_jet(ks, targ, et, ref, obs, Val(N))
+    corr.geometric && return _spk_jet_mode(mode, ks, targ, et, ref, obs, Val(N))
     # A body relative to itself: the zero state of `spkltc`, in every frame.
     targ == obs && return ntuple(_ -> zero(Vec3{T}), Val(N + 1))
     inertial = _is_inertial(ks, ref)
     iref = inertial ? ref : Int32(1)
     s = _ltsign(corr)
-    ojet = spk_jet(ks, obs, et, iref, Int32(0), Val(N + 1))
+    ojet = _spk_jet_mode(mode, ks, obs, et, iref, Int32(0), Val(N + 1))
     robs, vobs = ojet[1], ojet[2]
     ro = _series(ojet, 1, Val(N))
     t = taylor_var(et, Val(N))
-    p = _lt_series(ks, targ, et, t, iref, corr, robs, vobs, ro)
+    p = _lt_series(ks, targ, et, t, iref, corr, robs, vobs, ro, mode)
     moving = primal(_m_dot(p, p)) > 0
     q = corr.stellar && moving ? _stelab_series(corr.transmit, _series(ojet, 2, Val(N)), p) : p
     if !inertial
@@ -567,14 +571,18 @@ function abcorr_jet(
         if center == targ
             moving && (tau = t + s * (_norm3(p) / CLIGHT))
         elseif center != obs
-            pc = _lt_series(ks, center, et, t, iref, corr, robs, vobs, ro)
+            pc = _lt_series(ks, center, et, t, iref, corr, robs, vobs, ro, mode)
             primal(_m_dot(pc, pc)) > 0 && (tau = t + s * (_norm3(pc) / CLIGHT))
         end
-        q = _m_mxv(frame_rotation(ks, Int32(1), ref, tau), q)
+        q = _m_mxv(_frame_rotation(mode, ks, Int32(1), ref, tau), q)
     end
     d = map(derivatives, q)
     return ntuple(k -> map(x -> x[k], d), Val(N + 1))
 end
+
+"`abcorr_jet`, or `_abcorr_jet` of the mode `_CKExact{true}`, which is not inlined."
+@inline _abcorr_jet_mode(::_CKExact{false}, args...) = abcorr_jet(args...)
+@noinline _abcorr_jet_mode(mode::_CKExact{true}, args...) = _abcorr_jet(mode, args...)
 
 # --- public interface ---------------------------------------------------------------
 

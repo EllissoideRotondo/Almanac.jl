@@ -1289,6 +1289,28 @@ group(
         end
     end
 
+    # Regression: the derivatives came from the segment of `pxform`, while the values of
+    # `sxform` and `spkezr` come from the earlier segment, which has angular velocity.
+    @apart @testset "ForwardDiff of sxform and spkezr over a later segment without angular velocity" begin
+        tk = CKFix.ticks_tdb()
+        q = [CKFix.attitude(CKFix.seconds(x), 3)[1] for x in tk]
+        p = CKFix.write_ck("noav_later.bc") do h
+            CKFix.ckw03(h, tk[1], tk[end], -77003, "J2000", "no av", tk, q, nothing, tk[CKFix.START_INDEX])
+        end
+        own = alm_context([set..., p])
+        et = sct2e(own, CKFix.SC_TDB, (tk[60] + tk[61]) / 2)
+        @assert pxform(own, "J2000", "TESTSC_T3", et) != sxform(own, "J2000", "TESTSC_T3", et)[SOneTo(3), SOneTo(3)]
+        # The rotation and the position; the derivatives of the rate and of the velocity are
+        # exact, not those of the angular velocity of the segment.
+        h = 0.01
+        for f in (
+                t -> sxform(own, "J2000", "TESTSC_T3", t)[SOneTo(3), SOneTo(3)],
+                t -> spkezr(own, "MOON", t, "TESTSC_T3", "NONE", "EARTH")[1][SOneTo(3)],
+            )
+            @test isapprox(ForwardDiff.derivative(f, et), (f(et + h) - f(et - h)) / 2h; rtol = 1.0e-8)
+        end
+    end
+
     @apart @testset "many segments of one instrument: the later one with a pointing" begin
         # 40 type 3 segments of one instrument, constant rotations over random ranges, even
         # ones with a gap; the reference is the priority rule of the CK Required Reading.

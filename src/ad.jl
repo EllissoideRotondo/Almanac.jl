@@ -64,11 +64,16 @@ that the point accepts, so a rule also works when the epoch is a `ForwardDiff.Du
 """
 # Order 1 of `spk_jet` and `abcorr_jet` at `Val(1)` is the `sxform` rate, not the derivative
 # of order 0 in CK and dynamic frames; derivatives come from a jet of order 2 or more.
+# A value at `Val(1)` and a plain epoch takes the CK segments of `sxform`, which need
+# angular velocity, and so does the jet of its derivatives.
+@inline _ad_mode(::Float64, ::Val{1}) = _CKExact{true}()
+@inline _ad_mode(::Real, ::Val) = _CKExact()
+
 function _ad_rule(
         ::typeof(spk_jet), ks::KernelSet, targ::Int32, et::Real, ref::Int32,
         obs::Int32, ::Val{N}
     ) where {N}
-    jet = spk_jet(ks, targ, et, ref, obs, Val(max(N + 1, 2)))
+    jet = _spk_jet_mode(_ad_mode(et, Val(N)), ks, targ, et, ref, obs, Val(max(N + 1, 2)))
     return spk_jet(ks, targ, et, ref, obs, Val(N)), ntuple(k -> jet[k + 1], Val(N + 1))
 end
 
@@ -90,7 +95,8 @@ function _ad_rule(
         ::typeof(frame_jet), ks::KernelSet, from::Int32, to::Int32, et::Real,
         ::Val{N}
     ) where {N}
-    jet = _exact_frame_jet(ks, from, to, et, Val(N + 1))
+    jet = N == 1 ? _frame_jet(_ad_mode(et, Val(N)), ks, from, to, et, Val(2)) :
+        _exact_frame_jet(ks, from, to, et, Val(N + 1))
     return frame_jet(ks, from, to, et, Val(N)), Base.tail(jet)
 end
 
@@ -106,7 +112,7 @@ function _ad_rule(
         ::typeof(abcorr_jet), ks::KernelSet, targ::Int32, et::Real, ref::Int32,
         corr::Aberration, obs::Int32, ::Val{N}
     ) where {N}
-    jet = abcorr_jet(ks, targ, et, ref, corr, obs, Val(max(N + 1, 2)))
+    jet = _abcorr_jet_mode(_ad_mode(et, Val(N)), ks, targ, et, ref, corr, obs, Val(max(N + 1, 2)))
     return abcorr_jet(ks, targ, et, ref, corr, obs, Val(N)), ntuple(k -> jet[k + 1], Val(N + 1))
 end
 
@@ -124,7 +130,7 @@ function _ad_rule(
         ref::Int32, corr::Aberration, obs::Int32
     )
     s, lt = abcorr_state(ks, targ, et, ref, corr, obs)
-    jet = abcorr_jet(ks, targ, et, ref, corr, obs, Val(2))
+    jet = _abcorr_jet_mode(_ad_mode(et, Val(1)), ks, targ, et, ref, corr, obs, Val(2))
     r = s[SVector(1, 2, 3)]
     return (s, lt), (vcat(jet[2], jet[3]), _ad_lt_rate(r, jet[2]))
 end
@@ -196,7 +202,7 @@ function _ad_spk_jet(
         v::Val{N}
     ) where {T <: Real, N}
     t = primal(et)
-    jet = spk_jet(ks, targ, t, ref, obs, Val(max(N + _ad_order(T), 2)))
+    jet = _spk_jet_mode(_ad_mode(t, v), ks, targ, t, ref, obs, Val(max(N + _ad_order(T), 2)))
     return _ad_lift_plain(jet, spk_jet(ks, targ, t, ref, obs, v), et)
 end
 
@@ -220,7 +226,8 @@ function _ad_frame_jet(
     ) where {T <: Real, N}
     N == 0 && return (_ad_frame_rotation(ks, from, to, et),)
     t = primal(et)
-    jet = rotation_jet(ks, from, to, t, Val(N + _ad_order(T)))
+    jet = N == 1 ? _frame_jet(_ad_mode(t, v), ks, from, to, t, Val(1 + _ad_order(T))) :
+        rotation_jet(ks, from, to, t, Val(N + _ad_order(T)))
     N == 1 || return _ad_lift_jet(jet, et, v)
     r0, dr0 = frame_jet(ks, from, to, t, v)
     return (
@@ -256,7 +263,7 @@ function _ad_abcorr_jet(
         obs::Int32, v::Val{N}
     ) where {T <: Real, N}
     t = primal(et)
-    jet = abcorr_jet(ks, targ, t, ref, corr, obs, Val(max(N + _ad_order(T), 2)))
+    jet = _abcorr_jet_mode(_ad_mode(t, v), ks, targ, t, ref, corr, obs, Val(max(N + _ad_order(T), 2)))
     return _ad_lift_plain(jet, abcorr_jet(ks, targ, t, ref, corr, obs, v), et)
 end
 
@@ -277,7 +284,7 @@ function _ad_abcorr_state(
         corr::Aberration, obs::Int32
     ) where {T <: Real}
     t = primal(et)
-    jet = abcorr_jet(ks, targ, t, ref, corr, obs, Val(_ad_order(T) + 1))
+    jet = _abcorr_jet_mode(_ad_mode(t, Val(1)), ks, targ, t, ref, corr, obs, Val(_ad_order(T) + 1))
     s0, lt0 = abcorr_state(ks, targ, t, ref, corr, obs)
     r = _ad_lift(0, Base.setindex(jet, s0[SVector(1, 2, 3)], 1), et)
     v = _ad_lift(1, Base.setindex(jet, s0[SVector(4, 5, 6)], 2), et)

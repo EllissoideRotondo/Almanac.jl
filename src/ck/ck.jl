@@ -904,8 +904,13 @@ end
 
 # --- frame class 3 ------------------------------------------------------------------------
 
-"Mode of a CK frame evaluation: the rotation in the number type of the epoch."
-struct _CKExact end
+"""
+Mode of a CK frame evaluation: the rotation in the number type of the epoch. `AV` true
+takes only segments with angular velocity, as `_CKState` does, for the exact derivatives
+of a value at the order of `sxform`.
+"""
+struct _CKExact{AV} end
+_CKExact() = _CKExact{false}()
 "Mode of a CK frame evaluation: rotation and CSPICE angular velocity at a `Float64` epoch."
 struct _CKState end
 
@@ -946,16 +951,16 @@ Throws `SpiceError(:noframeconnect)` if no segment gives a pointing.
 @inline function _ck_frame_step(mode, ks::KernelSet, fd::FrameDef, et::Real)
     found, ref, rot = _ck_frame_step_found(mode, ks, fd, et)
     found || _ck_noconnect(
-        fd, et, mode isa _CKState ? "no CK segment with angular velocity covers this epoch" :
+        fd, et, _ck_needav(mode) ? "no CK segment with angular velocity covers this epoch" :
             "no CK segment covers this epoch"
     )
     return ref, rot
 end
 
 "`_ck_frame_step` with `found` first: false (and the identity) where it throws."
-@inline function _ck_frame_step_found(::_CKExact, ks::KernelSet, fd::FrameDef, et::T) where {T <: Real}
+@inline function _ck_frame_step_found(mode::_CKExact, ks::KernelSet, fd::FrameDef, et::T) where {T <: Real}
     ticks = _sce2c(ks, _ck_frame_clock(ks, fd, et), et)
-    found, cmat, _, _, ref = _ck_search(ks, fd.classid, ticks, 0.0, false)
+    found, cmat, _, _, ref = _ck_search(ks, fd.classid, ticks, 0.0, _ck_needav(mode))
     found || return false, fd.id, one(Mat3{T})
     return true, ref, Mat3{T}(transpose(cmat))
 end
@@ -968,6 +973,10 @@ end
     dr = _m_mxm(_ck_skew(av), r)
     return true, ref, map((a, b) -> Taylor((a, b)), r, dr)
 end
+
+"True if the mode takes only CK segments with angular velocity."
+@inline _ck_needav(::_CKExact{AV}) where {AV} = AV
+@inline _ck_needav(::_CKState) = true
 
 "Cross-product matrix `[v]ₓ`, so that `[v]ₓ w = v × w`."
 @inline _ck_skew(v::Vec3{T}) where {T} =

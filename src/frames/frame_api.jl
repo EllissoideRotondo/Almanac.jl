@@ -119,7 +119,7 @@ table gives another block for `sxform`, which follows the rates of CSPICE. By fr
 | Dynamic, Euler | the polynomials of the angles | the same |
 | Dynamic, frozen at its `FREEZE_EPOCH` | a constant: zero relative to the base frame | zero |
 | Dynamic, with `ROTATION_STATE = 'INERTIAL'` | the rotation of the frame; the setting is ignored | zero |
-| Switch (class 6), which selects a base frame by epoch | the base that `pxform` selects at the epoch | the block of that base |
+| Switch (class 6), which selects a base frame by epoch | the base that `pxform` selects at the epoch | the block of the base that `sxform` selects, which skips a CK base without angular velocity |
 
 Throws `SpiceError(:badarg)` if `N` is not an integer from 0 to 18, and the errors of
 [`pxform`](@ref).
@@ -147,12 +147,14 @@ Return the matrix that transforms a state (position, velocity) from frame `from`
 frame `to` at `et`, as
 `sxform_c`.
 
-The matrix is `[R 0; dR R]`: `R` is the rotation of [`pxform`](@ref) and `dR` is its
+The matrix is `[R 0; dR R]`: `R` is the rotation from `from` to `to` and `dR` is its
 time derivative in 1/s. `from` and `to` are frame names or frame IDs; `et` is in
 seconds past J2000 TDB.
 
 `dR` is the rate that CSPICE gives. For a CK frame it comes from the angular velocity
-of the CK segment, and only segments with angular velocity are used. For CK frames,
+of the CK segment, and only segments with angular velocity are used, for `R` too: where
+a segment without angular velocity has priority, `R` differs from the matrix of
+[`pxform`](@ref). For CK frames,
 some dynamic frames and switch frames, which [`pxder`](@ref) lists, `dR` can differ
 from the exact derivative of `R`; order 1 of `pxder` gives that. For an epoch wider than
 `Float64`, such as a `BigFloat`, `R` is computed at that epoch and `dR` at `Float64(et)`.

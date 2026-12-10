@@ -771,10 +771,14 @@ CSPICE follows them; `from == to` gives the identity. A CK frame is evaluated as
 `ckfrot_` does; with a `Taylor` epoch the result holds the derivatives of the
 interpolated rotation.
 """
-function frame_rotation(ks::KernelSet, from::Int32, to::Int32, et::T) where {T <: Real}
+frame_rotation(ks::KernelSet, from::Int32, to::Int32, et::Real) =
+    _frame_rotation(_CKExact(), ks, from, to, et)
+
+"`frame_rotation` with the CK segments of the mode `_CKExact{AV}`."
+@inline function _frame_rotation(mode, ks::KernelSet, from::Int32, to::Int32, et::T) where {T <: Real}
     from == to && return one(Mat3{T})
     _both_inertial(from, to) && return _inertial_pair(T, from, to)
-    return _chain_rotation(_CKExact(), ks, from, to, et)::Mat3{T}
+    return _chain_rotation(mode, ks, from, to, et)::Mat3{T}
 end
 
 frame_rotation(ks::KernelSet, from::Integer, to::Integer, et::Real) =
@@ -808,13 +812,20 @@ of orders 1 to N (element `k+1` is the derivative of order `k`, per second^k).
 @inline rotation_jet(ks::KernelSet, from::Integer, to::Integer, et::Real, ::Val{0}) =
     (frame_rotation(ks, Int32(from), Int32(to), et),)
 
-function rotation_jet(ks::KernelSet, from::Integer, to::Integer, et::Real, v::Val{N}) where {N}
+rotation_jet(ks::KernelSet, from::Integer, to::Integer, et::Real, v::Val) =
+    _rotation_jet(_CKExact(), ks, from, to, et, v)
+
+"`rotation_jet` with the CK segments of the mode `_CKExact{AV}`."
+@inline _rotation_jet(mode, ks::KernelSet, from::Integer, to::Integer, et::Real, ::Val{0}) =
+    (_frame_rotation(mode, ks, Int32(from), Int32(to), et),)
+
+function _rotation_jet(mode, ks::KernelSet, from::Integer, to::Integer, et::Real, v::Val{N}) where {N}
     N isa Integer && 0 <= N <= _MAX_JET_ORDER ||
         throw(SpiceError(:badarg, "rotation_jet: the order must be an integer from 0 to $_MAX_JET_ORDER"))
     # Two built-in inertial frames: a constant matrix, whose derivatives are zero.
     et isa Float64 && from != to && _both_inertial(Int32(from), Int32(to)) &&
         return (_inertial_pair(Float64, Int32(from), Int32(to)), ntuple(_ -> zero(Mat3{Float64}), Val(N))...)
-    r = frame_rotation(ks, Int32(from), Int32(to), taylor_var(et, v))
+    r = _frame_rotation(mode, ks, Int32(from), Int32(to), taylor_var(et, v))
     d = map(derivatives, r)
     return ntuple(k -> map(x -> x[k], d), Val(N + 1))
 end
