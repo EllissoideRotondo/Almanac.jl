@@ -676,6 +676,18 @@ group(
             @test f(cn, "DT_SWITCH_NONE", "DT_SWITCH_TK", 10.0) ==
                 getfield(SPICE, nameof(f))("DT_SWITCH_NONE", "DT_SWITCH_TK", 10.0)
         end
+        # A base frame that is not known: the same error at each call, where the second
+        # call aborts CSPICE (`zzswfxfm`), so CSPICE is not called.
+        lmpool(
+            cn, [
+                "FRAME_DT_SWITCH_BAD = 1850156", "FRAME_1850156_NAME = 'DT_SWITCH_BAD'",
+                "FRAME_1850156_CLASS = 6", "FRAME_1850156_CLASS_ID = 1850156",
+                "FRAME_1850156_CENTER = 399", "FRAME_1850156_ALIGNED_WITH = ( 'IAU_EARTH', 'NO_SUCH' )",
+            ]
+        )
+        for _ in 1:2
+            @test alm_kind(() -> pxform(cn, "DT_SWITCH_NONE", "DT_SWITCH_BAD", 10.0)) === :framenamenotfound
+        end
     end
 
     @apart @testset "definitions follow furnsh, unload and pool edits" begin

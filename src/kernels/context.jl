@@ -4,22 +4,11 @@
 empty_kernelset() = build_kernelset(Loaded[])
 
 """
-    build_kernelset(loaded, edited=nothing, bodydefs=[], defs=TimeDefaults(), ektables=[]) -> KernelSet
+    _build_segments(loaded) -> (daf, spk, pck, ck, dskfiles, dsk, ekfiles)
 
-Build the snapshot of the load list `loaded` (load order) from the contents of its
-entries, without reading a file. `edited` is a pool that takes the place of the pool of
-the text kernels (`nothing` for none): one with direct edits, or the reload of `unload`.
-`bodydefs` are the name and code pairs of `boddef`, and `defs` the time defaults with
-which the times of switch frames are read. `ektables` is the EK table catalog of the
-snapshot that this one replaces, whose order the tables that stay keep.
+The data and segment tables of the load list `loaded`, in the search order of CSPICE.
 """
-function build_kernelset(
-        loaded::Vector{Loaded},
-        edited::Union{Nothing, Dict{String, PoolValue}} = nothing,
-        bodydefs::Vector{Tuple{String, Int32}} = Tuple{String, Int32}[],
-        defs::TimeDefaults = TimeDefaults(),
-        ektables::Vector{EKTable} = EKTable[]
-    )
+function _build_segments(loaded::Vector{Loaded})
     daf = Vector{Float64}[]
     spk = Dict{Int32, Vector{Segment}}()
     pck = Dict{Int32, Vector{Segment}}()
@@ -35,10 +24,11 @@ function build_kernelset(
         elseif content isa DSKFile
             push!(dskfiles, content)
         elseif content isa EKFile
-            any(f -> f.path == content.path, ekfiles) || push!(ekfiles, content)
+            # A file loaded again counts once, with its latest content.
+            j = findfirst(f -> f.path == content.path, ekfiles)
+            j === nothing ? push!(ekfiles, content) : (ekfiles[j] = content)
         end
     end
-    pool = edited === nothing ? _text_pool(loaded, false) : edited
     for i in length(loaded):-1:1
         content = loaded[i].content
         if content isa EphemerisProvider
@@ -63,6 +53,36 @@ function build_kernelset(
             push!(get!(() -> Segment[], table, seg.target), seg)
         end
     end
+    return daf, _segment_lists(spk), _segment_lists(pck), _segment_lists(ck), dskfiles,
+        _dsk_segment_table(dskfiles), ekfiles
+end
+
+"""
+    build_kernelset(loaded, edited=nothing, bodydefs=[], defs=TimeDefaults(), ektables=[];
+                    prev=nothing) -> KernelSet
+
+Build the snapshot of the load list `loaded` (load order) from the contents of its
+entries, without reading a file. `edited` is a pool that takes the place of the pool of
+the text kernels (`nothing` for none): one with direct edits, or the reload of `unload`.
+`bodydefs` are the name and code pairs of `boddef`, and `defs` the time defaults with
+which the times of switch frames are read. `ektables` is the EK table catalog of the
+snapshot that this one replaces, whose order the tables that stay keep. With `prev` a
+snapshot of the same load list (`prev.loaded === loaded`), its data and segment tables
+are reused.
+"""
+function build_kernelset(
+        loaded::Vector{Loaded},
+        edited::Union{Nothing, Dict{String, PoolValue}} = nothing,
+        bodydefs::Vector{Tuple{String, Int32}} = Tuple{String, Int32}[],
+        defs::TimeDefaults = TimeDefaults(),
+        ektables::Vector{EKTable} = EKTable[]; prev::Union{Nothing, KernelSet} = nothing
+    )
+    # A change that keeps the load list (a pool edit, `boddef`, `timdef`) reuses the
+    # segment tables of the snapshot `prev`.
+    daf, spk, pck, ck, dskfiles, dsk, ekfiles = prev !== nothing && prev.loaded === loaded ?
+        (prev.daf, prev.spk, prev.pck, prev.ck, prev.dskfiles, prev.dsk, prev.ekfiles) :
+        _build_segments(loaded)
+    pool = edited === nothing ? _text_pool(loaded, false) : edited
     npool = _pool_x_namepool(pool, edited !== nothing)
     name2code, code2name = build_names(npool)
     # The names of loaded kernels, below those of the pool and above those of `boddef`;
@@ -87,10 +107,10 @@ function build_kernelset(
     lsk = build_lsk(pool)
     return _dyn_levels(
         KernelSet(
-            copy(loaded), daf, _segment_lists(spk), _segment_lists(pck), pool, NameTable(name2code), code2name, frames,
-            frametable, tk, bodyrot, lsk, _segment_lists(ck), build_sclk(pool), build_ckmeta(pool),
+            copy(loaded), daf, spk, pck, pool, NameTable(name2code), code2name, frames,
+            frametable, tk, bodyrot, lsk, ck, build_sclk(pool), build_ckmeta(pool),
             Dict{Int32, DynFrame}(), Dict{Int32, SwitchFrame}(), nothing, false,
-            Tuple{String, Int32}[], dskfiles, _dsk_segment_table(dskfiles), ekfiles,
+            Tuple{String, Int32}[], dskfiles, dsk, ekfiles,
             _ek_build_tables(ekfiles, ektables)
         ),
         edited !== nothing, bodydefs, defs

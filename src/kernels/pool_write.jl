@@ -86,36 +86,55 @@ function _pool_x_defaults!(
     codes = Int32[c for (c, _) in BUILTIN_BODIES]
     names = String[n for (_, n) in BUILTIN_BODIES]
     norms = map(_body_norm, names)
+    # The list keeps removed entries, marked in `live`; `bynorm` and `bycode` hold the
+    # indices of each name and code in order, and `_last_live` skips the removed ones.
+    live = trues(length(codes))
+    bynorm, bycode = Dict{String, Vector{Int}}(), Dict{Int32, Vector{Int}}()
+    for i in eachindex(codes)
+        push!(get!(Vector{Int}, bynorm, norms[i]), i)
+        push!(get!(Vector{Int}, bycode, codes[i]), i)
+    end
     changed = Set{Int32}()
-    for (name, code) in bodydefs    # invariant: the list is that of `zzboddef` after each pair
+    for (name, code) in bodydefs    # invariant: the live list is that of `zzboddef` after each pair
         nn = _body_norm(name)
         push!(changed, code)
-        i = findlast(==(nn), norms)
+        i = _last_live(bynorm, nn, live)
         if i !== nothing
             push!(changed, codes[i])
-            if codes[i] == code && findlast(==(code), codes) == i
+            if codes[i] == code && _last_live(bycode, code, live) == i
                 names[i] = name
                 continue
             end
-            deleteat!(codes, i)
-            deleteat!(names, i)
-            deleteat!(norms, i)
+            live[i] = false
         end
         push!(codes, code)
         push!(names, name)
         push!(norms, nn)
+        push!(live, true)
+        push!(get!(Vector{Int}, bynorm, nn), length(codes))
+        push!(get!(Vector{Int}, bycode, code), length(codes))
     end
     for (name, _) in bodydefs
         nn = _body_norm(name)
-        haskey(mask, nn) || (name2code[nn] = codes[findlast(==(nn), norms)])
+        haskey(mask, nn) || (name2code[nn] = codes[_last_live(bynorm, nn, live)])
     end
     for c in changed
         haskey(code2name, c) && continue
-        i = findlast(==(c), codes)
+        i = _last_live(bycode, c, live)
         code2name[c] = (i === nothing || haskey(mask, norms[i])) ? "" :
             String(rstrip(_cut_bytes(names[i], _BODY_MAXL), ' '))
     end
     return nothing
+end
+
+"The last index of `key` in `index` whose entry is live, or `nothing`; drops removed ones from the end."
+function _last_live(index::Dict{K, Vector{Int}}, key::K, live::BitVector) where {K}
+    v = get(index, key, nothing)
+    v === nothing && return nothing
+    while !isempty(v) && !live[last(v)]     # invariant: the entries popped are removed ones
+        pop!(v)
+    end
+    return isempty(v) ? nothing : last(v)
 end
 
 """
@@ -265,7 +284,7 @@ function _pool_x_swap_timedefs!(ctx::SpiceContext, defs::TimeDefaults)
     @atomic ctx.timedefs = defs
     old = KernelSet(ctx)
     isempty(old.switch) && return nothing
-    @atomic ctx.ks = build_kernelset(old.loaded, old.pooledited ? old.pool : nothing, old.bodydefs, defs, old.ektables)
+    @atomic ctx.ks = build_kernelset(old.loaded, old.pooledited ? old.pool : nothing, old.bodydefs, defs, old.ektables; prev = old)
     return nothing
 end
 
@@ -284,7 +303,7 @@ function _pool_x_edit!(f!, ctx::SpiceContext)
         pool = copy(old.pool)
         names = f!(pool)
         names === nothing && return
-        ks = build_kernelset(old.loaded, pool, old.bodydefs, @atomic(ctx.timedefs), old.ektables)
+        ks = build_kernelset(old.loaded, pool, old.bodydefs, @atomic(ctx.timedefs), old.ektables; prev = old)
         @atomic ctx.ks = ks
         _pool_x_notify!(ctx, names, old.pool, ks.pool)
     end
@@ -577,7 +596,7 @@ function boddef(ctx::SpiceContext, name::AbstractString, code::Integer)
         old = KernelSet(ctx)
         defs = copy(old.bodydefs)
         push!(defs, (nm, id))
-        ks = build_kernelset(old.loaded, old.pooledited ? old.pool : nothing, defs, @atomic(ctx.timedefs), old.ektables)
+        ks = build_kernelset(old.loaded, old.pooledited ? old.pool : nothing, defs, @atomic(ctx.timedefs), old.ektables; prev = old)
         @atomic ctx.ks = ks
     end
     return nothing

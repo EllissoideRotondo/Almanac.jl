@@ -64,7 +64,7 @@ error or the correct result.
 | `ckr06` (`ckgp`, `ckgpav`, on CK type 6) | On moving to the next mini-segment, rounds its clock rate to a whole number and keeps it, so later derivatives are wrong | The stored rate | `ck` |
 | `ckbsr` (`ckgp`, `ckgpav`) | Keeps the last segment found: `ckgp` right after `ckgpav` reuses it, although a segment of higher priority covers the request | No state between calls | `ck` |
 | `ckr05` (`ckgp`, `ckgpav`, on CK type 5) | After a request in a gap between interpolation intervals, keeps that interval, so a later request finds no pointing where a new process finds some | No state between calls | `ck` |
-| `ckr05` (`ckgp`, `ckgpav`, on CK type 5) | A request that the tolerance moves to the end of an interpolation interval, next to a last interval of fewer than half a window of packets, takes the word after the last epoch as a packet: no pointing, `SPICE(BADQUATSIGN)`, or a wrong angular velocity | The window stops at the last packet | `ck` |
+| `ckr05` (`ckgp`, `ckgpav`, on CK type 5) | A request that the tolerance moves to the end of an interpolation interval, next to a last interval of fewer than half a window of packets, takes the word after the last epoch as a packet: no pointing, `SPICE(BADQUATSIGN)`, or a wrong angular velocity; a segment of one packet signals `SPICE(DIVIDEBYZERO)` at every request | The window stops at the last packet | `ck` |
 | `zzsgp4` (`evsgp4`) | For a resonant deep-space orbit, the integration does not return at an infinite epoch; a NaN epoch gives NaN | `:badarg` for an epoch or element epoch that is not finite | `sgp4` |
 | `zzsgp4` (`evsgp4`, SPK type 10) | An eccentricity above 1 gives no error, and the constants of the previous element set are kept | `:invalidelements` | `sgp4` |
 | f2c `open` (`dafopw`, `dasopw`) | A file that the process may not write is opened for read without an error, so the open for write succeeds and the first write fails | `:fileopenfail` at the open | `dafwrite` |
@@ -181,4 +181,5 @@ Where CSPICE signals an error past the size of a fixed table, Almanac.jl makes t
 | `pool` (`swpool`) | `KERVARSETOVERFLOW`, `TOOMANYWATCHES`, `AGENTLISTOVERFLOW` past the sizes of the tables of watched names and agents | No limit | `tspice F_DWPOOL` |
 | `zzbodker` (`bodc2n`, `bodn2c`) | `KERVARTOOBIG` past 14983 values of `NAIF_BODY_NAME` | No limit | `tspice F_BODCOD` |
 | `zzscad01` (`scdecd`, `sce2c` and the other SCLK calls) | `TOOMANYCOEFFS` past 100000 coefficients, `TOOMANYPARTITIONS` past 9999 partitions of a type 1 SCLK kernel | No limit | `tspice F_ZZSC01` |
+| `zzswfxfm` (`sxform`, `pxform` of switch frames) | After `FRAMENAMENOTFOUND` for a switch frame with an unknown base frame, the same call again aborts the process (f2c subscript error) | `:framenamenotfound` at each call | `dynframes` |
 | `zzswffet` (`sxform`, `pxform` of switch frames) | `TOOMANYBASEFRAMES` past 15000 base frames of switch frames | No limit | `tspice F_ZZSWFXFM` |

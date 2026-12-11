@@ -93,7 +93,8 @@ If `ref` is not the frame of the segment, the matrix is changed with the rotatio
 between the two frames at the epoch of `clkout`. This needs the SCLK kernel of the
 spacecraft, unless both frames are inertial.
 
-Throws `SpiceError(:emptystring)` if `ref` is an empty string and
+Throws `SpiceError(:noloadedfiles)` if no CK file is loaded,
+`SpiceError(:emptystring)` if `ref` is an empty string and
 `SpiceError(:unknownframe)` if `ref` is not a known frame name; `ref` is looked up only
 when a pointing is found. The change of frame throws the kinds of [`pxform`](@ref),
 and the kinds of [`sct2e`](@ref) if the SCLK kernel is not loaded: [`ckfrot`](@ref)
@@ -108,7 +109,8 @@ returns `nothing` in this case, and `ckgp` throws, both as in CSPICE.
     after a change of mini-segment. In a type 5 segment whose last interpolation interval
     is short, a request that `tol` moves to the end of an interval gives the pointing of
     the packets, where CSPICE can find none, signal `SPICE(BADQUATSIGN)` or return a wrong
-    angular velocity.
+    angular velocity. A type 5 segment of one packet gives that packet, where CSPICE
+    signals `SPICE(DIVIDEBYZERO)`.
 
 # Examples
 ```julia
@@ -132,6 +134,7 @@ function ckgp(ks::KernelSet, inst::Integer, sclkdp::Real, tol::Real, ref::NameOr
     i = _int32_arg(inst)
     _chkfstr("ckgp", "string `ref`", ref)       # CHKFSTR of ckgp_c
     tol < 0 && return nothing                # `ckgp_`/`ckgpav_`: not found, no error
+    isempty(ks.ck) && throw(SpiceError(:noloadedfiles, "ckgp: no CK file is loaded"))    # `ckbss_`
     found, cmat, _, clkout, refseg = _ck_search(ks, i, Float64(_plain_epoch(sclkdp, "ckgp")), Float64(_plain_epoch(tol, "ckgp")), false)
     found || return nothing
     refreq = frame_id(ks, ref)
@@ -162,6 +165,7 @@ function ckgpav(ks::KernelSet, inst::Integer, sclkdp::Real, tol::Real, ref::Name
     i = _int32_arg(inst)
     _chkfstr("ckgpav", "string `ref`", ref)       # CHKFSTR of ckgpav_c
     tol < 0 && return nothing                # `ckgp_`/`ckgpav_`: not found, no error
+    isempty(ks.ck) && throw(SpiceError(:noloadedfiles, "ckgpav: no CK file is loaded"))    # `ckbss_`
     found, cmat, av, clkout, refseg = _ck_search(ks, i, Float64(_plain_epoch(sclkdp, "ckgpav")), Float64(_plain_epoch(tol, "ckgpav")), true)
     found || return nothing
     refreq = frame_id(ks, ref)
@@ -224,9 +228,9 @@ See also [`ckfxfm`](@ref), [`ckgp`](@ref).
 function ckfrot(ks::KernelSet, inst::Integer, et::Real)
     i = _int32_arg(inst)
     t = check_epoch(et)
-    clock = _ck_link_clock(ks, i)
-    clock === nothing && return nothing
-    found, cmat, _, _, ref = _ck_search(ks, i, _sce2c(ks, clock, t), 0.0, false)
+    sid = _ck_sclkid(ks, i)
+    _ck_link_ready(ks, sid) || return nothing
+    found, cmat, _, _, ref = _ck_search(ks, i, _sce2c(ks, ks.sclk[sid], t), 0.0, false)
     found || return nothing
     return Mat3{eltype(cmat)}(transpose(cmat)), Int(ref)
 end
@@ -252,9 +256,9 @@ number.
 function ckfxfm(ks::KernelSet, inst::Integer, et::Real)
     i = _int32_arg(inst)
     t = Float64(check_epoch(_plain_epoch(et, "ckfxfm")))
-    clock = _ck_link_clock(ks, i)
-    clock === nothing && return nothing
-    found, cmat, av, _, ref = _ck_search(ks, i, _sce2c(ks, clock, t), 0.0, true)
+    sid = _ck_sclkid(ks, i)
+    _ck_link_ready(ks, sid) || return nothing
+    found, cmat, av, _, ref = _ck_search(ks, i, _sce2c(ks, ks.sclk[sid], t), 0.0, true)
     found || return nothing
     # `rav2xf_` gives the transformation from the base frame to the CK frame, and
     # `invstm_` inverts it by transposing its blocks.

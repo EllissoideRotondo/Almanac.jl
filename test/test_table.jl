@@ -139,6 +139,26 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
             () -> ephemeris_table(c2, -1000, 0.0, 2000.0, "J2000", "NONE", 399; tol = 0.1, ncoef = 5, maxintervals = 64),
             :noconvergence
         )
+        # The same for a jump of a CK frame, in both kinds of table.
+        lmpool(
+            c2, [
+                "FRAME_SC_BUS = -77000", "FRAME_-77000_NAME = 'SC_BUS'", "FRAME_-77000_CLASS = 3",
+                "FRAME_-77000_CLASS_ID = -77000", "FRAME_-77000_CENTER = -77", "CK_-77000_SCLK = -77",
+                "SCLK_DATA_TYPE_77 = 1", "SCLK01_TIME_SYSTEM_77 = 1", "SCLK01_N_FIELDS_77 = 1",
+                "SCLK01_MODULI_77 = 1000000000", "SCLK01_OFFSETS_77 = 0", "SCLK01_OUTPUT_DELIM_77 = 1",
+                "SCLK_PARTITION_START_77 = 0.0", "SCLK_PARTITION_END_77 = 1.0E9",
+                "SCLK01_COEFFICIENTS_77 = ( 0.0 0.0 1.0 )",
+            ]
+        )
+        q(a) = [cos(a / 2), 0.0, 0.0, sin(a / 2)]
+        hm = ckops()
+        ckw03(hm, 0.0, 2000.0, -77000, "J2000", "LONG", [0.0, 2000.0], [q(0.0), q(0.2)], [zeros(3), zeros(3)], [0.0])
+        ckw03(hm, 1999.9, 2000.0, -77000, "J2000", "SHORT", [1999.9, 2000.0], [q(0.7), q(0.7)], [zeros(3), zeros(3)], [1999.9])
+        furnsh(c2, hm; name = "bus pointing")
+        kw = (tol = 1.0e-6, ncoef = 5, maxintervals = 64)
+        @test throws_kind(() -> rotation_table(c2, "SC_BUS", "J2000", 0.0, 2000.0; kw...), :noconvergence)
+        add_ephemeris!(t -> [7000.0, 0, 0, 0, 0, 0], c2, -1001, 399, "J2000", 0.0, 2000.0)
+        @test throws_kind(() -> ephemeris_table(c2, -1001, 0.0, 2000.0, "SC_BUS", "NONE", 399; kw...), :noconvergence)
     end
 
     @apart @testset "errors" begin

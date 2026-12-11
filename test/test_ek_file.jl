@@ -146,6 +146,24 @@ group("EK files: segments, summaries and column entries through a handle") do
         dascls(h)
         @test alm_kind(() -> furnsh(SpiceContext(), p)) == :bug
     end
+
+    # Regression: an EK loaded again after rows were added kept the rows of the first load.
+    ek_part("a file loaded again after a change") do
+        p = joinpath(dir, "reload.bes")
+        h = ekopn(p, "reload", 0)
+        seg = ekbseg(h, "T", ["N"], ["DATATYPE = INTEGER"])
+        for i in 1:3
+            ekacei(h, seg, ekappr(h, seg), "N", [i])
+        end
+        ekcls(h)
+        ctx = SpiceContext()
+        eklef(ctx, p)
+        h = ekopw(p)
+        ekacei(h, 1, ekappr(h, 1), "N", [4])
+        ekcls(h)
+        eklef(ctx, p)
+        @test ekfind(ctx, "SELECT N FROM T").nmrows == 4
+    end
 end
 
 Base.Experimental.@optlevel -1

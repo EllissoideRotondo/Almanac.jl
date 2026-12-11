@@ -126,8 +126,9 @@ function wninsd!(w::Window, left::Real, right::Real)
         push!(d, l, r)
         return w
     end
-    # First interval whose right endpoint is not less than `l`.
-    i = 2
+    # First interval whose right endpoint is not less than `l`: the last one if `l` is in
+    # it, which keeps a window built in order linear.
+    i = l >= d[card - 1] ? card : 2
     while i <= card && d[i] < l          # invariant: intervals before i end before l
         i += 2
     end

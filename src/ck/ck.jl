@@ -922,14 +922,11 @@ struct _CKState end
     )
 )
 
-"Clock of the CK ID `inst`, or `nothing` if no CK is loaded (`ckhave_`) or no SCLK kernel of the clock is loaded (`zzsclk_`)."
-@inline function _ck_link_clock(ks::KernelSet, inst::Int32)
-    isempty(ks.ck) && return nothing
-    return get(ks.sclk, _ck_sclkid(ks, inst), nothing)
-end
-
-# A `Union` clock in `_ck_frame_step_found` allocates on Julia 1.10, hence a test.
-"Whether a CK is loaded and the SCLK kernel of clock `sid`, as `_ck_link_clock` asks."
+# Not a lookup of `Union{Nothing,SclkType1}`: its value allocates on Julia 1.10 and 1.13.
+"""
+Whether a CK is loaded (`ckhave_`) and the SCLK kernel of clock `sid` (`zzsclk_`), the
+conditions under which a CK frame link converts the epoch.
+"""
 @inline _ck_link_ready(ks::KernelSet, sid::Int32) = !isempty(ks.ck) && haskey(ks.sclk, sid)
 
 """
@@ -959,7 +956,7 @@ end
 @noinline function _ck_step_failed(mode, ks::KernelSet, fd::FrameDef, et::Real)
     why = if isempty(ks.ck)
         "no CK is loaded"
-    elseif _ck_link_clock(ks, fd.classid) === nothing
+    elseif !_ck_link_ready(ks, _ck_sclkid(ks, fd.classid))
         "no type 1 SCLK data are loaded for the clock $(_ck_sclkid(ks, fd.classid))"
     elseif _ck_needav(mode)
         "no CK segment with angular velocity covers this epoch"

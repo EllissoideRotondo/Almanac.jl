@@ -229,6 +229,8 @@ alloc_ck_pxform(ctx, from, to, et) = @allocated pxform(ctx, from, to, et)
 alloc_ck_sxform(ctx, from, to, et) = @allocated sxform(ctx, from, to, et)
 alloc_ck_pxder(ctx, from, to, et, ::Val{N}) where {N} = @allocated pxder(ctx, from, to, et, Val(N))
 alloc_ck_spkezr(ctx, et, ref) = @allocated spkezr(ctx, 301, et, ref, "NONE", 399)
+alloc_ckfrot(ctx, inst, et) = @allocated ckfrot(ctx, inst, et)
+alloc_ckfxfm(ctx, inst, et) = @allocated ckfxfm(ctx, inst, et)
 
 group(
     "10. CK kernels and CK frames against CSPICE", Kernels.LSK, Kernels.PCK11,
@@ -651,6 +653,7 @@ group(
             id = Int(namfrm(ctx, case.frame))
             iau = Int(namfrm(ctx, "IAU_EARTH"))
             @test CKFix.warm(alloc_ck_pxform, ctx, 1, id, et) == 0 skip = STACK_BUFFERS_ESCAPE
+            @test CKFix.warm(alloc_ckfrot, ctx, case.inst, et) == 0 skip = STACK_BUFFERS_ESCAPE
             @test CKFix.warm(alloc_ck_pxform, ctx, id, iau, et) == 0 skip = STACK_BUFFERS_ESCAPE
             @test CKFix.warm(alloc_ck_pxder, ctx, 1, id, et, Val(1)) == 0 skip = STACK_BUFFERS_ESCAPE
             @test CKFix.warm(alloc_ck_pxder, ctx, iau, id, et, Val(3)) == 0 skip = STACK_BUFFERS_ESCAPE
@@ -664,6 +667,7 @@ group(
             ) isa SMatrix{3, 3, Almanac.Taylor{2, Float64}, 9}
             case.av || continue
             @test CKFix.warm(alloc_ck_sxform, ctx, 1, id, et) == 0 skip = STACK_BUFFERS_ESCAPE
+            @test CKFix.warm(alloc_ckfxfm, ctx, case.inst, et) == 0 skip = STACK_BUFFERS_ESCAPE
             @test CKFix.warm(alloc_ck_sxform, ctx, iau, id, et) == 0 skip = STACK_BUFFERS_ESCAPE
             @test CKFix.warm(alloc_ck_spkezr, ctx, et, id) == 0 skip = STACK_BUFFERS_ESCAPE
             @test (@inferred sxform(ctx, 1, id, et)) isa SMatrix{6, 6, Float64, 36}
@@ -1387,6 +1391,8 @@ group(
         want = transpose(pxform(c, "CAM2", "SC_BUS", 0.0)) * pxform(c, "CAM1", "SC_BUS", 0.0)
         @test pxform(c, "CAM1", "CAM2", 0.0) ≈ want rtol = 1.0e-15
         @test alm_kind(() -> pxform(c, "CAM1", "J2000", 0.0)) === :noframeconnect
+        # Regression: `ckgp` without a CK gave `nothing`, where `ckbss_` signals.
+        @test alm_kind(() -> ckgp(c, -77000, 0.0, 0.0, "J2000")) === :noloadedfiles
     end
 end
 

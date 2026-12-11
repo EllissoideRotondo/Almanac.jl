@@ -645,22 +645,29 @@ is never mutated, because older snapshots share it. Throws `SpiceError(:typemism
 `+=` mixes numeric and string values.
 """
 function apply_assignments!(pool::Dict{String, PoolValue}, tk::TextKernel)
+    owned = Set{String}()      # variables whose vector this call made, which it may extend
     for a in tk.assignments
-        _apply_assignment!(pool, a, tk.path)
+        _apply_assignment!(pool, a, tk.path, owned)
     end
     return pool
 end
 
-function _apply_assignment!(pool::Dict{String, PoolValue}, a::Assignment, path::AbstractString)
+function _apply_assignment!(
+        pool::Dict{String, PoolValue}, a::Assignment, path::AbstractString,
+        owned::Set{String} = Set{String}()
+    )
     old = a.append ? get(pool, a.name, nothing) : nothing
     if !a.append && isempty(a.value)
         delete!(pool, a.name)
+        delete!(owned, a.name)
     elseif old === nothing
         pool[a.name] = a.value
-    elseif old isa Vector{Float64} && a.value isa Vector{Float64}
-        pool[a.name] = vcat(old, a.value)
-    elseif old isa Vector{String} && a.value isa Vector{String}
-        pool[a.name] = vcat(old, a.value)
+        delete!(owned, a.name)
+    elseif (old isa Vector{Float64} && a.value isa Vector{Float64}) ||
+            (old isa Vector{String} && a.value isa Vector{String})
+        # A run of `+=` lines extends one new vector, not a copy for each line.
+        a.name in owned ? append!(old, a.value) : (pool[a.name] = vcat(old, a.value))
+        push!(owned, a.name)
     else
         throw(
             SpiceError(

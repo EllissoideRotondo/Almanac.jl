@@ -313,14 +313,16 @@ function _tab_shadowed(ks::KernelSet, body::Int32, seg::Union{Nothing, Segment},
 end
 
 """
-    _tab_bounds(ks, targ, obs, t0, t1) -> Vector{Float64}
+    _tab_bounds(ks, bodies, t0, t1) -> Vector{Float64}
 
-Return the epochs strictly between `t0` and `t1` at which an SPK segment of `targ`,
-`obs` or a body that their segments lead to starts or ends, each with its two
-neighbors. The source can jump there from one segment to the next.
+Return the epochs strictly between `t0` and `t1` at which a segment starts or ends, each
+with its two neighbors: the SPK segments of `bodies` and of the bodies that their
+segments lead to, every binary PCK segment, and every CK segment whose clock converts.
+The source can jump there from one segment to the next.
 """
-function _tab_bounds(ks::KernelSet, targ::Int32, obs::Int32, t0::Float64, t1::Float64)
-    bodies, out = [targ, obs], Float64[]
+function _tab_bounds(ks::KernelSet, bodies::Vector{Int32}, t0::Float64, t1::Float64)
+    out = Float64[]
+    add!(e) = t0 < e < t1 && append!(out, (prevfloat(e), e, nextfloat(e)))
     k = 1
     while k <= length(bodies)   # invariant: the bounds of `bodies[1:k-1]` are in `out`
         segs = get(ks.spk, bodies[k], nothing)
@@ -329,9 +331,24 @@ function _tab_bounds(ks::KernelSet, targ::Int32, obs::Int32, t0::Float64, t1::Fl
         for s in segs
             (s.t0 <= t1 && s.t1 >= t0) || continue
             s.center in bodies || push!(bodies, s.center)
-            for e in (s.t0, s.t1)
-                t0 < e < t1 && append!(out, (prevfloat(e), e, nextfloat(e)))
+            add!(s.t0), add!(s.t1)
+        end
+    end
+    for segs in values(ks.pck), s in segs
+        add!(s.t0), add!(s.t1)
+    end
+    for (inst, segs) in ks.ck
+        clock = get(ks.sclk, _ck_sclkid(ks, inst), nothing)
+        clock === nothing && continue
+        for s in segs, tick in (s.t0, s.t1)
+            # A bound that the clock cannot convert (no LSK, out of range) is skipped.
+            e = try
+                _sct2e(ks, clock, tick)
+            catch err
+                err isa SpiceError || rethrow()
+                continue
             end
+            add!(e)
         end
     end
     return unique!(sort!(out))
@@ -585,8 +602,9 @@ Two methods give the coefficients:
   `maxerr <= tol` or the call throws. Without `tol` the goal is `1e-12` times the
   largest distance in the table, and the call also stops when the error is below
   `1e-6` times that distance and one more doubling does not divide it by four. The
-  error is measured between the interpolation epochs and at the bounds of the SPK
-  segments inside the span, where the data can jump from one segment to the next.
+  error is measured between the interpolation epochs and at the bounds of the SPK, CK
+  and binary PCK segments inside the span, where the data can jump from one segment
+  to the next.
   `spkpos` then limits the accuracy: rounding of a rotation angle of many turns, or the
   small steps of an aberration-corrected position at the record boundaries.
 
@@ -630,7 +648,7 @@ function ephemeris_table(
     else
         coef, dt, nint, maxerr = _tab_refine(
             source, a, b, tol, Int(ncoef), maxintervals, Val(1),
-            "ephemeris_table", " km"; extra = _tab_bounds(ks, t, o, a, b)
+            "ephemeris_table", " km"; extra = _tab_bounds(ks, [t, o], a, b)
         )
         tab = EphemerisTable(coef, a, dt, nint, ncoef, t, o, f, maxerr)
     end
@@ -842,7 +860,9 @@ error.
 
 The call interpolates the nine elements of the matrix with `ncoef` coefficients for
 each interval, and it doubles the number of intervals until the measured error
-(Frobenius norm, no unit) is at most `tol`. With `tol`, the result has
+(Frobenius norm, no unit) is at most `tol`. The error is measured between the
+interpolation epochs and at the bounds of the CK and binary PCK segments inside the
+span. With `tol`, the result has
 `maxerr <= tol` or the call throws. Without `tol` the goal is `1.7e-12`, and the call
 also stops when the error is below `1.7e-6` and one more doubling does not divide it
 by four. `pxform` then limits the accuracy: the rotation angle of many turns has a
@@ -876,7 +896,7 @@ function rotation_table(
     source(a), source(b)       # data at both ends, or the error of the frame layer
     coef, dt, nint, maxerr = _tab_refine(
         source, a, b, tol, Int(ncoef), maxintervals, Val(3),
-        "rotation_table", ""
+        "rotation_table", ""; extra = _tab_bounds(ks, Int32[], a, b)
     )
     tab = RotationTable(coef, a, dt, nint, ncoef, f, t, maxerr)
     @assert table_span(tab)[1] == a && abs(table_span(tab)[2] - b) <= 1.0e-9 * (b - a)
