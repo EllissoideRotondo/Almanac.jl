@@ -1363,6 +1363,31 @@ group(
         end
         @test isempty(bad)
     end
+
+    # Regression: without a CK or a clock, the chain threw at the CK frame instead of
+    # meeting there, as `ckfrot_` reports no pointing then.
+    @apart @testset "TK frames on a CK frame without CK or SCLK data" begin
+        c = SpiceContext()
+        lmpool(
+            c, [
+                "FRAME_SC_BUS = -77000", "FRAME_-77000_NAME = 'SC_BUS'", "FRAME_-77000_CLASS = 3",
+                "FRAME_-77000_CLASS_ID = -77000", "FRAME_-77000_CENTER = -77",
+                "FRAME_CAM1 = -77001", "FRAME_-77001_NAME = 'CAM1'", "FRAME_-77001_CLASS = 4",
+                "FRAME_-77001_CLASS_ID = -77001", "FRAME_-77001_CENTER = -77",
+                "TKFRAME_-77001_RELATIVE = 'SC_BUS'", "TKFRAME_-77001_SPEC = 'ANGLES'",
+                "TKFRAME_-77001_UNITS = 'DEGREES'", "TKFRAME_-77001_AXES = ( 3, 1, 3 )",
+                "TKFRAME_-77001_ANGLES = ( 10, 20, 30 )",
+                "FRAME_CAM2 = -77002", "FRAME_-77002_NAME = 'CAM2'", "FRAME_-77002_CLASS = 4",
+                "FRAME_-77002_CLASS_ID = -77002", "FRAME_-77002_CENTER = -77",
+                "TKFRAME_-77002_RELATIVE = 'SC_BUS'", "TKFRAME_-77002_SPEC = 'ANGLES'",
+                "TKFRAME_-77002_UNITS = 'DEGREES'", "TKFRAME_-77002_AXES = ( 1, 2, 3 )",
+                "TKFRAME_-77002_ANGLES = ( -5, 15, 40 )",
+            ]
+        )
+        want = transpose(pxform(c, "CAM2", "SC_BUS", 0.0)) * pxform(c, "CAM1", "SC_BUS", 0.0)
+        @test pxform(c, "CAM1", "CAM2", 0.0) ≈ want rtol = 1.0e-15
+        @test alm_kind(() -> pxform(c, "CAM1", "J2000", 0.0)) === :noframeconnect
+    end
 end
 
 FULL || @eval Base.Experimental.@optlevel -1    # the level of the session again

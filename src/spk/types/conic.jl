@@ -407,7 +407,7 @@ function _eqn_state(
     vg = Vec3(p * 2.0 * q * di, (p * p + 1.0 - q * q) * di, q * 2.0 * di)
     # Mean longitude, with the whole revolutions of the rate term removed.
     mlrate = mldt * dt
-    ml = l + _with_primal(mlrate, f2c_dmod(primal(mlrate), 2.0 * _PI))
+    ml = l + _ad_pin(mlrate, f2c_dmod(primal(mlrate), 2.0 * _PI))
     primal(h)^2 + primal(k)^2 >= 0.81 && throw(
         SpiceError(
             :eccoutofbounds,
@@ -420,11 +420,12 @@ function _eqn_state(
     ev1 = -h * cml + k * sml
     ev2 = h * sml + k * cml
     x = convert(T, _kepler_equinoctial(primal(ev1), primal(ev2)))
-    for _ in 1:_ad_order(T)       # invariant: one more derivative order of x is exact
+    # Two steps for `Float64` (reverse mode), as in `_prop2b`.
+    for _ in 1:max(2, _ad_order(T) + 1)   # invariant: one more derivative order of x is exact
         sx, cx = _m_sincos(x)
         yx = x - ev1 * cx - ev2 * sx
         ypx = ev1 * sx + 1.0 - ev2 * cx
-        x -= _with_primal(yx, 0.0) / ypx
+        x -= _ad_pin(yx, 0.0) / ypx
     end
     sf, cf = _m_sincos(ml + x)
     x1 = a * ((1.0 - b * (h * h)) * cf + (h * k * b * sf - k))

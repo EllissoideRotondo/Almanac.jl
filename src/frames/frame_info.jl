@@ -48,7 +48,8 @@ end
 
 Return the frame ID and frame name for the value of an `OBJECT_<body>_FRAME` variable,
 as `cidfrm_` and `cnmfrm_` read it: a frame name (built-in, or with a `FRAME_<name>`
-variable) or a frame ID (built-in, or with a `FRAME_<id>_NAME` variable). `nothing` if
+variable) or a frame ID (built-in, or with a `FRAME_<id>_NAME` variable), and then a
+frame of `add_frame!` by its name or ID. `nothing` if
 the value does not identify a frame. A name is taken as `gcpool_` returns it into 32
 characters and compared exactly (`zzhscchk_`): `iau_mars` or ` IAU_MARS` is not the
 built-in frame `IAU_MARS`.
@@ -68,14 +69,23 @@ function _frame_of_object(ks::KernelSet, value::PoolValue)
         # `gipool_(FRAME_<name>, 1, 8, ...)`, then the test of one value
         key = "FRAME_" * name
         fcode = _gipool_first(get(ks.pool, key, nothing), key; room = 8, single = true)
-        return fcode === nothing ? nothing : (Int(fcode), name)
+        fcode === nothing || return Int(fcode), name
+        id = name_lookup(ks.framename2id, normalize_name(name))
+        return id === nothing ? nothing : _provider_frame_of(ks, id)
     end
     code = Int(_gipool_first(value, "OBJECT_<body>_FRAME")::Int32)
     f = get(BUILTIN_FRAMES, Int32(code), nothing)
     f === nothing || return code, f.name
     v = get(ks.pool, "FRAME_$(code)_NAME", nothing)
-    (v isa Vector{String} && length(v) == 1) || return nothing
+    (v isa Vector{String} && length(v) == 1) || return _provider_frame_of(ks, Int32(code))
     return code, String(strip(v[1]))
+end
+
+"`(id, name)` of the frame `id` if it is a frame of `add_frame!`, otherwise `nothing`."
+function _provider_frame_of(ks::KernelSet, id::Int32)
+    f = get(ks.frames, id, nothing)
+    (f === nothing || f.class != FRAME_PROVIDER_CLASS) && return nothing
+    return Int(id), f.name
 end
 
 """

@@ -102,7 +102,10 @@ function _dsk_count(a::AbstractMatrix, k::Int)
 end
 _dsk_count(a::AbstractVector, ::Int) = length(a)
 
-@inline _dsk_get3(a::AbstractMatrix, i::Int) = Vec3{Float64}(a[1, i], a[2, i], a[3, i])
+# Element (r, i) of a matrix counted from 1 on either axis, whatever its indices.
+@inline _dsk_at(a::AbstractMatrix, r::Int, i::Int) = a[firstindex(a, 1) + r - 1, firstindex(a, 2) + i - 1]
+
+@inline _dsk_get3(a::AbstractMatrix, i::Int) = Vec3{Float64}(_dsk_at(a, 1, i), _dsk_at(a, 2, i), _dsk_at(a, 3, i))
 @inline _dsk_get3(a::AbstractVector, i::Int) = _dsk_vec3(a[begin + i - 1])
 @inline _dsk_get3(a::AbstractVector{Vec3{Float64}}, i::Int) = a[begin + i - 1]
 
@@ -112,9 +115,9 @@ function _dsk_flat(::Type{T}, a) where {T}
     out = Vector{T}(undef, 3n)
     for i in 1:n                         # invariant: out[1:3(i-1)] holds the elements 1 .. i-1
         if a isa AbstractMatrix
-            out[3i - 2] = a[1, i]
-            out[3i - 1] = a[2, i]
-            out[3i] = a[3, i]
+            out[3i - 2] = _dsk_at(a, 1, i)
+            out[3i - 1] = _dsk_at(a, 2, i)
+            out[3i] = _dsk_at(a, 3, i)
         else
             e = a[begin + i - 1]
             length(e) == 3 || throw(SpiceError(:badarg, "element $i does not have 3 components"))
@@ -997,7 +1000,7 @@ or a point) is accepted.
 pltnp(point, v1, v2, v3) = _dsk_pltnp(_dsk_vec3(point), _dsk_vec3(v1), _dsk_vec3(v2), _dsk_vec3(v3))
 
 # Plate `i` of `plates` as given: a column of a matrix or an element of a vector.
-@inline _dsk_plate_raw(plates::AbstractMatrix, i::Int) = (plates[1, i], plates[2, i], plates[3, i])
+@inline _dsk_plate_raw(plates::AbstractMatrix, i::Int) = (_dsk_at(plates, 1, i), _dsk_at(plates, 2, i), _dsk_at(plates, 3, i))
 @inline _dsk_plate_raw(plates::AbstractVector, i::Int) = plates[begin + i - 1]
 
 "Throws `SpiceError(:indexoutofrange)` unless every vertex number of `plates` is in `1:nv`."
@@ -1027,7 +1030,7 @@ function _dsk_plate_shape(who::AbstractString, p, i::Int)
     return nothing
 end
 
-@inline _dsk_plate3(plates::AbstractMatrix, i::Int) = (Int(plates[1, i]), Int(plates[2, i]), Int(plates[3, i]))
+@inline _dsk_plate3(plates::AbstractMatrix, i::Int) = (Int(_dsk_at(plates, 1, i)), Int(_dsk_at(plates, 2, i)), Int(_dsk_at(plates, 3, i)))
 @inline function _dsk_plate3(plates::AbstractVector, i::Int)
     p = plates[begin + i - 1]
     return Int(p[begin]), Int(p[begin + 1]), Int(p[begin + 2])

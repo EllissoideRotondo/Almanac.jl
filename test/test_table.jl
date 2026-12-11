@@ -130,6 +130,15 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
         end
         tab2 = ephemeris_table(ctx, 301, t0, t1, "IAU_EARTH", "NONE", 399; tol = 1.0e-3, ncoef = 8)
         @test tab2.ncoef == 8 && tab2.maxerr <= 1.0e-3
+        # Regression: a jump of 1 km to a segment after the last node was not measured,
+        # and the table was accepted with an error of 0 km.
+        c2 = SpiceContext()
+        add_ephemeris!(t -> [7000.0, 0, 0, 0, 0, 0], c2, -1000, 399, "J2000", 0.0, 2000.0)
+        add_ephemeris!(t -> [7001.0, 0, 0, 0, 0, 0], c2, -1000, 399, "J2000", 1999.9, 2000.0)
+        @test throws_kind(
+            () -> ephemeris_table(c2, -1000, 0.0, 2000.0, "J2000", "NONE", 399; tol = 0.1, ncoef = 5, maxintervals = 64),
+            :noconvergence
+        )
     end
 
     @apart @testset "errors" begin

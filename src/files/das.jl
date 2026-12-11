@@ -524,8 +524,9 @@ The file is read into memory, and the file on disk does not change until
     [`dasopr`](@ref) can still open the file for read, which CSPICE refuses
     (`RWCONFLICT`). That handle keeps the data as they were when it opened.
 
-Throws the `SpiceError` kinds of [`dasopr`](@ref), `:fileopenconflict` if another handle
-has the file open, and `:fileopenfail` if the file is not writable.
+Throws the `SpiceError` kinds of [`dasopr`](@ref), `:unsupportedbff` if the file has the
+other byte order, `:fileopenconflict` if another handle has the file open, and
+`:fileopenfail` if the file is not writable.
 
 # References
 
@@ -534,6 +535,12 @@ has the file open, and `:fileopenfail` if the file is not writable.
 function dasopw(path::AbstractString)
     _chk_filename("dasopw", path)
     _isfile(path) || throw(SpiceError(:filenotfound, "dasopw: the file $path does not exist"))
+    _open_read(io -> _das_probe(io, path, "dasopw")[2], path, "dasopw") && throw(
+        SpiceError(
+            :unsupportedbff,
+            "dasopw: the file $path has a non-native binary file format; it can be read only"
+        )
+    )
     # The file is claimed before it is read, so that no other handle writes it meanwhile.
     claim = _open_register!(_OpenClaim(true), path, true, "dasopw")
     try

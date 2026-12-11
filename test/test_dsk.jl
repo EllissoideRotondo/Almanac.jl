@@ -726,6 +726,9 @@ function dsk_part_6(env)
     ev, ep = shape_e
     @test isapprox(pltvol(ev, ep), 4 / 3 * pi * 3.0 * 2.5 * 2.0; rtol = 2.0e-2)
     @test pltvol(cube_shape(1.0)...) ≈ 8.0 && pltar(cube_shape(1.0)...) ≈ 24.0
+    # Regression: the matrix form read column `i` by its index, not as the i-th column.
+    cv, cp = cube_shape(1.0)
+    @test pltvol(ZeroBased(reduce(hcat, cv)), cp) == pltvol(cv, cp)
     @test pltar(ev, P3[]) == 0.0
     @test alm_kind(() -> pltar(ev[1:2], [P3(1, 2, 1)])) === :toofewvertices
     @test alm_kind(() -> pltar(ev, [P3(1, 2, 0)])) === :indexoutofrange

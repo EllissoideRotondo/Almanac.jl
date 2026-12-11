@@ -450,7 +450,7 @@ function _dsk_radii(ks::KernelSet, code::Integer)
     return r
 end
 
-@inline _dsk_get2(a::AbstractMatrix, i::Int) = (Float64(a[1, i]), Float64(a[2, i]))
+@inline _dsk_get2(a::AbstractMatrix, i::Int) = (Float64(_dsk_at(a, 1, i)), Float64(_dsk_at(a, 2, i)))
 @inline function _dsk_get2(a::AbstractVector, i::Int)
     e = a[begin + i - 1]
     length(e) == 2 || throw(SpiceError(:badarg, "element $i does not have 2 components"))

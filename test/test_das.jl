@@ -325,6 +325,8 @@ group("11. DAS files and DLA segment lists") do
             @test dasec(h) == SPICE.dasec(ch; bufsiz = 500)
             c_dascls(ch)
             dascls(h)
+            # Regression: `dasopw` took the file and `dascls` wrote it in native order.
+            @test alm_kind(() -> dasopw(swapped)) === :unsupportedbff
         end
         # A DSK of the other byte order can be loaded and searched.
         swapped = joinpath(dir, "swapped_c.bds")

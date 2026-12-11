@@ -22,7 +22,13 @@ group("ad mooncake", Kernels.FULL_SET_FILES..., Kernels.GM_TPC) do
         f(t) = prop2b(398600.4418, x0, t)[1][1]
         so = DI.SecondOrder(AutoMooncakeForward(), AutoMooncake())
         # Mooncake 0.5.1, the lower bound, cannot take `log` of a product forward over reverse.
-        if (try DI.second_derivative(t -> log(t * t), so, 2.0); true catch; false end)
+        supported = try
+            DI.second_derivative(t -> log(t * t), so, 2.0)
+            true
+        catch
+            false
+        end
+        if supported
             ref = ForwardDiff.derivative(s -> ForwardDiff.derivative(f, s), 1234.5)
             @test ad_reldiff(DI.second_derivative(f, so, 1234.5), ref) <= AD_BACKEND_RTOL2
         else

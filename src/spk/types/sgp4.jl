@@ -868,13 +868,14 @@ Earth radius).
     temp = 1.0 / (am * (1.0 - eccp * eccp))
     aynl = eccp * sargpp + temp * aycof
     xl = mp + argpp + nodep + temp * xlcof * axnl
-    # Kepler equation: plain solution as CSPICE, then the derivative parts.
+    # Kepler equation: plain solution as CSPICE, then the derivative parts by Newton
+    # steps without a plain part, two for `Float64` (reverse mode), as in `_prop2b`.
     u = f2c_dmod(xl - nodep, _TWOPI)
     eo1 = convert(T, _sgp4_kepler(primal(u), primal(axnl), primal(aynl)))
-    for _ in 1:_ad_order(T)       # invariant: one more derivative order of eo1 is exact
+    for _ in 1:max(2, _ad_order(T) + 1)   # invariant: one more derivative order of eo1 is exact
         s, c = _m_sincos(eo1)
         res = u - aynl * c + axnl * s - eo1
-        eo1 = eo1 + _with_primal(res, 0.0) / (1.0 - c * axnl - s * aynl)
+        eo1 = eo1 + _ad_pin(res, 0.0) / (1.0 - c * axnl - s * aynl)
     end
     sineo1, coseo1 = _m_sincos(eo1)
     # Short-period preliminary quantities.

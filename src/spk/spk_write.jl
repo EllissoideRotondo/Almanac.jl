@@ -135,7 +135,7 @@ function _seg_flat(who::AbstractString, what::AbstractString, x, rowlen::Int)
         return _vec_of(Float64, x), length(x) ÷ rowlen, rowlen
     elseif x isa AbstractVector
         n = length(x)
-        m = rowlen == 0 ? (n == 0 ? 0 : length(x[1])) : rowlen
+        m = rowlen == 0 ? (n == 0 ? 0 : length(first(x))) : rowlen
         flat = Vector{Float64}(undef, m * n)
         for (k, row) in enumerate(x)     # invariant: rows 1 .. k-1 are copied
             length(row) == m || throw(
@@ -144,8 +144,8 @@ function _seg_flat(who::AbstractString, what::AbstractString, x, rowlen::Int)
                     "$who: element $k of `$what` has $(length(row)) values, expected $m"
                 )
             )
-            for j in 1:m
-                flat[(k - 1) * m + j] = Float64(row[j])
+            for (j, v) in enumerate(row)
+                flat[(k - 1) * m + j] = Float64(v)
             end
         end
         return flat, n, m

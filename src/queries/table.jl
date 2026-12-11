@@ -313,6 +313,31 @@ function _tab_shadowed(ks::KernelSet, body::Int32, seg::Union{Nothing, Segment},
 end
 
 """
+    _tab_bounds(ks, targ, obs, t0, t1) -> Vector{Float64}
+
+Return the epochs strictly between `t0` and `t1` at which an SPK segment of `targ`,
+`obs` or a body that their segments lead to starts or ends, each with its two
+neighbors. The source can jump there from one segment to the next.
+"""
+function _tab_bounds(ks::KernelSet, targ::Int32, obs::Int32, t0::Float64, t1::Float64)
+    bodies, out = [targ, obs], Float64[]
+    k = 1
+    while k <= length(bodies)   # invariant: the bounds of `bodies[1:k-1]` are in `out`
+        segs = get(ks.spk, bodies[k], nothing)
+        k += 1
+        segs === nothing && continue
+        for s in segs
+            (s.t0 <= t1 && s.t1 >= t0) || continue
+            s.center in bodies || push!(bodies, s.center)
+            for e in (s.t0, s.t1)
+                t0 < e < t1 && append!(out, (prevfloat(e), e, nextfloat(e)))
+            end
+        end
+    end
+    return unique!(sort!(out))
+end
+
+"""
     _tab_native_grid(ks, targ, ref, obs, t0, t1) -> Union{Nothing,Tuple{Float64,Float64,Int,Int}}
 
 Return `(start, dt, nint, ncoef)` of the grid on which the position of `targ` relative to
@@ -393,11 +418,11 @@ matrix one after the other): a record holds `ncoef` coefficients for each compon
 in the order of the components, and the two norms are norms of all `3C` components.
 With `split` (`C = 2`, a position and a velocity), `maxerr` and `scale` are norms of the
 first three components and `velerr` is the error of the last three; else `velerr` is
-`NaN`.
+`NaN`. The errors are measured also at the epochs `extra`.
 """
 function _tab_fit(
         f::F, start::Float64, dt::Float64, nint::Int, ncoef::Int, vc::Val{C};
-        split::Bool = false
+        split::Bool = false, extra::Vector{Float64} = Float64[]
     ) where {F, C}
     @assert !split || C == 2
     @assert dt > 0 && nint >= 1 && ncoef >= 2
@@ -428,9 +453,14 @@ function _tab_fit(
     end
     maxerr = 0.0
     velerr = split ? 0.0 : NaN
-    for i in 0:(nint - 1), sc in xc
+    checks = Iterators.flatten(
+        (
+            ((i, start + radius + i * dt + radius * sc) for i in 0:(nint - 1) for sc in xc),
+            ((clamp(floor(Int, (et - start) / dt), 0, nint - 1), et) for et in extra),
+        )
+    )
+    for (i, et) in checks
         mid = start + radius + i * dt
-        et = mid + radius * sc
         d = _tab_value(coef, w * i + 1, n, (et - mid) / radius, radius, vc) - f(et)
         if split
             maxerr = max(maxerr, norm(view(d, 1:3)))
@@ -497,14 +527,14 @@ Fit `f` on `a` to `b` with `_tab_fit` and double the number of intervals until t
 measured error is at most `tol`. Without `tol` (`nothing`) the goal is `1e-12` times
 the largest norm of `f`, and the loop stops also when the error is small and one more
 doubling did not divide it by four: the source then limits the accuracy. `split` is that
-of `_tab_fit`: the goal is then on the position, and `velerr` is the velocity error of
-the accepted fit. Throws `SpiceError(:noconvergence)` if `maxintervals` intervals do not
+and `extra` are those of `_tab_fit`: the goal is then on the position, and `velerr` is
+the velocity error of the accepted fit. Throws `SpiceError(:noconvergence)` if `maxintervals` intervals do not
 reach the goal.
 """
 function _tab_refine(
         f::F, a::Float64, b::Float64, tol::Union{Nothing, Real}, ncoef::Int,
         maxintervals::Integer, vc::Val{C}, who::AbstractString, unit::AbstractString;
-        split::Bool = false
+        split::Bool = false, extra::Vector{Float64} = Float64[]
     ) where {F, C}
     nint, previous = 1, Inf
     while true     # invariant: no number of intervals below `nint` was accepted
@@ -512,7 +542,7 @@ function _tab_refine(
         _tab_nodes_distinct(a, dt, nint, ncoef) || throw(
             SpiceError(:noconvergence, "$who: $nint intervals are too short for distinct nodes")
         )
-        coef, maxerr, scale, velerr = _tab_fit(f, a, dt, nint, ncoef, vc; split = split)
+        coef, maxerr, scale, velerr = _tab_fit(f, a, dt, nint, ncoef, vc; split = split, extra = extra)
         goal = tol === nothing ? 1.0e-12 * scale : Float64(tol)
         floor_reached = tol === nothing && maxerr <= 1.0e-6 * scale && maxerr > previous / 4
         (maxerr <= goal || floor_reached) && return coef, dt, nint, maxerr, velerr
@@ -554,7 +584,9 @@ Two methods give the coefficients:
   until the measured error is at most `tol` (km). With `tol`, the result has
   `maxerr <= tol` or the call throws. Without `tol` the goal is `1e-12` times the
   largest distance in the table, and the call also stops when the error is below
-  `1e-6` times that distance and one more doubling does not divide it by four.
+  `1e-6` times that distance and one more doubling does not divide it by four. The
+  error is measured between the interpolation epochs and at the bounds of the SPK
+  segments inside the span, where the data can jump from one segment to the next.
   `spkpos` then limits the accuracy: rounding of a rotation angle of many turns, or the
   small steps of an aberration-corrected position at the record boundaries.
 
@@ -598,7 +630,7 @@ function ephemeris_table(
     else
         coef, dt, nint, maxerr = _tab_refine(
             source, a, b, tol, Int(ncoef), maxintervals, Val(1),
-            "ephemeris_table", " km"
+            "ephemeris_table", " km"; extra = _tab_bounds(ks, t, o, a, b)
         )
         tab = EphemerisTable(coef, a, dt, nint, ncoef, t, o, f, maxerr)
     end

@@ -201,6 +201,12 @@ import Random
         @test ForwardDiff.derivative(t -> pxform(ctx, "TILT", "J2000", t)[2, 1], et) ≈ x[5, 1] rtol = 1.0e-14
         @test frinfo(ctx, 1_400_001)[1:2] == (399, 7)
         @test namfrm(ctx, "SPIN") == 1_400_001 && frmnam(ctx, 1_400_002) == "TILT"
+        # Regression: `cidfrm` and `cnmfrm` did not find a frame of `add_frame!`.
+        pipool(ctx, "OBJECT_399_FRAME", [1_400_001])
+        @test cidfrm(ctx, 399) == (1_400_001, "SPIN")
+        pcpool(ctx, "OBJECT_399_FRAME", ["SPIN"])
+        @test cnmfrm(ctx, "EARTH") == (1_400_001, "SPIN")
+        dvpool(ctx, "OBJECT_399_FRAME")
         # a state in the frame, a body defined in the frame
         add_ephemeris!(et -> [7000.0, 0, 0, 0, 0, 0], ctx, -1000, 399, "SPIN", t0, t1)
         r = spkpos(ctx, -1000, et, "J2000", "NONE", 399)[1]
@@ -265,6 +271,7 @@ import Random
             "asinh" => (asinh, 0.3), "acosh" => (acosh, 1.5), "atanh" => (atanh, 0.3),
             "atan(y, x)" => (t -> atan(t, v(t)), nothing), "atan(y, 1.0)" => (t -> atan(t, 1.0), nothing),
             "hypot" => (t -> hypot(t, v(t)), nothing), "hypot(x, 0.5)" => (t -> hypot(t, 0.5), nothing),
+            "hypot(x, y, 0.5)" => (t -> hypot(t, v(t), 0.5), nothing),
             "x^y" => (t -> t^v(t), nothing),
             "2.0^x" => (t -> 2.0^t, nothing),
         ]

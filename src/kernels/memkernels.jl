@@ -206,13 +206,15 @@ end
 
 Write one segment with `write!(h, segid)` into a new in-memory SPK and load it into `ctx`
 under `name` with the names `bodies`. A `segid` of `nothing` stands for the printable ASCII
-characters of `name`. A call that throws leaves `ctx` unchanged.
+characters of `name`, or `"kernel in memory"` if `name` has none but blanks. A call that
+throws leaves `ctx` unchanged.
 """
 function _load_segment!(
         write!, ctx::SpiceContext, name::AbstractString,
         segid::Union{Nothing, AbstractString}, bodies
     )
     sid = segid === nothing ? filter(c -> ' ' <= c <= '~', name) : segid
+    segid === nothing && _isblank(sid) && (sid = "kernel in memory")
     h = spkops(name)
     try
         write!(h, first(sid, 40))
@@ -239,7 +241,8 @@ more than `degree` states. `states` is a 6 by n matrix, a vector of 6-vectors, o
 vector, as for [`spkw13`](@ref). The kernel is the one that [`spkw13`](@ref) or
 [`spkw09`](@ref) writes to a file, so queries give the same results as on that file.
 `segid` is cut to its first 40 characters; by default it is `name` without the
-characters that are not printable ASCII. `bodies` are body names of the kernel, as for
+characters that are not printable ASCII, or `"kernel in memory"` if no other character
+remains. `bodies` are body names of the kernel, as for
 [`furnsh`](@ref) of a handle; `body` and `center` are NAIF codes or names, and may be
 names of `bodies`. A trajectory with jumps (burns) needs one call per arc.
 

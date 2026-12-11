@@ -180,12 +180,6 @@ end
 # --- one link of a CK frame
 # -----------------------------------------------------------------
 
-"Clock of the CK ID `inst`, or `nothing` if no CK is loaded (`ckhave_`) or no SCLK kernel of the clock is loaded (`zzsclk_`)."
-@inline function _ck_link_clock(ks::KernelSet, inst::Int32)
-    isempty(ks.ck) && return nothing
-    return get(ks.sclk, _ck_sclkid(ks, inst), nothing)
-end
-
 """
     ckfrot([ctx,] inst, et) -> Union{Nothing,Tuple{SMatrix{3,3},Int}}
 

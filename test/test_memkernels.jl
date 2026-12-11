@@ -334,6 +334,9 @@ end
         load_samples!(ctx, "orbité\t1", -1001, 399, "J2000", ets, states)
         @test kdata(ctx, 2)[1] == "orbité\t1"
         unload(ctx, "orbité\t1")
+        load_samples!(ctx, "ψ", -1001, 399, "J2000", ets, states)
+        @test kdata(ctx, 2)[1] == "ψ"
+        unload(ctx, "ψ")
         cases = (
             ((; method = :spline), :invalidargument), ((; degree = 6), :invaliddegree),
             ((; segid = "a\tb"), :nonprintablechars),

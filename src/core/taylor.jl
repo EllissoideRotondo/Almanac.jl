@@ -382,6 +382,16 @@ end
 @inline Base.hypot(x::Taylor, y::Taylor) = hypot(promote(x, y)...)
 @inline Base.hypot(x::Taylor, y::TaylorScalar) = hypot(promote(x, y)...)
 @inline Base.hypot(x::TaylorScalar, y::Taylor) = hypot(promote(x, y)...)
+# Three or more arguments, with a Taylor number among the first three.
+@inline _hypot_taylor(x::Taylor{N, T}, xs::Taylor{N, T}...) where {N, T <: Real} =
+    _value(sqrt(x * x + sum(t -> t * t, xs)), hypot(x.v, map(t -> t.v, xs)...))
+const _TaylorOrScalar = Union{Taylor, TaylorScalar}
+@inline Base.hypot(x::Taylor, y::_TaylorOrScalar, z::_TaylorOrScalar, xs::_TaylorOrScalar...) =
+    _hypot_taylor(promote(x, y, z, xs...)...)
+@inline Base.hypot(x::TaylorScalar, y::Taylor, z::_TaylorOrScalar, xs::_TaylorOrScalar...) =
+    _hypot_taylor(promote(x, y, z, xs...)...)
+@inline Base.hypot(x::TaylorScalar, y::TaylorScalar, z::Taylor, xs::_TaylorOrScalar...) =
+    _hypot_taylor(promote(x, y, z, xs...)...)
 
 @inline Base.tan(x::Taylor) = ((s, c) = sincos(x); _value(s / c, tan(x.v)))
 @inline Base.sincospi(x::Taylor) = _sincos_series(sincospi(x.v)..., _taylor(x.v, map(c -> c * π, x.d)))

@@ -922,15 +922,15 @@ struct _CKState end
     )
 )
 
-"Clock data of the CK frame `fd`; throws `SpiceError(:noframeconnect)` if no SCLK kernel is loaded for it."
-@inline function _ck_frame_clock(ks::KernelSet, fd::FrameDef, et)
-    clock = get(ks.sclk, _ck_sclkid(ks, fd.classid), nothing)
-    clock === nothing && _ck_noconnect(
-        fd, et,
-        "no type 1 SCLK data are loaded for the clock $(_ck_sclkid(ks, fd.classid))"
-    )
-    return clock
+"Clock of the CK ID `inst`, or `nothing` if no CK is loaded (`ckhave_`) or no SCLK kernel of the clock is loaded (`zzsclk_`)."
+@inline function _ck_link_clock(ks::KernelSet, inst::Int32)
+    isempty(ks.ck) && return nothing
+    return get(ks.sclk, _ck_sclkid(ks, inst), nothing)
 end
+
+# A `Union` clock in `_ck_frame_step_found` allocates on Julia 1.10, hence a test.
+"Whether a CK is loaded and the SCLK kernel of clock `sid`, as `_ck_link_clock` asks."
+@inline _ck_link_ready(ks::KernelSet, sid::Int32) = !isempty(ks.ck) && haskey(ks.sclk, sid)
 
 """
     _ck_frame_step(mode, ks, fd, et) -> (ref::Int32, rot)
@@ -951,24 +951,40 @@ Throws `SpiceError(:noframeconnect)` if no segment gives a pointing.
 """
 @inline function _ck_frame_step(mode, ks::KernelSet, fd::FrameDef, et::Real)
     found, ref, rot = _ck_frame_step_found(mode, ks, fd, et)
-    found || _ck_noconnect(
-        fd, et, _ck_needav(mode) ? "no CK segment with angular velocity covers this epoch" :
-            "no CK segment covers this epoch"
-    )
+    found || _ck_step_failed(mode, ks, fd, et)
     return ref, rot
 end
 
-"`_ck_frame_step` with `found` first: false (and the identity) where it throws."
+"Throw the `:noframeconnect` error of `_ck_frame_step`, with the reason."
+@noinline function _ck_step_failed(mode, ks::KernelSet, fd::FrameDef, et::Real)
+    why = if isempty(ks.ck)
+        "no CK is loaded"
+    elseif _ck_link_clock(ks, fd.classid) === nothing
+        "no type 1 SCLK data are loaded for the clock $(_ck_sclkid(ks, fd.classid))"
+    elseif _ck_needav(mode)
+        "no CK segment with angular velocity covers this epoch"
+    else
+        "no CK segment covers this epoch"
+    end
+    return _ck_noconnect(fd, et, why)
+end
+
+"""
+`_ck_frame_step` with `found` first: false (and the identity) where it throws. As in
+`ckfrot_` and `ckfxfm_`, no CK or no clock gives false before the clock conversion.
+"""
 @inline function _ck_frame_step_found(mode::_CKExact, ks::KernelSet, fd::FrameDef, et::T) where {T <: Real}
-    ticks = _sce2c(ks, _ck_frame_clock(ks, fd, et), et)
-    found, cmat, _, _, ref = _ck_search(ks, fd.classid, ticks, 0.0, _ck_needav(mode))
+    sid = _ck_sclkid(ks, fd.classid)
+    _ck_link_ready(ks, sid) || return false, fd.id, one(Mat3{T})
+    found, cmat, _, _, ref = _ck_search(ks, fd.classid, _sce2c(ks, ks.sclk[sid], et), 0.0, _ck_needav(mode))
     found || return false, fd.id, one(Mat3{T})
     return true, ref, Mat3{T}(transpose(cmat))
 end
 
 @inline function _ck_frame_step_found(::_CKState, ks::KernelSet, fd::FrameDef, et::Float64)
-    ticks = _sce2c(ks, _ck_frame_clock(ks, fd, et), et)
-    found, cmat, av, _, ref = _ck_search(ks, fd.classid, ticks, 0.0, true)
+    sid = _ck_sclkid(ks, fd.classid)
+    _ck_link_ready(ks, sid) || return false, fd.id, one(Mat3{Taylor{1, Float64}})
+    found, cmat, av, _, ref = _ck_search(ks, fd.classid, _sce2c(ks, ks.sclk[sid], et), 0.0, true)
     found || return false, fd.id, one(Mat3{Taylor{1, Float64}})
     r = Mat3{Float64}(transpose(cmat))
     dr = _m_mxm(_ck_skew(av), r)
