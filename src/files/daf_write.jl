@@ -41,6 +41,20 @@ function _daf_write_drec!(h::DAFHandle, recno::Integer, rec::Vector{Float64})
     return nothing
 end
 
+"""
+    _daf_write_sumrec!(h, recno, rec) -> Nothing
+
+Write the summary record `rec`, whose last summary `rec[3]` does not count yet, to record
+`recno`; then add 1 to `rec[3]` and write that word alone, so that a reader of the file
+never counts a summary that is not written.
+"""
+function _daf_write_sumrec!(h::DAFHandle, recno::Integer, rec::Vector{Float64})
+    _daf_write_drec!(h, recno, rec)
+    rec[3] += 1.0
+    _daf_write_at!(h, Float64[rec[3]], (Int(recno) - 1) * _DAF_RECLEN + 16)
+    return nothing
+end
+
 "Write the 1000 characters `rec` at the start of record `recno`, as `dafwcr`."
 function _daf_write_crec!(h::DAFHandle, recno::Integer, rec::Vector{UInt8})
     @assert length(rec) == _DAF_CRECLEN
@@ -463,7 +477,6 @@ function dafena(h::DAFHandle)
     copyto!(sumrec, dloc, sum, 1, ss)
     namsiz = 8ss
     copyto!(namrec, narray * namsiz + 1, h.aname, 1, namsiz)
-    sumrec[3] += 1.0
     narray += 1
     free = h.afree
     last = bward
@@ -471,7 +484,7 @@ function dafena(h::DAFHandle)
     # the summary that shows the array, a new summary record before the forward link to it.
     if narray < 125 ÷ ss
         _daf_write_crec!(h, bward + 1, namrec)
-        _daf_write_drec!(h, bward, sumrec)
+        _daf_write_sumrec!(h, bward, sumrec)
     else
         # The summary record is full: a new summary record and name record follow the data.
         next = _daf_arw(h.afree - 1)[1] + 1
@@ -481,7 +494,7 @@ function dafena(h::DAFHandle)
         _daf_write_crec!(h, next + 1, fill(UInt8(' '), _DAF_CRECLEN))
         sumrec[1] = Float64(next)
         _daf_write_crec!(h, bward + 1, namrec)
-        _daf_write_drec!(h, bward, sumrec)
+        _daf_write_sumrec!(h, bward, sumrec)
         last = next
         free = _daf_rwa(next + 2)
     end

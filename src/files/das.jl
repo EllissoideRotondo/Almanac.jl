@@ -222,18 +222,25 @@ function _das_mmap(io::IOStream, ::Type{A}, dims::Tuple, offset::Integer = 0) wh
 end
 
 function _das_load_once(io::IOStream, path::AbstractString, who::AbstractString, writable::Bool)
-    frec, swap = _das_probe(io, path, who)
-    idword = String(frec[1:8])
-    ifname = String(rstrip(String(frec[9:68]), [' ', '\0']))
-    nresvr = _daf_frint(frec, 68, swap)
-    nresvc = _daf_frint(frec, 72, swap)
-    ncomr = _daf_frint(frec, 76, swap)
-    ncomc = _daf_frint(frec, 80, swap)
+    _, swap = _das_probe(io, path, who)
     bad(msg) = throw(SpiceError(:baddasdirectory, "$who: $msg in $path"))
     return let
-        nrecords = Int(filesize(io) ÷ _DAS_RECLEN)
-        raw = _das_mmap(io, Vector{UInt8}, (nrecords * _DAS_RECLEN,))
+        # The file record and size of the map: `_mmap_records` waits for a write in place.
+        raw = try
+            _mmap_records(io, _DAS_RECLEN)
+        catch e
+            e isa ArgumentError || rethrow()
+            throw(SpiceError(:dasfilereadfailed, "$who: $path holds no whole record"))
+        end
+        nrecords = length(raw) ÷ _DAS_RECLEN
         try
+            frec = raw[1:_DAS_RECLEN]
+            idword = String(frec[1:8])
+            ifname = String(rstrip(String(frec[9:68]), [' ', '\0']))
+            nresvr = _daf_frint(frec, 68, swap)
+            nresvc = _daf_frint(frec, 72, swap)
+            ncomr = _daf_frint(frec, 76, swap)
+            ncomc = _daf_frint(frec, 80, swap)
             (nresvr >= 0 && ncomr >= 0) ||
                 bad("the file record gives $nresvr reserved and $ncomr comment records")
             nresvr + ncomr + 2 <= nrecords || throw(

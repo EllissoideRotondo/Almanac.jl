@@ -241,9 +241,10 @@ body is loaded, as for [`furnsh`](@ref) of a handle; `body` and `center` may be
 one of them.
 
 `f` can run on several threads at once, so it must not change shared data. It receives the
-epoch type of the call that reaches it: `Float64`, a `ForwardDiff.Dual` for a dual-number
-epoch, and a [Taylor number](@ref "Epoch types and thread safety") of this package from
-[`spkder`](@ref) for a derivative of order 1 or more. On a Taylor number `f` may use
+epoch type of the call that reaches it: `Float64`, or a
+[Taylor number](@ref "Epoch types and thread safety") of this package from
+[`spkder`](@ref) for a derivative of order 1 or more and from a call that an AD package
+such as ForwardDiff differentiates. On a Taylor number `f` may use
 arithmetic, powers, `abs`, `sqrt`, `cbrt`, `hypot`, `exp`, `log` and their variants
 (`exp2`, `expm1`, `log10`, ...), and the trigonometric (in radians) and hyperbolic
 functions and their inverses, but no comparison.
@@ -251,9 +252,9 @@ functions and their inverses, but no comparison.
 calls `f` again without end, and so ends in a `StackOverflowError`.
 
 A program compiled with `juliac --trim=safe` may call `add_ephemeris!`. If such a
-program makes a call that passes `f` a `Dual` epoch, or asks [`spkder`](@ref) for order
-4 or more, or for order 2 or more with an aberration correction, `juliac` refuses to
-build the program, because `f` is then called dynamically; see
+program asks [`spkder`](@ref) for order 4 or more, or for order 2 or more with an
+aberration correction, `juliac` refuses to build the program, because `f` is then called
+dynamically; see
 [Programs compiled with `--trim`](@ref "Programs compiled with --trim").
 
 `body` and `center` are NAIF codes or names, and `frame` a frame name or code, all
@@ -384,9 +385,9 @@ kernel named `path` (`"frame <name>"` if `path` is empty), which [`unload`](@ref
 frame of a text kernel with the same name or ID loses to it, whatever the load order.
 
 `f` can run on several threads at once, so it must not change shared data. It receives
-the epoch type of the call that reaches it: `Float64`, a `ForwardDiff.Dual`, and for the
-derivative of the matrix that [`sxform`](@ref) and corrected states in the frame need, a
-Taylor number of this package. On a Taylor number `f` may use arithmetic, powers, `abs`,
+the epoch type of the call that reaches it: `Float64`, or a Taylor number of this package
+for the derivative of the matrix that [`sxform`](@ref) and corrected states in the frame
+need and in a call that an AD package such as ForwardDiff differentiates. On a Taylor number `f` may use arithmetic, powers, `abs`,
 `sqrt`, `cbrt`, `hypot`, `exp`, `log` and their variants (`exp2`, `expm1`, `log10`,
 ...), and the trigonometric (in radians) and hyperbolic functions and their inverses, but
 no comparison. The matrix is used as returned; it is not
@@ -394,8 +395,8 @@ made orthogonal. `f` may make calls on `ctx` for other frames and bodies, but no
 frame.
 
 A program compiled with `juliac --trim=safe` may call `add_frame!`. If such a program
-makes a call that passes `f` a `Dual` epoch, or a [`pxder`](@ref) of order 4 or more,
-`juliac` refuses to build the program, because `f` is then called dynamically; see
+asks [`pxder`](@ref) for order 4 or more, `juliac` refuses to build the program,
+because `f` is then called dynamically; see
 [Programs compiled with `--trim`](@ref "Programs compiled with --trim").
 
 `center` is a NAIF code or name and `relative` a frame name or ID, known to `ctx` at

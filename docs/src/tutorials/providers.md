@@ -50,10 +50,9 @@ The function of [`add_ephemeris!`](@ref) or [`add_frame!`](@ref) gets the epoch 
 | Epoch | Body function | Frame function |
 |:---|:---|:---|
 | `Float64` | [`spkezr`](@ref), [`spkpos`](@ref) and their prepared queries with any correction; [`spkder`](@ref) without a correction; tables, surface calls and event searches | [`pxform`](@ref); `spkpos` with any correction; `subpnt` and `sincpt`; tables |
-| Taylor number | `spkder` of order 1 or more | every call that needs the rate of the rotation: [`sxform`](@ref), [`pxder`](@ref), `spkezr` in the frame, `ilumin`, and event searches that need a velocity in the frame, such as [`gfposc`](@ref) |
-| `ForwardDiff.Dual` | a call that the caller differentiates with ForwardDiff | the same |
+| Taylor number | `spkder` of order 1 or more; a call that the caller differentiates with an AD package such as ForwardDiff | every call that needs the rate of the rotation: [`sxform`](@ref), [`pxder`](@ref), `spkezr` in the frame, `ilumin`, and event searches that need a velocity in the frame, such as [`gfposc`](@ref); a call that the caller differentiates |
 
-A Taylor number supports arithmetic and the elementary functions that the docstring of [`add_ephemeris!`](@ref) lists, but no comparison, so a function that compares the epoch (an `if`, `min`, `clamp`, a search in a table) fails on a Taylor number, whereas a `Dual` defines comparisons and passes. A function that calls code accepting only `Float64` fails on both, and works only in the calls that pass `Float64`.
+A Taylor number supports arithmetic and the elementary functions that the docstring of [`add_ephemeris!`](@ref) lists, but no comparison, so a function that compares the epoch (an `if`, `min`, `clamp`, a search in a table) fails on a Taylor number, and so in every derivative. A function that calls code accepting only `Float64` works only in the calls that pass `Float64`.
 
 The function is called from every thread that queries, so it must not change shared data.
 

@@ -61,23 +61,47 @@ function _mmap(io::IOStream, ::Type{A}, dims::Tuple, offset::Integer = 0) where 
     len = prod(dims) * sizeof(T)
     len == 0 && return A(undef, dims)
     @assert isbitstype(T) && len > 0 && offset >= 0
+    region, count, _ = _map_counted(io, Int64(offset), len, false)
+    return _wrap_map(io, A, dims, offset, region, count)
+end
+
+"""
+    _mmap_records(io, reclen) -> Vector{UInt8}
+
+A map, as `_mmap` makes it, of the whole records of `reclen` bytes of the file of `io`,
+with the size of the file taken after a write in place ends. Throws an `ArgumentError`
+if the file holds no whole record.
+"""
+function _mmap_records(io::IOStream, reclen::Int)
+    region, count, len = _map_counted(io, Int64(0), reclen, true)
+    return _wrap_map(io, Vector{UInt8}, (len,), 0, region, count)
+end
+
+# The region of `len` bytes from `offset` (with `records`, of the whole records of `len`
+# bytes), mapped and counted under the lock once no write in place runs.
+function _map_counted(io::IOStream, offset::Int64, len::Int, records::Bool)
     id = _file_id(io)
     lock(_OPEN_FILES_LOCK)
-    region, count = try
+    return try
         while id in _REWRITING           # invariant: the lock is held
             wait(_REWRITE_DONE)
         end
-        offset + len <= filesize(io) || throw(
-            ArgumentError("the file of $(filesize(io)) bytes is shorter than a map of $(offset + len)")
+        records && (len = Int(filesize(io) ÷ len * len))
+        0 < offset + len <= filesize(io) || throw(
+            ArgumentError("the file of $(filesize(io)) bytes is shorter than a map of $(offset + max(len, 1))")
         )
-        r = _map_region(io, Int64(offset), len)
+        r = _map_region(io, offset, len)
         filter!(p -> p.second[] > 0, _MAPPED_FILES)  # files without a map
         c = get!(() -> Threads.Atomic{Int}(0), _MAPPED_FILES, id)
         Threads.atomic_add!(c, 1)
-        (r, c)
+        (r, c, len)
     finally
         unlock(_OPEN_FILES_LOCK)
     end
+end
+
+function _wrap_map(io::IOStream, ::Type{A}, dims::Tuple, offset::Integer, region, count) where {A}
+    T = eltype(A)
     a = unsafe_wrap(A, Ptr{T}(region[1] + (offset - _map_page(offset))), dims)
     owner = @static isdefined(Base, :Memory) ? a.ref.mem : a
     finalizer(_MapRelease(region, count, _pin_file(io)), owner)
