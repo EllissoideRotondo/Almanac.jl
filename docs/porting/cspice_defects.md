@@ -119,6 +119,7 @@ search, so that every difference from CSPICE is traced to one of them.
 | `zzeksemc` | The message for a non-scalar column prints the query from an offset that is never set | Prints the column name | `ek_parse` |
 | `zzekpars` | A qualified ORDER BY column (`T.COL`) directly before FROM, WHERE or SELECT is encoded one integer short, so the SELECT columns shift and a later step rejects the query | `:bug`, before the query runs | `ek_parse` |
 | `ekgc`, `ekgd`, `ekgi`, `eknelt` | The message for a SELECT column index out of range prints the number of tables as the range | The number of SELECT columns | `ek_query` |
+| `zzekillt`, `zzekille` and the search of `ekfind` | A table with a segment of no rows: a constraint on an indexed column signals `SPICE(INVALIDSIZE)`; with the empty segment first, a constraint on a column without an index signals `SPICE(BUG)` | The rows | `ek_query` |
 
 ### EK files
 

@@ -502,6 +502,8 @@ The call changes nothing, so many tasks can run queries at the same time.
     - CSPICE stops the check of a query at the first IS NULL or IS NOT NULL, and
       accepts a type mismatch or a non-scalar column after it. This call refuses the
       query.
+    - CSPICE signals an error for most constraints on a table that has a segment of
+      no rows.
 
 Throws `SpiceError` for an empty query, a query that is not valid, or one that is over
 a size limit:

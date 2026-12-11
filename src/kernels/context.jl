@@ -4,19 +4,21 @@
 empty_kernelset() = build_kernelset(Loaded[])
 
 """
-    build_kernelset(loaded, edited=nothing, bodydefs=[], defs=TimeDefaults()) -> KernelSet
+    build_kernelset(loaded, edited=nothing, bodydefs=[], defs=TimeDefaults(), ektables=[]) -> KernelSet
 
 Build the snapshot of the load list `loaded` (load order) from the contents of its
 entries, without reading a file. `edited` is a pool that takes the place of the pool of
 the text kernels (`nothing` for none): one with direct edits, or the reload of `unload`.
 `bodydefs` are the name and code pairs of `boddef`, and `defs` the time defaults with
-which the times of switch frames are read.
+which the times of switch frames are read. `ektables` is the EK table catalog of the
+snapshot that this one replaces, whose order the tables that stay keep.
 """
 function build_kernelset(
         loaded::Vector{Loaded},
         edited::Union{Nothing, Dict{String, PoolValue}} = nothing,
         bodydefs::Vector{Tuple{String, Int32}} = Tuple{String, Int32}[],
-        defs::TimeDefaults = TimeDefaults()
+        defs::TimeDefaults = TimeDefaults(),
+        ektables::Vector{EKTable} = EKTable[]
     )
     daf = Vector{Float64}[]
     spk = Dict{Int32, Vector{Segment}}()
@@ -89,7 +91,7 @@ function build_kernelset(
             frametable, tk, bodyrot, lsk, _segment_lists(ck), build_sclk(pool), build_ckmeta(pool),
             Dict{Int32, DynFrame}(), Dict{Int32, SwitchFrame}(), nothing, false,
             Tuple{String, Int32}[], dskfiles, _dsk_segment_table(dskfiles), ekfiles,
-            _ek_build_tables(ekfiles)
+            _ek_build_tables(ekfiles, ektables)
         ),
         edited !== nothing, bodydefs, defs
     )

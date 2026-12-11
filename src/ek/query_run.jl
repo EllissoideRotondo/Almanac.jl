@@ -142,7 +142,9 @@ function _ek_scmp(
     op <= _EKQ_NE && return _ek_relop(op, rel)
     if (op == _EKQ_LIKE || op == _EKQ_UNLIKE) && dtype == _EK_CHR
         enull && return false
-        m = _matchi(_ek_ctrunc(f, cref), cval)
+        # Only the first _EK_MAXSTR characters of the template count, as of the entry.
+        tmpl = ncodeunits(cval) > _EK_MAXSTR ? String(codeunits(cval)[1:_EK_MAXSTR]) : cval
+        m = _matchi(_ek_ctrunc(f, cref), tmpl)
         return op == _EKQ_LIKE ? m : !m
     end
     throw(

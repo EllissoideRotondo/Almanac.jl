@@ -1175,6 +1175,68 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
             SPICE.unload(path)
         end
     end
+
+    ek_part("LIKE with a template of more than 1024 characters") do
+        # Regression: only the stored value was cut to 1024 characters, not the template.
+        cols = [EKColSpec("K", :INT), EKColSpec("S", :CHR; strlen = -1)]
+        s = repeat("abcdefghij", 110)
+        rows = Vector{Any}[Any[[1], [s]], Any[[2], [s[1:1050] * "ZZZ"]], Any[[3], ["short"]]]
+        path = c_ek_write(joinpath(mktempdir(), "like.bes"), [EKSegSpec("T", cols, rows, false)])
+        c = alm_context([path])
+        try
+            SPICE.furnsh(path)
+            for q in ("SELECT K FROM T WHERE S LIKE '$s'", "SELECT K FROM T WHERE S NOT LIKE '$s'")
+                @test ek_compare_query(c, q).compat
+            end
+        finally
+            SPICE.unload(path)
+        end
+    end
+
+    ek_part("a table with a segment of no rows") do
+        # CSPICE N0067 defect (`zzekillt`, `zzekille`): a constraint on an indexed column of
+        # such a table signals INVALIDSIZE. Almanac returns the rows.
+        cols = [EKColSpec("K", :INT; indexed = true), EKColSpec("D", :DP)]
+        rows = Vector{Any}[Any[[i], [1.0 * i]] for i in 1:3]
+        path = c_ek_write(
+            joinpath(mktempdir(), "emptyseg.bes"),
+            [EKSegSpec("TAB", cols, rows, false), EKSegSpec("TAB", cols, Vector{Any}[], false)]
+        )
+        c = alm_context([path])
+        r = ekfind(c, "SELECT K FROM TAB WHERE K < 3")
+        @test [ekgi(r, 1, k)[1] for k in 1:r.nmrows] == [1, 2]
+        try
+            SPICE.furnsh(path)
+            @test c_kind(() -> c_ekfind("SELECT K FROM TAB WHERE K < 3")) === :invalidsize
+        finally
+            SPICE.unload(path)
+        end
+    end
+
+    ek_part("the table catalog after the file that defined a table is unloaded") do
+        # Regression: the catalog was built again from the files that stay, so the table
+        # moved and its columns took the order of its next segment.
+        c3 = [EKColSpec("K", :INT), EKColSpec("S", :CHR; strlen = 8), EKColSpec("D", :DP)]
+        d = mktempdir()
+        pa = c_ek_write(joinpath(d, "a.bes"), [EKSegSpec("T", c3, Vector{Any}[Any[[1], ["s1"], [1.0]]], false)])
+        pb = c_ek_write(
+            joinpath(d, "b.bes"), [
+                EKSegSpec("U", c3, Vector{Any}[Any[[2], ["s2"], [2.0]]], false),
+                EKSegSpec("T", c3[[3, 1, 2]], Vector{Any}[Any[[3.0], [3], ["s3"]]], false),
+            ]
+        )
+        c = alm_context([pa, pb])
+        try
+            SPICE.furnsh(pa)
+            SPICE.furnsh(pb)
+            unload(c, pa)
+            SPICE.unload(pa)
+            @test [ektnam(c, n) for n in 1:2] == [c_ektnam(n) for n in 1:2]
+            @test [ekcii(c, "T", i)[1] for i in 1:3] == [c_ekcii("T", i)[1] for i in 1:3]
+        finally
+            SPICE.unload(pb)
+        end
+    end
 end
 
 Base.Experimental.@optlevel -1

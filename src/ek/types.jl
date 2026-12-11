@@ -148,19 +148,27 @@ _ek_same_attributes(a::_EKColumn, b::_EKColumn) = a.cclass == b.cclass && a.dtyp
     a.nullok == b.nullok
 
 """
-    _ek_build_tables(files) -> Vector{EKTable}
+    _ek_build_tables(files, prev=[]) -> Vector{EKTable}
 
-The table catalog of the loaded EK `files` (load order), as `eklef` builds it: tables
-in the order of their first segment, the segments of a table in load order, the columns
-of a table in the order of its first segment. Throws `SpiceError` as `eklef`, for the
-first segment in load order that has a fault (`eklef` checks one segment completely
-before the next): `:ekcolnummismatch` if the segment has two columns of the same name;
+The table catalog of the loaded EK `files` (load order), as `eklef` and `ekuef` keep it:
+a table of the catalog `prev` that still has segments keeps its place and its column
+order; the other tables follow in the order of their first segment, with the columns in
+the order of that segment. The segments of a table are in load order. Throws
+`SpiceError` as `eklef`, for the first segment in load order that has a fault (`eklef`
+checks one segment completely before the next): `:ekcolnummismatch` if the segment has two columns of the same name;
 and if it does not fit a table that an earlier segment defined, `:ekcolnummismatch`
 (number of columns), `:ekmissingcolumn`, `:badattributes` (class, type, string length,
 size, index or null attribute of a column differs).
 """
-function _ek_build_tables(files::Vector{EKFile})
+function _ek_build_tables(files::Vector{EKFile}, prev::Vector{EKTable} = EKTable[])
+    live = Set(seg.table for file in files for seg in file.segments)
     tables = EKTable[]
+    refs = Vector{_EKColumn}[]          # columns of each table against which segments are checked
+    for t in prev
+        t.name in live || continue
+        push!(tables, EKTable(t.name, t.cnames, t.attrs, NTuple{2, Int32}[], Vector{_EKColumn}[]))
+        push!(refs, t.cols[1])
+    end
     for (fno, file) in enumerate(files), seg in file.segments
         allunique(c.name for c in seg.columns) || throw(
             SpiceError(
@@ -178,6 +186,7 @@ function _ek_build_tables(files::Vector{EKFile})
                     NTuple{2, Int32}[(Int32(fno), seg.segno)], Vector{_EKColumn}[seg.columns]
                 )
             )
+            push!(refs, seg.columns)
             continue
         end
         t = tables[k]
@@ -199,7 +208,7 @@ function _ek_build_tables(files::Vector{EKFile})
                         "is not present in segment $(seg.segno) in the EK file."
                 )
             )
-            _ek_same_attributes(seg.columns[j], t.cols[1][i]) || throw(
+            _ek_same_attributes(seg.columns[j], refs[k][i]) || throw(
                 SpiceError(
                     :badattributes,
                     "EK file $(file.path) contains a column whose attributes conflict with a " *
