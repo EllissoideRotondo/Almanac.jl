@@ -221,6 +221,14 @@ import Random
             par[i] = sxform(ctx, "SPIN", "J2000", ets[i])
         end
         @test par == serial
+        # Regression: a second frame of the same name took the name of the first kernel,
+        # so `unload` of that name left the first frame defined.
+        add_frame!(et -> -spin(et), ctx, "SPIN", 1_400_001, 399, "J2000")
+        @test kdata(ctx, ktotal(ctx))[1] == "frame SPIN (2)"
+        @test pxform(ctx, "SPIN", "J2000", et) ≈ -spin(et)
+        unload(ctx, "frame SPIN (2)")
+        @test pxform(ctx, "SPIN", "J2000", et) ≈ spin(et)
+        @test throws_kind(() -> add_frame!(spin, ctx, "S2", 1_400_009, 399, "J2000"; path = "frame SPIN"), :badarg)
         kclear(ctx)
         @test_throws SpiceError pxform(ctx, "SPIN", "J2000", et)
     end

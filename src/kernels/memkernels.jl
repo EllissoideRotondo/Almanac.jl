@@ -205,12 +205,17 @@ end
     _load_segment!(write!, ctx, name, segid, bodies) -> Nothing
 
 Write one segment with `write!(h, segid)` into a new in-memory SPK and load it into `ctx`
-under `name` with the names `bodies`. A call that throws leaves `ctx` unchanged.
+under `name` with the names `bodies`. A `segid` of `nothing` stands for the printable ASCII
+characters of `name`. A call that throws leaves `ctx` unchanged.
 """
-function _load_segment!(write!, ctx::SpiceContext, name::AbstractString, segid::AbstractString, bodies)
+function _load_segment!(
+        write!, ctx::SpiceContext, name::AbstractString,
+        segid::Union{Nothing, AbstractString}, bodies
+    )
+    sid = segid === nothing ? filter(c -> ' ' <= c <= '~', name) : segid
     h = spkops(name)
     try
-        write!(h, first(segid, 40))
+        write!(h, first(sid, 40))
         furnsh(ctx, h; name = name, bodies = bodies)
     finally
         dafcls(h)
@@ -220,7 +225,7 @@ end
 
 """
     load_samples!([ctx,] name, body, center, frame, ets, states;
-                  method=:hermite, degree=7, segid=name, bodies=()) -> Nothing
+                  method=:hermite, degree=7, segid=nothing, bodies=()) -> Nothing
 
 Load the states `states` (km, km/s) of `body` relative to `center` in `frame` at the epochs
 `ets` (seconds past J2000 TDB, increasing) into `ctx` as a kernel named `name`, with no
@@ -233,7 +238,8 @@ interpolation) for `:lagrange`, with polynomials of degree `degree`. Type 13 nee
 more than `degree` states. `states` is a 6 by n matrix, a vector of 6-vectors, or a flat
 vector, as for [`spkw13`](@ref). The kernel is the one that [`spkw13`](@ref) or
 [`spkw09`](@ref) writes to a file, so queries give the same results as on that file.
-`segid` is cut to its first 40 characters. `bodies` are body names of the kernel, as for
+`segid` is cut to its first 40 characters; by default it is `name` without the
+characters that are not printable ASCII. `bodies` are body names of the kernel, as for
 [`furnsh`](@ref) of a handle; `body` and `center` are NAIF codes or names, and may be
 names of `bodies`. A trajectory with jumps (burns) needs one call per arc.
 
@@ -269,7 +275,7 @@ See also [`load_function!`](@ref), [`furnsh`](@ref), [`spkops`](@ref).
 function load_samples!(
         ctx::SpiceContext, name::AbstractString, body::NameOrID, center::NameOrID,
         frame::NameOrID, ets::AbstractVector{<:Real}, states; method::Symbol = :hermite,
-        degree::Integer = 7, segid::AbstractString = name, bodies = ()
+        degree::Integer = 7, segid::Union{Nothing, AbstractString} = nothing, bodies = ()
     )
     who = "load_samples!"
     _chk_filename(who, name)
@@ -297,7 +303,7 @@ end
 
 """
     load_function!([ctx,] name, f, body, center, frame, t0, t1;
-                   tol=nothing, ncoef=16, maxintervals=65536, segid=name, bodies=())
+                   tol=nothing, ncoef=16, maxintervals=65536, segid=nothing, bodies=())
         -> (poserr, velerr)
 
 Fit the trajectory `f(et)` of `body` relative to `center` in `frame` on `t0 <= et <= t1`
@@ -354,7 +360,7 @@ See also [`load_samples!`](@ref), [`ephemeris_table`](@ref), [`add_ephemeris!`](
 function load_function!(
         ctx::SpiceContext, name::AbstractString, f, body::NameOrID, center::NameOrID,
         frame::NameOrID, t0::Real, t1::Real; tol::Union{Nothing, Real} = nothing,
-        ncoef::Integer = 16, maxintervals::Integer = _TAB_MAXINTERVALS, segid::AbstractString = name,
+        ncoef::Integer = 16, maxintervals::Integer = _TAB_MAXINTERVALS, segid::Union{Nothing, AbstractString} = nothing,
         bodies = ()
     )
     who = "load_function!"

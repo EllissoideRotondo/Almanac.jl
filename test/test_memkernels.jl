@@ -330,6 +330,10 @@ end
         load_samples!(ctx, "x"^50, "PROBE", "EARTH", "J2000", ets, states; bodies = ["PROBE" => -1000])
         @test bodn2c(ctx, "PROBE") == -1000
         @test kdata(ctx, 1)[1] == "x"^50
+        # Regression: the default segment name is the name without non-ASCII characters.
+        load_samples!(ctx, "orbité\t1", -1001, 399, "J2000", ets, states)
+        @test kdata(ctx, 2)[1] == "orbité\t1"
+        unload(ctx, "orbité\t1")
         cases = (
             ((; method = :spline), :invalidargument), ((; degree = 6), :invaliddegree),
             ((; segid = "a\tb"), :nonprintablechars),

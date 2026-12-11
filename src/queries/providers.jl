@@ -381,15 +381,18 @@ that takes the coordinates of a vector in frame `name` to its coordinates in fra
 
 The frame is then available to every call that takes a frame; [`frinfo`](@ref) gives it
 class 7, a class that CSPICE does not have. It enters the list of loaded kernels as a frame
-kernel named `path` (`"frame <name>"` if `path` is empty), which [`unload`](@ref) takes. A
-frame of a text kernel with the same name or ID loses to it, whatever the load order.
+kernel named `path`, which [`unload`](@ref) takes. An empty `path` stands for
+`"frame <name>"`, followed by `" (2)"`, `" (3)"`, ... when that name is loaded. A frame of
+a text kernel with the same name or ID loses to it, whatever the load order; of two
+frames of this call, the later one wins.
 
 `f` can run on several threads at once, so it must not change shared data. It receives
 the epoch type of the call that reaches it: `Float64`, or a Taylor number of this package
 for the derivative of the matrix that [`sxform`](@ref) and corrected states in the frame
-need and in a call that an AD package such as ForwardDiff differentiates. On a Taylor number `f` may use arithmetic, powers, `abs`,
-`sqrt`, `cbrt`, `hypot`, `exp`, `log` and their variants (`exp2`, `expm1`, `log10`,
-...), and the trigonometric (in radians) and hyperbolic functions and their inverses, but
+need and in a call that an AD package such as ForwardDiff differentiates. On a Taylor
+number `f` may use arithmetic, powers, `abs`, `sqrt`, `cbrt`, `hypot`, `exp`, `log` and
+their variants (`exp2`, `expm1`, `log10`, ...), and the trigonometric (in radians) and
+hyperbolic functions and their inverses, but
 no comparison. The matrix is used as returned; it is not
 made orthogonal. `f` may make calls on `ctx` for other frames and bodies, but not for this
 frame.
@@ -406,7 +409,7 @@ Throws `SpiceError`:
 
 - `:emptystring` if `name` is empty or blank;
 - `:badarg` if `id`, or `center` or `relative` given as an integer, is not a 32-bit
-  integer;
+  integer, or if a kernel named `path` is loaded;
 - `:idcodenotfound` for an unknown center name;
 - `:unknownframe` for an unknown relative frame;
 - `:badframe` if `name` or `id` is a frame built into the package, or `id` is the ID
@@ -453,7 +456,8 @@ function add_frame!(
             )
         )
         frame_def(ks, r)                    # the relative frame must be defined
-        p = isempty(path) ? "frame $name" : String(path)
+        p = isempty(path) ? _default_provider_name(ks, "frame $name") : String(path)
+        isempty(path) || _check_new_name(ks, "add_frame!", p)
         list = copy(ks.loaded)
         _provider_register_rotations(F)
         fp = FrameProvider(String(name), p, Int32(id), c, r, f, :TEXT, F)
