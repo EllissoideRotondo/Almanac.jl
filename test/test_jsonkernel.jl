@@ -91,6 +91,10 @@
     @testset "errors leave the context unchanged" begin
         ctx = SpiceContext()
         furnsh(ctx, put("ok.json", """{"KEEP": 1}"""))
+        # Regression: a blank string was refused; a text kernel stores ' ' as "".
+        cb = SpiceContext()
+        furnsh(cb, put("blank.json", """{"BLANK": " "}"""))
+        @test gcpool(cb, "BLANK") == [""]
         bad = [
             "[1]",                                  # not an object
             """{"A": 1""",                          # not closed

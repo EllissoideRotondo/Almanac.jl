@@ -66,7 +66,8 @@ entries, without reading a file. `edited` is a pool that takes the place of the 
 the text kernels (`nothing` for none): one with direct edits, or the reload of `unload`.
 `bodydefs` are the name and code pairs of `boddef`, and `defs` the time defaults with
 which the times of switch frames are read. `ektables` is the EK table catalog of the
-snapshot that this one replaces, whose order the tables that stay keep. With `prev` a
+snapshot that this one replaces, whose order the tables that stay keep, and `ekprev`
+its EK files, whose order the files that stay keep. With `prev` a
 snapshot of the same load list (`prev.loaded === loaded`), its data and segment tables
 are reused.
 """
@@ -75,13 +76,20 @@ function build_kernelset(
         edited::Union{Nothing, Dict{String, PoolValue}} = nothing,
         bodydefs::Vector{Tuple{String, Int32}} = Tuple{String, Int32}[],
         defs::TimeDefaults = TimeDefaults(),
-        ektables::Vector{EKTable} = EKTable[]; prev::Union{Nothing, KernelSet} = nothing
+        ektables::Vector{EKTable} = EKTable[]; prev::Union{Nothing, KernelSet} = nothing,
+        ekprev::Vector{EKFile} = EKFile[]
     )
     # A change that keeps the load list (a pool edit, `boddef`, `timdef`) reuses the
     # segment tables of the snapshot `prev`.
     daf, spk, pck, ck, dskfiles, dsk, ekfiles = prev !== nothing && prev.loaded === loaded ?
         (prev.daf, prev.spk, prev.pck, prev.ck, prev.dskfiles, prev.dsk, prev.ekfiles) :
         _build_segments(loaded)
+    # An EK keeps its place among the files of `ekprev` while its path stays loaded, as
+    # `ekuef_` is called only for the last entry of a path; new files follow.
+    if !isempty(ekprev) && length(ekfiles) > 1
+        rank = Dict(f.path => i for (i, f) in enumerate(ekprev))
+        ekfiles = ekfiles[sortperm([get(rank, f.path, typemax(Int)) for f in ekfiles]; alg = MergeSort)]
+    end
     pool = edited === nothing ? _text_pool(loaded, false) : edited
     npool = _pool_x_namepool(pool, edited !== nothing)
     name2code, code2name = build_names(npool)
@@ -111,7 +119,7 @@ function build_kernelset(
             frametable, tk, bodyrot, lsk, ck, build_sclk(pool), build_ckmeta(pool),
             Dict{Int32, DynFrame}(), Dict{Int32, SwitchFrame}(), nothing, false,
             Tuple{String, Int32}[], dskfiles, dsk, ekfiles,
-            _ek_build_tables(ekfiles, ektables)
+            _ek_build_tables(ekfiles, ektables, ekprev)
         ),
         edited !== nothing, bodydefs, defs
     )
@@ -360,6 +368,19 @@ See also [`unload`](@ref), [`kclear`](@ref), [`ktotal`](@ref), [`kdata`](@ref).
 """
 function furnsh(ctx::SpiceContext, path::AbstractString)
     _chk_filename("furnsh", path)
+    _furnsh!(ctx, path, true)
+    return nothing
+end
+
+"""
+    _furnsh!(ctx, path, add) -> Nothing
+
+`furnsh` without the name check. An EK that is loaded again gives its new content to the
+entries of its path that are already loaded, so that an `unload` does not bring the old
+content back. With `add` false, a path that is loaded as an EK gets no new entry
+(`eklef`).
+"""
+function _furnsh!(ctx::SpiceContext, path::AbstractString, add::Bool)
     lock(ctx.lock) do
         defs = @atomic ctx.timedefs
         old = KernelSet(ctx)
@@ -376,7 +397,15 @@ function furnsh(ctx::SpiceContext, path::AbstractString)
             )
         end
         list = copy(old.loaded)
-        append!(list, entries)
+        again = false
+        for e in entries, j in eachindex(old.loaded)
+            c, o = e.content, list[j]
+            if c isa EKFile && o.content isa EKFile && o.content.path == c.path
+                list[j] = Loaded(o.path, o.source, c, o.memory)
+                again = true
+            end
+        end
+        (add || !again) && append!(list, entries)
         try
             _pool_x_swap_loaded!(ctx, list, entries)
         catch

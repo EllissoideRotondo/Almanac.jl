@@ -892,7 +892,8 @@ velocity gives the stellar aberration. `abcorr` is one of:
 | `"S"` | stellar aberration, for light that the observer receives |
 | `"XS"` | stellar aberration, for light that the observer sends |
 
-An [`Aberration`](@ref) without light time is also valid. `et` cannot be a
+The only [`Aberration`](@ref) value that is valid is `Aberration("NONE")`, because an
+`Aberration` holds no stellar correction without light time. `et` cannot be a
 `ForwardDiff.Dual`. The notes of [`fovtrg`](@ref) on the instrument apply.
 
 Throws `SpiceError` with the kind

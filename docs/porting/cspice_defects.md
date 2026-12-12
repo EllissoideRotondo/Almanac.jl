@@ -181,5 +181,6 @@ Where CSPICE signals an error past the size of a fixed table, Almanac.jl makes t
 | `pool` (`swpool`) | `KERVARSETOVERFLOW`, `TOOMANYWATCHES`, `AGENTLISTOVERFLOW` past the sizes of the tables of watched names and agents | No limit | `tspice F_DWPOOL` |
 | `zzbodker` (`bodc2n`, `bodn2c`) | `KERVARTOOBIG` past 14983 values of `NAIF_BODY_NAME` | No limit | `tspice F_BODCOD` |
 | `zzscad01` (`scdecd`, `sce2c` and the other SCLK calls) | `TOOMANYCOEFFS` past 100000 coefficients, `TOOMANYPARTITIONS` past 9999 partitions of a type 1 SCLK kernel | No limit | `tspice F_ZZSC01` |
+| `tkfram` (`pxform`, `sxform` of TK frames) | Keeps the relative frame that it found at the first query of a TK frame: a later kernel or pool edit that gives `FRAME_<name>` of the relative frame another ID is not seen | Each snapshot reads the current definition | `poolwrite` |
 | `zzswfxfm` (`sxform`, `pxform` of switch frames) | After `FRAMENAMENOTFOUND` for a switch frame with an unknown base frame, the same call again aborts the process (f2c subscript error) | `:framenamenotfound` at each call | `dynframes` |
 | `zzswffet` (`sxform`, `pxform` of switch frames) | `TOOMANYBASEFRAMES` past 15000 base frames of switch frames | No limit | `tspice F_ZZSWFXFM` |

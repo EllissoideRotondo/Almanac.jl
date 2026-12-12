@@ -403,6 +403,18 @@ group(
         a = spkezr(ctx, "MOON", et, "PW_TK", "LT+S", "EARTH")[1]
         b = SPICE.spkezr("MOON", et, "PW_TK", "LT+S", "EARTH")[1]
         @test norm(a[1:3] .- b[1:3]) <= 1.0e-12 * norm(b[1:3])
+        # A TK frame follows a new `FRAME_<name>` of its relative frame, where CSPICE
+        # `tkfram` keeps the frame of its first query.
+        tk(id, name, rel, deg) = [
+            "FRAME_$name = $id", "FRAME_$(id)_NAME = '$name'", "FRAME_$(id)_CLASS = 4",
+            "FRAME_$(id)_CLASS_ID = $id", "FRAME_$(id)_CENTER = 399", "TKFRAME_$(id)_SPEC = 'ANGLES'",
+            "TKFRAME_$(id)_RELATIVE = '$rel'", "TKFRAME_$(id)_ANGLES = ( $deg, 0.0, 0.0 )",
+            "TKFRAME_$(id)_AXES = ( 3, 1, 3 )", "TKFRAME_$(id)_UNITS = 'DEGREES'",
+        ]
+        lmpool(ctx, [tk(1777002, "PW_BASE", "J2000", 10.0); tk(1777003, "PW_BASE_B", "J2000", 40.0); tk(1777004, "PW_CHILD", "PW_BASE", 0.0)])
+        @test pxform(ctx, "PW_CHILD", "J2000", et) == pxform(ctx, "PW_BASE", "J2000", et)
+        pipool(ctx, "FRAME_PW_BASE", [1777003])
+        @test pxform(ctx, "PW_CHILD", "J2000", et) == pxform(ctx, "PW_BASE_B", "J2000", et)
 
         pw_both(() -> SPICE.pcpool("NAIF_BODY_NAME", ["PW_PROBE", "PW_OTHER"]), () -> pcpool(ctx, "NAIF_BODY_NAME", ["PW_PROBE", "PW_OTHER"]))
         pw_both(() -> SPICE.pipool("NAIF_BODY_CODE", [-9901, -9902]), () -> pipool(ctx, "NAIF_BODY_CODE", [-9901, -9902]))

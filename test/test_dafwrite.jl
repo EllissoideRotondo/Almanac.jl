@@ -2148,6 +2148,16 @@ group("9. DAF access, SPK and CK writers") do
         @test files_agree(r) && r.nseg == 27
         ets = [[0.0, 14.5, 29.0] for _ in segs]
         @test isequal(c_read_spk(pc, segs, ets), c_read_spk(pn, segs, ets))
+        # Regression: a read handle saw the comments of `dafac` before their end mark. It
+        # now keeps the file as it was before the call.
+        hw = dafopw(pn)
+        dafac(hw, ["first"])
+        hr = dafopr(pn)
+        dafac(hw, ["second"])
+        @test dafec(hr) == ["first"]
+        dafcls(hr)
+        @test dafec(hw) == ["first", "second"]
+        dafcls(hw)
         # Input checks.
         p = joinpath(dir, "dafac_checks.bsp")
         h = spkopn(p, "CHECKS", 100)
@@ -3046,6 +3056,26 @@ group("9. DAF access, SPK and CK writers") do
             end
         end
         @test throws_kind(() -> spkpvn(ctxs, joinpath(dir, "not_loaded.bsp"), zeros(5), 0.0), :nosuchhandle)
+        # Regression: with a path loaded twice and the file replaced in between, spkpvn
+        # read the descriptor of the earlier file in the later one. Windows cannot replace
+        # a mapped file.
+        if !Sys.iswindows()
+            function spk09(path, body, x0)
+                h = spkopn(path, "PVN", 0)
+                ets = collect(0.0:10.0:100.0)
+                spkw09(h, body, 399, "J2000", 0.0, 100.0, "S", 1, [[x0 + t, 0, 0, 1, 0, 0] for t in ets], ets)
+                return spkcls(h)
+            end
+            pv, pnew = joinpath(dir, "pvn.bsp"), joinpath(dir, "pvn_new.bsp")
+            spk09(pv, -100, 1000.0)
+            cpv = SpiceContext()
+            furnsh(cpv, pv)
+            spk09(pnew, -200, 5000.0)
+            mv(pnew, pv; force = true)
+            furnsh(cpv, pv)
+            file, descr, _ = spksfs(cpv, -100, 50.0)
+            @test spkpvn(cpv, file, descr, 50.0)[2][1] == 1050.0
+        end
     end
 
     @apart @testset "spksfs: the segment of the highest priority against CSPICE" begin

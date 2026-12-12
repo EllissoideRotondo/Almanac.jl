@@ -445,6 +445,9 @@ group("5b. body names that later pool entries take over, against CSPICE") do
     @test Almanac.bodc2n(ctx, 399) === nothing && Almanac.bodc2n(ctx, 1017) == "EARTH"
     Almanac.boddef(ctx, "EARTH", 399)
     @test Almanac.bodc2n(ctx, 399) == "EARTH"
+    # Regression: each repeated pair was stored, so each call replayed all the earlier ones.
+    foreach(_ -> Almanac.boddef(ctx, "Earth", 399), 1:3)
+    @test length(Almanac.KernelSet(ctx).bodydefs) == 2 && Almanac.bodc2n(ctx, 399) == "Earth"
     # Regression: a boddef name masked the built-in names of its old code, and a pool name
     # did not mask the boddef name of a built-in code (the rules of `zzboddef`, `zzbodc2n`).
     ctx = SpiceContext()

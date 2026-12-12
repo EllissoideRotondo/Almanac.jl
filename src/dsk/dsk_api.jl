@@ -136,6 +136,9 @@ function _dsk_open_segment(h::DASHandle, d::DLADescr, who::AbstractString)
     return h.ints, h.dps, _dsk_segment(h.ints, h.dps, d, 0, h.path)
 end
 
+_dsk_holds(file::DSKFile, seg::DSKSegment) = file.fileid == seg.fileid &&
+    any(s -> s.dladsc == seg.dladsc && s.dskdsc == seg.dskdsc, file.segments)
+
 """
     _dsk_file(ks, seg) -> DSKFile
 
@@ -143,11 +146,11 @@ The loaded file of `seg`. Throws `SpiceError(:nosuchhandle)` if `seg` is not a s
 of the set `ks` (for example when its file was unloaded).
 """
 function _dsk_file(ks::KernelSet, seg::DSKSegment)
-    if 1 <= seg.file <= length(ks.dskfiles) && ks.dskfiles[seg.file].fileid == seg.fileid
-        file = ks.dskfiles[seg.file]
-        for s in file.segments           # invariant: no segment before `s` is `seg`
-            s.dladsc == seg.dladsc && s.dskdsc == seg.dskdsc && return file
-        end
+    files = ks.dskfiles
+    # The index of `seg` first; it moves when an earlier file is unloaded.
+    1 <= seg.file <= length(files) && _dsk_holds(files[seg.file], seg) && return files[seg.file]
+    for file in files                    # invariant: no file before `file` holds `seg`
+        _dsk_holds(file, seg) && return file
     end
     throw(
         SpiceError(

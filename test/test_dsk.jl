@@ -1046,6 +1046,12 @@ function dsk_part_10(env)
     unload(c3, files[:b][1])
     furnsh(c3, cp(files[:b][1], joinpath(dir, "b_copy.bds"); force = true))
     @test alm_kind(() -> dskv02(c3, seg3, 1, 1)) === :nosuchhandle
+    # Regression: a segment failed after the unload of a file loaded before its own.
+    c4 = alm_context([tk, spk, files[:a][1], files[:b][1]])
+    _, seg4, plid4 = dskxsi(c4, false, 499, [5], 0.0, "IAU_MARS", v, -v)
+    plate = dskp02(c4, seg4, plid4, 1)
+    unload(c4, files[:a][1])
+    @test dskp02(c4, seg4, plid4, 1) == plate
     unload(c2, files[:a][1])
     unload(c2, files[:b][2])
     @test alm_kind(() -> dskxsi(c2, false, 499, (), 0.0, "IAU_MARS", v, -v)) === :nodsksegments

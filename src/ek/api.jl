@@ -277,12 +277,15 @@ Load the EK file at `path` for queries, as
 `eklef_c`, and return the value to pass to
 [`ekuef`](@ref).
 
-The call has the effect of [`furnsh`](@ref) on a file that is an EK.
+The call has the effect of [`furnsh`](@ref) on a file that is an EK, except that a file
+that is already loaded gets no second entry, as in CSPICE.
 
 !!! warning "Difference from CSPICE"
     The result is the path itself, not an integer handle. It is not a
     [`DASHandle`](@ref): [`ekcls`](@ref), [`eknseg`](@ref) and the calls that read one
-    file do not take it.
+    file do not take it. A file that is already loaded is read again, so that rows
+    written to it since the first load are seen; CSPICE cannot open a loaded EK for
+    write.
 
 All segments of a table must have columns with the same names and attributes.
 
@@ -309,7 +312,7 @@ function eklef(ctx::SpiceContext, path::AbstractString)::String
     finally
         _das_release!(h)
     end
-    furnsh(ctx, p)
+    _furnsh!(ctx, p, false)
     return p
 end
 @_default_context_form eklef(path::AbstractString)
@@ -324,6 +327,7 @@ Unload the EK file that [`eklef`](@ref) loaded, as
 !!! warning "Difference from CSPICE"
     `path` is a path. `ekuef_c` takes an integer handle.
 
+The file is unloaded also when [`furnsh`](@ref) loaded it more than once, as in CSPICE.
 A path that is not loaded changes nothing, as in CSPICE. An [`EKResult`](@ref) of an
 earlier [`ekfind`](@ref) stays readable after the call.
 
@@ -331,7 +335,16 @@ earlier [`ekfind`](@ref) stays readable after the call.
 
 - [NAIF documentation of `ekuef_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/ekuef_c.html)
 """
-ekuef(ctx::SpiceContext, path::AbstractString) = unload(ctx, path)
+function ekuef(ctx::SpiceContext, path::AbstractString)
+    _chkfstr("ekuef", "file name", path)
+    p = String(path)
+    lock(ctx.lock) do      # every entry of an EK of the path: `ekuef_` closes the file
+        old = KernelSet(ctx).loaded
+        list = filter(e -> !(e.content isa EKFile && e.path == p), old)
+        length(list) == length(old) || _pool_x_swap_unloaded!(ctx, list)
+    end
+    return nothing
+end
 @_default_context_form ekuef(path::AbstractString)
 
 """

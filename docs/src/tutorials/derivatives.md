@@ -76,6 +76,9 @@ Reverse mode is faster when one number depends on many epochs, as in the gradien
 !!! warning "Compiled tapes of ReverseDiff"
     A tape compiled with `AutoReverseDiff(compile = true)` repeats the operations of the first epoch, with its record of the kernel, and gives wrong values at an epoch in another record. Use `AutoReverseDiff()`, which records the operations again at each call.
 
+!!! warning "Broadcasts under Tracker"
+    A broadcast whose results are not numbers, such as `spkpos.(q, ts)` over a vector of epochs, returns an array that Tracker does not track, and the gradient then leaves out the result. Use `map(t -> spkpos(q, t), ts)` or a comprehension. The array methods of the tables are not affected.
+
 ## Differences from `spkezr` and `sxform`
 
 Order 0 of [`spkder`](@ref) is the position of `spkezr`, and order 0 of [`pxder`](@ref) is the result of `pxform`; each higher order is the derivative of that result with respect to the epoch, except for the SPK types whose velocity is not the derivative of their position. These are types 3, 8, 9 and 14 and the subtypes 0 and 1 of types 18 and 19, which store or interpolate the velocity separately, and types 10 (SGP4) and 15 (precessing conic), whose formulas give a velocity of their own. For these types, order 1 of a geometric position is that velocity, as in `spkezr`, and the higher orders are its derivatives.

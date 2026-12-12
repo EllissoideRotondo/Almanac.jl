@@ -222,12 +222,22 @@ function _spkpvn_record(h::DAFHandle, dc, ic, t::Float64)
     return rec, seg
 end
 
-"The loaded SPK file with the path `file`, the later one first as in `spksfs`; throws `SpiceError(:nosuchhandle)` if there is none."
-function _spk_loaded(ks::KernelSet, file::AbstractString)
+"""
+The loaded SPK file with the path `file`, the later one first as in `spksfs`: the one that
+holds the segment of `dc`, `ic` if any, else the last one. Throws
+`SpiceError(:nosuchhandle)` if there is none.
+"""
+function _spk_loaded(ks::KernelSet, file::AbstractString, dc, ic)
+    holds(s) = s.t0 == dc[1] && s.t1 == dc[2] && s.target == ic[1] && s.center == ic[2] &&
+        s.frame == ic[3] && s.dtype == ic[4] && s.baddr == ic[5] && s.eaddr == ic[6]
+    fallback = nothing
     for entry in Iterators.reverse(ks.loaded)
         c = entry.content
-        entry.path == file && c isa DAF && c.kind === :SPK && return c
+        (entry.path == file && c isa DAF && c.kind === :SPK) || continue
+        any(holds, c.segments) && return c
+        fallback === nothing && (fallback = c)
     end
+    fallback === nothing || return fallback
     throw(
         SpiceError(
             :nosuchhandle, "spkpvn: no SPK file with the path $file is loaded " *
@@ -309,8 +319,8 @@ function spkpvn(ks::KernelSet, file::AbstractString, descr::AbstractVector{<:Rea
         r, v = provider_jet(p, e, Val(1))
         return Int(p.frame), vcat(r, v), Int(p.center)
     end
-    daf = _spk_loaded(ks, file)
-    _, ic = dafus(descr, 2, 6)
+    dc, ic = dafus(descr, 2, 6)
+    daf = _spk_loaded(ks, file, dc, ic)
     t = _spkpvn_epoch(ic[4], et)
     b, e = ic[5], ic[6]
     _daf_check_range("spkpvn", b, e)

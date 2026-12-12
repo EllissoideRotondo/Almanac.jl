@@ -71,6 +71,9 @@ end
     return sct2e(ks, _ck_sclkid(ks, inst), clkout)
 end
 
+"Whether a CK file is loaded, with or without segments (the file count of `ckbss_`)."
+_ck_file_loaded(ks::KernelSet) = any(e -> e.content isa DAF && e.content.kind === :CK, ks.loaded)
+
 """
     ckgp([ctx,] inst, sclkdp, tol, ref) -> Union{Nothing,Tuple{SMatrix{3,3},Float64}}
 
@@ -134,7 +137,8 @@ function ckgp(ks::KernelSet, inst::Integer, sclkdp::Real, tol::Real, ref::NameOr
     i = _int32_arg(inst)
     _chkfstr("ckgp", "string `ref`", ref)       # CHKFSTR of ckgp_c
     tol < 0 && return nothing                # `ckgp_`/`ckgpav_`: not found, no error
-    isempty(ks.ck) && throw(SpiceError(:noloadedfiles, "ckgp: no CK file is loaded"))    # `ckbss_`
+    isempty(ks.ck) && !_ck_file_loaded(ks) &&
+        throw(SpiceError(:noloadedfiles, "ckgp: no CK file is loaded"))    # `ckbss_`
     found, cmat, _, clkout, refseg = _ck_search(ks, i, Float64(_plain_epoch(sclkdp, "ckgp")), Float64(_plain_epoch(tol, "ckgp")), false)
     found || return nothing
     refreq = frame_id(ks, ref)
@@ -165,7 +169,8 @@ function ckgpav(ks::KernelSet, inst::Integer, sclkdp::Real, tol::Real, ref::Name
     i = _int32_arg(inst)
     _chkfstr("ckgpav", "string `ref`", ref)       # CHKFSTR of ckgpav_c
     tol < 0 && return nothing                # `ckgp_`/`ckgpav_`: not found, no error
-    isempty(ks.ck) && throw(SpiceError(:noloadedfiles, "ckgpav: no CK file is loaded"))    # `ckbss_`
+    isempty(ks.ck) && !_ck_file_loaded(ks) &&
+        throw(SpiceError(:noloadedfiles, "ckgpav: no CK file is loaded"))    # `ckbss_`
     found, cmat, av, clkout, refseg = _ck_search(ks, i, Float64(_plain_epoch(sclkdp, "ckgpav")), Float64(_plain_epoch(tol, "ckgpav")), true)
     found || return nothing
     refreq = frame_id(ks, ref)

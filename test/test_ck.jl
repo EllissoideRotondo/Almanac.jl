@@ -1393,6 +1393,11 @@ group(
         @test alm_kind(() -> pxform(c, "CAM1", "J2000", 0.0)) === :noframeconnect
         # Regression: `ckgp` without a CK gave `nothing`, where `ckbss_` signals.
         @test alm_kind(() -> ckgp(c, -77000, 0.0, 0.0, "J2000")) === :noloadedfiles
+        # A CK file without segments counts as loaded, as in `ckbss_`.
+        pe = joinpath(mktempdir(), "empty.bc")
+        dafcls(ckopn(pe, "empty"))
+        furnsh(c, pe)
+        @test ckgp(c, -77000, 0.0, 0.0, "J2000") === nothing
     end
 end
 

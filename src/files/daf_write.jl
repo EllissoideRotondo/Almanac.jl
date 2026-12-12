@@ -884,26 +884,38 @@ function dafac(h::DAFHandle, lines::AbstractVector{<:AbstractString})
     ncomc, ncomr, notused = _daf_comment_extent(h, fward, "dafac")
     space = (ncomr + notused) * _DAF_CRECLEN - ncomc
     newrec = nchars > space ? (nchars - space - 1) ÷ _DAF_CRECLEN + 1 : 0
-    _daf_add_reserved!(h, newrec)
-    crec = fill(UInt8(' '), _DAF_CRECLEN)
-    recno = 2
-    curpos = 1
-    if ncomc != 0
-        rinuse = ncomc ÷ _DAF_CRECLEN + 1
-        recno = rinuse + 1
-        curpos = ncomc - (rinuse - 1) * _DAF_CRECLEN + 1
-        crec, _ = _daf_crec(h, recno)
-    end
-    for text in texts
-        # invariant: all earlier lines are in records 2 .. recno-1 and crec[1:curpos-1]
-        for c in text
+    # One claim for the move and the comment records, so that no reader of the file sees
+    # the comments before their end mark.
+    _daf_moving(h, "dafac") do
+        newrec > 0 && _daf_add_reserved_in_place!(h, newrec)
+        crec = fill(UInt8(' '), _DAF_CRECLEN)
+        recno = 2
+        curpos = 1
+        if ncomc != 0
+            rinuse = ncomc ÷ _DAF_CRECLEN + 1
+            recno = rinuse + 1
+            curpos = ncomc - (rinuse - 1) * _DAF_CRECLEN + 1
+            crec, _ = _daf_crec(h, recno)
+        end
+        for text in texts
+            # invariant: all earlier lines are in records 2 .. recno-1 and crec[1:curpos-1]
+            for c in text
+                if curpos > _DAF_CRECLEN
+                    _daf_write_crec!(h, recno, crec)
+                    recno += 1
+                    curpos = 1
+                    fill!(crec, UInt8(' '))
+                end
+                crec[curpos] = c
+                curpos += 1
+            end
             if curpos > _DAF_CRECLEN
                 _daf_write_crec!(h, recno, crec)
                 recno += 1
                 curpos = 1
                 fill!(crec, UInt8(' '))
             end
-            crec[curpos] = c
+            crec[curpos] = _DAF_EOL
             curpos += 1
         end
         if curpos > _DAF_CRECLEN
@@ -912,17 +924,9 @@ function dafac(h::DAFHandle, lines::AbstractVector{<:AbstractString})
             curpos = 1
             fill!(crec, UInt8(' '))
         end
-        crec[curpos] = _DAF_EOL
-        curpos += 1
-    end
-    if curpos > _DAF_CRECLEN
+        crec[curpos] = _DAF_EOC
         _daf_write_crec!(h, recno, crec)
-        recno += 1
-        curpos = 1
-        fill!(crec, UInt8(' '))
     end
-    crec[curpos] = _DAF_EOC
-    _daf_write_crec!(h, recno, crec)
     return nothing
 end
 

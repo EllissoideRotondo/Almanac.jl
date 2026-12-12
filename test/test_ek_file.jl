@@ -149,20 +149,65 @@ group("EK files: segments, summaries and column entries through a handle") do
 
     # Regression: an EK loaded again after rows were added kept the rows of the first load.
     ek_part("a file loaded again after a change") do
-        p = joinpath(dir, "reload.bes")
-        h = ekopn(p, "reload", 0)
-        seg = ekbseg(h, "T", ["N"], ["DATATYPE = INTEGER"])
-        for i in 1:3
-            ekacei(h, seg, ekappr(h, seg), "N", [i])
+        function ekfile(p, rows; cols = ["N"])
+            h = ekopn(p, "reload", 0)
+            seg = ekbseg(h, "T", cols, fill("DATATYPE = INTEGER", length(cols)))
+            for i in rows
+                r = ekappr(h, seg)
+                for c in cols
+                    ekacei(h, seg, r, c, [i])
+                end
+            end
+            ekcls(h)
+            return p
         end
-        ekcls(h)
+        p = ekfile(joinpath(dir, "reload.bes"), 1:3)
         ctx = SpiceContext()
         eklef(ctx, p)
-        h = ekopw(p)
-        ekacei(h, 1, ekappr(h, 1), "N", [4])
-        ekcls(h)
+        if !Sys.iswindows()     # Windows cannot replace a mapped file
+            h = ekopw(p)
+            ekacei(h, 1, ekappr(h, 1), "N", [4])
+            ekcls(h)
+            eklef(ctx, p)
+            @test ekfind(ctx, "SELECT N FROM T").nmrows == 4
+            # Loaded once more with other columns, then unloaded once: the new content.
+            furnsh(ctx, p)
+            mv(ekfile(joinpath(dir, "other.bes"), 1:2; cols = ["N", "M"]), p; force = true)
+            furnsh(ctx, p)
+            unload(ctx, p)
+            @test ekccnt(ctx, "T") == 2 && ekfind(ctx, "SELECT N FROM T").nmrows == 2
+            kclear(ctx)
+            eklef(ctx, p)
+        end
+        # A second `eklef` adds no entry, so one `ekuef` unloads the file, as in CSPICE.
         eklef(ctx, p)
-        @test ekfind(ctx, "SELECT N FROM T").nmrows == 4
+        ekuef(ctx, p)
+        @test ekntab(ctx) == 0
+        # A file keeps its place while it stays loaded, as `ekuef_` is called only for the
+        # last entry of a path.
+        a = ekfile(joinpath(dir, "first.bes"), 1:2)
+        b = ekfile(joinpath(dir, "second.bes"), 11:12)
+        m = joinpath(dir, "first.tm")
+        write(m, "\\begindata\nKERNELS_TO_LOAD = ( '$a' )\n\\begintext\n")
+        c2 = SpiceContext()
+        furnsh(c2, m)
+        furnsh(c2, b)
+        furnsh(c2, a)
+        unload(c2, m)
+        @test first(ekgi(ekfind(c2, "SELECT N FROM T"), 1, 1)) == 1
+        # `ekuef` unloads a file that `furnsh` loaded twice, as `ekuef_` closes it.
+        furnsh(c2, b)
+        ekuef(c2, b)
+        @test ekfind(c2, "SELECT N FROM T").nmrows == 2
+        # A table keeps its column order when a file that defined it is loaded again.
+        kclear(c2)
+        nm = ekfile(joinpath(dir, "nm.bes"), 1:1; cols = ["N", "M"])
+        mn = ekfile(joinpath(dir, "mn.bes"), 2:2; cols = ["M", "N"])
+        furnsh(c2, nm)
+        furnsh(c2, mn)
+        unload(c2, nm)
+        furnsh(c2, mn)
+        @test first(ekcii(c2, "T", 1)) == "N"
     end
 end
 

@@ -5,10 +5,11 @@
 # pointers for `Float64` epochs, valid in one process (`__init__` empties the tables).
 const _PROVIDER_JETS = (
     (Float64, 0), (Float64, 1), (Float64, 2), (Float64, 3),
-    (Taylor{1, Float64}, 0), (Taylor{1, Float64}, 1),
+    (Taylor{0, Float64}, 0), (Taylor{1, Float64}, 0), (Taylor{1, Float64}, 1),
+    (Taylor{2, Float64}, 0), (Taylor{3, Float64}, 0),
 )
 const _PROVIDER_ROTATIONS = (
-    Float64, Taylor{1, Float64}, Taylor{2, Float64}, Taylor{3, Float64},
+    Float64, Taylor{0, Float64}, Taylor{1, Float64}, Taylor{2, Float64}, Taylor{3, Float64},
     Taylor{1, Taylor{1, Float64}},
 )
 

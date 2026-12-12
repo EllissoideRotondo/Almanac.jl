@@ -230,7 +230,7 @@ function _pool_x_swap_loaded!(ctx::SpiceContext, list::Vector{Loaded}, entries::
             ), entries
         ) && build_names(pool)
     end
-    ks = build_kernelset(list, pool, old.bodydefs, @atomic(ctx.timedefs), old.ektables)
+    ks = build_kernelset(list, pool, old.bodydefs, @atomic(ctx.timedefs), old.ektables; ekprev = old.ekfiles)
     @atomic ctx.ks = ks
     _pool_x_notify!(ctx, _pool_x_assigned(entries, old.pool), old.pool, ks.pool)
     return nothing
@@ -254,7 +254,7 @@ function _pool_x_swap_unloaded!(ctx::SpiceContext, list::Vector{Loaded})
         reloaded = _text_pool(list, true)
         reloaded == _text_pool(list, false) || (pool = reloaded)
     end
-    ks = build_kernelset(list, pool, old.bodydefs, @atomic(ctx.timedefs), old.ektables)
+    ks = build_kernelset(list, pool, old.bodydefs, @atomic(ctx.timedefs), old.ektables; ekprev = old.ekfiles)
     @atomic ctx.ks = ks
     textgone && _pool_x_notify!(ctx, :all, old.pool, ks.pool)
     return nothing
@@ -594,7 +594,9 @@ function boddef(ctx::SpiceContext, name::AbstractString, code::Integer)
     id = _int32_arg(code, "body code")
     lock(ctx.lock) do
         old = KernelSet(ctx)
-        defs = copy(old.bodydefs)
+        # An earlier pair of the same name and code changes nothing once this one follows.
+        nn = _body_norm(nm)
+        defs = filter(d -> d[2] != id || _body_norm(d[1]) != nn, old.bodydefs)
         push!(defs, (nm, id))
         ks = build_kernelset(old.loaded, old.pooledited ? old.pool : nothing, defs, @atomic(ctx.timedefs), old.ektables; prev = old)
         @atomic ctx.ks = ks

@@ -201,8 +201,9 @@ end
 
 "Check and convert a string value as a text kernel stores it."
 function _json_string_value(r::_JSONReader, s::String, at::Int)
+    # `""` is refused as `''` of a text kernel; a blank string is kept as one, empty.
+    isempty(s) && _json_fail(r, "a string value is empty", at)
     v = rstrip(s, ' ')
-    isempty(v) && _json_fail(r, "a string value is empty", at)
     ncodeunits(v) <= _TK_MAXSTR ||
         _json_fail(r, "a string value is longer than $_TK_MAXSTR characters, the limit of the kernel pool", at)
     return String(v)

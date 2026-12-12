@@ -172,7 +172,7 @@ derivative of the position polynomial. `et` is in seconds past J2000 TDB and is 
 plain number or a dual number. A plain epoch is used as `Float64` also when the
 coefficients are `Float32`. The call reads no kernel and does not allocate.
 
-Throws `SpiceError(:badarg)` unless `N` is an `Int` >= 0. Throws
+Throws `SpiceError(:badarg)` unless `N` is an `Int` from 0 to 18. Throws
 `SpiceError(:spkinsuffdata)` if an epoch is outside [`table_span`](@ref)`(tab)`, and
 returns an empty array for an empty `ets`. For one epoch the check is a bounds check:
 under `@inbounds`, as in a GPU kernel, it is removed, and an epoch outside the table
@@ -803,7 +803,7 @@ lists the frame classes for which the derivative block of [`sxform`](@ref) diffe
 epoch, for `@inbounds`, for the number types and for an array of epochs are those of
 [`table_jet`](@ref). The call on one epoch reads no kernel and does not allocate.
 
-Throws `SpiceError(:badarg)` unless `N` is an `Int` >= 0, and
+Throws `SpiceError(:badarg)` unless `N` is an `Int` from 0 to 18, and
 `SpiceError(:spkinsuffdata)` if an epoch is outside [`table_span`](@ref)`(tab)`.
 """
 Base.@propagate_inbounds function table_rotation_jet(tab::RotationTable, et::Real, v::Val{N}) where {N}
