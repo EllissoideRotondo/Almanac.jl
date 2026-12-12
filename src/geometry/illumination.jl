@@ -233,10 +233,10 @@ with `ilusrc = 10`; see there for the arguments, the notes and the errors.
 
 # Examples
 ```julia
-# Needs an SPK, a PCK with the radii and the rotation of Mars, and a leap seconds kernel.
+# Needs an SPK, a PCK with the radii and the rotation of the Moon, and a leap seconds kernel.
 et = str2et("2025 MAR 01 12:00:00 UTC")
-spoint, = subpnt("NEAR POINT/ELLIPSOID", "MARS", et, "IAU_MARS", "LT+S", "EARTH")
-trgepc, srfvec, phase, incdnc, emissn = ilumin("ELLIPSOID", "MARS", et, "IAU_MARS", "LT+S", "EARTH", spoint)
+spoint, = subpnt("NEAR POINT/ELLIPSOID", "MOON", et, "IAU_MOON", "LT+S", "EARTH")
+trgepc, srfvec, phase, incdnc, emissn = ilumin("ELLIPSOID", "MOON", et, "IAU_MOON", "LT+S", "EARTH", spoint)
 daylight = incdnc <= halfpi()          # the Sun is above the horizon of the point
 ```
 

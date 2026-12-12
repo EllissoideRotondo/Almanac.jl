@@ -244,7 +244,7 @@ one of them.
 `f` can run on several threads at once, so it must not change shared data. It receives the
 epoch type of the call that reaches it: `Float64`, or a
 [Taylor number](@ref "Epoch types and thread safety") of this package from
-[`spkder`](@ref) for a derivative of order 1 or more and from a call that an AD package
+[`spkder`](@ref) for a derivative of order 1 or more or with an aberration correction, and from a call that an AD package
 such as ForwardDiff differentiates. On a Taylor number `f` may use
 arithmetic, powers, `abs`, `sqrt`, `cbrt`, `hypot`, `exp`, `log` and their variants
 (`exp2`, `expm1`, `log10`, ...), and the trigonometric (in radians) and hyperbolic

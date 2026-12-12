@@ -31,18 +31,18 @@ acceleration                                # km/s²
 
 Epochs can be `ForwardDiff.Dual` numbers, also on the GPU.
 
-An epoch outside the table throws a [`SpiceError`](@ref) of kind `:spkinsuffdata`, as `spkezr` does for an epoch outside the kernels.
+An epoch outside the table throws a [`SpiceKindError`](@ref) of kind `:spkinsuffdata`. For an epoch outside the kernels, `spkezr` throws a [`SpkInsufficientDataError`](@ref) of the same kind, so a handler for both tests `kind`.
 
 !!! warning "Bounds check"
     For one epoch, the test of the epoch is a bounds check, and `@inbounds` removes it, as GPU code requires. `table_position`, `table_state` and `table_jet` propagate `@inbounds` to it, so under `@inbounds` an epoch outside the table gives a wrong value, the extrapolation of the nearest interval, without an error. The calls on an array of epochs test the smallest and the largest epoch once, before they evaluate each epoch without the bounds check, and need no `@inbounds`.
 
 ## Exact and interpolated tables
 
-For a geometric position in an inertial frame from SPK type 2 data, as in the planetary ephemerides, the table takes the time intervals of the [records](@ref "Differentiate with spkder and pxder") of the kernel and interpolates on each a polynomial of their degree, which reproduces the record and agrees with `spkpos` to rounding, about 1e-15 relative; the keywords `tol`, `ncoef` and `maxintervals` then have no effect. Where the position is the sum of several segments, such as the Moon relative to the Earth through the Earth-Moon barycenter in the example above, the table does the same on the intervals of the shortest record, provided that every record boundary of the segments falls on one of them, as in the DE ephemerides.
+For a geometric position in an inertial frame from SPK type 2 data, as in the planetary ephemerides, the table takes the time intervals of the [records](@ref "Differentiate with spkder and pxder") of the kernel and interpolates on each a polynomial of their degree, which reproduces the record and agrees with `spkpos` to rounding, about 1e-15 relative; the keywords `tol`, `ncoef` and `maxintervals` then have no effect. Where the position is the sum of several segments, such as the Moon relative to the Earth through the Earth-Moon barycenter in the example above, the table does the same on the intervals of the shortest record, provided that every record boundary of the segments falls on one of them, as in the DE ephemerides. Such a table covers whole records, so it can be wider than `t0` to `t1`; [`table_span`](@ref) gives its bounds.
 
 In the other cases (a rotating frame, an aberration correction, other SPK types), the table interpolates, and `maxerr` is its measured error in km. With `tol` (km), the result has `maxerr <= tol` or the call throws a [`SpiceError`](@ref) of kind `:noconvergence`; without `tol`, `maxerr` can be above the default goal where the kernels limit the accuracy. The docstring of [`ephemeris_table`](@ref) gives the goal and the stopping rule.
 
-The velocity of a table is always the derivative of its position, so it can differ from the velocity of `spkezr` with an `LT` correction, in the frames whose `sxform` rate follows the rates of CSPICE, or for the SPK types whose velocity is not the derivative of their position ([Differences from `spkezr` and `sxform`](@ref "Differences from spkezr and sxform")).
+The velocity of a table is always the derivative of its position, so it can differ from the velocity of `spkezr` with an `LT` correction, in the frames where `sxform` takes its rate from the formulas of CSPICE and not from the derivative of the rotation (CK frames, binary PCK type 3 frames, some dynamic frames), or for the SPK types whose velocity is not the derivative of their position ([Differences from `spkezr` and `sxform`](@ref "Differences from spkezr and sxform")).
 
 ## Rotation tables
 

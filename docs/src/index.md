@@ -3,6 +3,10 @@
 Almanac.jl is a pure-Julia port of CSPICE (toolkit version N0067), the library of NASA's
 NAIF for spacecraft and planetary geometry, which reads SPICE kernels and computes
 positions, velocities, orientations, time conversions, surface geometry and event times.
+A kernel is a SPICE data file: an SPK holds trajectories, a PCK the size, shape and
+rotation of bodies, an LSK the leap seconds, and a CK or an FK the orientation or the
+definition of frames; NAIF's [tutorials](https://naif.jpl.nasa.gov/naif/tutorials.html)
+explain them.
 
 ## Installation
 
@@ -37,10 +41,14 @@ mxv(r, state[1:3])
 
 - **No hidden state.** Loaded kernels, the kernel pool and settings such as
   [`timdef`](@ref) belong to a [`SpiceContext`](@ref), which a call takes as an
-  optional argument (or a [`KernelSet`](@ref), a snapshot of the kernels of one).
+  optional first argument; a [`KernelSet`](@ref), the snapshot of the kernels of a
+  context, can take its place.
   A call without one uses [`default_context`](@ref), the only default context; other
   contexts are independent of it and of each other. Calls take no lock, so any number of
   threads can make calls while another loads kernels.
+- **Results are static arrays.** A vector or matrix result is an immutable
+  `SVector` or `SMatrix` of StaticArrays.jl, which cannot be changed in place; `Vector(v)`
+  or `Matrix(m)` gives a mutable copy.
 - **Cells and windows.** A CSPICE cell is a `Vector` or a [`Window`](@ref), with no
   declared size. The calls that fill one, such as [`spkcov!`](@ref) and
   [`ckcov!`](@ref), take it as the first argument, where CSPICE takes it last.

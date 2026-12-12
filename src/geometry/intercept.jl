@@ -209,10 +209,10 @@ Also throws the errors of [`spkpos`](@ref).
 
 # Examples
 ```julia
-# Needs an SPK, a PCK with the radii and the rotation of Mars, and a leap seconds kernel.
+# Needs an SPK, a PCK with the radii and the rotation of the Moon, and a leap seconds kernel.
 et = str2et("2025 MAR 01 12:00:00 UTC")
-toward_mars, _ = spkpos("MARS", et, "J2000", "LT+S", "EARTH")
-hit = sincpt("ELLIPSOID", "MARS", et, "IAU_MARS", "LT+S", "EARTH", "J2000", toward_mars)
+toward_moon, _ = spkpos("MOON", et, "J2000", "LT+S", "EARTH")
+hit = sincpt("ELLIPSOID", "MOON", et, "IAU_MOON", "LT+S", "EARTH", "J2000", toward_moon)
 if hit !== nothing
     spoint, trgepc, srfvec = hit
     radius, lon, lat = reclat(spoint)  # km, rad, rad

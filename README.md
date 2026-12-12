@@ -8,11 +8,11 @@
 
 **Almanac.jl** is a pure-Julia port of [CSPICE](https://naif.jpl.nasa.gov/naif/toolkit.html)
 (toolkit version N0067), the library of NASA's Navigation and Ancillary Information Facility
-(NAIF) for spacecraft and planetary geometry. Beyond the core CSPICE routines,
-**Almanac.jl** also supports lock-free calls from multiple threads, automatic
-differentiation, and ephemeris tables that run on a GPU (see NAIF's
-[documentation](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/index.html) for the
-CSPICE routines).
+(NAIF) for spacecraft and planetary geometry; NAIF's
+[documentation](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/index.html) describes the
+CSPICE routines. Beyond the core CSPICE routines, **Almanac.jl** also supports lock-free
+calls from multiple threads, automatic differentiation, and ephemeris tables that run on a
+GPU.
 
 **Note:** This project is *not* affiliated with NASA, NAIF or JPL in any way.
 
@@ -42,6 +42,7 @@ et = str2et("2025-03-01T12:00:00")
 
 # Position of the Moon as seen from the Earth, corrected for light time and stellar aberration
 pos, lt = spkpos("MOON", et, "J2000", "LT+S", "EARTH")
+# pos ≈ [362037.0, 4689.4, 4516.6] km, lt ≈ 1.208 s
 ```
 
 ## Features

@@ -806,10 +806,10 @@ Also throws the errors of [`spkpos`](@ref).
 
 # Examples
 ```julia
-# Needs an SPK, a PCK with the radii and the rotation of Mars, and a leap seconds kernel.
+# Needs an SPK, a PCK with the radii and the rotation of the Moon, and a leap seconds kernel.
 et = str2et("2025 MAR 01 12:00:00 UTC")
-z = [0.0, 0.0, 1.0]                     # north pole of Mars in IAU_MARS
-npts, points, epochs, tangts = limbpt("TANGENT/ELLIPSOID", "MARS", et, "IAU_MARS", "LT+S",
+z = [0.0, 0.0, 1.0]                     # north pole of the Moon in IAU_MOON
+npts, points, epochs, tangts = limbpt("TANGENT/ELLIPSOID", "MOON", et, "IAU_MOON", "LT+S",
     "CENTER", "EARTH", z, twopi() / 36, 36, 0.0, 0.0, 36)
 length(points) == sum(npts) == 36       # one point per half plane on an ellipsoid
 lonlat = [reclat(p)[2:3] for p in points]
@@ -910,12 +910,12 @@ and `maxn`, and `SpiceError` with the kind
 
 # Examples
 ```julia
-# Needs an SPK, a PCK with the radii of Mars and the Sun and the rotation of Mars, and
+# Needs an SPK, a PCK with the radii of the Moon and the Sun and the rotation of the Moon, and
 # a leap seconds kernel.
 et = str2et("2025 MAR 01 12:00:00 UTC")
 z = [0.0, 0.0, 1.0]
-npts, points, epochs, trmvcs = termpt("UMBRAL/TANGENT/ELLIPSOID", "SUN", "MARS", et,
-    "IAU_MARS", "LT+S", "CENTER", "EARTH", z, twopi() / 36, 36, 0.0, 0.0, 36)
+npts, points, epochs, trmvcs = termpt("UMBRAL/TANGENT/ELLIPSOID", "SUN", "MOON", et,
+    "IAU_MOON", "LT+S", "CENTER", "EARTH", z, twopi() / 36, 36, 0.0, 0.0, 36)
 lonlat = [reclat(p)[2:3] for p in points]
 ```
 

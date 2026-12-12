@@ -6,7 +6,7 @@ Almanac.jl writes SPK, CK, binary PCK, DSK and EK files, with the data that CSPI
 2. Add segments with the writers of the data type, for example [`spkw05`](@ref).
 3. Close the file, for example with [`spkcls`](@ref).
 
-The writers are on the pages [SPK, CK and binary PCK writers](@ref), [DAS and DSK files](@ref), [EK files](@ref) and [DAF files and SPK segments](@ref). Most SPK, CK and binary PCK writers put their segment on disk when they return. SPK type 14, CK type 4 and binary PCK type 3 are written in three calls: the call ending in `b` begins a segment, the calls ending in `a` add data, and the call ending in `e` writes the segment. A DSK or EK file changes on disk when it is closed. The epochs of a CK are encoded spacecraft clock ticks, so a query of a CK frame by ephemeris time (ET, TDB seconds past J2000) needs the spacecraft clock (SCLK) kernel of the spacecraft.
+The writers are on the pages [SPK, CK and binary PCK writers](@ref), [DAS and DSK files](@ref), [EK files](@ref) and [DAF files and SPK segments](@ref). Most SPK, CK and binary PCK writers put their segment on disk when they return. SPK type 14, CK type 4 and binary PCK type 3 are written in three calls: the call ending in `b` begins a segment, the calls ending in `a` add data, and the call ending in `e` writes the segment. A DSK or EK file changes on disk when it is closed.
 
 ## Write an SPK
 
@@ -78,7 +78,7 @@ poserr, velerr = load_function!("fit", circular, -1002, "EARTH", "J2000", 0.0, 8
 
 An `ODESolution` of DifferentialEquations.jl is such a function, through a closure such as `et -> sol(et - et0)[1:6]`. Check three things in it: the time of the solver is usually counted from a start epoch `et0`, not from J2000; the state may hold more than six components (a mass, a transition matrix); and the units must be km and km/s.
 
-For several arcs (a trajectory with burns) or another SPK type, write the segments yourself into an SPK in memory, from [`spkops`](@ref), with any writer, and load it with [`furnsh`](@ref). The keyword `bodies` of `furnsh` names bodies, and unloading the kernel removes the names; [`save_kernel`](@ref) writes the same bytes to a file:
+For several arcs (a trajectory with burns) or another SPK type, write the segments yourself into an SPK in memory, from [`spkops`](@ref), with any writer, and load it with [`furnsh`](@ref). `furnsh` takes the required keyword `name`, by which [`unload`](@ref) finds the kernel, and the keyword `bodies`, which names bodies while the kernel is loaded; [`save_kernel`](@ref) writes the same bytes to a file:
 
 ```@example write
 h = spkops()

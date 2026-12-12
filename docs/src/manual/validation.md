@@ -3,10 +3,10 @@
 Almanac.jl follows the arithmetic of CSPICE N0067 operation by operation, in the same
 order of summation, and two comparisons check it. The tests call each routine and its
 CSPICE counterpart, through SPICE.jl, on the same input, with NAIF kernels and with
-kernels that the CSPICE writers wrote, so that every data type is tested. NAIF's test
-suite of N0067, tspice, records the calls that its tests make to SPICELIB, the Fortran
-library from which CSPICE is translated, replays them on Almanac.jl, and checks each
-difference against CSPICE. The replay also runs with the elementary functions of
+kernels that the CSPICE writers wrote, so that every data type is tested. The second
+comparison records the calls that tspice, NAIF's test suite of N0067, makes to SPICELIB,
+the Fortran library from which CSPICE is translated, replays them on Almanac.jl, and
+checks each difference against CSPICE. The replay also runs with the elementary functions of
 [CORE-MATH](https://core-math.gitlabpages.inria.fr/), which rounds them correctly, on
 both sides; a user cannot select these functions. The measured agreement was:
 
@@ -24,8 +24,7 @@ The elementary functions (`sin`, `cos`, `exp`, ...) are those of Julia, whereas 
 calls the C library of the platform; for about 3 % of arguments, `sin` and `cos` differ
 in the last bit, and so can a result. The tests run on Linux, macOS and Windows, with
 wider limits for the elementary functions on Windows, whose C library computes them
-less accurately, and they compare the conversion of a number outside the 32-bit integers
-to an integer only on x86-64, where CSPICE converts it as Almanac.jl does. The difference grows where a computation carries
+less accurately. The difference grows where a computation carries
 it over a long span, as in a type 5 SPK segment propagated over six years (3e-8 km at
 2e8 km from the Sun), and where the geometry amplifies it, as at a limb point or a
 grazing intercept on a DSK shape: the limb point of the largest difference in the

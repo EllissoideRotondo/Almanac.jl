@@ -672,6 +672,19 @@ function _daf_moving(f, h::DAFHandle, who::AbstractString)
     return nothing
 end
 
+"Call `f` with the file of `h` claimed (`_rewrite_claim!`) if no map or other handle has it, else without a claim."
+function _daf_claim_if_free(f, h::DAFHandle, ::AbstractString)
+    _daf_inmemory(h) && return (f(); nothing)
+    id = _file_id(h.io)
+    claimed = _rewrite_claim!(id, h; handles = true)
+    try
+        f()
+    finally
+        claimed && _rewrite_release!(id)
+    end
+    return nothing
+end
+
 """
     _daf_replace!(h, who) -> Tuple{UInt64, UInt64}
 
@@ -885,8 +898,10 @@ function dafac(h::DAFHandle, lines::AbstractVector{<:AbstractString})
     space = (ncomr + notused) * _DAF_CRECLEN - ncomc
     newrec = nchars > space ? (nchars - space - 1) ÷ _DAF_CRECLEN + 1 : 0
     # One claim for the move and the comment records, so that no reader of the file sees
-    # the comments before their end mark.
-    _daf_moving(h, "dafac") do
+    # the comments before their end mark. Windows cannot replace a file that another handle
+    # has open, so there records that do not move are written in place.
+    write_comments = newrec == 0 && Sys.iswindows() ? _daf_claim_if_free : _daf_moving
+    write_comments(h, "dafac") do
         newrec > 0 && _daf_add_reserved_in_place!(h, newrec)
         crec = fill(UInt8(' '), _DAF_CRECLEN)
         recno = 2

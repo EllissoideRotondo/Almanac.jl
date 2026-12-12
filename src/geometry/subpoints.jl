@@ -252,9 +252,9 @@ Also throws the errors of [`spkpos`](@ref).
 
 # Examples
 ```julia
-# Needs an SPK, a PCK with the radii and the rotation of Mars, and a leap seconds kernel.
+# Needs an SPK, a PCK with the radii and the rotation of the Moon, and a leap seconds kernel.
 et = str2et("2025 MAR 01 12:00:00 UTC")
-spoint, trgepc, srfvec = subpnt("NEAR POINT/ELLIPSOID", "MARS", et, "IAU_MARS", "LT+S", "EARTH")
+spoint, trgepc, srfvec = subpnt("NEAR POINT/ELLIPSOID", "MOON", et, "IAU_MOON", "LT+S", "EARTH")
 radius, lon, lat = reclat(spoint)      # km, rad, rad (planetocentric)
 distance = vnorm(srfvec)               # km from the Earth to the point
 ```

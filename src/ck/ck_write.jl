@@ -10,7 +10,9 @@ Create the CK file `path` and open it for writing, as
 `ifname` is the internal file name and `ncomch` is the number of comment characters to
 make room for. The file is on disk when the call returns. An existing file is never
 replaced. Add segments with the `ckwNN` writers and close the handle with
-[`ckcls`](@ref). Load the file with [`furnsh`](@ref) only after the close.
+[`ckcls`](@ref). Load the file with [`furnsh`](@ref) only after the close. The epochs of a
+CK are encoded spacecraft clock ticks, so a query of a CK frame by ephemeris time needs
+the spacecraft clock (SCLK) kernel of the spacecraft.
 
 Throws `SpiceError(:emptystring)` if `path` or `ifname` is empty and `:blankfilename` if
 `path` is blank, as CSPICE, and `:fileopenfail` if the file exists or cannot be created.

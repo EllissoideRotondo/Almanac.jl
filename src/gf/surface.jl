@@ -424,12 +424,12 @@ search samples.
 
 # Examples
 The example needs a leap seconds kernel, an SPK, and a PCK with the radii and the
-orientation of Mars, loaded with [`furnsh`](@ref).
+orientation of the Moon, loaded with [`furnsh`](@ref).
 ```julia
-cnfine = Window([str2et("2025 JAN 01"), str2et("2025 JAN 03")])
+cnfine = Window([str2et("2025 JAN 01"), str2et("2025 FEB 01")])
 
-# Epochs at which the sub-Earth point on Mars crosses the prime meridian.
-gfsubc("MARS", "IAU_MARS", "Near point: ellipsoid", "LT+S", "EARTH", "GEODETIC",
+# Epochs at which the sub-Earth point on the Moon crosses the prime meridian.
+gfsubc("MOON", "IAU_MOON", "Near point: ellipsoid", "LT+S", "EARTH", "GEODETIC",
     "LONGITUDE", "=", 0.0, 0.0, 6 * 3600.0, cnfine)
 ```
 

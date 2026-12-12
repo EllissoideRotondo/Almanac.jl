@@ -41,9 +41,10 @@ that is too long misses events without warning. The step must be shorter than:
 
 ## Find perigees
 
-[`gfdist`](@ref) searches on the distance between two bodies. The relation `"LOCMIN"` finds its local minima, here the perigees of the Moon. The reference value and the adjustment after the relation (for `"ABSMIN"` and `"ABSMAX"`, the distance from the extremum within which the quantity counts as extreme, `adjust` in CSPICE) are not used for `"LOCMIN"`, and the step follows them. The distance of the Moon is monotone for about two weeks at a time, so a step of one day is enough:
+[`gfdist`](@ref) searches on the distance between two bodies. The relation `"LOCMIN"` finds its local minima, here the perigees of the Moon. `"LOCMIN"` uses neither the reference value nor the adjustment. The distance of the Moon is monotone for about two weeks at a time, so a step of one day is enough:
 
 ```@example gf
+# target, correction, observer, relation, reference value, adjustment, step (s), window
 perigees = gfdist("MOON", "NONE", "EARTH", "LOCMIN", 0.0, 0.0, 86400.0, search)
 
 for i in 1:wncard(perigees)
@@ -55,7 +56,7 @@ end
 
 ## Find eclipses
 
-[`gfoclt`](@ref) finds when one body hides another from an observer. The Moon is in the shadow of the Earth when the Earth occults the Sun as seen from the Moon. The type `"ANY"` finds when the center of the Moon is in the penumbra or the umbra, and `"FULL"` when it is in the umbra:
+[`gfoclt`](@ref) finds when one body hides another from an observer. The Moon is in the shadow of the Earth when the Earth occults the Sun as seen from the Moon. The type `"ANY"` finds when the center of the Moon is in the penumbra or the umbra, and `"FULL"` when it is in the umbra; [`wnsumd`](@ref)`(w)[1]` is the total duration of a window `w`:
 
 ```@example gf
 shadow = gfoclt("ANY", "EARTH", "ELLIPSOID", "IAU_EARTH",
@@ -70,7 +71,7 @@ This is the total lunar eclipse of 14 March 2025.
 
 ## Search on a coordinate
 
-[`gfposc`](@ref) searches on one coordinate of a position, here a declination of the Moon above 20°. After the relation come the reference value, the adjustment, zero here, and the step. [`wnsumd`](@ref)`[1]` is the total duration.
+[`gfposc`](@ref) searches on one coordinate of a position, here a declination of the Moon above 20°. After the relation come the reference value, the adjustment, zero here, and the step.
 
 ```@example gf
 north = gfposc("MOON", "J2000", "NONE", "EARTH", "RA/DEC", "DECLINATION",
