@@ -5,8 +5,9 @@
     Taylor{N,T} <: Real
 
 Truncated Taylor series of order `N`: `x.c[k+1] = f⁽ᵏ⁾/k!` for `k = 0:N`. Every
-operation returns the series of its result truncated at order `N`. Comparisons are not
-defined, so code that branches must call `primal`.
+operation returns the series of its result truncated at order `N`. `<`, `<=` and
+`isless` compare the values, so a branch gives the series of the branch taken; `==`
+compares every coefficient. Code of this package that branches calls `primal`.
 
 The field type `NTuple{N+1,T}` cannot be written with the parameters `N` and `T`, so the
 fields are the value `v` (coefficient 0) and the tuple `d` of the `N` higher
@@ -331,6 +332,16 @@ end
 # methods below; a Base fallback that calls `float` again would recurse.
 Base.float(x::Taylor) = x
 @inline Base.abs(x::Taylor) = signbit(primal(x)) ? -x : x
+# The order of the values, as `ForwardDiff.Dual`, so that a function given by the caller,
+# such as an interpolation, can branch on the epoch.
+# One method per scalar type: a `Union` would be ambiguous with `isless(::AbstractFloat, ::Real)`.
+for op in (:<, :<=, :isless)
+    @eval @inline Base.$op(x::Taylor, y::Taylor) = $op(primal(x), primal(y))
+    for S in (AbstractFloat, Integer, Rational, AbstractIrrational)
+        @eval @inline Base.$op(x::Taylor, y::$S) = $op(primal(x), y)
+        @eval @inline Base.$op(x::$S, y::Taylor) = $op(x, primal(y))
+    end
+end
 @inline Base.deg2rad(x::Taylor) = _scale(x, deg2rad(one(x.v)))
 @inline Base.rad2deg(x::Taylor) = _scale(x, rad2deg(one(x.v)))
 

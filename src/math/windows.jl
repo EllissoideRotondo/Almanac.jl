@@ -13,7 +13,8 @@ The pairs can be in any order and can overlap; they are sorted and merged, as
 [`wnvald!`](@ref) does. `endpoints` is copied.
 
 A `Window` is an `AbstractVector{Float64}` of its endpoints in increasing order, so
-`w[k]`, `length(w)` and iteration work. The field `data` holds the endpoints. A window
+`w[k]`, `length(w)` and iteration work. `length(w)` counts the endpoints, two per
+interval; [`wncard`](@ref) counts the intervals. The field `data` holds the endpoints. A window
 has no size limit, so the CSPICE error `SPICE(WINDOWEXCESS)` cannot occur. A `Window`
 is not safe for concurrent mutation.
 

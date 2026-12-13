@@ -49,6 +49,9 @@ mxv(r, state[1:3])
 - **Results are static arrays.** A vector or matrix result is an immutable
   `SVector` or `SMatrix` of StaticArrays.jl, which cannot be changed in place; `Vector(v)`
   or `Matrix(m)` gives a mutable copy.
+- **One value per call.** A call takes one string or one epoch, not a list; a broadcast
+  applies it to many, as in `str2et.(strings)`, `str2et.(ctx, strings)` or
+  `furnsh.(paths)`.
 - **Cells and windows.** A CSPICE cell is a `Vector` or a [`Window`](@ref), with no
   declared size. The calls that fill one, such as [`spkcov!`](@ref) and
   [`ckcov!`](@ref), take it as the first argument, where CSPICE takes it last.

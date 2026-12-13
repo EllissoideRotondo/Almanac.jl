@@ -62,12 +62,22 @@ import Random
         @test ForwardDiff.derivative(g, 100.0) ≈ ForwardDiff.derivative(h, 100.0) rtol = 1.0e-12
     end
 
+    @testset "a function that branches on the epoch" begin
+        # A table search, as in an interpolation: the derivative is that of the piece taken.
+        knots = [-10.0, 0.0, 10.0]
+        piece(et) = (k = searchsortedlast(knots, et); [7000.0 + k * et, 0, 0, k, 0, 0])
+        ctx = SpiceContext()
+        add_ephemeris!(ctx, piece, -1000, 399, "J2000", -10.0, 10.0)
+        x(et) = spkpos(ctx, -1000, et, "J2000", "NONE", 399)[1][1]
+        @test ForwardDiff.derivative(x, -5.0) == 1 && ForwardDiff.derivative(x, 5.0) == 2
+    end
+
     @testset "the rules of a file" begin
         ctx = SpiceContext()
         furnsh(ctx, spk)
         @test spkezr(ctx, -1000, 0.0, "J2000", "NONE", 399)[1] == probe(0.0)
         shifted(et) = probe(et) .+ [1.0, 0, 0, 0, 0, 0]
-        add_ephemeris!(shifted, ctx, -1000, 399, "J2000", -10.0, 10.0; name = "shift")
+        add_ephemeris!(ctx, shifted, -1000, 399, "J2000", -10.0, 10.0; name = "shift")
         # Later wins
         @test spkezr(ctx, -1000, 0.0, "J2000", "NONE", 399)[1][1] == probe(0.0)[1] + 1
         # Outside: the file
@@ -179,7 +189,7 @@ import Random
         tilt = [1 0 0; 0 cosd(30) -sind(30); 0 sind(30) cosd(30)]
         ctx = SpiceContext()
         add_frame!(spin, ctx, "SPIN", 1_400_001, 399, "J2000")
-        add_frame!(et -> tilt, ctx, "TILT", 1_400_002, 399, "SPIN"; path = "tilt frame")
+        add_frame!(ctx, et -> tilt, "TILT", 1_400_002, 399, "SPIN"; path = "tilt frame")
         lmpool(
             ctx, [
                 "FRAME_TK_TILT = 1400003", "FRAME_1400003_NAME = 'TK_TILT'",

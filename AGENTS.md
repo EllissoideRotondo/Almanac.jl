@@ -30,8 +30,9 @@ Use `julia-docstrings`, `julia-manual` and `julia-readme` for documentation,
 - Epochs are ET (TDB seconds past J2000). Evaluators are generic over `T<:Real`, so
   `Float64`, `ForwardDiff.Dual` and the internal `Taylor{N,T}` all pass through. Every
   discrete decision (segment search, record index, branch) is made on
-  `primal(et)::Float64`. `Taylor` defines no comparisons, so code that branches on a
-  number must call `primal`.
+  `primal(et)::Float64`, never on a `Taylor` number: `<`, `<=` and `isless` of `Taylor`
+  compare the values and exist for the functions that callers give to `add_ephemeris!`
+  and `add_frame!`.
 - A "jet of order N" is an `NTuple{N+1}` of time derivatives, orders 0 to N.
 - A `KernelSet` is an immutable snapshot of everything that is loaded. A query reads
   the snapshot of its context once and takes no lock. A change (`furnsh`, `unload`,

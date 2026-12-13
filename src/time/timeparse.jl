@@ -1337,7 +1337,9 @@ A leap-second kernel must be loaded. The string forms of CSPICE are accepted:
 
 A string can also hold an era (`B.C.`, `A.D.`), `A.M.` or `P.M.`, a weekday, and a time zone
 (`PDT`, `UTC-7:30`) or a time system (`UTC`, `TDB`, `TDT`; not `TT`, as in CSPICE), but not
-a zone and a system together. A year can be abbreviated as `'97` or given with two digits.
+a zone and a system together. An ISO 8601 string with `T` takes neither, as in CSPICE:
+`"2025-03-01T12:00:00 TDB"` throws, and `"2025-03-01 12:00:00 TDB"` is accepted. A year
+can be abbreviated as `'97` or given with two digits.
 
 - Without a zone and a system the string is UTC, or what [`timdef`](@ref) set for the
   context; a default system `"TT"` leaves it UTC, as in CSPICE.
@@ -1593,7 +1595,7 @@ end
     tparse([ctx,] s) -> Float64
 
 Return the seconds past J2000 of the time string `s` on a formal calendar, as
-`tparse_c`.
+`tparse_c`. The result is not ET: use [`str2et`](@ref) for an epoch.
 
 On the formal calendar every day has 86400 seconds: there are no leap seconds, and
 the call needs no kernel. The result is the count that [`etcal`](@ref) writes back,

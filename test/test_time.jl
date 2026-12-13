@@ -653,6 +653,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
             name in ("out of range", "one random edit", "two random edits") || @test r.both > n ÷ 4
         end
         @test corpus["out of range"] != [] && accepted > 15n ÷ 2
+        # A context is one value in a broadcast.
+        @test str2et.(ctx, ["2025-03-01", "2025-03-02"]) == [str2et(ctx, "2025-03-01"), str2et(ctx, "2025-03-02")]
         println("  strings with a value in CSPICE that depends on the call before: ", length(stale))
         @test all(oracle_stale, stale)
         # a Julian date without a value: the kind of CSPICE for "JD" alone

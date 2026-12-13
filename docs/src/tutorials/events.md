@@ -75,7 +75,7 @@ This is the total lunar eclipse of 14 March 2025.
 
 ```@example gf
 north = gfposc("MOON", "J2000", "NONE", "EARTH", "RA/DEC", "DECLINATION",
-    ">", 20 * rpd(), 0.0, 21600.0, search)
+    ">", deg2rad(20), 0.0, 21600.0, search)
 (wncard(north), wnsumd(north)[1] / 86400)    # intervals, days
 ```
 
@@ -95,9 +95,9 @@ wncard(fast)                                # intervals with a speed above 1.05 
 
 ```@example gf
 radii = bodvrd("EARTH", "RADII")
-site = georec(-116.79 * rpd(), 35.25 * rpd(), 1.0, radii[1], (radii[1] - radii[3]) / radii[1])
+site = georec(deg2rad(-116.79), deg2rad(35.25), 1.0, radii[1], (radii[1] - radii[3]) / radii[1])
 azel(t) = azlcpo("ELLIPSOID", "MOON", t, "LT+S", false, true, site, "EARTH", "IAU_EARTH")[1]
-up = gfuds(t -> azel(t)[3], t -> azel(t)[6] < 0, ">", 10 * rpd(), 0.0, 3600.0, search)
+up = gfuds(t -> azel(t)[3], t -> azel(t)[6] < 0, ">", deg2rad(10), 0.0, 3600.0, search)
 (wncard(up), wnsumd(up)[1] / 86400)          # intervals, days
 ```
 

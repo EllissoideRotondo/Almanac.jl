@@ -186,6 +186,8 @@ end
 
 Base.show(io::IO, ks::KernelSet) = (print(io, "KernelSet("); _show_counts(io, ks); print(io, ")"))
 Base.show(io::IO, ctx::SpiceContext) = (print(io, "SpiceContext("); _show_counts(io, KernelSet(ctx)); print(io, ")"))
+# A context or a snapshot is one value in a broadcast: `str2et.(ctx, strings)`.
+Base.broadcastable(x::Union{KernelSet, SpiceContext}) = Ref(x)
 
 """
     read_kernel(path, yearbound=1969, check=false) -> Union{DAF,DSKFile,EKFile,TextKernel}

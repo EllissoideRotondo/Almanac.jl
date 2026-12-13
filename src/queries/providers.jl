@@ -224,7 +224,8 @@ function _default_provider_name(ks::KernelSet, base::String)
 end
 
 """
-    add_ephemeris!(f, [ctx,] body, center, frame, t0, t1; name="", bodies=()) -> Nothing
+    add_ephemeris!([ctx,] f, body, center, frame, t0, t1; name="", bodies=()) -> Nothing
+    add_ephemeris!([ctx,] body, center, frame, t0, t1; name="", bodies=()) do et ... end
 
 Make `body` a body whose state relative to `center` in `frame` is `f(et)` for
 `t0 <= et <= t1` (ET, seconds past J2000 TDB). `f` returns six numbers: the position
@@ -247,8 +248,10 @@ epoch type of the call that reaches it: `Float64`, or a
 [`spkder`](@ref) for a derivative of order 1 or more or with an aberration correction, and from a call that an AD package
 such as ForwardDiff differentiates. On a Taylor number `f` may use
 arithmetic, powers, `abs`, `sqrt`, `cbrt`, `hypot`, `exp`, `log` and their variants
-(`exp2`, `expm1`, `log10`, ...), and the trigonometric (in radians) and hyperbolic
-functions and their inverses, but no comparison.
+(`exp2`, `expm1`, `log10`, ...), the trigonometric (in radians) and hyperbolic
+functions and their inverses, and `<`, `<=` and `isless`, which compare the value, so
+that an interpolation or an ODE solution can serve as `f`. Where `f` changes branch, the
+derivative is that of the branch taken. Rounding (`floor`, `round`, `Int`) is not defined.
 `f` may make calls on `ctx` for other bodies. A call for `body` at an epoch in `[t0, t1]`
 calls `f` again without end, and so ends in a `StackOverflowError`.
 
@@ -289,7 +292,7 @@ true
 See also [`unload`](@ref), [`ephemeris_table`](@ref).
 """
 function add_ephemeris!(
-        f::F, ctx::SpiceContext, body::NameOrID, center::NameOrID,
+        ctx::SpiceContext, f::F, body::NameOrID, center::NameOrID,
         frame::NameOrID, t0::Real, t1::Real; name::AbstractString = "", bodies = ()
     ) where {F}
     t0 <= t1 || throw(
@@ -327,10 +330,19 @@ function add_ephemeris!(
     end
     return nothing
 end
+# The form of a `do` block, and the call with two contexts, which would be ambiguous.
+add_ephemeris!(
+    f, ctx::SpiceContext, body::NameOrID, center::NameOrID, frame::NameOrID, t0::Real,
+    t1::Real; kw...
+) = add_ephemeris!(ctx, f, body, center, frame, t0, t1; kw...)
+add_ephemeris!(
+    ctx::SpiceContext, f::SpiceContext, body::NameOrID, center::NameOrID, frame::NameOrID,
+    t0::Real, t1::Real; kw...
+) = invoke(add_ephemeris!, Tuple{SpiceContext, Any, NameOrID, NameOrID, NameOrID, Real, Real}, ctx, f, body, center, frame, t0, t1; kw...)
 add_ephemeris!(
     f, body::NameOrID, center::NameOrID, frame::NameOrID, t0::Real, t1::Real;
     kw...
-) = add_ephemeris!(f, default_context(), body, center, frame, t0, t1; kw...)
+) = add_ephemeris!(default_context(), f, body, center, frame, t0, t1; kw...)
 
 # --- Frames ---
 
@@ -372,7 +384,8 @@ function _provider_rotation(p::FrameProvider, f::F, et::T) where {F, T <: Real}
 end
 
 """
-    add_frame!(f, [ctx,] name, id, center, relative; path="") -> Nothing
+    add_frame!([ctx,] f, name, id, center, relative; path="") -> Nothing
+    add_frame!([ctx,] name, id, center, relative; path="") do et ... end
 
 Define the frame `name` with the frame ID `id`, centered on the body `center`, whose
 orientation relative to the frame `relative` is `f(et)`: `f` returns the 3 x 3 matrix
@@ -393,8 +406,8 @@ for the derivative of the matrix that [`sxform`](@ref) and corrected states in t
 need and in a call that an AD package such as ForwardDiff differentiates. On a Taylor
 number `f` may use arithmetic, powers, `abs`, `sqrt`, `cbrt`, `hypot`, `exp`, `log` and
 their variants (`exp2`, `expm1`, `log10`, ...), and the trigonometric (in radians) and
-hyperbolic functions and their inverses, but
-no comparison. The matrix is used as returned; it is not
+hyperbolic functions and their inverses, and `<`, `<=` and `isless`, which compare the
+value; rounding is not defined. The matrix is used as returned; it is not
 made orthogonal. `f` may make calls on `ctx` for other frames and bodies, but not for this
 frame.
 
@@ -438,7 +451,7 @@ julia> sxform(ctx, "SPIN", "J2000", 0.0)[5, 1]    # derivative of the (2, 1) ele
 See also [`add_ephemeris!`](@ref), [`unload`](@ref).
 """
 function add_frame!(
-        f::F, ctx::SpiceContext, name::AbstractString, id::Integer,
+        ctx::SpiceContext, f::F, name::AbstractString, id::Integer,
         center::NameOrID, relative::NameOrID; path::AbstractString = ""
     ) where {F}
     nn = normalize_name(name)
@@ -467,5 +480,14 @@ function add_frame!(
     end
     return nothing
 end
+# The form of a `do` block, and the call with two contexts, which would be ambiguous.
+add_frame!(
+    f, ctx::SpiceContext, name::AbstractString, id::Integer, center::NameOrID,
+    relative::NameOrID; kw...
+) = add_frame!(ctx, f, name, id, center, relative; kw...)
+add_frame!(
+    ctx::SpiceContext, f::SpiceContext, name::AbstractString, id::Integer, center::NameOrID,
+    relative::NameOrID; kw...
+) = invoke(add_frame!, Tuple{SpiceContext, Any, AbstractString, Integer, NameOrID, NameOrID}, ctx, f, name, id, center, relative; kw...)
 add_frame!(f, name::AbstractString, id::Integer, center::NameOrID, relative::NameOrID; kw...) =
-    add_frame!(f, default_context(), name, id, center, relative; kw...)
+    add_frame!(default_context(), f, name, id, center, relative; kw...)
