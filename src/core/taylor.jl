@@ -333,10 +333,10 @@ end
 Base.float(x::Taylor) = x
 @inline Base.abs(x::Taylor) = signbit(primal(x)) ? -x : x
 # The order of the values, as `ForwardDiff.Dual`, so that a function given by the caller,
-# such as an interpolation, can branch on the epoch. A mixed call promotes.
+# such as an interpolation, can branch on the epoch. A mixed call promotes, and `isless`
+# calls `<`.
 @inline Base.:<(x::Taylor, y::Taylor) = primal(x) < primal(y)
 @inline Base.:<=(x::Taylor, y::Taylor) = primal(x) <= primal(y)
-@inline Base.isless(x::Taylor, y::Taylor) = isless(primal(x), primal(y))
 @inline Base.deg2rad(x::Taylor) = _scale(x, deg2rad(one(x.v)))
 @inline Base.rad2deg(x::Taylor) = _scale(x, rad2deg(one(x.v)))
 
