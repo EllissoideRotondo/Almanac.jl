@@ -333,15 +333,10 @@ end
 Base.float(x::Taylor) = x
 @inline Base.abs(x::Taylor) = signbit(primal(x)) ? -x : x
 # The order of the values, as `ForwardDiff.Dual`, so that a function given by the caller,
-# such as an interpolation, can branch on the epoch.
-# One method per scalar type: a `Union` would be ambiguous with `isless(::AbstractFloat, ::Real)`.
-for op in (:<, :<=, :isless)
-    @eval @inline Base.$op(x::Taylor, y::Taylor) = $op(primal(x), primal(y))
-    for S in (AbstractFloat, Integer, Rational, AbstractIrrational)
-        @eval @inline Base.$op(x::Taylor, y::$S) = $op(primal(x), y)
-        @eval @inline Base.$op(x::$S, y::Taylor) = $op(x, primal(y))
-    end
-end
+# such as an interpolation, can branch on the epoch. A mixed call promotes.
+@inline Base.:<(x::Taylor, y::Taylor) = primal(x) < primal(y)
+@inline Base.:<=(x::Taylor, y::Taylor) = primal(x) <= primal(y)
+@inline Base.isless(x::Taylor, y::Taylor) = isless(primal(x), primal(y))
 @inline Base.deg2rad(x::Taylor) = _scale(x, deg2rad(one(x.v)))
 @inline Base.rad2deg(x::Taylor) = _scale(x, rad2deg(one(x.v)))
 

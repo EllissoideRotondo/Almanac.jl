@@ -223,6 +223,10 @@ function _default_provider_name(ks::KernelSet, base::String)
     return "$base ($k)"
 end
 
+# `(ctx, f)` of a call `g(ctx, f, ...)`, or of `g(f, ctx, ...)` from a `do` block; one
+# method, because two would be ambiguous for two contexts.
+_context_and_function(a, b) = a isa SpiceContext ? (a, b) : (b::SpiceContext, a)
+
 """
     add_ephemeris!([ctx,] f, body, center, frame, t0, t1; name="", bodies=()) -> Nothing
     add_ephemeris!([ctx,] body, center, frame, t0, t1; name="", bodies=()) do et ... end
@@ -292,9 +296,11 @@ true
 See also [`unload`](@ref), [`ephemeris_table`](@ref).
 """
 function add_ephemeris!(
-        ctx::SpiceContext, f::F, body::NameOrID, center::NameOrID,
+        first_arg::A, second_arg::B, body::NameOrID, center::NameOrID,
         frame::NameOrID, t0::Real, t1::Real; name::AbstractString = "", bodies = ()
-    ) where {F}
+    ) where {A, B}
+    ctx, f = _context_and_function(first_arg, second_arg)
+    F = typeof(f)
     t0 <= t1 || throw(
         SpiceError(
             :baddescrtimes,
@@ -330,15 +336,6 @@ function add_ephemeris!(
     end
     return nothing
 end
-# The form of a `do` block, and the call with two contexts, which would be ambiguous.
-add_ephemeris!(
-    f, ctx::SpiceContext, body::NameOrID, center::NameOrID, frame::NameOrID, t0::Real,
-    t1::Real; kw...
-) = add_ephemeris!(ctx, f, body, center, frame, t0, t1; kw...)
-add_ephemeris!(
-    ctx::SpiceContext, f::SpiceContext, body::NameOrID, center::NameOrID, frame::NameOrID,
-    t0::Real, t1::Real; kw...
-) = invoke(add_ephemeris!, Tuple{SpiceContext, Any, NameOrID, NameOrID, NameOrID, Real, Real}, ctx, f, body, center, frame, t0, t1; kw...)
 add_ephemeris!(
     f, body::NameOrID, center::NameOrID, frame::NameOrID, t0::Real, t1::Real;
     kw...
@@ -451,9 +448,11 @@ julia> sxform(ctx, "SPIN", "J2000", 0.0)[5, 1]    # derivative of the (2, 1) ele
 See also [`add_ephemeris!`](@ref), [`unload`](@ref).
 """
 function add_frame!(
-        ctx::SpiceContext, f::F, name::AbstractString, id::Integer,
+        first_arg::A, second_arg::B, name::AbstractString, id::Integer,
         center::NameOrID, relative::NameOrID; path::AbstractString = ""
-    ) where {F}
+    ) where {A, B}
+    ctx, f = _context_and_function(first_arg, second_arg)
+    F = typeof(f)
     nn = normalize_name(name)
     _chkfstr("add_frame!", "frame name", nn)
     _int32_arg(id, "frame ID")
@@ -480,14 +479,5 @@ function add_frame!(
     end
     return nothing
 end
-# The form of a `do` block, and the call with two contexts, which would be ambiguous.
-add_frame!(
-    f, ctx::SpiceContext, name::AbstractString, id::Integer, center::NameOrID,
-    relative::NameOrID; kw...
-) = add_frame!(ctx, f, name, id, center, relative; kw...)
-add_frame!(
-    ctx::SpiceContext, f::SpiceContext, name::AbstractString, id::Integer, center::NameOrID,
-    relative::NameOrID; kw...
-) = invoke(add_frame!, Tuple{SpiceContext, Any, AbstractString, Integer, NameOrID, NameOrID}, ctx, f, name, id, center, relative; kw...)
 add_frame!(f, name::AbstractString, id::Integer, center::NameOrID, relative::NameOrID; kw...) =
     add_frame!(default_context(), f, name, id, center, relative; kw...)

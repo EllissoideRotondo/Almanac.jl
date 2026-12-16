@@ -284,6 +284,9 @@ import Random
             "hypot(x, y, 0.5)" => (t -> hypot(t, v(t), 0.5), nothing),
             "x^y" => (t -> t^v(t), nothing),
             "2.0^x" => (t -> 2.0^t, nothing),
+            # Comparisons take the branch of the value.
+            "clamp" => (x -> clamp(x, 0.0, 0.5), 0.3), "min" => (x -> min(x, 0.5), 0.3),
+            "x <= 0.5 ?" => (x -> x <= 0.5 ? sin(x) : cos(x), 0.3),
         ]
         d(f, k, t) = k == 0 ? f(t) : ForwardDiff.derivative(s -> d(f, k - 1, s), t)
         t0 = 0.4
