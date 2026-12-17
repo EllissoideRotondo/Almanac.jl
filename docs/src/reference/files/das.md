@@ -45,9 +45,9 @@ dlafps
 ## DSK files
 
 The coarse voxel scale `corscl` of a type 2 segment is the number of fine voxels along
-one edge of a coarse voxel of its spatial index. The DSK Required Reading of NAIF
-([https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/dsk.html](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/dsk.html))
-describes the index.
+one edge of a coarse voxel of its spatial index. The
+[DSK Required Reading](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/dsk.html)
+of NAIF describes the index.
 
 ```@docs
 DSKDescr

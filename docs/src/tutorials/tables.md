@@ -38,11 +38,11 @@ An epoch outside the table throws a [`SpiceKindError`](@ref) of kind `:spkinsuff
 
 ## Exact and interpolated tables
 
-For a geometric position in an inertial frame from SPK type 2 data, as in the planetary ephemerides, the table takes the time intervals of the [records](@ref "Differentiate with spkder and pxder") of the kernel and interpolates on each a polynomial of their degree, which reproduces the record and agrees with `spkpos` to rounding, about 1e-15 relative; the keywords `tol`, `ncoef` and `maxintervals` then have no effect. Where the position is the sum of several segments, such as the Moon relative to the Earth through the Earth-Moon barycenter in the example above, the table does the same on the intervals of the shortest record, provided that every record boundary of the segments falls on one of them, as in the DE ephemerides. Such a table covers whole records, so it can be wider than `t0` to `t1`; [`table_span`](@ref) gives its bounds.
+For a geometric position in an inertial frame from SPK type 2 data, as in the planetary ephemerides, the table takes the time intervals of the [records](@ref "Differentiate with spkder and pxder") of the kernel and, on each, interpolates a polynomial of the degree of the record, which reproduces the record and agrees with `spkpos` to rounding, about 1e-15 relative; the keywords `tol`, `ncoef` and `maxintervals` then have no effect. Where the position is the sum of several segments, such as the Moon relative to the Earth through the Earth-Moon barycenter in the example above, the table does the same on the intervals of the shortest record, provided that every record boundary of the segments falls on one of them, as in the DE ephemerides. Such a table covers whole records, so it can be wider than `t0` to `t1`; [`table_span`](@ref) gives its bounds.
 
 In the other cases (a rotating frame, an aberration correction, other SPK types), the table interpolates, and `maxerr` is its measured error in km. With `tol` (km), the result has `maxerr <= tol` or the call throws a [`SpiceError`](@ref) of kind `:noconvergence`; without `tol`, `maxerr` can be above the default goal where the kernels limit the accuracy. The docstring of [`ephemeris_table`](@ref) gives the goal and the stopping rule.
 
-The velocity of a table is always the derivative of its position, so it can differ from the velocity of `spkezr` with an `LT` correction, in the frames where `sxform` takes its rate from the formulas of CSPICE and not from the derivative of the rotation (CK frames, binary PCK type 3 frames, some dynamic frames), or for the SPK types whose velocity is not the derivative of their position ([Differences from `spkezr` and `sxform`](@ref "Differences from spkezr and sxform")).
+The velocity of a table is always the derivative of its position, so it can differ from the velocity of `spkezr` in three cases: with an `LT` correction; in the frames where `sxform` takes its rate from the formulas of CSPICE and not from the derivative of the rotation (CK frames, binary PCK type 3 frames, some dynamic frames); and for the SPK types whose velocity is not the derivative of their position ([Differences from `spkezr` and `sxform`](@ref "Differences from spkezr and sxform")).
 
 ## Rotation tables
 
@@ -53,7 +53,7 @@ rtab = rotation_table("J2000", "IAU_EARTH", t0, t1)
 maximum(abs, table_rotation(rtab, et) - pxform("J2000", "IAU_EARTH", et))
 ```
 
-The matrix is not orthogonalized again, so its distance from orthogonality is of the order of the error of the table. Over 400 days with the default arguments, the Frobenius norm of the error was about 2e-12 for `IAU_MOON` and 4e-11 for `IAU_EARTH`, both relative to J2000 ([Known limits of accuracy](@ref)).
+The interpolated matrix is not made orthogonal, so it departs from orthogonality by about the error of the table. Over 400 days with the default arguments, the Frobenius norm of the error was about 2e-12 for `IAU_MOON` and 4e-11 for `IAU_EARTH`, both relative to J2000 ([Validation](@ref)).
 
 ## Measured accuracy
 
@@ -68,7 +68,7 @@ The table below gives the largest difference from the kernels over 400 days of `
 | Sun relative to Earth, IAU_EARTH, `NONE` | 1024 | 3.3e-3 |
 | Earth relative to Sun, J2000, `Float32` coefficients | 101 | 16 |
 
-The first two rows reproduce the records, and their error is the rounding of a distance of up to 1.5e8 km. The `IAU_EARTH` and `LT+S` rows stop at the limits in [Known limits of accuracy](@ref), and the `Float32` row at the precision of the coefficients.
+The first two rows reproduce the records, and their error is the rounding of a distance of up to 1.5e8 km. The `IAU_EARTH` and `LT+S` rows stop at the limits in [Validation](@ref), and the `Float32` row at the precision of the coefficients.
 
 ## Save a table as a kernel
 

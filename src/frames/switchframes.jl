@@ -1,5 +1,6 @@
-# Switch frames (class 6): a frame aligned with the first base frame of a list that has data
-# at the request time (`zzswffet_`, `zzswfxfm_`). Parsed once with the snapshot.
+# Switch frames (class 6): a frame aligned with the highest-priority base frame (the last
+# listed) that has data at the request time (`zzswffet_`, `zzswfxfm_`). Parsed once with
+# the snapshot.
 
 """
     _sw_times(ks, key, defs) -> Vector{Float64}

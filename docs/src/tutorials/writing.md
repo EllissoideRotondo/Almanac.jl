@@ -1,6 +1,6 @@
 # Writing kernels
 
-Almanac.jl writes SPK, CK, binary PCK, DSK and EK files, with the data that CSPICE writes from the same input ([Validation](@ref)). A binary kernel holds segments, each of which gives the data of one body or frame over one time span. Every kernel is written in three steps, with calls named after the kernel:
+Almanac.jl writes SPK, CK, binary PCK, DSK and EK files, with the data that CSPICE writes from the same input ([Validation](@ref)). A binary kernel holds segments; in an SPK, CK or binary PCK file, each gives the data of one body or frame over one time span. Every kernel is written in three steps, with calls named after the kernel:
 
 1. Open the file, for example with [`spkopn`](@ref), [`ckopn`](@ref), [`pckopn`](@ref), [`dskopn`](@ref) or [`ekopn`](@ref).
 2. Add segments with the writers of the data type, for example [`spkw05`](@ref).
@@ -20,16 +20,17 @@ using Almanac
 mu = 3.986004418e5                           # km³/s²
 t0, t1 = 0.0, 86400.0                        # seconds past J2000 TDB
 
-# perifocal distance (km), eccentricity, inclination, longitude of the node, argument
-# of periapsis, mean anomaly at the epoch (rad), epoch, gravitational parameter
+# perifocal distance (km), eccentricity, inclination, longitude of the ascending node,
+# argument of periapse, mean anomaly at epoch (rad), epoch, gravitational parameter
 elements = [7000.0, 0.01, 0.9, 0.0, 0.0, 0.0, t0, mu]
 epochs = collect(range(t0, t1; length=97))   # one state each 15 minutes
 states = [conics(elements, t) for t in epochs]
 
 path = joinpath(mktempdir(), "example.bsp")
-handle = spkopn(path, "example", 0)          # path, name stored in the file, characters reserved for comments
-# handle, body, center, frame, coverage, segment name, mu, states, epochs
+handle = spkopn(path, "example", 0)          # path, internal file name, characters reserved for comments
+# handle, body, center, frame, coverage, segment identifier, mu, states, epochs
 spkw05(handle, -77, 399, "J2000", t0, t1, "low orbit", mu, states, epochs)
+dafac(handle, ["Low orbit from conics; example of the manual."])
 spkcls(handle)
 spkobj(path)                                 # the bodies in the file
 ```
@@ -40,7 +41,7 @@ The DAF (double precision array file) calls of [DAF files and SPK segments](@ref
 spkcov(path, -77)
 ```
 
-After [`furnsh`](@ref) loads the file, queries read it. A body without a name is given by its ID code, as an integer or as a string. The epoch is a number, so no leap-seconds kernel is needed. [`kclear`](@ref) then unloads the file, so that the next sections start from an empty context.
+After [`furnsh`](@ref) loads the file, queries read it. A body without a name is given by its ID code, as an integer or as a string. [`kclear`](@ref) then unloads the file, so that the next sections start from an empty context.
 
 ```@example write
 furnsh(path)

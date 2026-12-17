@@ -4,7 +4,7 @@ A trajectory that the program computes (with a propagator, an optimizer, an inte
 
 ## Define a body
 
-The function takes an epoch, ET (ephemeris time, TDB seconds past J2000), and returns six numbers: the position (km) and the velocity (km/s) relative to the center, in the given frame. Here, a circular orbit of radius 8000 km around the Earth, for a body with the ID -1000 (a negative ID, as for a spacecraft). The keyword `name` names the entry in the list of loaded kernels, and `bodies` gives the body a name:
+The function takes an epoch, ET (ephemeris time, TDB seconds past J2000), and returns six numbers: the position (km) and the velocity (km/s) relative to the center, in the given frame. The example defines a circular orbit of radius 8000 km around the Earth for the body with the ID code -1000, a negative code as for a spacecraft. The keyword `name` names the entry in the list of loaded kernels, and `bodies` gives the body a name:
 
 ```@example prov
 using Almanac, SPICEKernels
@@ -55,5 +55,3 @@ The function of [`add_ephemeris!`](@ref) or [`add_frame!`](@ref) gets the epoch 
 A Taylor number supports arithmetic, the elementary functions that the docstring of [`add_ephemeris!`](@ref) lists, and the comparisons `<`, `<=` and `isless`, which compare its value. A function that compares the epoch (an `if`, `min`, `clamp`, a search in a table, an interpolation or an ODE solution) therefore works in every call, and where it changes branch its derivative is that of the branch taken. A function that rounds the epoch (`floor`, `round`, `Int`) or calls code accepting only `Float64` works only in the calls that pass `Float64`; for such a body function, use [`load_function!`](@ref), which calls it with `Float64` epochs only.
 
 The function is called from every thread that queries, so it must not change shared data.
-
-A program compiled with [`juliac --trim=safe`](https://github.com/JuliaLang/JuliaC.jl) can call [`add_ephemeris!`](@ref) and [`add_frame!`](@ref), with the limits that [Programs compiled with `--trim`](@ref "Programs compiled with --trim") lists.

@@ -517,8 +517,8 @@ The results have the unit of the arguments.
 
 The arguments can be `ForwardDiff.Dual` or `Almanac.Taylor` numbers (the truncated
 Taylor series of [`spkder`](@ref)). The value is then equal to the `Float64` result.
-The packages of [Differentiate with other AD packages](@ref) take the same derivatives
-with `Float64` arguments. The derivatives are zero at the center and at an interior
+The packages of [Differentiate with other AD packages](@ref) give the same derivatives
+for `Float64` arguments. The derivatives are zero at the center and at an interior
 point whose nearest point is not unique.
 
 Throws `SpiceError(:badaxislength)` if a semi-axis is not positive or if the ratio of
@@ -1616,8 +1616,6 @@ Throws:
 
 # Examples
 ```julia
-# Needs an SPK, a PCK with the radii of the Sun and the Moon and the rotation of the
-# Moon, and a leap seconds kernel.
 et = str2et("2025 MAR 01 12:00:00 UTC")
 trgepc, obspos, trmpts = edterm("UMBRAL", "SUN", "MOON", et, "IAU_MOON", "LT+S", "EARTH", 3)
 ```

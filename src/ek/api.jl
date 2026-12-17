@@ -86,7 +86,7 @@ Return the summary of segment `segno` of the EK file of `handle`, as
 `ekssum_c`: the
 table name, the number of rows, and the name and attributes of every column.
 
-`segno` counts from 1; `ekssum_c` counts from 0.
+`segno` uses 1-based indexing.
 
 Throws `SpiceError(:indexoutofrange)` unless `1 <= segno <= eknseg(handle)`, and the
 errors of [`eknseg`](@ref) for the handle.
@@ -178,10 +178,10 @@ Return all strings of the entry of the character column `column` in row `recno` 
 segment `segno`, without trailing blanks, as
 `ekrcec_c`.
 
-`segno` and `recno` count from 1; `ekrcec_c` counts from 0. The column name is matched
-without regard to case. The entry of a scalar column gives a vector of one string. A
-null entry gives an empty vector and `isnull == true`; for a null entry CSPICE gives a
-count of 1, or the size of a fixed-size array column, and values without meaning.
+`segno` and `recno` use 1-based indexing. The column name is matched without regard to
+case. The entry of a scalar column gives a vector of one string. A null entry gives an
+empty vector and `isnull == true`; for a null entry CSPICE gives a count of 1, or the
+size of a fixed-size array column, and values without meaning.
 
 Throws `SpiceError` with the kind
 - `:emptystring` if `column` is empty;
@@ -212,8 +212,8 @@ Return all values of the entry of the double precision or time column `column` i
 `recno` of segment `segno`, as
 `ekrced_c`. A time is in seconds past J2000 TDB.
 
-Indices and results are as for [`ekrcec`](@ref): `segno` and `recno` count from 1, and
-a null entry gives an empty vector and `isnull == true`.
+Indices and results are as for [`ekrcec`](@ref): `segno` and `recno` use 1-based
+indexing, and a null entry gives an empty vector and `isnull == true`.
 
 Throws the errors of [`ekrcec`](@ref), with `SpiceError(:wrongdatatype)` if the column
 has character or integer type and `SpiceError(:uninitializedvalue)` if the entry was
@@ -235,8 +235,8 @@ Return all values of the entry of the integer column `column` in row `recno` of
 segment `segno`, as
 `ekrcei_c`.
 
-Indices and results are as for [`ekrcec`](@ref): `segno` and `recno` count from 1, and
-a null entry gives an empty vector and `isnull == true`.
+Indices and results are as for [`ekrcec`](@ref): `segno` and `recno` use 1-based
+indexing, and a null entry gives an empty vector and `isnull == true`.
 
 Throws the errors of [`ekrcec`](@ref), with `SpiceError(:wrongdatatype)` if the column
 does not have integer type and `SpiceError(:uninitializedvalue)` if the entry was never
@@ -353,8 +353,7 @@ end
 Return the name, in upper case, of loaded table number `n`, as
 `ektnam_c`.
 
-`n` counts from 1; `ektnam_c` counts from 0. The tables are in the order in which they
-were loaded.
+`n` uses 1-based indexing. The tables are in the order in which they were loaded.
 
 Throws `SpiceError(:noloadedfiles)` if no EK file is loaded and
 `SpiceError(:invalidindex)` unless `1 <= n <= ekntab(ctx)`.
@@ -411,8 +410,8 @@ Return the name and the attributes of column number `cindex` of the loaded table
 `table`, as
 `ekcii_c`.
 
-`cindex` counts from 1; `ekcii_c` counts from 0. The columns are in the order of the
-first loaded segment of the table. [`EKColumnAttr`](@ref) states one difference from
+`cindex` uses 1-based indexing. The columns are in the order of the first loaded
+segment of the table. [`EKColumnAttr`](@ref) states one difference from
 CSPICE, in `strlen`.
 
 Throws `SpiceError(:tablenotloaded)` if the table is not loaded and
@@ -445,8 +444,8 @@ Return the description of the SELECT clause of `query`, as `ekpsel_c`, in the na
 tuple `(n, xbegs, xends, xtypes, xclass, tabs, cols)`.
 
 - `n`: the number of SELECT items. The vectors have one element for each item.
-- `xbegs`, `xends`: first and last byte of the item in `query`, from 1 (`ekpsel_c`
-  counts from 0). A qualified name runs from the qualifier to the column name.
+- `xbegs`, `xends`: the 1-based positions of the first and last byte of the item in
+  `query`. A qualified name runs from the qualifier to the column name.
 - `xtypes`: the data type, `:CHR`, `:DP`, `:INT` or `:TIME`.
 - `xclass`: the class of the item, always `:COL` (a column).
 - `tabs`, `cols`: the table name (never the alias) and the column name, in upper case.
@@ -499,9 +498,9 @@ The call changes nothing, so many tasks can run queries at the same time.
     `ekfind_c` returns an error flag and an error message for a query that is not
     valid. This call throws `SpiceError(:invalidquery)` with the message of CSPICE.
 
-    Rows, SELECT columns and elements count from 1, where CSPICE counts from 0. The rows
-    differ from those of CSPICE N0067 where CSPICE has a defect, and this call returns
-    the rows that satisfy the query:
+    Rows, SELECT columns and elements use 1-based indexing; CSPICE uses 0-based
+    indexing. The rows differ from those of CSPICE N0067 where CSPICE has a defect, and
+    this call returns the rows that satisfy the query:
 
     - CSPICE can return a row twice when two OR branches give it, and can merge two rows
       of two segments into one.
@@ -515,18 +514,23 @@ The call changes nothing, so many tasks can run queries at the same time.
     - CSPICE stops the check of a query at the first IS NULL or IS NOT NULL, and
       accepts a type mismatch or a non-scalar column after it. This call refuses the
       query.
-    - CSPICE signals an error for most constraints on a table that has a segment of
-      no rows.
+    - CSPICE signals an error for a constraint on an indexed column of a table that has
+      a segment of no rows and, if that segment comes first, for a constraint on a
+      column without an index.
+    - CSPICE fails on ORDER BY or a join on a fixed-count string column longer than 32
+      characters.
 
 Throws `SpiceError` for an empty query, a query that is not valid, or one that is over
 a size limit:
 - `:emptystring` if `query` is the empty string, as in `ekfind_c`;
-- `:invalidquery` if the query is not valid; the message is the one of CSPICE, with byte
-  positions in `query` from 1;
+- `:invalidquery` if the query is not valid; the message is the one of CSPICE, with
+  1-based byte positions in `query`;
 - `:celltoosmall` if the WHERE clause expands to more than 1000 constraints (fewer if
   the query has other clauses);
 - `:toomanyconjunctions` if it expands to more than 1000 OR branches;
-- `:buffertoosmall` if it holds more than 100 time values.
+- `:buffertoosmall` if it holds more than 100 time values;
+- `:bug` if a qualified ORDER BY column comes directly before FROM, WHERE or SELECT
+  (CSPICE encodes such a query wrongly and rejects it).
 
 # Examples
 ```jldoctest
@@ -625,10 +629,10 @@ Return the number of elements of the entry in row `row` and SELECT column `selid
 `result`, as
 `eknelt_c`.
 
-`selidx` and `row` count from 1; `eknelt_c` counts from 0. The result is 1 for a
-scalar column and the entry size for an array column of fixed size, also when the
-entry is null. A null entry of an array column of variable size has 1 element, as in
-CSPICE, although [`ekrcec`](@ref) and its siblings return no element for it.
+`selidx` and `row` use 1-based indexing. The result is 1 for a scalar column and the
+entry size for an array column of fixed size, also when the entry is null. A null entry
+of an array column of variable size has 1 element, as in CSPICE, although
+[`ekrcec`](@ref) and its siblings return no element for it.
 
 Throws `SpiceError(:invalidindex)` unless `1 <= row <= result.nmrows` and `selidx` is
 the position of a SELECT column.
@@ -663,8 +667,8 @@ of `result`, without trailing blanks, as
 
 The result is `(cdata, null)`. `null` is true if the entry is null, and `cdata` is then
 empty. The result is `nothing` if an array entry has fewer than `elment` elements. For
-a scalar column `elment` is not used. `selidx`, `row` and `elment` count from 1;
-`ekgc_c` counts from 0.
+a scalar column `elment` is not used. `selidx`, `row` and `elment` use 1-based
+indexing.
 
 Throws `SpiceError(:invalidindex)` unless `1 <= row <= result.nmrows`, `elment >= 1`
 and `selidx` is the position of a SELECT column (checked in this order, as in CSPICE),
@@ -742,7 +746,7 @@ end
 """
     ekcolumn(result, selidx) -> Vector
 
-Return all entries of the SELECT column `selidx` (from 1) of `result`, one item for
+Return all entries of the SELECT column `selidx` (1-based) of `result`, one item for
 each row, in the order of the result.
 
 An item is `missing` for a null entry, the value for a scalar column, and the vector

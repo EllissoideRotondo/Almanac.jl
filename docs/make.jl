@@ -15,15 +15,15 @@ makedocs(;
     pages = [
         "Home" => "index.md",
         "Getting started" => [
+            "tutorials/basics.md",
             "tutorials/events.md",
+            "tutorials/contexts.md",
+            "tutorials/derivatives.md",
+            "tutorials/tables.md",
             "tutorials/writing.md",
             "tutorials/providers.md",
-            "tutorials/tables.md",
-            "tutorials/derivatives.md",
-            "tutorials/contexts.md",
         ],
         "manual/validation.md",
-        "manual/trim.md",
         "API reference" => [
             "reference/kernels.md",
             "reference/time.md",

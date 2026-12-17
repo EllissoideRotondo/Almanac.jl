@@ -151,7 +151,7 @@ end
 Return the window of epochs, in seconds past J2000 TDB, on which the body `front`
 occults the body `back` as seen from `obsrvr`, as
 `gfoclt_c`. A transit of `front`
-across `back` is the same event.
+across `back` counts as an occultation.
 
 The result is a new `Window` that is a subset of the confinement window `cnfine`;
 `cnfine` is not modified. The test at each epoch is the one of [`occult`](@ref).
@@ -167,7 +167,7 @@ The result is a new `Window` that is a subset of the confinement window `cnfine`
   target is not read; a blank string is enough.
 - `abcorr`: `"NONE"` or a light time correction. Stellar aberration is not applied, as
   in CSPICE: `"LT+S"` acts as `"LT"`.
-- `step`: step of the search in seconds, positive; it must be shorter than the shortest
+- `step`: step size in seconds, positive; it must be shorter than the shortest
   occultation and the shortest gap between two of them.
 
 !!! warning "Difference from CSPICE"
@@ -178,18 +178,21 @@ The result is a new `Window` that is a subset of the confinement window `cnfine`
 
 The keywords are those of [`gfdist`](@ref). A DSK shape uses the tolerances that
 [`dskstl`](@ref) set on the context. An observer on the surface of a target, such as a
-ground station under `front = "EARTH"`, gives `:notdisjoint` or a wrong window; for the
-rising and setting of a body, search the elevation of [`azlcpo`](@ref) with
+ground station with `front = "EARTH"`, gives `:notdisjoint` or a wrong window. For the
+rising and setting of a body, search on the elevation of [`azlcpo`](@ref) with
 [`gfuds`](@ref).
 
 Throws `SpiceError(:invalidstep)` if `step <= 0`, NaN, or does not advance the time
 (CSPICE then loops for ever), `SpiceError(:invalidtolerance)` if
 `tol <= 0` or NaN, and
+- `SpiceError(:emptystring)` if a string argument other than a frame is empty;
 - `SpiceError(:invalidshapecombo)` if both shapes are `"POINT"`, or if one shape is DSK
   and the other is not a point;
 - `SpiceError(:idcodenotfound)` if a body name is not known, and
   `SpiceError(:bodiesnotdistinct)` if two of the three bodies are the same;
-- `SpiceError(:invalidshape)` if a shape is not one of the three;
+- `SpiceError(:badmethodsyntax)` if a shape is not `"POINT"` and not a valid method
+  string, `SpiceError(:invalidshape)` if it is another ellipsoid method (such as
+  `"NADIR/ELLIPSOID"`);
 - `SpiceError(:invalidocctype)` if `occtyp` is not known, and
   `SpiceError(:badtypeshapecombo)` if it is not `"ANY"` with a point target;
 - `SpiceError(:invalidoption)` if `abcorr` is not a correction;
@@ -203,8 +206,6 @@ not valid, and the kinds of [`occult`](@ref) for a DSK shape. The errors of
 [`spkpos`](@ref) and [`sincpt`](@ref) come from the epochs that the search samples.
 
 # Examples
-The example needs a leap seconds kernel, an SPK, and a PCK with the radii and the
-orientation of the Sun and the Moon, loaded with [`furnsh`](@ref).
 ```julia
 cnfine = Window([str2et("2024 JAN 01"), str2et("2025 JAN 01")])
 

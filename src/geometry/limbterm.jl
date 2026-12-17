@@ -129,8 +129,9 @@ plane that `axis` bounds and that contains `plnvec`. The points are left in `pts
 and `n` is returned; `ends` is scratch space for the transition angles. The ray angle
 goes in steps of `schstp`, each change of the state (the ray meets the surface or not)
 is located by bisection to the tolerance `soltol`, and the intercept that was found
-last is the tangent point. Throws `SpiceError`: `:zerovector`, `:degeneratecase`, `:invalidradius`, `:objectstooclose`,
-`:invalidtolerance`, `:invalidconststep`, `:noconvergence`, `:arraytoosmall` for more
+last is the tangent point. Throws `SpiceError`: `:zerovector`, `:badsourceradius`,
+`:degeneratecase`, `:invalidradius`, `:objectstooclose`, `:invalidtolerance`,
+`:boundsoutoforder`, `:invalidconststep`, `:noconvergence`, `:arraytoosmall` for more
 than $(_GEO_MAXWIN) points, and `:bug` where CSPICE signals `SPICE(BUG)` (a transition
 without an intercept in the refinement).
 """
@@ -774,7 +775,8 @@ DSK method uses the tolerances that [`dskstl`](@ref) set on the context.
     `maxn` points.
 
 Throws `SpiceError` with the kind
-- `:badarg` if `et` is a `ForwardDiff.Dual`;
+- `:emptystring` if a string argument is empty;
+- `:badarg` if `et` is a `ForwardDiff.Dual` or is not finite;
 - `:invalidoption` if `abcorr` is not a valid correction;
 - `:idcodenotfound` if a body name is not known;
 - `:bodiesnotdistinct` if `target` and `obsrvr` are the same body;
@@ -784,21 +786,23 @@ Throws `SpiceError` with the kind
   `:invalidmethod` if it holds a sub-point or a terminator type;
 - `:invalidlocus` if `corloc` is not one of the two values, `:badlimblocusmix` for
   `GUIDED` with `"ELLIPSOID LIMB"`;
-- `:zerovector` if `refvec` is zero, `:degeneratecase` if it is parallel to the line
-  from the target to the observer;
+- `:badarg` if `refvec` does not have 3 elements, `:zerovector` if it is zero,
+  `:degeneratecase` if it is parallel to the line from the target to the observer, or if
+  the observer is inside the reference ellipsoid where the radii are used;
 - `:invalidsize` if `maxn < 1`, `:badarg` if `maxn` is outside the 32-bit range,
   `:invalidcount` unless `1 <= ncuts <= maxn`,
   `:invalidrollstep` if `rolstp` is zero and `ncuts > 1`;
 - with a DSK method, `:invalidsearchstep` if `schstp` is not positive,
   `:invalidtolerance` if `soltol` is not positive, and, with `TANGENT`,
-  `:invalidconststep` if `schstp` is too small to change the angle;
+  `:invalidconststep` if `schstp` is too small to change the angle and
+  `:invalidtolerance` if `soltol` is;
 - `:outofroom` if more than `maxn` points are found, `:arraytoosmall` if one half
   plane has more than 2000;
 - `:noseparation` if the observer is at the target center;
 - `:kernelvarnotfound` if the radii of `target` are not loaded, `:typemismatch` if they
   are not numeric, `:badradiuscount` if there are fewer than 3 of them,
   `:arraytoosmall` if there are more than 3, `:invalidaxislength` if one is not
-  positive;
+  positive; the radii are read except for `TANGENT/DSK` with `"CENTER"`;
 - `:noloadeddskfiles` if no DSK file is loaded, `:dskdatanotfound` if no DSK data are
   loaded for `target` (DSK method).
 
@@ -806,7 +810,6 @@ Also throws the errors of [`spkpos`](@ref).
 
 # Examples
 ```julia
-# Needs an SPK, a PCK with the radii and the rotation of the Moon, and a leap seconds kernel.
 et = str2et("2025 MAR 01 12:00:00 UTC")
 z = [0.0, 0.0, 1.0]                     # north pole of the Moon in IAU_MOON
 npts, points, epochs, tangts = limbpt("TANGENT/ELLIPSOID", "MOON", et, "IAU_MOON", "LT+S",
@@ -875,17 +878,17 @@ meaning it has in [`limbpt`](@ref). `abcorr` is `"NONE"` or a reception correcti
 `schstp`, `soltol`, `maxn`, `et` and the [`dskstl`](@ref) tolerances are as in
 [`limbpt`](@ref).
 
-`maxn` bounds the total number of points.
-
 !!! warning "Difference from CSPICE"
     A half plane with `n` points takes `n` of the `maxn` places. `termpt_c` of CSPICE
     N0067 takes `n^2` places, so with a DSK method it can signal `SPICE(OUTOFROOM)`
     where this call returns the points.
 
-Throws the kinds of [`limbpt`](@ref) for `et`, the bodies, the frame, `refvec`, `rolstp`
-and `maxn`, and `SpiceError` with the kind
+Throws the kinds of [`limbpt`](@ref) for the strings, `et`, the bodies, the frame, the
+syntax of `method`, `refvec`, `rolstp` and `maxn`, and `SpiceError` with the kind
 - `:invalidoption` if `abcorr` is not valid or is a transmission correction;
 - `:bodiesnotdistinct` if `target` is also the observer or the source;
+- `:degeneratecase` if `refvec` is parallel to the line from the target to the source,
+  in place of the condition of `limbpt`;
 - `:invalidtermtype` if `method` has neither `TANGENT` nor `GUIDED`, `:invalidshadow`
   if it has neither `UMBRAL` nor `PENUMBRAL`, `:invalidmethod` if it holds a
   sub-point type;
@@ -894,24 +897,24 @@ and `maxn`, and `SpiceError` with the kind
 - `:invalidcount` unless `0 <= ncuts <= maxn`;
 - `:objectstooclose` if the source touches the bounding sphere of the target, the sphere
   about its center that contains it;
-- in a `TANGENT/DSK` search, `:invalidconststep` if `schstp` is not positive and
-  `:invalidtolerance` if `soltol` is not positive;
+- in a `TANGENT/DSK` search, `:invalidconststep` if `schstp` is not positive or too
+  small to change the angle, and `:invalidtolerance` if `soltol` is;
 - `:noconvergence` if the search for one terminator point of the ellipsoid takes more
   than 20 iterations;
 - `:kernelvarnotfound` if the radii of `target` or `ilusrc` are not loaded,
   `:typemismatch` if they are not numeric, `:badradiuscount` if there are fewer than 3
-  of them, `:arraytoosmall` if there are more than 3;
+  of them, `:arraytoosmall` if there are more than 3; the radii of `target` are read
+  except for `TANGENT/DSK` with `"CENTER"`;
 - `:invalidaxislength` if a radius of `target` is not positive (ellipsoid and `GUIDED`
-  methods);
-- `:invalidradius` if the largest radius of `ilusrc` is not positive (ellipsoid and
-  `GUIDED` methods), `:badsourceradius` for the same case with `TANGENT/DSK`;
+  methods, and `TANGENT/DSK` with the `"ELLIPSOID TERMINATOR"` locus and a correction
+  other than `"NONE"`);
+- `:invalidradius` if the largest radius of `ilusrc` is not positive, where
+  `:invalidaxislength` applies, and `:badsourceradius` otherwise (`TANGENT/DSK`);
 - `:noloadeddskfiles` if no DSK file is loaded, `:dskdatanotfound` if no DSK data are
   loaded for `target` (DSK method).
 
 # Examples
 ```julia
-# Needs an SPK, a PCK with the radii of the Moon and the Sun and the rotation of the Moon, and
-# a leap seconds kernel.
 et = str2et("2025 MAR 01 12:00:00 UTC")
 z = [0.0, 0.0, 1.0]
 npts, points, epochs, trmvcs = termpt("UMBRAL/TANGENT/ELLIPSOID", "SUN", "MOON", et,

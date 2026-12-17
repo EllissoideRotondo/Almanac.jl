@@ -27,9 +27,9 @@ gffove
 
 ## Window operations
 
-A [`Window`](@ref) holds the result of each search. [`wncard`](@ref) gives the number
-of intervals of a window, and [`card`](@ref) the
-number of endpoints, twice as many.
+Each search returns its result window as a [`Window`](@ref). [`wncard`](@ref) gives the
+number of intervals of a window, and [`card`](@ref) the number of endpoints, which is
+twice as many.
 
 ```@docs
 Window

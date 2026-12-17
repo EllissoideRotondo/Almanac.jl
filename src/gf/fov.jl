@@ -51,17 +51,18 @@ The result is a new `Window` that is a subset of the confinement window `cnfine`
 - `tframe`: body-fixed frame of an ellipsoid, centered on `target`. It is not read for a
   point.
 - `abcorr`: any aberration correction of [`spkezr`](@ref).
-- `step`: step of the search in seconds, positive. The search samples the visibility
-  from the start of each interval of `cnfine` at this step, so `step` must be shorter
-  than the shortest interval on which the target is visible, and than the shortest gap
-  between two such intervals. Each change is then bisected until the bracket is not
-  longer than `tol`.
+- `step`: step size in seconds, positive. The search samples the visibility from the
+  start of each interval of `cnfine` at this step, so `step` must be shorter than the
+  shortest interval on which the target is visible, and than the shortest gap between
+  two such intervals. The refinement process then locates each change to within `tol`.
 
 The keywords are those of [`gfdist`](@ref).
 
 Throws `SpiceError(:invalidstep)` if `step <= 0`, NaN, or does not advance the time
 (CSPICE then loops for ever), `SpiceError(:invalidtolerance)` if
 `tol <= 0` or NaN, and
+- `SpiceError(:emptystring)` if `inst`, `target`, `tshape`, `abcorr` or `obsrvr` is an
+  empty string;
 - `SpiceError(:invalidoption)` if `tshape` is `"RAY"` (use [`gfrfov`](@ref)) or `abcorr`
   is not a correction;
 - `SpiceError(:invalidshape)` if `tshape` is not known;

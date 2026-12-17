@@ -16,14 +16,13 @@ reserve. The new file holds no segment: start one with [`ekbseg`](@ref) or
 `ekcls` returns.
 
 Throws `SpiceError(:emptystring)` if `path` or `ifname` is empty,
-`SpiceError(:invalidcount)` if `ncomch < 0` or, as the 32-bit sum of CSPICE wraps,
-`ncomch > typemax(Int32) - 1023`, `SpiceError(:badarg)` if `ncomch` is
-outside the 32-bit range, and `SpiceError(:fileopenfail)` if `path` exists or cannot be
-created.
+`SpiceError(:blankfilename)` if `path` is blank, `SpiceError(:invalidcount)` if
+`ncomch < 0` or, as the 32-bit sum of CSPICE wraps, `ncomch > typemax(Int32) - 1023`,
+`SpiceError(:badarg)` if `ncomch` is outside the 32-bit range, and
+`SpiceError(:fileopenfail)` if `path` exists or cannot be created.
 
 # Examples
-Write a segment with two rows record by record, then read it back. Segment and row
-numbers start at 1.
+Write a segment with two rows record by record, then read it back:
 ```jldoctest
 julia> path = joinpath(mktempdir(), "example.bes");
 
@@ -418,11 +417,11 @@ Start a new segment without rows for the table `tabnam` in the EK of the write h
 and return its segment number, as
 `ekbseg_c` of CSPICE.
 
-Segment numbers start at 1; the C interface of CSPICE counts from 0. `cnames` holds
-the column names and `decls` one declaration for each column. A table name and a
-column name have at most 32 characters each: a letter, then letters, digits, `\$`
-and `_`. The file stores the names in upper case. Two columns with the same name are
-not refused; a call that names the column then reaches the first of them.
+Segment numbers use 1-based indexing. `cnames` holds the column names and `decls` one
+declaration for each column. A table name and a column name have at most 32 characters
+each: a letter, then letters, digits, `\$` and `_`. The file stores the names in upper
+case. Two columns with the same name are not refused; a call that names the column then
+reaches the first of them.
 
 A declaration is a list of `KEYWORD = value` items that commas separate, in any case:
 
@@ -440,7 +439,8 @@ A declaration is a list of `KEYWORD = value` items that commas separate, in any 
 Add rows with [`ekappr`](@ref) or [`ekinsr`](@ref).
 
 Throws `SpiceError` with the kind:
-- `:dasnosuchhandle` or `:dasinvalidaccess` if the handle is closed or open for read;
+- `:dasnosuchhandle` or `:dasinvalidaccess` if the handle is closed or open for read,
+  `:wrongarchitecture` if its file is not an EK;
 - `:emptystring`, `:idstringtoolong`, `:nonprintablechars` or `:invalidname` for a
   name that does not follow the rules;
 - `:invalidcount` unless there are 1 to 100 columns and as many declarations;
@@ -528,8 +528,9 @@ entry of the new record with [`ekacec`](@ref), [`ekaced`](@ref) or [`ekacei`](@r
 The readers and the fetch calls throw for an entry that was never written.
 
 Throws `SpiceError(:dasnosuchhandle)` or `SpiceError(:dasinvalidaccess)` if the
-handle is closed or open for read, `SpiceError(:invalidindex)` if there is no segment
-`segno` or `recno` is outside `1:nrows+1`, and `SpiceError(:invalidtype)` if the
+handle is closed or open for read, `SpiceError(:wrongarchitecture)` if its file is not
+an EK, `SpiceError(:invalidindex)` if there is no segment `segno` or `recno` is outside
+`1:nrows+1`, and `SpiceError(:invalidtype)` if the
 segment has fixed-count columns.
 
 See also [`ekappr`](@ref), [`ekdelr`](@ref).
@@ -616,8 +617,9 @@ Rows of a segment that [`ekifld`](@ref) made without fixed-count columns can be
 deleted too. CSPICE N0067 damages such a segment; this call does not.
 
 Throws `SpiceError(:dasnosuchhandle)` or `SpiceError(:dasinvalidaccess)` if the
-handle is closed or open for read, `SpiceError(:invalidindex)` if there is no segment
-`segno` or `recno` is outside `1:nrows`, and `SpiceError(:invalidtype)` if the segment
+handle is closed or open for read, `SpiceError(:wrongarchitecture)` if its file is not
+an EK, `SpiceError(:invalidindex)` if there is no segment `segno` or `recno` is outside
+`1:nrows`, and `SpiceError(:invalidtype)` if the segment
 has fixed-count columns.
 
 See also [`ekinsr`](@ref), [`ekappr`](@ref).
@@ -821,7 +823,9 @@ numeric column; for the other columns it writes the entry again and leaves the p
 the first one in use.
 
 Throws `SpiceError` with the kind:
-- `:dasnosuchhandle` or `:dasinvalidaccess` if the handle is closed or open for read;
+- `:emptystring` if `column` is empty;
+- `:dasnosuchhandle` or `:dasinvalidaccess` if the handle is closed or open for read,
+  `:wrongarchitecture` if its file is not an EK;
 - `:invalidindex` if there is no segment `segno`;
 - `:bug` if the segment has no column `column`, and `:wrongdatatype` if
   the column does not have character type;
@@ -856,7 +860,7 @@ TDB. A scalar column takes the first value (zero if `dvals` is empty); an array
 column takes all of them. The other arguments are those of [`ekacec`](@ref).
 
 Throws the errors of [`ekacec`](@ref), with `:wrongdatatype` for a column of another
-type.
+type, and `SpiceError(:badarg)` for a value that is not a number.
 
 See also [`ekuced`](@ref), [`ekrced`](@ref).
 
@@ -1001,7 +1005,7 @@ Base.IndexStyle(::Type{EKFastLoad}) = IndexLinear()
 
 Start a new segment of `nrows` rows that is written column by column, as
 `ekifld_c`
-of CSPICE. Return the segment number (from 1) and the state of the load.
+of CSPICE. Return the segment number (1-based) and the state of the load.
 
 `tabnam`, `cnames` and `decls` are those of [`ekbseg`](@ref). Store every column
 exactly once with [`ekaclc`](@ref), [`ekacld`](@ref) or [`ekacli`](@ref), then call
@@ -1233,19 +1237,22 @@ Trailing blanks do not count, and a string longer than the string length of the
 column is cut.
 
 Throws `SpiceError` with the kind:
-- `:dasnosuchhandle` or `:dasinvalidaccess` if the handle is closed or open for read;
+- `:emptystring` if `column` is empty;
+- `:dasnosuchhandle` or `:dasinvalidaccess` if the handle is closed or open for read,
+  `:wrongarchitecture` if its file is not an EK;
 - `:invalidindex` if there is no segment `segno`;
 - `:wrongsegment` if `rcptrs` belongs to another fast load;
 - `:bug` if the segment has no column `column`, and `:wrongdatatype` if
   the column does not have character type;
-- `:invalidcount` if `cvals` has fewer strings than the rows need, or if `entszs` or
-  `nlflgs`, where the column uses it, has fewer elements than rows (CSPICE cannot make
-  this check);
+- `:invalidcount` if `cvals` has fewer strings than the rows need, if `entszs` or
+  `nlflgs`, where the column uses it, has fewer elements than rows, or if an entry size
+  is not a 32-bit integer (CSPICE cannot make these checks);
 - `:outofrange` if an entry size is negative, and `:invalidcount` if that row is
   null (CSPICE reads outside `cvals`);
 - `:columnstoredtwice` if this fast load stored the column already (CSPICE has no
   check and writes a segment that cannot be read);
-- `:invalidsize` if a fixed-count column has a string length outside 1 to 1014.
+- `:invalidsize` if a fixed-count column has a string length outside 1 to 1014, and
+  `:bug` if it is declared `CHARACTER*(*)`.
 
 See also [`ekacld`](@ref), [`ekacli`](@ref), [`ekffld`](@ref).
 
@@ -1313,7 +1320,8 @@ Store the whole double precision or time column `column` of the segment that
 
 `dvals` holds the values of all rows in row order; a time is in seconds past J2000
 TDB. The other arguments and the errors are those of [`ekaclc`](@ref), with
-`:wrongdatatype` for a column of another type. An entry size below 1 of a row that is
+`:wrongdatatype` for a column of another type and `:badarg` for a value that is not a
+number. An entry size below 1 of a row that is
 not null throws `SpiceError(:badsubscript)`, where CSPICE stops the process.
 
 See the example of [`ekifld`](@ref).
@@ -1426,8 +1434,9 @@ After the call the segment is complete and can be read. Rows can be added to it 
 unless it has fixed-count columns.
 
 Throws `SpiceError(:dasnosuchhandle)` or `SpiceError(:dasinvalidaccess)` if the
-handle is closed or open for read, `SpiceError(:invalidindex)` if there is no segment
-`segno`, `SpiceError(:wrongsegment)` if `rcptrs` is not the result of the `ekifld`
+handle is closed or open for read, `SpiceError(:wrongarchitecture)` if its file is not
+an EK, `SpiceError(:invalidindex)` if there is no segment `segno`,
+`SpiceError(:wrongsegment)` if `rcptrs` is not the result of the `ekifld`
 call for this segment, and `SpiceError(:invalidaddress)` if a column was not stored.
 
 See the example of [`ekifld`](@ref).

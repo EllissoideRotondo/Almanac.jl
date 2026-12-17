@@ -69,8 +69,8 @@ ident
 
 The `g` calls take no dimension argument: the arguments give the dimension. A call
 whose array arguments are all static gives a static result, and does not allocate; a
-call with any other array argument gives a `Vector` or a `Matrix` that counts from 1,
-with the same elements. Two vectors must have equal length.
+call with any other array argument gives a `Vector` or a `Matrix` with 1-based indexing
+and the same elements. Two vectors must have equal length.
 
 ```@docs
 vaddg

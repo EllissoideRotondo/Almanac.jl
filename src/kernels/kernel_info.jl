@@ -113,7 +113,7 @@ after the `PATH_SYMBOLS` substitution. `filtyp` is one of the type words of `kto
 and `source` is the meta-kernel that loaded the file, or `""`.
 
 !!! warning "Difference from CSPICE"
-    `which` counts from 1; CSPICE counts from 0. `handle` is always 0,
+    `which` is a 1-based index; CSPICE uses a 0-based one. `handle` is always 0,
     because a loaded kernel has no file handle.
 
 Throws `SpiceError(:emptystring)` if `kind` is the empty string.
@@ -147,9 +147,11 @@ end
 Return `(filtyp, source, handle)` of the loaded kernel with the path `file`, as
 `kinfo_c`, or `nothing` if the file is not loaded.
 
-`file` is compared as a string with the path given to [`furnsh`](@ref), as in CSPICE.
-If the path is loaded more than once, the first entry is reported. The elements have
-the meaning that they have in [`kdata`](@ref).
+`file` is compared as a string with the `file` of [`kdata`](@ref), as in CSPICE: the
+path given to [`furnsh`](@ref), or for a file of a meta-kernel its `KERNELS_TO_LOAD`
+entry after the `PATH_SYMBOLS` substitution. If the path is loaded more than once, the
+first entry is reported. The elements have the meaning that they have in
+[`kdata`](@ref).
 
 !!! warning "Difference from CSPICE"
     `handle` is always 0, because a loaded kernel has no file handle.

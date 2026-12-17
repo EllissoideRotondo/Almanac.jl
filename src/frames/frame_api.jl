@@ -5,23 +5,23 @@
     pxform([ctx,] from, to, et) -> SMatrix{3,3}
 
 Return the matrix that rotates a position vector from frame `from` to frame `to` at
-`et`, as
-`pxform_c`.
+`et`, as `pxform_c`.
 
 For the matrix `R`, `R * v` gives in `to` the components of a vector `v` given in
 `from`. `from` and `to` are frame names or frame IDs. `et` is in seconds past J2000
-TDB. All frame classes of CSPICE are supported. Two inertial frames need no kernel. With ForwardDiff loaded, `et` can be a dual number.
+TDB. All frame classes of CSPICE are supported. Two inertial frames need no kernel.
+With ForwardDiff loaded, `et` can be a dual number.
 
 Throws `SpiceError`:
 - `:emptystring` if a frame name is an empty string;
 - `:unknownframe` if a frame name is not known;
 - `:badarg` if `et` is not finite (CSPICE does not check this);
-- `:framedatanotfound` if the definition or the constants of a frame are not loaded
-  (the `BODY<id>_PM` variables of a PCK frame);
+- `:framedatanotfound` if the definition or the data of a frame are not loaded (for a
+  PCK frame: no binary PCK segment covers `et` and no `BODY<id>_PM` constants);
 - the error kinds of [`tkfram`](@ref) for a fixed-offset frame whose definition is
   incomplete or not valid;
-- `:noframeconnect` if a CK frame has no pointing or no clock kernel at `et`, or a
-  switch frame has no base there;
+- `:noframeconnect` if a CK frame has no pointing at `et` or its SCLK kernel is not
+  loaded, or if a switch frame has no base frame with data at `et`;
 - `:valueoutofrange` if `et` is outside the range of the clock of a CK frame.
 
 # Examples
@@ -62,12 +62,12 @@ end
     pxfrm2([ctx,] from, to, etfrom, etto) -> SMatrix{3,3}
 
 Return the matrix that rotates a position vector from frame `from` at the epoch
-`etfrom` to frame `to` at the epoch `etto`, as
-`pxfrm2_c` of CSPICE.
+`etfrom` to frame `to` at the epoch `etto`, as `pxfrm2_c`.
 
 The matrix is the product of the rotation from `from` to J2000 at `etfrom` and the
-rotation from J2000 to `to` at `etto`. The arguments and the errors are those of [`pxform`](@ref); with
-`etfrom == etto` the result is the matrix of `pxform` to rounding.
+rotation from J2000 to `to` at `etto`. The arguments and the errors are those of
+[`pxform`](@ref); with `etfrom == etto` the result is the matrix of `pxform` to
+rounding.
 
 # Examples
 ```jldoctest
@@ -105,8 +105,8 @@ arguments `from`, `to` and `et` are those of [`pxform`](@ref). Order 0 is the ma
 `pxform`, and every higher order is the exact derivative of that matrix as a function
 of `et`.
 
-Order 1 is the derivative block of [`sxform`](@ref), except in the frames where the
-table gives another block for `sxform`, which follows the rates of CSPICE. By frame:
+Order 1 is the derivative block of [`sxform`](@ref) except where the table gives a
+different block for `sxform`; there `sxform` follows the rates of CSPICE. By frame:
 
 | Frame | `pxder` differentiates | Derivative block of `sxform` |
 |:---|:---|:---|
@@ -121,8 +121,8 @@ table gives another block for `sxform`, which follows the rates of CSPICE. By fr
 | Dynamic, with `ROTATION_STATE = 'INERTIAL'` | the rotation of the frame; the setting is ignored | zero |
 | Switch (class 6), which selects a base frame by epoch | the base that `pxform` selects at the epoch | the block of the base that `sxform` selects, which skips a CK base without angular velocity |
 
-Throws `SpiceError(:badarg)` if `N` is not an integer from 0 to 18, and the errors of
-[`pxform`](@ref).
+Throws `SpiceError(:badarg)` if `N` is not a nonnegative integer or is above the largest
+supported order, which the error message gives, and the errors of [`pxform`](@ref).
 
 # Examples
 ```jldoctest
@@ -143,21 +143,20 @@ end
 """
     sxform([ctx,] from, to, et) -> SMatrix{6,6}
 
-Return the matrix that transforms a state (position, velocity) from frame `from` to
-frame `to` at `et`, as
-`sxform_c`.
+Return the state transformation matrix that transforms a state (position, velocity)
+from frame `from` to frame `to` at `et`, as `sxform_c`.
 
 The matrix is `[R 0; dR R]`: `R` is the rotation from `from` to `to` and `dR` is its
 time derivative in 1/s. `from` and `to` are frame names or frame IDs; `et` is in
 seconds past J2000 TDB.
 
-`dR` is the rate that CSPICE gives. For a CK frame it comes from the angular velocity
-of the CK segment, and only segments with angular velocity are used, for `R` too: where
-a segment without angular velocity has priority, `R` differs from the matrix of
-[`pxform`](@ref). For CK frames,
-some dynamic frames and switch frames, which [`pxder`](@ref) lists, `dR` can differ
-from the exact derivative of `R`; order 1 of `pxder` gives that. For an epoch wider than
-`Float64`, such as a `BigFloat`, `R` is computed at that epoch and `dR` at `Float64(et)`.
+`dR` is the rate that CSPICE gives. For a CK frame, `dR` comes from the angular
+velocity of the CK segment, and only segments with angular velocity are used, also for
+`R`: where a segment without angular velocity has priority, `R` differs from the matrix
+of [`pxform`](@ref). For CK frames, binary PCK type 3 frames, some dynamic frames and
+switch frames (see the table of [`pxder`](@ref)), `dR` can differ from the exact
+derivative of `R`, which order 1 of `pxder` gives. For an epoch wider than `Float64`,
+such as a `BigFloat`, `R` is computed at that epoch and `dR` at `Float64(et)`.
 
 !!! warning "Difference from CSPICE"
     For a body-fixed frame whose text PCK has cubic angles, `dR` is the exact derivative

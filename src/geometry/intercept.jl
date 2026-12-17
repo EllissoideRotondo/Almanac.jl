@@ -168,8 +168,8 @@ end
         -> (spoint, trgepc, srfvec) or nothing
 
 Return the first point where the ray from `obsrvr` along `dvec` meets the surface of
-`target`, as `(spoint, trgepc, srfvec)`, or `nothing` if the ray misses the target. As
-`sincpt_c` of CSPICE, which returns a `found` flag instead of `nothing`.
+`target`, as `(spoint, trgepc, srfvec)`, or `nothing` if the ray misses the target, as
+`sincpt_c` of CSPICE. `nothing` replaces the `found` flag of CSPICE.
 
 - `spoint`: the intercept, in km, in the body-fixed frame `fixref` of the target.
 - `trgepc`: the epoch at the intercept (seconds past J2000 TDB). With a light time
@@ -209,7 +209,6 @@ Also throws the errors of [`spkpos`](@ref).
 
 # Examples
 ```julia
-# Needs an SPK, a PCK with the radii and the rotation of the Moon, and a leap seconds kernel.
 et = str2et("2025 MAR 01 12:00:00 UTC")
 toward_moon, _ = spkpos("MOON", et, "J2000", "LT+S", "EARTH")
 hit = sincpt("ELLIPSOID", "MOON", et, "IAU_MOON", "LT+S", "EARTH", "J2000", toward_moon)

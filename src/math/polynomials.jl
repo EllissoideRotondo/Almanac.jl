@@ -81,7 +81,7 @@ expansion of [`chbval`](@ref), as
 `chbint_c` of CSPICE.
 
 Throws `SpiceError(:invaliddegree)` if `cp` is empty, and `SpiceError(:badarg)` if `x2s`
-does not have 2 elements or `nderiv` is outside the 32-bit range.
+does not have 2 elements.
 
 # Examples
 ```jldoctest

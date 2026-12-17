@@ -944,7 +944,8 @@ velocity, `et::Float64`, and `rot::Mat3{Taylor{1,Float64}}` holds the rotation `
 the derivative `[av]ₓ R` that CSPICE builds from the angular velocity `av` of the
 segment (`rav2xf_`, `invstm_`).
 
-Throws `SpiceError(:noframeconnect)` if no segment gives a pointing.
+Throws `SpiceError(:noframeconnect)` if no CK is loaded, the SCLK kernel of the clock is
+not loaded, or no segment gives a pointing.
 """
 @inline function _ck_frame_step(mode, ks::KernelSet, fd::FrameDef, et::Real)
     found, ref, rot = _ck_frame_step_found(mode, ks, fd, et)

@@ -3,10 +3,10 @@
 The aberration corrections are those of [`Aberration`](@ref).
 
 The string `method` selects the shape of the target: a form that contains `ELLIPSOID`
-for the ellipsoid of the radii in the kernel pool, or a form that contains
-`DSK/UNPRIORITIZED` for the loaded DSK plates, such as `"NEAR POINT/ELLIPSOID"` and
-`"NADIR/DSK/UNPRIORITIZED"` in [`subpnt`](@ref). A DSK form can end
-with `"/SURFACES = <list>"`. The docstring of each call lists its methods.
+selects the reference ellipsoid, whose radii are in the kernel pool, and a form that
+contains `DSK/UNPRIORITIZED` selects the loaded DSK data, as in `"NEAR POINT/ELLIPSOID"`
+and `"NADIR/DSK/UNPRIORITIZED"` of [`subpnt`](@ref). A DSK form can end with
+`"/SURFACES = <list>"`. The docstring of each call lists its methods.
 
 ## Points on a body
 

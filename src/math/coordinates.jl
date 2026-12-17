@@ -891,7 +891,7 @@ input; with `"GEODETIC"` or `"PLANETOGRAPHIC"` it is in km, the unit of the radi
 in the kernel pool of `ctx`, or of [`default_context`](@ref) without `ctx`. It is not
 read for the other systems, so any name but `""` is enough there. Each output longitude
 has the range of the conversion from rectangular coordinates to its system, such as
-[`reccyl`](@ref); the planetographic one also throws the errors of [`recpgr`](@ref).
+[`reccyl`](@ref). The planetographic system also throws the errors of [`recpgr`](@ref).
 
 Throws:
 - `SpiceError(:emptystring)` if `icosys`, `ocosys` or a name `body` is `""`.

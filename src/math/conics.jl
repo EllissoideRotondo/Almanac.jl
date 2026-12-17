@@ -109,7 +109,7 @@ Return the state at the epoch `et` of a body on the conic orbit with the element
 | 2     | `ecc`   | eccentricity                               |
 | 3     | `inc`   | inclination, rad                           |
 | 4     | `lnode` | longitude of the ascending node, rad       |
-| 5     | `argp`  | argument of periapsis, rad                 |
+| 5     | `argp`  | argument of periapse, rad                  |
 | 6     | `m0`    | mean anomaly at the epoch `t0`, rad        |
 | 7     | `t0`    | epoch of the elements                      |
 | 8     | `mu`    | gravitational parameter of the central mass |
@@ -374,7 +374,7 @@ end
     eqncpv(et, epoch, eqel, rapol, decpol) -> SVector{6}
 
 Return the state at the epoch `et` (seconds past J2000 TDB) of a body whose orbit is
-given by equinoctial elements with the rates of the node and of the periapsis, as
+given by equinoctial elements with the rates of the node and of the periapse, as
 `eqncpv_c` of CSPICE.
 
 `eqel` holds the elements at `epoch` (seconds past J2000 TDB):
@@ -385,7 +385,7 @@ given by equinoctial elements with the rates of the node and of the periapsis, a
 | 2, 3  | `h = e sin(argp + node)`, `k = e cos(argp + node)`       |
 | 4     | mean longitude `argp + node + M0`, rad                   |
 | 5, 6  | `p = tan(inc/2) sin(node)`, `q = tan(inc/2) cos(node)`   |
-| 7     | rate of the longitude of periapsis, rad/s                |
+| 7     | rate of the longitude of periapse, rad/s                 |
 | 8     | mean longitude rate, rad/s                               |
 | 9     | rate of the longitude of the ascending node, rad/s       |
 
@@ -400,7 +400,8 @@ A zero mean longitude rate gives a velocity of NaN, as in CSPICE.
 Throws `SpiceError`:
 - `:badsemiaxis` if `a <= 0`;
 - `:eccoutofrange` if `sqrt(h² + k²) > 0.9`;
-- `:eccoutofbounds` if not, but `h² + k² >= 0.81` (an eccentricity of 0.9 to rounding);
+- `:eccoutofbounds` if the eccentricity passes that check but `h² + k² >= 0.81` (an
+  eccentricity of 0.9 to rounding);
 - `:badarg` if `eqel` does not have 9 elements.
 
 # Examples

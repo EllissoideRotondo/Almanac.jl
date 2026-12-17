@@ -505,8 +505,8 @@ Open the existing SPK file `path` for writing, to append segments, as
 `spkopa_c`.
 
 The file must have the native byte order, and no other open handle may have it open
-(see [`dafopw`](@ref)). Unload the file from every context before the call, and load it
-again after [`spkcls`](@ref).
+(see [`dafopw`](@ref)). A context that loaded the file sees the segments added later only
+after it loads the file again.
 
 Throws `SpiceError(:emptystring)` if `path` is empty, `:blankfilename` if it holds only
 blanks, `:filenotfound` if the file does not exist, `:fileisnotspk` if it is not a DAF
@@ -1268,8 +1268,8 @@ Write an SPK segment of type 15 (precessing conic propagation), as
 - `pa`: a vector from the central body to the periapsis.
 - `p`: the semi-latus rectum, km.
 - `ecc`: the eccentricity.
-- `j2flg`: which J2 corrections the propagation applies. 1: regression of the nodes
-  only. 2: precession of the line of apsides only. 3: none. Any other value: both.
+- `j2flg`: which J2 corrections the propagation applies. 1: regression of the line of
+  nodes only. 2: precession of the line of apsides only. 3: none. Any other value: both.
 - `pv`: a vector along the north pole of the central body.
 - `gm`, `j2`, `radius`: the gravitational parameter (km³/s²), the J2 coefficient and the
   equatorial radius (km) of the central body.
@@ -1348,11 +1348,11 @@ of the central body, which is the pole of the reference plane of the elements. S
 | 4     | mean longitude `m0 + argp + node` at `epoch`, rad             |
 | 5     | `tan(inc / 2) * sin(node)`                                    |
 | 6     | `tan(inc / 2) * cos(node)`                                    |
-| 7     | rate of the longitude of periapsis, rad/s                     |
+| 7     | rate of the longitude of periapse, rad/s                      |
 | 8     | rate of the mean longitude, rad/s                             |
 | 9     | rate of the longitude of the ascending node, rad/s            |
 
-Here `e` is the eccentricity, `inc` the inclination, `argp` the argument of periapsis,
+Here `e` is the eccentricity, `inc` the inclination, `argp` the argument of periapse,
 `node` the longitude of the ascending node and `m0` the mean anomaly.
 
 Throws `SpiceError`:
@@ -1469,7 +1469,7 @@ Throws `SpiceError`:
 - `:difflinetoolarge` if `dlsize > 111`, `:difflinetoosmall` if `dlsize < 71`;
 - `:segidtoolong` or `:nonprintablechars` if `segid` is not valid;
 - `:invalidcount` if there is no difference line;
-- `:baddescrtimes` if `first > last`;
+- `:baddescrtimes` unless `first < last`;
 - `:timesoutoforder` unless the epochs are strictly increasing;
 - `:coveragegap` if `epochs[n] < last`;
 - `:zerostep` if a step size inside a line is zero;

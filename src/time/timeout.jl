@@ -424,8 +424,9 @@ Return the epoch `et` (seconds past J2000 TDB) as a string in the form of the pi
 `timout_c`.
 
 The constants of a leap-second kernel must be loaded (`DELTET/DELTA_T_A`, `DELTET/K`,
-`DELTET/EB` and `DELTET/M`); the table of leap seconds is needed only for a UTC epoch
-or a calendar component. The picture is copied to the result with each
+`DELTET/EB` and `DELTET/M`). The table of leap seconds is needed only for a component in
+UTC or in a time zone, or for a component other than `JULIAND`, `SP2000` and `SP1950` in
+TDB or TT. The picture is copied to the result with each
 mark replaced by its component. Marks are case sensitive:
 
 | Mark                                  | Component                                             |
@@ -441,7 +442,7 @@ mark replaced by its component. Marks are case sensitive:
 | `MN`, `SC`                            | minute; second                                        |
 | `AMPM`, `ampm`                        | `A.M.` or `P.M.`, in that letter case                 |
 | `ERA`, `era`                          | `B.C.` or `A.D.`                                      |
-| `?ERA?`, `?era?`                      | the era, blank for years from 1000 on, A.D. or B.C.   |
+| `?ERA?`, `?era?`                      | the era for a year before 1000; blank otherwise       |
 | `JULIAND`                             | Julian date                                           |
 | `SP2000`, `SP1950`                    | seconds past J2000; seconds past J1950                |
 | `.#`, `#`                             | decimal point and decimals of the component to the left |
@@ -1103,8 +1104,7 @@ The string is a `String63`, as the one of [`et2utc`](@ref), so the call allocate
 nothing.
 
 The string has the form `1986 APR 12 16:31:09.814`. It is a TDB date without leap
-seconds, and the call needs no kernel; `ctx` is
-accepted and not used. Use
+seconds, and the call needs no kernel; `ctx` is accepted and not used. Use
 [`et2utc`](@ref) or [`timout`](@ref) for UTC. A year before 1000 has `A.D.` after it,
 and a year before 1 is written with `B.C.`. The seconds are rounded to milliseconds,
 but never up to 60. An epoch whose day number is outside the 32-bit integers gives

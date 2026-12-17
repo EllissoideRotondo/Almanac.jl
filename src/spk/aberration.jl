@@ -703,13 +703,12 @@ seconds past J2000 TDB. `targ`, `obs` and `ref` are names or integer IDs. The fo
 without `abcorr` is geometric, as is `abcorr = "NONE"`; `abcorr` is a string or an
 [`Aberration`](@ref), as for [`spkezr`](@ref). The form with a [`StateQuery`](@ref)
 evaluates a query of [`state_query`](@ref). With ForwardDiff loaded, `et` can be a
-dual number. The call allocates as [`spkezr`](@ref) does: its docstring gives the
-condition.
+dual number. The call allocates under the same conditions as [`spkezr`](@ref).
 
 Order 0 is the position of [`spkezr`](@ref), to rounding, and to the last bit for a
 geometric position and `N >= 1`. With `CN` or `CN+S` it can differ from the position
 of [`spkpos`](@ref) by up to 2e-11 relative, as that of `spkezr` does (see
-[Known limits of accuracy](@ref)). Every higher order is the exact derivative of that
+[Validation](@ref)). Every higher order is the exact derivative of that
 position as a function of `et`, in every frame. The exceptions are the SPK types whose
 velocity is not the derivative of their position: types 3, 8, 9, 10, 14 and 15, and
 the subtypes 0 and 1 of types 18 and 19. For these types, order 1 of a geometric
@@ -717,8 +716,9 @@ position is the velocity that the segment stores or computes, as in `spkezr`, an
 higher orders are its derivatives.
 
 Order 1 differs from the velocity of `spkezr` in the frames whose `sxform` rate follows
-the rates of CSPICE (the table of [`pxder`](@ref)), and with an `LT` correction,
-because CSPICE approximates the rate of the light time;
+the rates of CSPICE (the table of [`pxder`](@ref)), with an `LT` correction, because
+CSPICE approximates the rate of the light time, and with `+S`, because CSPICE takes the
+acceleration of the observer from velocities 1 s apart;
 [Differences from `spkezr` and `sxform`](@ref "Differences from spkezr and sxform")
 gives the size of the differences. A dual-number epoch gives the values of this call,
 and derivative parts that are the exact derivatives of the values of the lower order.
@@ -744,7 +744,8 @@ P(t) = R(t + s |pc(t)| / c) * A(p(t), -s * v_obs(t))
   Otherwise its epoch is corrected for the light time to the center of `ref` (the Earth
   for `IAU_EARTH`), and `pc` is `p` with that center as the target.
 
-Throws `SpiceError(:badarg)` if `N` is not an integer from 0 to 18,
+Throws `SpiceError(:badarg)` if `N` is not a nonnegative integer or is above the largest
+supported order, which the error message gives,
 `SpiceError(:invalidoption)` if `abcorr` is not valid, and the errors of
 [`spkezr`](@ref).
 

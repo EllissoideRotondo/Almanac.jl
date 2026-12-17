@@ -40,9 +40,8 @@ end
 """
     getelm([ctx,] frstyr, lines) -> (epoch::Float64, elems::SVector{10,Float64})
 
-Parse the two lines `lines` of a two-line element set, as
-`getelm_c`, and return the epoch
-of the elements (seconds past J2000 TDB) and the ten elements.
+Parse the two lines `lines` of a two-line element set and return the epoch of the
+elements (seconds past J2000 TDB) and the ten elements, as `getelm_c`.
 
 `frstyr` is the first year of the 100-year interval in which the two-digit year of the
 set is placed. `elems` has the order and the units that [`evsgp4`](@ref) and

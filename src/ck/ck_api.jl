@@ -78,11 +78,10 @@ _ck_file_loaded(ks::KernelSet) = any(e -> e.content isa DAF && e.content.kind ==
     ckgp([ctx,] inst, sclkdp, tol, ref) -> Union{Nothing,Tuple{SMatrix{3,3},Float64}}
 
 Return the pointing of the instrument or structure `inst` at the encoded spacecraft
-clock value `sclkdp`, as
-`ckgp_c`.
+clock time `sclkdp`, as `ckgp_c`.
 
 - `inst`: CK ID of the instrument or structure.
-- `sclkdp`: encoded spacecraft clock, in ticks (see [`sce2c`](@ref)).
+- `sclkdp`: encoded spacecraft clock time, in ticks (see [`sce2c`](@ref)).
 - `tol`: time tolerance in ticks. A pointing within `tol` of `sclkdp` is accepted. A
   negative `tol` gives `nothing`, as in CSPICE.
 - `ref`: name or ID of the reference frame of the result.
@@ -99,9 +98,9 @@ spacecraft, unless both frames are inertial.
 Throws `SpiceError(:noloadedfiles)` if no CK file is loaded,
 `SpiceError(:emptystring)` if `ref` is an empty string and
 `SpiceError(:unknownframe)` if `ref` is not a known frame name; `ref` is looked up only
-when a pointing is found. The change of frame throws the kinds of [`pxform`](@ref),
-and the kinds of [`sct2e`](@ref) if the SCLK kernel is not loaded: [`ckfrot`](@ref)
-returns `nothing` in this case, and `ckgp` throws, both as in CSPICE.
+when a pointing is found. The change of frame throws the errors of [`pxform`](@ref),
+and those of [`sct2e`](@ref) if the SCLK kernel is not loaded. In that case `ckgp`
+throws and [`ckfrot`](@ref) returns `nothing`, both as in CSPICE.
 
 !!! warning "Difference from CSPICE"
     The result depends only on the loaded kernels and on the arguments, and is the one
@@ -153,8 +152,7 @@ end
     ckgpav([ctx,] inst, sclkdp, tol, ref) -> Union{Nothing,Tuple{SMatrix,SVector,Float64}}
 
 Return the pointing and the angular velocity of the instrument or structure `inst` at
-the encoded spacecraft clock value `sclkdp`, as
-`ckgpav_c`.
+the encoded spacecraft clock time `sclkdp`, as `ckgpav_c`.
 
 The result is `(cmat, av, clkout)`, where `av` is an `SVector{3}`: the angular velocity
 of the instrument frame relative to `ref`, in rad/s, with components in `ref`. Only
@@ -194,8 +192,7 @@ end
 
 Return the rotation from the CK frame of the instrument or structure `inst` to its base
 frame, the reference frame of the CK segment, at `et`, and the frame ID of the base
-frame, as
-`ckfrot_c`.
+frame, as `ckfrot_c`.
 
 - `inst`: CK ID (frame class ID) of the CK frame.
 - `et`: seconds past J2000 TDB.
@@ -206,7 +203,7 @@ pointing: the clock of `inst` (see [`ckmeta`](@ref)) converts `et` to ticks, and
 loaded segments of `inst` are searched in priority order with tolerance zero, with and
 without angular velocity. This is the link of the frame chain that [`pxform`](@ref)
 follows for a CK frame. As in `pxform`, `et` can be a dual number when ForwardDiff is
-loaded; the elements of `rot` then are dual numbers.
+loaded; the elements of `rot` are then dual numbers.
 
 The checks come in this order: `SpiceError(:badarg)` if `et` is not finite; `nothing`
 if no CK is loaded or the SCLK kernel of the clock is not loaded, as in CSPICE;
@@ -244,8 +241,7 @@ end
     ckfxfm([ctx,] inst, et) -> Union{Nothing,Tuple{SMatrix{6,6},Int}}
 
 Return the state transformation from the CK frame of the instrument or structure `inst`
-to its base frame at `et`, and the frame ID of the base frame, as
-`ckfxfm_c`.
+to its base frame at `et`, and the frame ID of the base frame, as `ckfxfm_c`.
 
 The matrix is `[R 0; dR R]`: `R` is the rotation of [`ckfrot`](@ref), and `dR` (1/s)
 comes from the angular velocity of the CK segment, as [`sxform`](@ref) gives it for a CK
@@ -277,8 +273,7 @@ end
     ckmeta([ctx,] ckid, meta) -> Int
 
 Return the ID of the spacecraft clock or of the body that belongs to the CK ID
-`ckid`, as
-`ckmeta_c`.
+`ckid`, as `ckmeta_c`.
 
 `meta` is `"SCLK"` for the clock ID or `"SPK"` for the body ID; letter case is
 ignored. The kernel-pool variables `CK_<ckid>_SCLK` and `CK_<ckid>_SPK` give the
@@ -342,8 +337,7 @@ end
     ckobj(ck) -> Vector{Int}
 
 Return the CK IDs of the instruments and structures that have a segment in the CK file
-`ck`, sorted and without duplicates, as
-`ckobj_c`.
+`ck`, sorted and without duplicates, as `ckobj_c`.
 
 The file is read from disk and need not be loaded. An open [`DAFHandle`](@ref)
 (in memory, or of a file) can take the place of the path: the call then reads the
@@ -370,8 +364,7 @@ ckobj(ck) =
     ckobj!(ids, ck) -> ids
 
 Insert the CK IDs that have a segment in the CK file `ck` into the vector `ids`, as
-`ckobj_c`
-does with a SPICE cell.
+`ckobj_c` does with a SPICE cell.
 
 `ids` is used as a set: on return it is sorted and without duplicates. A call that
 throws leaves `ids` unchanged. Throws the errors of [`ckobj`](@ref).
@@ -476,8 +469,7 @@ end
     ckcov!(cover, [ctx,] ck, idcode, needav, level, tol, timsys) -> cover
 
 Insert the coverage of the instrument or structure `idcode` in the CK file `ck` into the
-window `cover`, as
-`ckcov_c`.
+window `cover`, as `ckcov_c`.
 
 The result is the union of the old content of `cover` with the new intervals. See
 [`ckcov`](@ref) for the arguments, the intervals and the errors. A call that throws for
@@ -544,11 +536,10 @@ end
     ckcov([ctx,] ck, idcode, needav, level, tol, timsys) -> Window
 
 Return the coverage [`Window`](@ref) of the instrument or structure `idcode` in the CK
-file `ck`, as
-`ckcov_c`.
+file `ck`, as `ckcov_c`.
 
-The window holds the intervals on which the file gives a pointing, as sorted disjoint
-intervals; it is empty if the file has no data for `idcode`. `wnfetd(w, i)` gives
+The window holds the coverage as sorted disjoint intervals, at the level that `level`
+selects; it is empty if the file has no data for `idcode`. `wnfetd(w, i)` gives
 interval `i` as `(start, stop)`.
 
 - `needav`: `true` restricts the answer to segments with angular velocity.

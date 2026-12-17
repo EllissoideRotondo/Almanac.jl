@@ -1355,7 +1355,8 @@ Throws `SpiceError`, with the reason in the message:
 - `:unparsedtime` if `s` is not a time string of these forms;
 - `:badtimestring` if a component is out of range;
 - `:timeconflict` if `s` names both a time system and a time zone;
-- `:timezoneerror` if the time zone is not one of the above;
+- `:timezoneerror` if the zone is not an offset `UTC+h[:mm]` or `UTC-h[:mm]` with `h`
+  below 13;
 - `:valueoutofrange` if the day number of the epoch is outside the 32-bit integers;
 - `:noleapseconds` if no leap-second kernel is loaded.
 
@@ -1551,12 +1552,13 @@ Return the epoch of the UTC time string `s` in seconds past J2000 TDB, as
 - The components are not checked against their ranges, so `1996-02-30` is March 1,
   unless [`tparch`](@ref) has turned the check on for the context.
 
-Throws `SpiceError(:emptystring)` if `s` is `""`, and
-`SpiceError(:invalidtimestring)` if `s` is not a time string of these forms or,
-with the check on, if a component is out of range, as CSPICE does for every such
-string, `SpiceError(:valueoutofrange)` if the day number of the epoch is outside the
-32-bit integers (CSPICE lets it wrap; see [`str2et`](@ref)), and
-`SpiceError(:noleapseconds)` if no leap-second kernel is loaded.
+Throws `SpiceError`:
+- `:emptystring` if `s` is `""`;
+- `:invalidtimestring` if `s` is not a time string of these forms or, with the check
+  on, if a component is out of range; CSPICE gives this kind for every such string;
+- `:valueoutofrange` if the day number of the epoch is outside the 32-bit integers
+  (CSPICE lets it wrap; see [`str2et`](@ref));
+- `:noleapseconds` if no leap-second kernel is loaded.
 
 # References
 
@@ -1598,21 +1600,19 @@ Return the seconds past J2000 of the time string `s` on a formal calendar, as
 `tparse_c`. The result is not ET: use [`str2et`](@ref) for an epoch.
 
 On the formal calendar every day has 86400 seconds: there are no leap seconds, and
-the call needs no kernel. The result is the count that [`etcal`](@ref) writes back,
-not an epoch of a uniform time scale; for a UTC string it is the `"UTC"` epoch of
-[`deltet`](@ref). `s` has a form that [`str2et`](@ref) accepts, without a time zone,
-a time system, or `A.M.` and `P.M.`.
+the call needs no kernel. The result is the count that [`etcal`](@ref) writes back;
+for a UTC string it is the `"UTC"` epoch of [`deltet`](@ref). `s` has a form that
+[`str2et`](@ref) accepts, without a time zone, a time system, or `A.M.` and `P.M.`.
 
 A year of two digits follows [`tsetyr`](@ref) of the context: at start the year 69 is
 1969 and the year 68 is 2068. The components are not checked against their ranges, so
 `"1996-02-30"` is March 1, unless [`tparch`](@ref) has turned the check on for the
 context.
 
-Throws `SpiceError(:emptystring)` if `s` is `""`, `SpiceError(:unparsedtime)` if the
-string cannot be parsed and, with the check
-on, `SpiceError(:badtimestring)` if a component is out of range: the kinds of
-[`str2et`](@ref). The message is that of CSPICE,
-which signals no error.
+Throws `SpiceError(:emptystring)` if `s` is `""`, `SpiceError(:unparsedtime)` if `s` is
+not a time string of these forms and, with the check on, `SpiceError(:badtimestring)` if
+a component is out of range: the kinds of [`str2et`](@ref). CSPICE signals no error
+here; the message of the `SpiceError` holds the error message that `tparse_c` returns.
 
 # Examples
 ```jldoctest
@@ -1678,9 +1678,8 @@ string `sample`, as
 accepted and not used.
 
 Throws `SpiceError(:emptystring)` if `sample` is `""`, and `SpiceError(:unparsedtime)`,
-the kind of [`str2et`](@ref), if `sample` is not a
-time string; the message is that of CSPICE, which
-signals no error.
+the kind of [`str2et`](@ref), if `sample` is not a time string. CSPICE signals no error
+here; the message of the `SpiceError` holds the error message that `tpictr_c` returns.
 
 # Examples
 ```jldoctest

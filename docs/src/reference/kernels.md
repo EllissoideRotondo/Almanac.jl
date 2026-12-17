@@ -1,8 +1,10 @@
 # Kernels, contexts and the kernel pool
 
 A call that reads kernels takes an optional [`SpiceContext`](@ref) or
-[`KernelSet`](@ref), written `[ctx,]` in its signature. A call that reads no kernel, such
-as `vnorm`, takes no context. [Contexts and threads](@ref) shows contexts in use.
+[`KernelSet`](@ref), written `[ctx,]` in its signature; without it, the call uses
+[`default_context`](@ref). A call that reads no kernel, such as `vnorm`, takes no
+context. A call that has a `found` flag in CSPICE returns `nothing` where CSPICE sets
+the flag to false. [Contexts and threads](@ref) shows contexts in use.
 
 These calls take a `SpiceContext` and refuse a `KernelSet`:
 
@@ -14,8 +16,7 @@ These calls take a `SpiceContext` and refuse a `KernelSet`:
   [`tsetyr`](@ref), [`tparch`](@ref), [`gfstol`](@ref), [`dskstl`](@ref) and
   [`dskgtl`](@ref).
 
-A call that has a `found` flag in CSPICE returns `nothing` where CSPICE sets the flag to
-false, except these calls:
+These calls have a `found` flag in CSPICE but do not return `nothing`:
 
 - [`gdpool`](@ref), [`gipool`](@ref) and [`gcpool`](@ref) throw a
   [`SpiceError`](@ref) of kind `:kernelvarnotfound`;
@@ -61,9 +62,9 @@ A file named `*.json` is read as a text kernel written as one JSON object, in th
 format of [jsonspice](https://github.com/jacobwilliams/jsonspice), which
 [PEPPER](https://github.com/jacobwilliams/pepper) also reads. [`furnsh`](@ref),
 [`ldpool`](@ref), [`unload`](@ref), [`kinfo`](@ref) and meta-kernels (text kernels
-that list other kernels to load) accept it;
-CSPICE does not. The extension decides the format: a JSON file with another extension
-is read as a classic text kernel, and loads no variable and throws no error, because it has no `\begindata`.
+that list other kernels to load) accept it; CSPICE does not. The extension decides the
+format: a JSON file with another extension is read as a classic text kernel and, since
+it has no `\begindata`, loads no variable and throws no error.
 
 ```json
 // lander.json

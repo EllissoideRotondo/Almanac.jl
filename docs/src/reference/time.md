@@ -1,5 +1,12 @@
 # Time
 
+Epochs are ephemeris time (ET), in TDB seconds past J2000. [`str2et`](@ref) converts a
+time string to ET, and [`et2utc`](@ref) and [`timout`](@ref) write ET as a string;
+[`unitim`](@ref) converts between uniform time scales, and the spacecraft clock calls
+convert between ET and spacecraft clock (SCLK) values. [`timdef`](@ref),
+[`tsetyr`](@ref) and [`tparch`](@ref) set the defaults of a context for reading and
+writing time strings.
+
 A call that needs the leap-second kernel and finds none throws a [`SpiceError`](@ref).
 Its kind is that of the CSPICE routine that fails inside the call:
 

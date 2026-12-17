@@ -515,11 +515,14 @@ the bodies and the frames are integer IDs and the shapes are ellipsoids or point
 A DSK shape uses the tolerances that [`dskstl`](@ref) set on the context.
 
 Throws `SpiceError` with the kind
-- `:badarg` if `et` is a `ForwardDiff.Dual`;
+- `:emptystring` if a string argument is empty;
+- `:badarg` if `et` is a `ForwardDiff.Dual` or is not finite;
 - `:idcodenotfound` if a body name is not known;
 - `:bodiesnotdistinct` if two of the three bodies are the same;
-- `:invalidshape` if a shape is not one of the three values, `:badmethodsyntax` if a
-  DSK shape string is malformed, `:badpriorityspec` if it does not have `UNPRIORITIZED`;
+- `:badmethodsyntax` if a shape is not `"POINT"` and not a valid method string (such
+  as `"SPHERE"` or a malformed DSK string), `:invalidshape` if it is another ellipsoid
+  method (such as `"NADIR/ELLIPSOID"`), `:badpriorityspec` if a DSK shape does not have
+  `UNPRIORITIZED`;
 - `:invalidshapecombo` if both targets are points, or if a DSK target is paired with
   an extended target;
 - `:invalidoption` if `abcorr` is not a valid correction;
@@ -534,8 +537,6 @@ Also throws the errors of [`spkpos`](@ref).
 
 # Examples
 ```julia
-# Needs an SPK, a PCK with the radii and the rotation of the Moon and the Sun, and a
-# leap seconds kernel.
 et = str2et("2024 APR 08 18:18:00 UTC")
 code = occult("MOON", "ELLIPSOID", "IAU_MOON", "SUN", "ELLIPSOID", "IAU_SUN", "LT", "EARTH", et)
 code > 0        # true if the Moon hides a part of the Sun as seen from the Earth center

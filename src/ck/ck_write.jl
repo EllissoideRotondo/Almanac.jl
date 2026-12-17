@@ -4,8 +4,7 @@
 """
     ckopn(path, ifname, ncomch=0) -> DAFHandle
 
-Create the CK file `path` and open it for writing, as
-`ckopn_c`.
+Create the CK file `path` and open it for writing, as `ckopn_c`.
 
 `ifname` is the internal file name and `ncomch` is the number of comment characters to
 make room for. The file is on disk when the call returns. An existing file is never
@@ -15,7 +14,8 @@ CK are encoded spacecraft clock ticks, so a query of a CK frame by ephemeris tim
 the spacecraft clock (SCLK) kernel of the spacecraft.
 
 Throws `SpiceError(:emptystring)` if `path` or `ifname` is empty and `:blankfilename` if
-`path` is blank, as CSPICE, and `:fileopenfail` if the file exists or cannot be created.
+`path` is blank, as in CSPICE, and `:fileopenfail` if the file exists or cannot be
+created.
 
 # Examples
 Write a type 3 segment with two pointing records and one interpolation interval:
@@ -60,12 +60,11 @@ ckops(ifname::AbstractString = "", ncomch::Integer = 0) = _seg_ops("CK", 6, ifna
 """
     ckcls(handle) -> Nothing
 
-Close the CK file of `handle`, as
-`ckcls_c`.
-The call does nothing if the handle is closed already. The close writes no data: every
-write call puts its bytes on disk before it returns. For a handle in memory
-(from [`ckops`](@ref)), the close discards the bytes: load it with [`furnsh`](@ref) or
-save it with [`save_kernel`](@ref) before the close.
+Close the CK file of `handle`, as `ckcls_c`. The call does nothing if the handle is
+closed already. The close writes no data: every write call puts its bytes on disk
+before it returns. For a handle in memory (from [`ckops`](@ref)), the close discards
+the bytes: load it with [`furnsh`](@ref) or save it with [`save_kernel`](@ref) before
+the close.
 
 Throws `SpiceError(:nosegmentsfound)` if the file is open for writing and holds no
 segment. The handle then stays open; close it with [`dafcls`](@ref).
@@ -172,8 +171,7 @@ end
 """
     ckw01([ctx,] handle, begtim, endtim, inst, ref, segid, sclkdp, quats, avvs) -> Nothing
 
-Write a CK segment of type 1 (discrete pointing) to the file of `handle`, as
-`ckw01_c`.
+Write a CK segment of type 1 (discrete pointing) to the file of `handle`, as `ckw01_c`.
 
 # Arguments
 The arguments `ctx`, `handle`, `begtim`, `endtim`, `inst`, `ref` and `segid` have the same
@@ -274,8 +272,8 @@ end
     ckw02([ctx,] handle, begtim, endtim, inst, ref, segid, start, stop, quats, avvs, rates)
         -> Nothing
 
-Write a CK segment of type 2 (pointing with a constant angular velocity on intervals), as
-`ckw02_c`.
+Write a CK segment of type 2 (pointing with a constant angular velocity on intervals),
+as `ckw02_c`.
 
 Record `i` is valid from `start[i]` to `stop[i]` (encoded spacecraft clock ticks).
 `quats[i]` is its quaternion, `avvs[i]` its angular velocity (rad/s) and `rates[i]` its
@@ -508,9 +506,8 @@ Base.show(io::IO, w::CKW04Writer) = _seg_show_writer(io, w)
     ckw04b([ctx,] handle, begtim, inst, ref, avflag, segid) -> CKW04Writer
 
 Begin a CK segment of type 4 (Chebyshev polynomials for the quaternion and the angular
-velocity, on intervals of unequal length) in the file of `handle`, as
-`ckw04b`
-of SPICELIB, and return its writer. CSPICE has no C wrapper for it.
+velocity, on intervals of unequal length) in the file of `handle`, as `ckw04b` of
+SPICELIB, and return its writer. CSPICE has no C wrapper for it.
 
 `begtim` is the begin time of the segment (encoded spacecraft clock ticks), `inst` the
 NAIF ID of the instrument, `ref` the reference frame (a name resolved in `ctx`, or an
@@ -578,9 +575,8 @@ end
     ckw04a(writer, npkts, pktsiz, pktdat, sclkdp) -> Nothing
     ckw04a(writer, pktsiz, pktdat, sclkdp) -> Nothing
 
-Add `npkts` records to the type 4 segment `writer`, as
-`ckw04a`
-of SPICELIB. CSPICE has no C wrapper for it. Without `npkts`, the number of records is
+Add `npkts` records to the type 4 segment `writer`, as `ckw04a` of SPICELIB. CSPICE
+has no C wrapper for it. Without `npkts`, the number of records is
 `length(sclkdp)`.
 
 Record `i` has `pktsiz[i]` numbers: the midpoint and the radius of its interval (ticks),
@@ -682,9 +678,7 @@ ckw04a(w::CKW04Writer, pktsiz, pktdat, sclkdp) = ckw04a(w, length(sclkdp), pktsi
     ckw04e(writer, endtim) -> Nothing
 
 End the type 4 segment `writer` with the end time `endtim` (ticks) and write it to its
-file, as
-`ckw04e`
-of SPICELIB. CSPICE has no C wrapper for it.
+file, as `ckw04e` of SPICELIB. CSPICE has no C wrapper for it.
 
 [`ckw04b`](@ref) and [`ckw04a`](@ref) do not change the file, so a segment that is never
 ended is not in the file. The segment is on disk when the call returns, with the data that
@@ -912,8 +906,7 @@ end
           packts, rates, sclkdp, ivlbds, sellst) -> Nothing
 
 Write a CK segment of type 6 (mini-segments of Hermite or Lagrange interpolation), as
-`ckw06`
-of SPICELIB. CSPICE has no C wrapper for it.
+`ckw06` of SPICELIB. CSPICE has no C wrapper for it.
 
 A mini-segment is a set of packets with its own subtype, degree and clock rate, valid on
 its own interval. The number of mini-segments is `length(npkts)`. The subtypes, their

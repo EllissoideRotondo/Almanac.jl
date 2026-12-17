@@ -1,6 +1,6 @@
 # Contexts and threads
 
-Every call that reads kernels takes an optional [`SpiceContext`](@ref), and uses [`default_context`](@ref) without one. In place of a context, it also accepts a [`KernelSet`](@ref), the immutable snapshot that `KernelSet(ctx)` returns; the exceptions are the calls that change a context or its settings, which [Kernels, contexts and the kernel pool](@ref) lists. A program with one set of kernels never needs to name a context, on any number of threads.
+Every call that reads kernels takes an optional [`SpiceContext`](@ref), and uses [`default_context`](@ref) without one. In place of a context, it also accepts a [`KernelSet`](@ref), the immutable snapshot that `KernelSet(ctx)` returns; the exceptions are the calls that change a context or that set or read its settings, which [Kernels, contexts and the kernel pool](@ref) lists. A program with one set of kernels never needs to name a context, on any number of threads.
 
 ## Create a context
 
@@ -38,7 +38,7 @@ extrema(distance)                           # km
 
 ## Prepare a query for many epochs
 
-[`state_query`](@ref) and [`rotation_query`](@ref) resolve the names, the frame and the correction once, on the current snapshot. A state query `q` gives the result of [`spkezr`](@ref) as `q(t)` and that of [`spkpos`](@ref) as `spkpos(q, t)`, bit for bit, as a tuple `(state, lt)` or `(position, lt)` with the light time `lt` (s), and a rotation query `rq` gives the matrix of [`pxform`](@ref) as `rq(t)`; the docstrings of the two queries give the other calls that take them. The query keeps its snapshot even if another thread loads a kernel.
+[`state_query`](@ref) and [`rotation_query`](@ref) resolve the names, the frame and the correction once, on the current snapshot. A state query `q` gives the result of [`spkezr`](@ref) as `q(t)` and that of [`spkpos`](@ref) as `spkpos(q, t)`, bit for bit; a rotation query `rq` gives the matrix of [`pxform`](@ref) as `rq(t)`. The docstrings of the two queries list the other calls that take them. The query keeps its snapshot even if another thread loads a kernel.
 
 ```@example ctx
 q = state_query(mission, "MOON", "J2000", "LT+S", "EARTH")

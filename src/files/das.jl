@@ -575,10 +575,10 @@ and an empty directory record. Data that are added afterwards are in memory unti
 Throws `SpiceError`:
 - `:emptystring` if `path`, `ftype` or `ifname` is empty;
 - `:blankfilename` if `path` is blank;
-- `:fileopenfail` if `path` exists or the file cannot be created;
 - `:blankfiletype` if `ftype` is blank, `:illegalcharacter` if it has a character that is
   not printable;
-- `:invalidcount` if `ncomr < 0`.
+- `:invalidcount` if `ncomr < 0`;
+- `:fileopenfail` if `path` exists or the file cannot be created.
 
 See also [`dlaopn`](@ref), [`dskopn`](@ref), [`dasops`](@ref).
 

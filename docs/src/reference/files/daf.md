@@ -1,9 +1,10 @@
 # DAF files and SPK segments
 
 SPK, CK and binary PCK files are in the DAF (double precision array file) format. A
-file handle is a [`DAFHandle`](@ref) object, not an integer. The calls that continue an array search or an array being added, such as
-[`daffna`](@ref) and [`dafada`](@ref), take the handle, which holds the state of the
-search; the C calls do not take it.
+file handle is a [`DAFHandle`](@ref) object, not an integer. The calls that continue an
+array search or the addition of an array, such as [`daffna`](@ref) and [`dafada`](@ref),
+take the handle, which holds the state of the search and of the addition; the C calls
+take no handle.
 
 The identifier of an SPK or CK segment (`segid`, `ident`) is the name of its DAF array,
 which [`dafgn`](@ref) returns.

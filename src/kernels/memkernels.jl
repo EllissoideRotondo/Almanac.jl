@@ -322,19 +322,17 @@ The fit takes `ncoef` coefficients on each of `n` intervals of equal length and 
 until the position error is at most `tol` (km). Without `tol` the goal is `1e-12` times the
 largest distance, with the early stop of [`ephemeris_table`](@ref). The result is the
 measured largest position error (km) and velocity error (km/s, `NaN` for three numbers).
-`body`, `center`,
-`segid` and `bodies` are as for [`load_samples!`](@ref).
+`body`, `center`, `segid` and `bodies` are as for [`load_samples!`](@ref).
 
-An `ODESolution` goes in through a closure; see
-[Build a kernel in memory](@ref).
+An `ODESolution` goes in through a closure; see [Build a kernel in memory](@ref).
 
 Throws `SpiceError`:
 
 - `:emptystring` or `:blankfilename` if `name` is empty or blank, `:badarg` if a kernel
   named `name` is loaded;
 - `:badarg` unless `t0 < t1` are finite, `t1 - t0` is finite and holds `ncoef` distinct
-  epochs, `2 <= ncoef <= 28`, `tol > 0` and `maxintervals >= 1`, and if `body`, `center` or `frame` is an integer that is not a
-  32-bit integer;
+  epochs, `2 <= ncoef <= 28`, `tol > 0` and `maxintervals >= 1`, and if `body`,
+  `center` or `frame` is an integer that is not a 32-bit integer;
 - `:badarraysize` if `f` returns something other than three or six numbers;
 - `:noconvergence` if `maxintervals` intervals, or the shortest intervals with distinct
   epochs, do not reach the tolerance;

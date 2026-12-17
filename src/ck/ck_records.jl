@@ -27,8 +27,7 @@ end
     cknr02(handle, descr) -> Int
 
 Return the number of pointing records in the CK type 2 segment with the descriptor
-`descr`, as
-`cknr02_c`.
+`descr`, as `cknr02_c`.
 
 `descr` is the packed descriptor of the segment (5 doubles), as [`dafgs`](@ref) returns
 it during a search on `handle`. The count follows from the addresses in the descriptor,
@@ -67,9 +66,7 @@ end
     ckgr02(handle, descr, recno) -> Vector{Float64}
 
 Return the pointing record `recno` of the CK type 2 segment with the descriptor `descr`
-in the file of `handle`, as
-`ckgr02_c`.
-Records count from 1, as in CSPICE.
+in the file of `handle`, as `ckgr02_c`. `recno` is 1-based, as in CSPICE.
 
 The record has 10 doubles: the start and the stop of its interval (ticks), the clock rate
 (seconds per tick), the quaternion of the C-matrix at the start (SPICE form, scalar
@@ -107,9 +104,7 @@ end
     cknr03(handle, descr) -> Int
 
 Return the number of pointing instances in the CK type 3 segment with the descriptor
-`descr` in the file of `handle`, as
-`cknr03_c`.
-`descr` is as in [`cknr02`](@ref).
+`descr` in the file of `handle`, as `cknr03_c`. `descr` is as in [`cknr02`](@ref).
 
 Throws `SpiceError(:ckwrongdatatype)` if the segment is not of type 3,
 `:dafnosuchhandle` if the handle is closed, and `:dafinvalidparams` if `descr` has fewer
@@ -128,9 +123,7 @@ end
     ckgr03(handle, descr, recno) -> Vector{Float64}
 
 Return the pointing instance `recno` of the CK type 3 segment with the descriptor `descr`
-in the file of `handle`, as
-`ckgr03_c`.
-Records count from 1, as in CSPICE.
+in the file of `handle`, as `ckgr03_c`. `recno` is 1-based, as in CSPICE.
 
 The record is the time tag (ticks) and the quaternion of the C-matrix (SPICE form, scalar
 first): 5 doubles for a segment without angular velocity, and 8 doubles, the last three
@@ -171,14 +164,14 @@ end
     cknr01(handle, descr) -> Int
 
 Return the number of pointing instances in the CK type 1 segment with the descriptor
-`descr` in the file of `handle`, as
-`cknr01`
-of SPICELIB. CSPICE has no C wrapper for it. `descr` is the packed descriptor of the
-segment (5 doubles), as [`dafgs`](@ref) returns it during a search of the file.
+`descr` in the file of `handle`, as `cknr01` of SPICELIB. CSPICE has no C wrapper for
+it. `descr` is the packed descriptor of the segment (5 doubles), as [`dafgs`](@ref)
+returns it during a search of the file.
 
 The record readers of the types 1 and 4 to 6 throw `:ckwrongdatatype` for a segment of
-another type, `:dafnosuchhandle` for a closed handle, `:dafinvalidparams` for a short
-descriptor and, the `ckgr` readers, `:cknonexistrec` for a record number out of range.
+another type, `:dafnosuchhandle` for a closed handle and `:dafinvalidparams` for a short
+descriptor. The `ckgr` readers also throw `:cknonexistrec` for a record number out of
+range.
 
 # References
 
@@ -193,9 +186,8 @@ end
     ckgr01(handle, descr, recno) -> Vector{Float64}
 
 Return the pointing instance `recno` of the CK type 1 segment with the descriptor `descr`
-in the file of `handle`, as
-`ckgr01`
-of SPICELIB. CSPICE has no C wrapper for it. Records count from 1.
+in the file of `handle`, as `ckgr01` of SPICELIB. CSPICE has no C wrapper for it.
+`recno` is 1-based.
 
 The record has the layout of [`ckgr03`](@ref): the time tag (ticks), the quaternion
 (SPICE form, scalar first) and, for a segment with angular velocity, the angular velocity
@@ -239,9 +231,8 @@ end
     cknr04(handle, descr) -> Int
 
 Return the number of pointing records in the CK type 4 segment with the descriptor
-`descr` in the file of `handle`, as
-`cknr04`
-of SPICELIB. CSPICE has no C wrapper for it. The errors are those of [`cknr01`](@ref),
+`descr` in the file of `handle`, as `cknr04` of SPICELIB. CSPICE has no C wrapper for
+it. The errors are those of [`cknr01`](@ref),
 and `:invalidmetadata` if the segment has fewer than 15 meta data items.
 
 # References
@@ -257,9 +248,8 @@ end
     ckgr04(handle, descr, recno) -> Vector{Float64}
 
 Return the pointing record `recno` of the CK type 4 segment with the descriptor `descr`
-in the file of `handle`, as
-`ckgr04`
-of SPICELIB. CSPICE has no C wrapper for it. Records count from 1.
+in the file of `handle`, as `ckgr04` of SPICELIB. CSPICE has no C wrapper for it.
+`recno` is 1-based.
 
 The record has the layout that [`ckw04a`](@ref) takes: the midpoint and the radius of
 the interval (ticks), the seven coefficient counts (quaternion components q0 to q3, then
@@ -296,9 +286,8 @@ end
     cknr05(handle, descr) -> Int
 
 Return the number of pointing instances in the CK type 5 segment with the descriptor
-`descr` in the file of `handle`, as
-`cknr05`
-of SPICELIB. CSPICE has no C wrapper for it. The errors are those of [`cknr01`](@ref).
+`descr` in the file of `handle`, as `cknr05` of SPICELIB. CSPICE has no C wrapper for
+it. The errors are those of [`cknr01`](@ref).
 
 # References
 
@@ -313,9 +302,8 @@ end
     ckgr05(handle, descr, recno) -> Vector{Float64}
 
 Return the pointing instance `recno` of the CK type 5 segment with the descriptor `descr`
-in the file of `handle`, as
-`ckgr05`
-of SPICELIB. CSPICE has no C wrapper for it. Records count from 1.
+in the file of `handle`, as `ckgr05` of SPICELIB. CSPICE has no C wrapper for it.
+`recno` is 1-based.
 
 The record is the time tag (ticks), the subtype of the segment and the packet of the
 subtype (8, 4, 14 or 7 doubles for the subtypes 0 to 3; see [`ckw05`](@ref)). The errors
@@ -345,9 +333,8 @@ end
     cknm06(handle, descr) -> Int
 
 Return the number of mini-segments in the CK type 6 segment with the descriptor `descr`
-in the file of `handle`, as
-`cknm06`
-of SPICELIB. CSPICE has no C wrapper for it. The errors are those of [`cknr01`](@ref).
+in the file of `handle`, as `cknm06` of SPICELIB. CSPICE has no C wrapper for it. The
+errors are those of [`cknr01`](@ref).
 
 See also [`ckmp06`](@ref), [`ckgr06`](@ref).
 
@@ -371,9 +358,8 @@ end
     ckmp06(handle, descr, msno) -> (rate, subtyp, winsiz, nrec, ivlbds, lstepc)
 
 Return the parameters of the mini-segment `msno` of the CK type 6 segment with the
-descriptor `descr` in the file of `handle`, as
-`ckmp06`
-of SPICELIB. CSPICE has no C wrapper for it. Mini-segments count from 1.
+descriptor `descr` in the file of `handle`, as `ckmp06` of SPICELIB. CSPICE has no C
+wrapper for it. `msno` is 1-based.
 
 `rate` is the clock rate (seconds per tick), `subtyp` the subtype, `winsiz` the
 interpolation window size, `nrec` the number of records (these three are `Int`), `ivlbds`
@@ -406,9 +392,8 @@ end
     ckgr06(handle, descr, msno, recno) -> Vector{Float64}
 
 Return the record `recno` of the mini-segment `msno` of the CK type 6 segment with the
-descriptor `descr` in the file of `handle`, as
-`ckgr06`
-of SPICELIB. CSPICE has no C wrapper for it. Mini-segments and records count from 1.
+descriptor `descr` in the file of `handle`, as `ckgr06` of SPICELIB. CSPICE has no C
+wrapper for it. `msno` and `recno` are 1-based.
 
 The record is the time tag (ticks), the subtype, the clock rate (seconds per tick) and the
 packet of the subtype (8, 4, 14 or 7 doubles for the subtypes 0 to 3; see

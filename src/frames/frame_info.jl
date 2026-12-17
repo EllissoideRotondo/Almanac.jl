@@ -4,8 +4,7 @@
 """
     frinfo([ctx,] frcode) -> Union{Nothing,Tuple{Int,Int,Int}}
 
-Return `(center, class, classid)` of the frame with ID `frcode`, as
-`frinfo_c`, or
+Return `(center, class, classid)` of the frame with ID `frcode`, as `frinfo_c`, or
 `nothing` if the frame is not known.
 
 `center` is the NAIF ID of the body at the frame origin. `class` is 1 for inertial, 2
@@ -106,8 +105,7 @@ end
     cidfrm([ctx,] cent) -> Union{Nothing,Tuple{Int,String}}
 
 Return `(frcode, frname)` of the frame that is associated with the body with ID
-`cent`, as
-`cidfrm_c`, or `nothing` if there is none.
+`cent`, as `cidfrm_c`, or `nothing` if there is none.
 
 The kernel-pool variable `OBJECT_<cent>_FRAME` (or `OBJECT_<name>_FRAME`) has
 priority. Without it the answer is `IAU_EARTH` for the Earth, and otherwise a built-in
@@ -151,8 +149,7 @@ end
     cnmfrm([ctx,] cname) -> Union{Nothing,Tuple{Int,String}}
 
 Return `(frcode, frname)` of the frame that is associated with the body called
-`cname`, as
-`cnmfrm_c`, or `nothing` if there is none.
+`cname`, as `cnmfrm_c`, or `nothing` if there is none.
 
 The kernel-pool variable `OBJECT_<cname>_FRAME` (or `OBJECT_<id>_FRAME`) has priority.
 Without it the answer is the built-in frame `IAU_<CNAME>`, if it exists. `nothing`
@@ -189,8 +186,7 @@ end
     ccifrm([ctx,] frclss, clssid) -> Union{Nothing,Tuple{Int,String,Int}}
 
 Return `(frcode, frname, center)` of the frame with the class `frclss` and the class
-ID `clssid`, as
-`ccifrm_c`, or `nothing` if there is none.
+ID `clssid`, as `ccifrm_c`, or `nothing` if there is none.
 
 The built-in frames are searched first. In the kernel pool, the name is the first value
 of the `_NAME` variable of the matching `FRAME_<x>_CLASS` variable, the ID is the value
@@ -341,8 +337,7 @@ end
     kplfrm([ctx,] frmcls) -> Vector{Int}
 
 Return the IDs of the frames of the class `frmcls` that the kernel pool defines, in
-increasing order and without duplicates, as
-`kplfrm_c` of CSPICE.
+increasing order and without duplicates, as `kplfrm_c` of CSPICE.
 
 `frmcls` is a frame class of [`frinfo`](@ref) (1 to 6), or -1 for every class. As in
 CSPICE, a frame is listed if the pool has
@@ -402,8 +397,7 @@ end
     tkfram([ctx,] frcode) -> Tuple{SMatrix{3,3,Float64,9},Int}
 
 Return `(rot, relative)` of the fixed-offset (class 4) frame with the class ID
-`frcode`, as
-`tkfram_c`. `frcode` is the value of `FRAME_<id>_CLASS_ID`.
+`frcode`, as `tkfram_c`. `frcode` is the value of `FRAME_<id>_CLASS_ID`.
 
 `rot` rotates a vector from the frame to its relative frame, the frame with ID
 `relative`; this is the meaning of `TKFRAME_<frcode>_MATRIX`. The definition comes
@@ -530,8 +524,7 @@ end
     tipbod([ctx,] ref, body, et) -> SMatrix{3,3}
 
 Return the matrix that rotates a position vector from the inertial frame `ref` to the
-body-fixed frame of `body` at `et`, as
-`tipbod_c`.
+body-fixed frame of `body` at `et`, as `tipbod_c`.
 
 `ref` is the name or the ID of a built-in inertial frame. `body` is a NAIF body ID, or
 the frame class ID of a binary PCK frame, the ID that its segments carry (31008 for
@@ -542,12 +535,18 @@ Throws `SpiceError`:
 - `:emptystring` if `ref` is an empty string;
 - `:irfnotrec` if `ref` is not a built-in inertial frame;
 - `:badarg` if `et` is not finite (CSPICE does not check this);
-- `:framedatanotfound` if no PCK data are loaded for the body;
+- `:framedatanotfound` if no binary PCK segment of the body covers `et` and no text PCK
+  constants of the body are loaded;
 - `:kernelvarnotfound` if the text constants of the body have `BODY<id>_PM` without
   `BODY<id>_POLE_RA` or `BODY<id>_POLE_DEC`;
 - `:competingepochspec` or `:competingframespec` if the pool holds both forms of the
   epoch (`BODY<sys>_CONSTANTS_JED_EPOCH`, `BODY<sys>_CONSTS_JED_EPOCH`) or the frame
   variable of the body system;
+- `:intoutofrange` if the frame variable of the body system is outside the range of
+  integers;
+- `:arraytoosmall` if `BODY<id>_POLE_RA`, `_POLE_DEC` or `_PM` has more than 3 values,
+  `BODY<sys>_NUT_PREC_ANGLES` more than 800, or a `BODY<id>_NUT_PREC_` variable more
+  than 200;
 - `:degreeoutofrange` if the system has phase angles and `BODY<sys>_MAX_PHASE_DEGREE`
   is outside 1:3; `:insufficientangles` if the body has more terms than angles.
 
@@ -569,8 +568,7 @@ end
     tisbod([ctx,] ref, body, et) -> SMatrix{6,6}
 
 Return the matrix that transforms a state from the inertial frame `ref` to the
-body-fixed frame of `body` at `et`, as
-`tisbod_c`.
+body-fixed frame of `body` at `et`, as `tisbod_c`.
 
 The matrix is `[R 0; dR R]`, with `R` the matrix of [`tipbod`](@ref) and `dR` its
 time derivative in 1/s. The arguments and the errors are those of `tipbod`.
@@ -599,8 +597,7 @@ end
     pckfrm!(ids, pck) -> ids
 
 Insert the frame class IDs of the frames that have data in the binary PCK file `pck`
-into the vector `ids`, as
-`pckfrm_c` does with a SPICE cell.
+into the vector `ids`, as `pckfrm_c` does with a SPICE cell.
 
 `ids` is used as a set: on return it is sorted and without duplicates. The file is
 read from disk and need not be loaded.
@@ -621,17 +618,19 @@ pckfrm!(ids::AbstractVector{<:Integer}, pck::AbstractString) =
     pckfrm(pck) -> Vector{Int}
 
 Return the frame class IDs of the frames that have data in the binary PCK file `pck`,
-sorted and without duplicates, as
-`pckfrm_c`.
+sorted and without duplicates, as `pckfrm_c`.
 
 The file is read from disk and need not be loaded. An open [`DAFHandle`](@ref)
 (in memory, or of a file) can take the place of the path: the call then reads the
 segments that the handle holds now, without an array that `dafbna` began and `dafena`
 did not end, and throws `SpiceError(:dafnosuchhandle)` if the handle is closed.
 
-Throws `SpiceError(:filenotfound)` if the file does not exist, `SpiceError(:invalidformat)`
-if it is a transfer file (a binary kernel in text form), `SpiceError(:invalidarchtype)` if
-it is not a DAF, and `SpiceError(:invalidfiletype)` if it is a DAF of another kernel type.
+Throws `SpiceError`:
+- `:filenotfound` if the file does not exist;
+- `:invalidformat` if it is a transfer file (a binary kernel in text form),
+  `:invalidarchtype` if it is not a DAF;
+- `:invalidfiletype` if it is a DAF of another kernel type;
+- `:baddaf` if the DAF is damaged.
 
 See also [`pckcov`](@ref).
 
@@ -645,8 +644,7 @@ pckfrm(pck::AbstractString) = pckfrm!(Int[], pck)
     pckcov!(cover, pck, idcode) -> cover
 
 Insert the coverage of the frame with the class ID `idcode` in the binary PCK file
-`pck` into the window `cover`, as
-`pckcov_c`.
+`pck` into the window `cover`, as `pckcov_c`.
 
 The result is the union of the old content of `cover` with the new intervals. See
 [`pckcov`](@ref) for the intervals and the errors.
@@ -665,15 +663,14 @@ pckcov!(cover::Window, pck::AbstractString, idcode::Integer) =
     pckcov(pck, idcode) -> Window
 
 Return the coverage [`Window`](@ref) of the frame with the class ID `idcode` in the
-binary PCK file `pck`, as
-`pckcov_c`.
+binary PCK file `pck`, as `pckcov_c`.
 
 The window is the union of the intervals of the segments of that frame, in seconds
 past J2000 TDB. It is empty if the frame has no data. The file is read from disk and
-need not be loaded. An open [`DAFHandle`](@ref)
-(in memory, or of a file) can take the place of the path: the call then reads the
-segments that the handle holds now, without an array that `dafbna` began and `dafena`
-did not end, and throws `SpiceError(:dafnosuchhandle)` if the handle is closed.
+need not be loaded. An open [`DAFHandle`](@ref) (in memory, or of a file) can take the
+place of the path: the call then reads the segments that the handle holds now, without
+an array that `dafbna` began and `dafena` did not end, and throws
+`SpiceError(:dafnosuchhandle)` if the handle is closed.
 
 Throws the errors of [`pckfrm`](@ref).
 
@@ -688,8 +685,7 @@ pckcov(pck::AbstractString, idcode::Integer) = pckcov!(Window(), pck, idcode)
 """
     bodfnd([ctx,] body, item) -> Bool
 
-Return `true` if the kernel pool holds the variable `BODY<body>_<item>`, as
-`bodfnd_c`.
+Return `true` if the kernel pool holds the variable `BODY<body>_<item>`, as `bodfnd_c`.
 
 `body` is a NAIF ID code. `item` is case sensitive; its trailing blanks are ignored. The
 variable can be numeric or character.
@@ -709,8 +705,7 @@ end
 """
     bodvcd([ctx,] bodyid, item) -> Vector{Float64}
 
-Return the values of the kernel-pool variable `BODY<bodyid>_<item>`, as
-`bodvcd_c`.
+Return the values of the kernel-pool variable `BODY<bodyid>_<item>`, as `bodvcd_c`.
 
 `bodyid` is a NAIF ID code; [`bodvrd`](@ref) also takes a body name. `item` is case
 sensitive. The result is a new vector with every value, in the units of the kernel;

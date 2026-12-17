@@ -6,7 +6,7 @@
 
 *NASA NAIF's SPICE toolkit in native Julia*
 
-**Almanac.jl** is a pure-Julia port of [CSPICE](https://naif.jpl.nasa.gov/naif/toolkit.html)
+**Almanac.jl** is a native Julia port of [CSPICE](https://naif.jpl.nasa.gov/naif/toolkit.html)
 (toolkit version N0067), the library of NASA's Navigation and Ancillary Information Facility
 (NAIF) for spacecraft and planetary geometry; NAIF's
 [documentation](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/index.html) describes the
@@ -57,15 +57,17 @@ pos, lt = spkpos("MOON", et, "J2000", "LT+S", "EARTH")
 
 Beyond CSPICE:
 
-- **Thread safety.** Each call reads an immutable snapshot of the loaded kernels, so any
-  number of threads can make calls at once, even while another thread loads kernels.
+- **Thread safety.** A call that reads kernels reads an immutable snapshot of them and
+  takes no lock, so any number of threads can make such calls while another thread loads
+  kernels.
 - **Independent kernel sets.** A `SpiceContext` holds its own kernels and settings, so a
   program can compare two ephemerides or keep two missions separate.
-- **Derivatives.** The routines for states, rotations, sub-observer points, surface intercepts
-  and illumination angles support automatic differentiation (AD) with respect to the epoch. To get time derivatives of any order without
-  an AD backend, call `spkder` for a state or `pxder` for a rotation.
-- **Fast tables.** `ephemeris_table` and `rotation_table` compress a trajectory or a rotation
-  into Chebyshev coefficients, which is useful for fast inner loops and for code that runs on a GPU.
+- **Derivatives.** The routines for states, rotations, sub-observer points, surface
+  intercepts and illumination angles support automatic differentiation (AD) with respect to
+  the epoch. `spkder` for a state and `pxder` for a rotation give time derivatives of any
+  order without an AD backend.
+- **Ephemeris tables.** `ephemeris_table` and `rotation_table` fit a trajectory or a
+  rotation with Chebyshev polynomials for repeated evaluation, on a CPU or a GPU.
 
 ## Citing
 

@@ -1,10 +1,8 @@
 # Find events
 
-The geometry finder, the `gf` calls, answers the question "when is this quantity equal to, above or below a value, or at an extremum?" Each search takes a confinement window, which holds the times to search, and returns the window on which the condition holds.
+The geometry finder (GF) finds the times when a geometric condition is met: a quantity is equal to, less than or greater than a reference value, or is at a local or absolute extremum. Each search runs over a confinement window and returns a result window, the times at which the condition holds.
 
 ## Load the kernels
-
-The examples of this page need the leap seconds, the planetary ephemeris and the shapes and rotations of the bodies:
 
 ```@example gf
 using Almanac, SPICEKernels
@@ -16,7 +14,7 @@ furnsh(pck00011())
 
 ## Define the search window
 
-A [`Window`](@ref) is a sorted list of disjoint intervals of epochs, in seconds past J2000 TDB. [`wninsd!`](@ref) adds an interval, [`wncard`](@ref) counts the intervals, and [`wnfetd`](@ref) returns one of them, counting from 1. The searches below cover March 2025:
+A [`Window`](@ref) is a sorted list of disjoint intervals of epochs, in seconds past J2000 TDB. [`wninsd!`](@ref) adds an interval, [`wncard`](@ref) counts the intervals, and [`wnfetd`](@ref) returns the interval at a given 1-based index.
 
 ```@example gf
 start = str2et("2025 MAR 01 00:00:00 TDB")
@@ -27,14 +25,17 @@ wncard(search)
 
 ## Choose the step
 
-A search samples at the given step, then refines each change to the tolerance `tol`
-(s), 1 µs by default. The keyword `tol` sets it for one search, as in
-`gfdist(...; tol = 1e-3)`, and [`gfstol`](@ref) changes the default of a context. A step
-that is too long misses events without warning. The step must be shorter than:
+A search samples each interval of the confinement window at the step size: for a
+quantity, the sign of its rate of change; for a condition such as an occultation, its
+state. A change between two samples brackets a root, which a refinement process locates
+to within the convergence tolerance `tol` (s), 1 µs by default. The keyword `tol` sets it
+for one search, as in `gfdist(...; tol = 1e-3)`, and [`gfstol`](@ref) changes the default
+of a context. The step size affects the completeness of the results, not their
+precision: a step that is too long misses events without warning. The step must be
+shorter than:
 
 - for a search on a quantity (`gfdist`, `gfposc`, `gfuds`, ..., with any relation):
-  the shortest interval on which the quantity is monotone, that is, only increases or
-  only decreases;
+  the shortest interval on which the quantity is monotone increasing or decreasing;
 - for a search on a condition that is true or false (`gfoclt`, `gftfov`, `gfudb`, ...):
   the shortest interval on which the condition is true, and the shortest gap between
   two such intervals.
@@ -67,11 +68,9 @@ umbra = gfoclt("FULL", "EARTH", "ELLIPSOID", "IAU_EARTH",
     shadow_hours = wnsumd(shadow)[1] / 3600, umbra_hours = wnsumd(umbra)[1] / 3600)
 ```
 
-This is the total lunar eclipse of 14 March 2025.
-
 ## Search on a coordinate
 
-[`gfposc`](@ref) searches on one coordinate of a position, here a declination of the Moon above 20°. After the relation come the reference value, the adjustment, zero here, and the step.
+[`gfposc`](@ref) searches on one coordinate of a position, here a declination of the Moon above 20°. The arguments after the relation are the reference value, the adjustment and the step size.
 
 ```@example gf
 north = gfposc("MOON", "J2000", "NONE", "EARTH", "RA/DEC", "DECLINATION",
@@ -81,7 +80,7 @@ north = gfposc("MOON", "J2000", "NONE", "EARTH", "RA/DEC", "DECLINATION",
 
 ## Search on a function of your own
 
-[`gfuds`](@ref) searches on any scalar function of time. It also needs a function that tells whether the first one decreases at an epoch. [`uddc`](@ref) derives it from a numerical derivative over the given interval, here 60 s.
+[`gfuds`](@ref) searches on any scalar function of time. It also needs a function that tells whether the first one decreases at an epoch. [`uddc`](@ref) derives it from a numerical derivative over the given interval.
 
 ```@example gf
 speed(t) = vnorm(spkezr("MOON", t, "J2000", "NONE", "EARTH")[1][4:6])

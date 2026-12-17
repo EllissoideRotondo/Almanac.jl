@@ -20,8 +20,7 @@ end
 """
     pckopn(path, ifname, ncomch=0) -> DAFHandle
 
-Create the binary PCK file `path` and open it for writing, as
-`pckopn_c`.
+Create the binary PCK file `path` and open it for writing, as `pckopn_c`.
 
 `ifname` is the internal file name and `ncomch` is the number of comment characters to
 make room for. The file is on disk when the call returns, byte for byte the file that
@@ -30,7 +29,8 @@ make room for. The file is on disk when the call returns, byte for byte the file
 [`furnsh`](@ref) only after the close.
 
 Throws `SpiceError(:emptystring)` if `path` or `ifname` is empty and `:blankfilename` if
-`path` is blank, as CSPICE, and `:fileopenfail` if the file exists or cannot be created.
+`path` is blank, as in CSPICE, and `:fileopenfail` if the file exists or cannot be
+created.
 
 # Examples
 Write a segment for the frame IAU_MOON (frame class ID 301) whose angles are constant,
@@ -70,8 +70,7 @@ Open a new PCK file that lives in memory, for writing: [`pckopn`](@ref) without 
 path. No file is made. The writers (such as [`pckw02`](@ref)) take the handle as they take
 one of a file and write the same bytes. [`furnsh`](@ref) loads its segments as a kernel,
 and [`save_kernel`](@ref) writes them to a file; [`pckcls`](@ref) discards them, so load or
-save before the close. This call
-has no CSPICE counterpart; see [`dafops`](@ref).
+save before the close. This call has no CSPICE counterpart; see [`dafops`](@ref).
 
 Throws the errors of [`dafops`](@ref).
 """
@@ -81,8 +80,7 @@ pckops(ifname::AbstractString = "", ncomch::Integer = 0) = _seg_ops("PCK", 5, if
     pckw02(handle, clssid, frame, first, last, segid, intlen, cdata, btime) -> Nothing
 
 Write a binary PCK segment of type 2 (Chebyshev polynomials for three Euler angles, on
-intervals of equal length) to the file of `handle`, as
-`pckw02_c`.
+intervals of equal length) to the file of `handle`, as `pckw02_c`.
 
 - `handle`: a [`DAFHandle`](@ref) from [`pckopn`](@ref) or [`pckops`](@ref).
 - `clssid`: the frame class ID of the body-fixed frame, the `classid` of
@@ -192,8 +190,7 @@ Base.show(io::IO, w::PCK03Writer) = _seg_show_writer(io, w)
 
 Begin a binary PCK segment of type 3 (Chebyshev polynomials for RA, DEC and W and for
 the angular velocity, on intervals of unequal length) in the file of `handle`, as
-`pck03b`
-of SPICELIB, and return its writer. CSPICE has no C wrapper for it.
+`pck03b` of SPICELIB, and return its writer. CSPICE has no C wrapper for it.
 
 `body` is the frame class ID of the body-fixed frame, as `clssid` of [`pckw02`](@ref),
 and `frame` the base frame, a built-in inertial frame given by name or by ID. `first`
@@ -276,9 +273,8 @@ end
     pck03a(writer, ncsets, coeffs, epochs) -> Nothing
     pck03a(writer, coeffs, epochs) -> Nothing
 
-Add `ncsets` records to the type 3 segment `writer`, as
-`pck03a`
-of SPICELIB. CSPICE has no C wrapper for it. Without `ncsets`, the number of records is
+Add `ncsets` records to the type 3 segment `writer`, as `pck03a` of SPICELIB. CSPICE
+has no C wrapper for it. Without `ncsets`, the number of records is
 `length(epochs)`.
 
 A record has `2 + 6 * (chbdeg + 1)` numbers: the midpoint (seconds past J2000 TDB) and
@@ -321,9 +317,8 @@ pck03a(w::PCK03Writer, coeffs, epochs) = pck03a(w, length(epochs), coeffs, epoch
 """
     pck03e(writer) -> Nothing
 
-End the type 3 segment `writer` and write it to its file, as
-`pck03e`
-of SPICELIB. CSPICE has no C wrapper for it.
+End the type 3 segment `writer` and write it to its file, as `pck03e` of SPICELIB.
+CSPICE has no C wrapper for it.
 
 [`pck03b`](@ref) and [`pck03a`](@ref) do not change the file, so a segment that is never
 ended is not in the file. The segment is on disk when the call returns, with the data
@@ -352,8 +347,8 @@ value of `phi` at the midpoint of the interval, then the same for `delta` and fo
 (the angles of [`pckw02`](@ref)). The angles are in units of `ascale` radians and the
 rates in units of `ascale` radians per `tscale` s. `intlen` is the length of every
 interval in days, and `initjd + initfr` is the TDB Julian date of the start of the first
-interval, as in [`spkw20`](@ref). Different from [`pckw02`](@ref), whose base frame must
-be a built-in inertial frame, `frame` is any frame that `ctx` knows, by name or ID, as
+interval, as in [`spkw20`](@ref). Unlike the base frame of [`pckw02`](@ref), which must
+be a built-in inertial frame, `frame` is any frame that `ctx` knows, by name or ID;
 `pckw20_` of CSPICE looks it up with `namfrm`. See [`pckw02`](@ref) for the other
 arguments.
 
@@ -400,12 +395,11 @@ end
 """
     pckcls(handle) -> Nothing
 
-Close the binary PCK file of `handle`, as
-`pckcls_c`. The call does nothing if the handle
-is closed already. The close writes no data: every write call puts its bytes on disk
-before it returns. Load the file with [`furnsh`](@ref) after the close. For a handle in memory
-(from [`pckops`](@ref)), the close discards the bytes: load it with [`furnsh`](@ref) or
-save it with [`save_kernel`](@ref) before the close.
+Close the binary PCK file of `handle`, as `pckcls_c`. The call does nothing if the
+handle is closed already. The close writes no data: every write call puts its bytes on
+disk before it returns. Load the file with [`furnsh`](@ref) after the close. For a
+handle in memory (from [`pckops`](@ref)), the close discards the bytes: load it with
+[`furnsh`](@ref) or save it with [`save_kernel`](@ref) before the close.
 
 Throws `SpiceError(:nosegmentsfound)` if the file is open for writing and holds no
 segment. The handle then stays open; close it with [`dafcls`](@ref).

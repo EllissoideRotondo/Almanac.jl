@@ -249,8 +249,9 @@ one of them.
 `f` can run on several threads at once, so it must not change shared data. It receives the
 epoch type of the call that reaches it: `Float64`, or a
 [Taylor number](@ref "Epoch types and thread safety") of this package from
-[`spkder`](@ref) for a derivative of order 1 or more or with an aberration correction, and from a call that an AD package
-such as ForwardDiff differentiates. On a Taylor number `f` may use
+[`spkder`](@ref) for a derivative of order 1 or more or with an aberration correction,
+and from a call that an AD package such as ForwardDiff differentiates. On a Taylor
+number `f` may use
 arithmetic, powers, `abs`, `sqrt`, `cbrt`, `hypot`, `exp`, `log` and their variants
 (`exp2`, `expm1`, `log10`, ...), the trigonometric (in radians) and hyperbolic
 functions and their inverses, and `<`, `<=` and `isless`, which compare the value, so
@@ -262,8 +263,7 @@ calls `f` again without end, and so ends in a `StackOverflowError`.
 A program compiled with `juliac --trim=safe` may call `add_ephemeris!`. If such a
 program asks [`spkder`](@ref) for order 4 or more, or for order 2 or more with an
 aberration correction, `juliac` refuses to build the program, because `f` is then called
-dynamically; see
-[Programs compiled with `--trim`](@ref "Programs compiled with --trim").
+dynamically.
 
 `body` and `center` are NAIF codes or names, and `frame` a frame name or code, all
 known to `ctx` at the call. This call has no CSPICE counterpart.
@@ -410,8 +410,7 @@ frame.
 
 A program compiled with `juliac --trim=safe` may call `add_frame!`. If such a program
 asks [`pxder`](@ref) for order 4 or more, `juliac` refuses to build the program,
-because `f` is then called dynamically; see
-[Programs compiled with `--trim`](@ref "Programs compiled with --trim").
+because `f` is then called dynamically.
 
 `center` is a NAIF code or name and `relative` a frame name or ID, known to `ctx` at
 the call. This call has no CSPICE counterpart.

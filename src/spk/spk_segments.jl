@@ -52,6 +52,8 @@ or `nothing` if no loaded segment of `body` covers `et`.
 - `descr`: the descriptor of the segment, 5 doubles; [`spkuds`](@ref) unpacks it.
 - `ident`: the segment identifier, without trailing blanks.
 
+For a body of [`add_ephemeris!`](@ref), `file` and `ident` are the name under which it is
+loaded.
 `et` is in seconds past J2000 TDB. A segment covers its first and its last epoch. The
 priority is that of CSPICE: a file loaded later comes first, and in one file a later
 segment comes first.
@@ -257,9 +259,11 @@ at `et`, as
 The segment has the descriptor `descr` (5 doubles, from [`dafgs`](@ref) or
 [`spksfs`](@ref)). It is in the file of `handle`, or in the file with the path `file` that
 is loaded in the context (the `file` of `spksfs`; it must be the same string, because
-the path is not normalized). `ref` is the ID of the frame of the segment and `center`
-the NAIF ID of its center, both `Int`. `state` is an `SVector{6}`: position in
-km, then velocity in km/s, in the frame `ref`. `et` is in seconds past J2000 TDB.
+the path is not normalized). `file` can also be the name under which a body of
+[`add_ephemeris!`](@ref) is loaded, as `spksfs` returns it. `ref` is the ID of the frame
+of the segment and `center` the NAIF ID of its center, both `Int`. `state` is an
+`SVector{6}`: position in km, then velocity in km/s, in the frame `ref`. `et` is in
+seconds past J2000 TDB.
 
 The context gives the leap seconds that a segment of type 10 needs; the form with a
 handle reads nothing else from it. With a handle, a call reads the directory and one

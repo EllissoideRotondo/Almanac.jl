@@ -113,7 +113,8 @@ end
     build_sclk(pool) -> Dict{Int32,SclkType1}
 
 Type 1 clocks of the pool, by clock ID: one for each variable `SCLK_DATA_TYPE_<n>` whose
-first value rounds to 1 (the clock ID is `-n`) whose `SCLK01_*` data are complete. A clock with
+first value rounds to 1 (the clock ID is `-n`) and whose `SCLK01_*` data are complete
+and valid. A clock with
 incomplete data is left out, so that loading a kernel never fails; a conversion with
 that clock then throws `SpiceError`.
 """
@@ -141,11 +142,11 @@ Return the data type of the spacecraft clock `sc`, as
 `sctype` of SPICELIB.
 
 `sc` is the NAIF ID of the spacecraft, a negative number. The value is the one of
-`SCLK_DATA_TYPE_<-sc>`. The conversion calls of the package support type 1.
+`SCLK_DATA_TYPE_<-sc>`. The conversion calls support only type 1.
 
 Throws `SpiceError(:kernelvarnotfound)` if no SCLK kernel for `sc` is loaded. For a
-type 1 clock, the data of the clock are checked as `scty01` checks them, and the SCLK
-kernel errors of [`sct2e`](@ref) are thrown.
+type 1 clock, the call also checks the data of the clock as `scty01` does, and throws
+the SCLK kernel errors of [`sct2e`](@ref).
 
 # References
 
@@ -301,8 +302,9 @@ end
 """
     _sce2t(ks, clock, et) -> Float64
 
-Discrete encoded SCLK of the ET `et` (`scet01`): the value of the first or last record
-is extended to epochs before the first record, and the result is rounded to whole ticks.
+Discrete encoded SCLK of the ET `et` (`scet01`): the first record is extended to
+epochs before it and the last record to epochs after it, and the result is rounded to
+whole ticks.
 Throws `SpiceError(:valueoutofrange)` if the rounded value is outside the clock range.
 """
 @inline function _sce2t(ks::KernelSet, clock::SclkType1, et::Float64)
@@ -337,15 +339,16 @@ ticks, is TDT (`SCLK01_TIME_SYSTEM_<-sc> = 2`). The result has the number type o
 `sclkdp` (`Float64` for an integer), so a dual number keeps its derivative. The call
 does not allocate.
 
-Throws `SpiceError(:kernelvarnotfound)` if no SCLK kernel for `sc` is loaded or its
-data are incomplete, `SpiceError(:numpartsunequal)` if its partition start and end
-lists differ in length, and `SpiceError(:notsupported)` if the clock is not of type 1.
-Throws `SpiceError(:valueoutofrange)` if the field count, the delimiter code, the time
-system code or a modulus of the kernel is out of range, and `SpiceError(:invalidsize)`
-if a count of its values is wrong.
-Throws `SpiceError(:valueoutofrange)` if `sclkdp` is outside the range of the
-kernel and `SpiceError(:missingtimeinfo)` if a leap-second kernel is needed and not
-loaded.
+Throws `SpiceError`:
+- `:kernelvarnotfound` if no SCLK kernel for `sc` is loaded or its data are incomplete;
+- `:numpartsunequal` if its partition start and end lists differ in length;
+- `:notsupported` if the clock is not of type 1;
+- `:valueoutofrange` if the field count, the delimiter code, the time system code or a
+  modulus of the kernel is out of range;
+- `:invalidsize` if a count of its values is wrong;
+- `:valueoutofrange` if `sclkdp` is outside the range of the kernel, or if the rate of
+  the coefficient record that applies is not positive;
+- `:missingtimeinfo` if a leap-second kernel is needed and not loaded.
 
 # Examples
 ```julia
@@ -372,9 +375,8 @@ Return the continuous encoded spacecraft clock value of the clock `sc` at `et`, 
 
 `et` is in seconds past J2000 TDB. The result is in ticks from the start of the first
 partition and can have a fraction, which makes it continuous; [`sce2t`](@ref) gives
-the discrete value, rounded to whole ticks. This is
-the form that [`ckgp`](@ref) takes. The result has the number type of `et`, and the
-call does not allocate.
+the discrete value, rounded to whole ticks. [`ckgp`](@ref) takes this form. The result
+has the number type of `et`, and the call does not allocate.
 
 Throws the errors of [`sct2e`](@ref), with `et` in the place of `sclkdp`.
 
@@ -428,7 +430,7 @@ Return the start and stop times of the partitions of the clock `sc`, in ticks, a
 The two vectors are new and have one element for each partition; their length takes
 the place of the `nparts` result of CSPICE. [`sct2e`](@ref) says what a partition is.
 
-Also throws the SCLK kernel errors of [`sct2e`](@ref).
+Throws the SCLK kernel errors of [`sct2e`](@ref).
 
 # References
 
@@ -508,8 +510,9 @@ zero). A blank field counts as its offset. Only the first 30 characters of a fie
 read, as in CSPICE. The result is a count inside one partition,
 not an encoded clock value; see [`scencd`](@ref).
 
-Throws `SpiceError(:invalidsclkstring)` if the string is blank, has too many fields,
-has a field that is not a number, or has a field below its offset.
+Throws `SpiceError(:emptystring)` if `clkstr` is empty, and
+`SpiceError(:invalidsclkstring)` if it is blank, has too many fields, has a field that
+is not a number, or has a field below its offset.
 Also throws the SCLK kernel errors of [`sct2e`](@ref).
 
 !!! warning "Difference from CSPICE"

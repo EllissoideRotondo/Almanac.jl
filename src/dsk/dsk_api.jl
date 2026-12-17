@@ -769,14 +769,14 @@ same ray; `xpt` agrees to rounding.
     be the segment of the point.
 
 The form with a context uses the tolerances of the context ([`dskstl`](@ref)). The form
-with a `KernelSet` uses the column "Value at start" of [`dskgtl`](@ref). The call reads one snapshot of the
-loaded kernels and writes nothing, so many threads can call it while another thread loads
-kernels. With an integer `target`, an integer `fixref` and `SVector` arguments it does not
-allocate.
+with a `KernelSet` uses the column "Value at start" of [`dskgtl`](@ref). The call reads
+one snapshot of the loaded kernels and writes nothing, so many threads can call it while
+another thread loads kernels. With an integer `target`, an integer `fixref` and
+`SVector` arguments it does not allocate.
 
 Throws `SpiceError`:
 - `:emptystring` if `target` or `fixref` is an empty string;
-- `:badpriorityspec` if `pri` is `true`, as CSPICE;
+- `:badpriorityspec` if `pri` is `true`, as in CSPICE;
 - `:idcodenotfound` if the target or the frame is not known, `:noframeinfo` if the center
   of the frame is not known, `:invalidframe` if the frame is not centered on the target;
 - `:noloadeddskfiles` if no DSK file is loaded, `:nodsksegments` if no DSK segment of

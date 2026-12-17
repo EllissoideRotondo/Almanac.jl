@@ -471,8 +471,8 @@ n pairs. `target` and `fixref` are names or IDs; the frame must be centered on t
 - `"ELLIPSOID"`: the points are on the ellipsoid of the radii `BODY<id>_RADII` of the
   kernel pool. `et` is not used.
 - `"DSK/UNPRIORITIZED[/SURFACES = <list>]"`: the points are on the loaded DSK segments
-  at the epoch `et` (seconds past J2000 TDB). A ray starts outside of the body in the
-  given direction and goes to the center; the point is its first intercept. The list
+  at the epoch `et` (seconds past J2000 TDB). Each point is the first intercept of a ray
+  that starts outside the body in the given direction and points to the center. The list
   names surfaces by name or by ID; without it every surface of the body is used.
 
 A DSK method uses the tolerances that [`dskstl`](@ref) set on the context.

@@ -509,7 +509,7 @@ end
 Load the variables of the text kernel file `fname` into the kernel pool, as
 `ldpool_c`.
 
-Different from [`furnsh`](@ref), the file does not enter the list of loaded kernels:
+Unlike [`furnsh`](@ref), this call does not put the file in the list of loaded kernels:
 [`ktotal`](@ref) does not count it and [`unload`](@ref) cannot remove it. Its
 variables are direct edits of the pool, with the rules of [`pdpool`](@ref). A
 `KERNELS_TO_LOAD` list in the file is not followed. A file whose name ends in `.json`
@@ -556,10 +556,11 @@ end
 Define `name` as a name of the body with the NAIF ID `code`, as
 `boddef_c`.
 
-The pair has priority over the built-in names. A name or a code that the kernel pool
-defines (`NAIF_BODY_NAME`, `NAIF_BODY_CODE`) keeps the definition of the pool. The
-pair stays through [`furnsh`](@ref), [`unload`](@ref) and [`kclear`](@ref), as in
-CSPICE. A lookup ignores letter case and blanks around the name;
+The pair has priority over the built-in names. A name or a code defined by the kernel
+pool (`NAIF_BODY_NAME`, `NAIF_BODY_CODE`) or by the `bodies` of a loaded kernel in
+memory or provider (see [`furnsh`](@ref), [`add_ephemeris!`](@ref)) keeps that
+definition. The pair stays through [`furnsh`](@ref), [`unload`](@ref) and [`kclear`](@ref),
+as in CSPICE. A lookup ignores letter case and blanks around the name;
 [`bodc2n`](@ref) returns the name as given here, without the blanks around it. Only
 the first 36 characters of a name count, as in CSPICE: a longer name is stored and
 looked up by them.
@@ -792,7 +793,7 @@ case is ignored. The result holds at most `room` names, from match number `start
 The result is empty if nothing matches; there is no `found` flag.
 
 !!! warning "Difference from CSPICE"
-    `start` counts from 1; CSPICE counts from 0. The matches are in
+    `start` is a 1-based index; CSPICE uses a 0-based one. The matches are in
     ascending order of the name; CSPICE returns them in the order of its hash table.
 
 Throws `SpiceError(:emptystring)` if `name` is the empty string and
@@ -834,9 +835,8 @@ end
 """
     szpool(name) -> Union{Int,Nothing}
 
-Return the kernel-pool size parameter `name` of CSPICE N0067, or `nothing` if the name
-is not one, as
-`szpool_c`.
+Return the value of the kernel-pool size parameter `name` of CSPICE N0067, as
+`szpool_c`, or `nothing` if `name` is not such a parameter.
 
 The names are `MAXVAR`, `MAXVAL`, `MAXLIN`, `MAXCHR`, `MXNOTE`, `MAXLEN` and `MAXAGT`;
 letter case and blanks are ignored. Of these limits the package has only `MAXLEN`
@@ -871,7 +871,7 @@ strings. The result is `nothing` if the variable is absent, is numeric, or has f
 strings; this takes the place of the `found` flag.
 
 !!! warning "Difference from CSPICE"
-    `nth` counts from 1; CSPICE counts from 0.
+    `nth` is a 1-based index; CSPICE uses a 0-based one.
     Blanks around `item` are ignored; CSPICE ignores only the trailing blanks and keeps
     the leading ones as part of the name.
 
@@ -924,13 +924,12 @@ end
     swpool([ctx,] agent, names) -> Nothing
 
 Watch the kernel-pool variables `names` for the agent `agent`, as
-`swpool_c`. An
-agent is a name that the caller chooses; it has a watch on the variables.
+`swpool_c`. An agent is a name that the caller chooses.
 
 After this call, and after every later change of one of the variables,
 [`cvpool`](@ref) returns `true` once for `agent`. The names are added to the ones
-that the agent watches already. A watch belongs to one context: CSPICE keeps one
-table for the process, and here two contexts do not see the watches of each other.
+that the agent watches already. A watch belongs to one context, and two contexts do
+not see the watches of each other; CSPICE keeps one table of watches for the process.
 
 Throws `SpiceError(:emptystring)` if `agent` is the empty string.
 
@@ -1015,9 +1014,9 @@ Delete the watches of `agent`, as the SPICELIB routine
 `DWPOOL`.
 
 After this call, [`cvpool`](@ref) returns `false` for `agent` until a new
-[`swpool`](@ref). An agent that has no watch is no error, and the call then changes
-nothing. An empty `agent` is also an agent without a watch: CSPICE N0067 has no C
-function for this routine, so nothing checks for the empty string.
+[`swpool`](@ref). For an agent that has no watch, the call changes nothing. An empty
+`agent` is accepted: CSPICE N0067 has no C function for this routine, so nothing checks
+for the empty string.
 
 Throws `SpiceError(:updatepending)` if `agent` has a mark that [`cvpool`](@ref) has not
 cleared; the watches are then kept.

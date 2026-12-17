@@ -368,8 +368,7 @@ Throws `SpiceError`:
 - `:valueoutofrange`, `:incompatiblescale` or `:coarsegridoverflow` if the voxel grid that
   follows from the scales is not valid;
 - `:badarg` if a plate is not three integers, and `:badvertexindex` if a vertex number
-  is not in `1:nv`, which CSPICE does not check
-  here.
+  is not in `1:nv`, which CSPICE does not check here.
 
 See also [`dskrb2`](@ref), and [`dskw02`](@ref) for an example.
 
@@ -479,8 +478,9 @@ Return the bounds of the third coordinate of the plates of a type 2 segment, as
 bound is a safe bound, not the exact minimum, as in CSPICE.
 
 Throws `SpiceError(:notsupported)` if `corsys` is not 1, 3 or 4, `:badarg` if a plate is
-not three integers, `:badvertexindex` if a vertex number is not in `1:nv`, and for the planetodetic system `:valueoutofrange`
-unless the radius is positive and the flattening is less than 1.
+not three integers, `:badvertexindex` if a vertex number is not in `1:nv`, and for the
+planetodetic system `:valueoutofrange` unless the radius is positive and the flattening
+is less than 1.
 
 !!! warning "Difference from CSPICE"
     For the planetodetic system, a radius or a flattening that is NaN or infinite, or
@@ -556,8 +556,8 @@ Write a type 2 segment (triangular plates) to the DSK file of `handle`, as
 # Arguments
 - `handle`: a [`DASHandle`](@ref) from [`dskopn`](@ref).
 - `center`, `surfid`: the body ID and the surface ID.
-- `dclass`: the data class, 1 for a surface that each ray from the center meets one time,
-  2 for a general surface.
+- `dclass`: the data class, 1 for a single-valued surface (the third coordinate is a
+  function of the other two), 2 for a general surface.
 - `frame`: the name or the ID of the frame of the vertices. A name that is not built in is
   looked up in the kernel pool of `ctx` (default: the default context).
 - `corsys`, `corpar`: the coordinate system of the bounds (1 latitudinal, 3 rectangular,
@@ -585,8 +585,8 @@ Throws `SpiceError`, with the kinds of CSPICE:
   index is out of range;
 - `:badarg` if a plate is not three integers, and `:badvertexindex` if a vertex number
   is not in `1:nv`;
-- `:dasnosuchhandle` or `:dasinvalidaccess` if `h` is closed or open for read, after the
-  checks above.
+- `:dasnosuchhandle` or `:dasinvalidaccess` if `handle` is closed or open for read,
+  after the checks above.
 
 Throws `SpiceError(:valueoutofrange)` if an element of `spaixi` that is written does not
 fit in 32 bits, and `SpiceError(:badarg)` if `corpar` has more than 10 elements or `spaixd` or

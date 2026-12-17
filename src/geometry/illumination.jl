@@ -233,7 +233,6 @@ with `ilusrc = 10`; see there for the arguments, the notes and the errors.
 
 # Examples
 ```julia
-# Needs an SPK, a PCK with the radii and the rotation of the Moon, and a leap seconds kernel.
 et = str2et("2025 MAR 01 12:00:00 UTC")
 spoint, = subpnt("NEAR POINT/ELLIPSOID", "MOON", et, "IAU_MOON", "LT+S", "EARTH")
 trgepc, srfvec, phase, incdnc, emissn = ilumin("ELLIPSOID", "MOON", et, "IAU_MOON", "LT+S", "EARTH", spoint)
@@ -412,7 +411,6 @@ Throws `SpiceError`:
 
 # Examples
 ```julia
-# Needs an SPK with the Sun, the Earth and the Moon, and a PCK with their radii.
 et = str2et("2024 APR 08 18:18:00 UTC")
 sep = trgsep(et, "MOON", "SPHERE", " ", "SUN", "SPHERE", " ", "EARTH", "LT+S")
 overlap = sep < 0           # the disks of the Moon and of the Sun overlap

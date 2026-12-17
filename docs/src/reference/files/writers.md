@@ -3,8 +3,9 @@
 The writers take the arguments of CSPICE in the order of CSPICE, but leave out most
 counts and flags that follow from the input. For example, in [`ckw01`](@ref) and
 [`ckw03`](@ref) `avvs` is `nothing` for a segment without angular velocity, in place of
-the flag `avflag`. An input of the wrong shape throws a [`SpiceError`](@ref) of kind `:badarg`. The DSK writers are on the page [DAS and DSK files](@ref), and the EK writers on the page [EK files](@ref).
-[Writing kernels](@ref) shows a writer in use.
+the flag `avflag`. An input of the wrong shape throws a [`SpiceError`](@ref) of kind
+`:badarg`. The DSK writers are on the page [DAS and DSK files](@ref), and the EK writers
+on the page [EK files](@ref). [Writing kernels](@ref) shows a writer in use.
 
 ## SPK writers
 

@@ -173,6 +173,7 @@ the boundary vectors, `ANGLES` gives angles from the boresight. `room` is the la
 number of boundary vectors accepted.
 
 Throws `SpiceError` with the kind
+- `:badarg` if `instid` is outside the 32-bit range;
 - `:framemissing`, `:shapemissing`, `:boresightmissing` or `:boundarymissing` if the
   frame, the shape, the boresight or the boundary variable is not in the kernel pool;
 - `:shapenotsupported` if the shape is not one of the four, or is a polygon given by
@@ -814,7 +815,8 @@ if that frame is a CK frame. `abcorr` is a correction string of [`spkezr`](@ref)
 discrete.
 
 Throws `SpiceError` with the kind
-- `:badarg` if `et` is a `ForwardDiff.Dual`;
+- `:emptystring` if `inst`, `target`, `tshape`, `abcorr` or `obsrvr` is an empty string;
+- `:badarg` if `et` is a `ForwardDiff.Dual` or is not finite;
 - `:invalidoption` if `tshape` is `"RAY"` (use [`fovray`](@ref)) or if `abcorr` is not a
   valid correction;
 - `:idcodenotfound` if a body or instrument name is not known;
@@ -828,17 +830,17 @@ Throws `SpiceError` with the kind
 - for a rectangle or a polygon: `:degeneratecase` if two neighbor boundary vectors are
   parallel, `:facenotfound` if the boundary vectors are not in one half space,
   `:notsupported` if a boundary vector is within 2e-12 rad of the plane of a side of
-  the field of view, `:invalidfov` if a vector is 90 degrees or more from the axis;
+  the field of view;
 - for a circle or an ellipse: `:degeneratecase` if a semi-axis is zero;
-- `:notdisjoint` if the observer is inside the target ellipsoid.
+- `:notdisjoint` if the observer is inside the target ellipsoid, or `:degeneratecase`
+  for a rectangle or a polygon.
 
 Also throws the errors of [`getfov`](@ref) and [`spkpos`](@ref), and the kinds of
 [`srfrec`](@ref) if the radii of an ellipsoid target are missing or not valid.
 
 # Examples
 ```julia
-# Needs an SPK, a PCK, a leap seconds kernel, and for the spacecraft an instrument
-# kernel, a frame kernel, a CK and an SCLK kernel. The names are those of Cassini.
+# The names are those of Cassini.
 et = str2et("2004 JUN 11 19:32:00 UTC")
 fovtrg("CASSINI_ISS_NAC", "PHOEBE", "ELLIPSOID", "IAU_PHOEBE", "LT+S", "CASSINI", et)
 fovtrg("CASSINI_ISS_NAC", "SUN", "POINT", " ", "LT+S", "CASSINI", et)
@@ -897,8 +899,9 @@ The only [`Aberration`](@ref) value that is valid is `Aberration("NONE")`, becau
 `ForwardDiff.Dual`. The notes of [`fovtrg`](@ref) on the instrument apply.
 
 Throws `SpiceError` with the kind
+- `:emptystring` if `inst`, `abcorr` or `obsrvr` is an empty string;
 - `:zerovector` if `raydir` is zero, `:badarg` if it does not have 3 elements or if
-  `et` is a `ForwardDiff.Dual`;
+  `et` is a `ForwardDiff.Dual` or is not finite;
 - `:idcodenotfound` if the observer or the instrument name is not known;
 - `:invalidframe` if `rframe` is blank or not known, `:frameinfonotfound` if it has no
   definition loaded;

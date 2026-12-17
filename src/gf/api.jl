@@ -77,16 +77,16 @@ result cell, a workspace and an interval count; this call needs none.
 - `adjust`: zero, except for `"ABSMIN"` and `"ABSMAX"`. With `adjust > 0` the result
   holds the epochs at which the quantity is within `adjust` of its absolute minimum or
   maximum.
-- `step`: step of the search in seconds, positive; it must be shorter than the shortest
-  interval on which the quantity is monotone.
+- `step`: step size in seconds, positive; it must be shorter than the shortest interval
+  on which the quantity is monotone.
 - `cnfine`: the `Window` to search in. For `"="` the quantity is also evaluated up to
   $(_GF_ADDWIN) s outside each interval.
 
 # Keywords
 Every search takes these keywords; [`gfevnt`](@ref), [`gfocce`](@ref) and
 [`gffove`](@ref) take `tol` as an argument instead.
-- `tol`: convergence tolerance in seconds, positive. Each end point of the result is
-  bisected until its bracket is not longer than `tol`. The default is the value of
+- `tol`: convergence tolerance in seconds, positive. The refinement process locates
+  each end point of the result to within `tol`. The default is the value of
   [`gfstol`](@ref) for the context, or $(_GF_CNVTOL) s for the form on a `KernelSet`,
   which does not read `gfstol`.
 - `bail`: `nothing`, or a function without arguments that the search calls in its
@@ -97,8 +97,8 @@ Every search takes these keywords; [`gfevnt`](@ref), [`gfocce`](@ref) and
   and `report(:final)` at the end of the pass. `prefix` and `suffix` are the two strings
   of the progress message of CSPICE, such as `"Distance pass 1 of 2"` and `"done."`.
 - `threads`: if `true`, each interval that is searched runs in its own task. The result
-  does not change, and an error is thrown as it is without the keyword: the error of
-  the first interval that fails, or the `InterruptException` of `bail`. The callbacks,
+  and the error thrown are the same as without the keyword: the error of the first
+  interval that fails, or the `InterruptException` of `bail`. The callbacks,
   and the functions of [`gfuds`](@ref) and [`gfudb`](@ref), are then called from
   several threads.
 
@@ -135,7 +135,6 @@ that the search samples.
     `"="`.
 
 # Examples
-The example needs a leap seconds kernel and an SPK with the Earth and the Moon.
 ```julia
 furnsh("naif0012.tls")
 furnsh("de440s.bsp")
@@ -363,7 +362,7 @@ of the position of `target` relative to `obsrvr` in the frame `frame` satisfies 
 relation `relate` with `refval`, as
 `gfposc_c`.
 
-The coordinate systems and their coordinates, in any case, are
+The coordinate systems and their coordinates (case is not significant) are
 
 | `crdsys` | `coord` |
 |---|---|
@@ -406,7 +405,6 @@ Throws the errors of [`gfdist`](@ref), and `SpiceError` with the kind
     accepts it, and searches with a NaN in place of its sine and cosine.
 
 # Examples
-The example needs a leap seconds kernel and an SPK with the Earth and the Sun.
 ```julia
 furnsh("naif0012.tls")
 furnsh("de440s.bsp")
@@ -532,10 +530,10 @@ Return the window of `cnfine` on which the boolean function `udfunb(et)` is `tru
 
 `udfunb` takes the epoch alone and must return a `Bool`; the scalar function that CSPICE
 passes through to it is not needed. The search samples `udfunb` from the start of each
-interval of `cnfine` in steps of `step` seconds, and bisects each change of value until
-the bracket is not longer than `tol`. `step` must therefore be shorter than the shortest
-interval on which `udfunb` keeps one value. The keywords are those of [`gfdist`](@ref),
-and `ctx` acts as in [`gfuds`](@ref).
+interval of `cnfine` at the step size `step` (s), and the refinement process locates
+each change of value to within `tol`. `step` must be shorter than the shortest interval
+on which `udfunb` is `true`, and than the shortest gap between two such intervals. The
+keywords are those of [`gfdist`](@ref), and `ctx` acts as in [`gfuds`](@ref).
 
 Throws `SpiceError(:invalidstep)` if `step <= 0`, NaN, or does not advance the time
 (CSPICE then loops for ever) and `SpiceError(:invalidtolerance)` if
@@ -670,8 +668,6 @@ Also throws the errors of the search for the quantity: [`gfdist`](@ref),
     CSPICE accepts it.
 
 # Examples
-The example needs a leap seconds kernel and an SPK with the Earth and the Moon, loaded
-with [`furnsh`](@ref).
 ```julia
 cnfine = Window([str2et("2025 JAN 01"), str2et("2025 MAR 01")])
 

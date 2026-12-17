@@ -2,8 +2,8 @@
 
 An entry is the value of one column in one row: one element in a scalar column, one or
 more in an array column, or null in a column that allows nulls. A record is a row; the
-names of CSPICE use both words. Segments, rows, columns and elements count from 1 in
-every call of this page, where the C interface of CSPICE counts from 0.
+names of CSPICE use both words. Every call of this page uses 1-based indexing for
+segments, rows, columns and elements, following Julia convention.
 
 ## Reading EK files
 

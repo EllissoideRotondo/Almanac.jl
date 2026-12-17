@@ -862,7 +862,7 @@ the ORDER BY clause, and the columns of the SELECT clause. It takes the place of
 global result of the last query in CSPICE.
 
 Read it with [`ekgc`](@ref), [`ekgd`](@ref), [`ekgi`](@ref), [`eknelt`](@ref) and
-[`ekcolumn`](@ref), with rows and SELECT columns that count from 1.
+[`ekcolumn`](@ref), which use 1-based indexing for rows and SELECT columns.
 
 - `nmrows`: the number of matching rows; `length(result)` gives the same.
 - `seltype`: the data type of each SELECT column, `:CHR`, `:DP`, `:INT` or `:TIME`.

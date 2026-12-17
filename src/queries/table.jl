@@ -172,7 +172,8 @@ derivative of the position polynomial. `et` is in seconds past J2000 TDB and is 
 plain number or a dual number. A plain epoch is used as `Float64` also when the
 coefficients are `Float32`. The call reads no kernel and does not allocate.
 
-Throws `SpiceError(:badarg)` unless `N` is an `Int` from 0 to 18. Throws
+Throws `SpiceError(:badarg)` unless `N` is a nonnegative `Int` no larger than the largest
+supported order, which the error message gives. Throws
 `SpiceError(:spkinsuffdata)` if an epoch is outside [`table_span`](@ref)`(tab)`, and
 returns an empty array for an empty `ets`. For one epoch the check is a bounds check:
 under `@inbounds`, as in a GPU kernel, it is removed, and an epoch outside the table
@@ -589,26 +590,27 @@ change it. The result is an `EphemerisTable{Float64,Vector{Float64}}`, and its f
 
 Two methods give the coefficients:
 
-- **Records of the kernels.** If `abcorr` is `"NONE"`, `ref` is inertial, and every
+- **Records of the kernels.** If `abcorr` is `"NONE"`, `ref` is inertial, every
   segment between the two bodies is SPK type 2 in an inertial frame with record
-  boundaries on one common grid, the table takes the record length and the degree of
-  the kernels. It then agrees with `spkpos` to rounding, and `tol`, `ncoef` and
-  `maxintervals` are not used. The table covers whole records of the shortest record
-  length, at least `t0` to `t1`: it can start up to one record before `t0` and end up
-  to one record after `t1`, and an evaluation in that margin does not throw.
+  boundaries on one common grid, and the same segments serve the whole span, the table
+  takes the record length and the degree of the kernels. It then agrees with `spkpos`
+  to rounding, and `tol`, `ncoef` and `maxintervals` are not used. The table covers
+  whole records of the shortest record length, at least `t0` to `t1`: it can start up
+  to one record before `t0` and end up to one record after `t1`, and an evaluation in
+  that margin does not throw.
 - **Interpolation.** In all other cases the call interpolates on `t0` to `t1` with
   `ncoef` coefficients for each interval, and it doubles the number of intervals
   until the measured error is at most `tol` (km). With `tol`, the result has
   `maxerr <= tol` or the call throws. Without `tol` the goal is `1e-12` times the
   largest distance in the table, and the call also stops when the error is below
-  `1e-6` times that distance and one more doubling does not divide it by four. The
+  `1e-6` times that distance and one more doubling does not divide it by four.
+  `spkpos` then limits the accuracy: rounding of a rotation angle of many turns, or the
+  small steps of an aberration-corrected position at the record boundaries. The
   error is measured between the interpolation epochs and at the bounds of the SPK, CK
   and binary PCK segments inside the span, where the data can jump from one segment
   to the next.
-  `spkpos` then limits the accuracy: rounding of a rotation angle of many turns, or the
-  small steps of an aberration-corrected position at the record boundaries.
 
-Throws `SpiceError(:badarg)` if the epochs are not finite with `t0 < t1`, if
+Throws `SpiceError(:badarg)` if `t0` or `t1` is not finite, if `t0 >= t1`, if
 `t1 - t0` is too short for `ncoef` distinct epochs or overflows, if `ncoef < 2`,
 `tol <= 0` or `maxintervals < 1`. Throws `SpiceError(:noconvergence)` if
 `maxintervals` intervals, or the shortest intervals with distinct epochs, do not reach
@@ -803,7 +805,8 @@ lists the frame classes for which the derivative block of [`sxform`](@ref) diffe
 epoch, for `@inbounds`, for the number types and for an array of epochs are those of
 [`table_jet`](@ref). The call on one epoch reads no kernel and does not allocate.
 
-Throws `SpiceError(:badarg)` unless `N` is an `Int` from 0 to 18, and
+Throws `SpiceError(:badarg)` unless `N` is a nonnegative `Int` no larger than the largest
+supported order, which the error message gives, and
 `SpiceError(:spkinsuffdata)` if an epoch is outside [`table_span`](@ref)`(tab)`.
 """
 Base.@propagate_inbounds function table_rotation_jet(tab::RotationTable, et::Real, v::Val{N}) where {N}
@@ -868,7 +871,7 @@ also stops when the error is below `1.7e-6` and one more doubling does not divid
 by four. `pxform` then limits the accuracy: the rotation angle of many turns has a
 rounding error above the goal. Read `maxerr` for the error that was reached.
 
-Throws `SpiceError(:badarg)` if the epochs are not finite with `t0 < t1`, if
+Throws `SpiceError(:badarg)` if `t0` or `t1` is not finite, if `t0 >= t1`, if
 `t1 - t0` is too short for `ncoef` distinct epochs or overflows, if `ncoef < 2`,
 `tol <= 0` or `maxintervals < 1`. Throws `SpiceError(:noconvergence)` if
 `maxintervals` intervals, or the shortest intervals with distinct epochs, do not reach

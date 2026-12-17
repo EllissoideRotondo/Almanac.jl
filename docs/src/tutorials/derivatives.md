@@ -29,7 +29,7 @@ rotation, rate = pxder("J2000", "IAU_EARTH", et, Val(1))
 rate[1, 1]                                  # 1/s
 ```
 
-Every order is the exact derivative of the evaluation of a *record* of the kernel, the block of data that covers one time interval, computed without finite differences, except for the SPK types whose velocity is not the derivative of their position ([listed below](@ref "Differences from spkezr and sxform")), where order 1 is that velocity and the higher orders are its derivatives.
+Each order above 0 is the exact derivative of the evaluation of a *record* of the kernel, the block of data that covers one time interval, computed without finite differences; [Differences from `spkezr` and `sxform`](@ref "Differences from spkezr and sxform") gives the exceptions.
 
 ## Differentiate with ForwardDiff
 
@@ -71,7 +71,7 @@ DI.gradient(ts -> sum(range_km, ts), AutoZygote(), [et, et + 3600])
 DI.second_derivative(range_km, DI.SecondOrder(AutoForwardDiff(), AutoZygote()), et)  # km/s²
 ```
 
-Reverse mode is faster when one number depends on many epochs, as in the gradient above. For a second derivative, as in the last line, ForwardDiff differentiates the first derivative that another package computes, and that package must accept dual numbers: Zygote, ReverseDiff or Enzyme in forward mode, but not Mooncake, Tracker or Enzyme in reverse mode.
+Reverse mode is faster when one number depends on many epochs, as in the gradient above. For a second derivative, as in the last line, ForwardDiff differentiates the first derivative that another package computes, and that package must accept dual numbers: Zygote, ReverseDiff or Enzyme in forward mode, but not Mooncake, Tracker or Enzyme in reverse mode. Mooncake gives a second derivative in forward mode over its own reverse mode, `DI.SecondOrder(AutoMooncakeForward(), AutoMooncake())`.
 
 !!! warning "Compiled tapes of ReverseDiff"
     A tape compiled with `AutoReverseDiff(compile = true)` repeats the operations of the first epoch, with its record of the kernel, and gives wrong values at an epoch in another record. Use `AutoReverseDiff()`, which records the operations again at each call.
@@ -93,10 +93,10 @@ The docstring of [`spkder`](@ref) gives the function that is differentiated for 
 | `LT` corrections | rate of the light time as if the light time had converged | 8e-9 in inertial frames, 7e-8 in body-fixed frames |
 | `+S` | acceleration of the observer from velocities 1 s apart | below 1e-13 |
 
-A *dynamic frame* is a frame that a frame kernel defines from the geometry of bodies, such as a frame aligned with the direction to the Sun; a *switch frame* is aligned, at each epoch, with the first frame of a list that has data at that epoch. In CK frames, binary PCK type 3 frames, some dynamic frames and the switch frames over these, which the table of [`pxder`](@ref) lists, the lower-left 3×3 block of the 6×6 matrix of `sxform`, the rate of the rotation, follows the rates of CSPICE and is not the derivative of the rotation. Automatic differentiation of `sxform` returns that block as its value and order 2 of `pxder` as its derivative.
+A *dynamic frame* is a time-dependent frame that a frame kernel defines by parameters or formulas, such as a frame aligned with the direction to the Sun or the true equator and equinox of date; a *switch frame* takes, at each epoch, the orientation of the highest-priority frame of its list (the last listed) whose time interval holds the epoch and that has data there. In CK frames, binary PCK type 3 frames, some dynamic frames and the switch frames over these, which the table of [`pxder`](@ref) lists, the lower-left 3×3 block of the state transformation matrix of `sxform`, the rate of the rotation, follows the rates of CSPICE and is not the derivative of the rotation. Automatic differentiation of `sxform` returns that block as its value and order 2 of `pxder` as its derivative.
 
 A state in these frames takes the same rate, so the velocity of `spkezr` is not the derivative of its position. Order 1 of `spkder` and automatic differentiation of `spkpos` give the exact derivative; automatic differentiation of `spkezr` returns the velocity of `spkezr` as its value and the exact acceleration as its derivative.
 
 ### Smoothness at record boundaries
 
-A derivative is only as smooth as the data. At the boundary between two SPK records, the geometric position is continuous to rounding in kernels whose records are fitted to agree there, such as the DE ephemerides, and the higher derivatives can jump. Aberration-corrected positions also have small steps there; see [Known limits of accuracy](@ref).
+A derivative is only as smooth as the data. At the boundary between two SPK records, the geometric position and velocity are continuous to rounding in kernels whose records are fitted to agree there, such as the DE ephemerides, and the acceleration and higher derivatives can jump. Aberration-corrected positions also have small steps there; see [Validation](@ref).

@@ -51,8 +51,8 @@ end
     _dsk_bquad(a, b, c, ub) -> (n, nx, r1, r2)
 
 `zzbquad`: the real roots of `a x^2 + b x + c` with magnitude at most `ub`; `n` roots
-are returned and `nx` are excluded. Requires `ub > 0` and coefficients below
-`sqrt(dpmax)/100`.
+are returned and `nx` are excluded. If `a == b == 0`, `n` is -1 (every x is a root) or
+-2 (no root). Requires `ub > 0` and coefficients below `sqrt(dpmax)/100`.
 """
 function _dsk_bquad(a::Float64, b::Float64, c::Float64, ub::Float64)
     big = sqrt(_DSK_DPMAX) / 100
@@ -91,7 +91,8 @@ end
     _dsk_cnquad(a, b, c, ub) -> (n, r1, r2)
 
 `zzcnquad`: the roots of the quadratic of the cone intersection with magnitude at most
-`ub`, in a form that stays stable when `a` is small.
+`ub`, in a form that stays stable when `a` is small. If `a == b == 0`, `n` is -1 (every
+x is a root) or -2 (no root).
 """
 function _dsk_cnquad(a::Float64, b::Float64, c::Float64, ub::Float64)
     invub = sqrt(_DSK_DPMAX) / 200.0
@@ -231,7 +232,9 @@ end
 
 `incnsg`: the points where the segment from `endpt1` to `endpt2` meets the cone with
 the given apex, axis and half angle. Requires `axis != 0`, `angle >= 0` and distinct
-end points. `xpt1` and `xpt2` have a meaning only up to `nxpts`.
+end points. `xpt1` and `xpt2` have a meaning only up to `nxpts`. Where the segment only
+touches the cone at its highest point, `xpt1` is, as in CSPICE, in the frame of the
+cone with the apex at the origin.
 """
 function _dsk_incnsg(
         apex::Vec3{Float64}, axis::Vec3{Float64}, angle::Float64,
@@ -798,7 +801,8 @@ end
     _dsk_rytlat(vertex, raydir, b, margin) -> (nxpts, xpt)
 
 `zzrytlat`: the nearest point of the ray on the surface of the latitudinal volume
-element `b` expanded by `margin`; the vertex itself if it is inside.
+element `b` expanded by `margin`; the vertex itself if it is inside the element
+expanded by `2 * margin`.
 """
 function _dsk_rytlat(
         vertex::Vec3{Float64}, raydir::Vec3{Float64}, b::NTuple{6, Float64},
@@ -1257,7 +1261,7 @@ end
 
 # --- Type 2 segments in the DAS arrays ---
 
-"`dskgd` on the double array: the DSK descriptor of the segment `d`; throws `SpiceError(:invalidformat)` if the segment has fewer than 24 doubles or an integer item is out of range."
+"`dskgd` on the double array: the DSK descriptor of the segment `d`; throws `SpiceError(:invalidformat)` if the segment has fewer than 24 doubles or an integer item is out of range, and `SpiceError(:dasnosuchaddress)` if its doubles are not in `dps`."
 function _dsk_descr(dps::Vector{Float64}, d::DLADescr, path::AbstractString)
     d.dsize >= 24 || throw(
         SpiceError(
@@ -1321,7 +1325,8 @@ The descriptor of the segment `d` of a DSK file with the arrays `ints`, `dps`. F
 type 2 segment the sizes of the header are checked against the sizes of the DLA
 segment, so that only the pointers inside the data can be out of range later; throws
 `SpiceError(:invalidformat)` if they do not fit. The bounding sphere has a NaN radius
-if the coordinate system is not 1, 3 or 4 or its bounds are not valid; a query on
+if the coordinate system is not 1, 3 or 4, or its bounds or spheroid parameters are
+not valid; a query on
 such a segment then throws the error that CSPICE throws. With `scan`, the voxel
 pointers of a type 2 segment are read for its `voxtop` (`_dsk_voxtop`), once for all
 the descriptors of a file with the same addresses, which `scan` (a `Dict`) keeps; else
@@ -1466,8 +1471,8 @@ end
 Open the DSK file at `path` and return its integer and double arrays and its segment
 descriptors in file order. The arrays are memory-mapped where the file allows it.
 Throws `SpiceError` with the kinds of `dasopr`, `:invalidfiletype` for a DAS file that
-is not a DSK, and `:invalidformat` or `:dasnosuchaddress` for a segment that does not
-fit the file.
+is not a DSK, `:baddladescriptor` for a segment list with a cycle, and
+`:invalidformat` or `:dasnosuchaddress` for a segment that does not fit the file.
 """
 function open_dsk(path::AbstractString)
     h = _das_load(path, "furnsh", false)
@@ -1534,7 +1539,8 @@ file has the arrays `ints`, `dps`. `found` is false if the ray meets no plate in
 the volume element of the segment.
 
 The voxel grid is walked along the ray as `xdda` does it, and the plates of each
-voxel are tested in file order; a hit counts if it lies in the voxel that is being
+voxel are tested in file order; a hit counts if the plate faces the ray (its normal
+makes an angle of 90 degrees or more with the ray), if it lies in the voxel that is being
 tested (within the tolerance `xfract`) and in the volume element of the segment
 (within `sgreed`), and the nearest hit of the first voxel that has one is returned.
 CSPICE first collects the voxels and the plates in buffers, splits the voxels in two
@@ -2043,8 +2049,9 @@ end
 
 The loaded segments of `bodyid` in the search order, with the checks that `zzdsksba`
 makes on every one of them when it builds the segment table of the body, before a
-search selects segments by surface and time: the error of `zzsegbox` and
-`SpiceError(:noframeinfo)`. Throws `SpiceError(:noloadeddskfiles)` if no DSK file is
+search selects segments by surface and time: the error of `zzsegbox`,
+`SpiceError(:noframeinfo)`, and the error of `frinfo` for a frame definition that it
+refuses. Throws `SpiceError(:noloadeddskfiles)` if no DSK file is
 loaded and `:nodsksegments` (from `zzdskbux` and `zzdskbun`) if the body has no
 segment. The SPK offset of a frame centered on another body is looked up only for the
 segments that a search uses, which fixes a defect of `zzdsksba`.
@@ -2081,8 +2088,10 @@ end
 
 `zzdsksph`: radii of an inner and an outer bounding sphere, centered on the body, of
 all segments of `bodyid` with a surface in `srflst` (any time). Throws
-`SpiceError(:noframedata)` if the frame of such a segment is unknown, and
-`:dskdatanotfound` if there is no such segment.
+`SpiceError(:noframedata)` if the frame of such a segment is unknown,
+`:notsupported` for a coordinate system other than 1, 3 or 4, `:boundsoutoforder` for a
+rectangular volume element whose bounds are out of order, and `:dskdatanotfound` if
+there is no such segment.
 """
 function _dsk_sph(ks::KernelSet, segs::Vector{DSKSegment}, bodyid::Int32, srflst)
     maxr = -1.0
@@ -2332,7 +2341,8 @@ accepts every surface). All matching segments have the same priority and the nea
 intercept wins. `segidx` indexes `ks.dsk[bodyid]`, and `plid` is the plate.
 
 Throws the errors of `_dsk_body_segments`, then `SpiceError(:dskdatanotfound)` if no
-segment has a surface of `srflst`. Allocates nothing (see `_dsk_bux_ray`).
+segment has a surface of `srflst`. Allocates nothing when the ray meets at most
+`_DSK_HITBUF` volume elements (see `_dsk_bux_ray`).
 """
 function _dsk_bux(
         ks::KernelSet, tols::DSKTolerances, bodyid::Int32, srflst, et::Float64,
@@ -2349,8 +2359,9 @@ end
     _dsk_ptpl02(ints, dps, seg, tols, point) -> (plid, v1, v2, v3, found)
 
 `zzptpl02`: the plate of the type 2 segment `seg` that is nearest to `point` (frame of
-the segment) among the plates of the voxel of `point`, if `point` is on it within the
-tolerance `ptmemm` times the radius of the bounding sphere.
+the segment) among the plates of the voxel of `point`, if `point` is in the volume
+element expanded by `ptmemm` and on the plate expanded by `xfract` within `ptmemm` times
+the radius of the bounding sphere. `v1`, `v2`, `v3` are the vertices as stored.
 """
 function _dsk_ptpl02(
         ints::Vector{Int32}, dps::Vector{Float64}, seg::DSKSegment,

@@ -127,18 +127,19 @@ Return the planetocentric longitude of the Sun (`Ls`) for `body` at `et`, in rad
 in `[0, 2pi)`, as
 `lspcn_c`.
 
-`Ls` is the season angle of the body: 0 at its spring equinox of the north, `pi/2` at
-the summer solstice of the north. It is the right ascension of the Sun as seen from
-the body, in this frame:
+`Ls` is the season angle of the body: 0 at the northern vernal equinox and `pi/2` at
+the northern summer solstice. It is the right ascension of the Sun as seen from the
+body, in this frame:
 
 - the Z axis is the orbital angular momentum of the body about the Sun;
 - the X axis is the cross product of the north pole of the body and the Z axis.
 
 `body` is a name or a NAIF ID, `et` is in seconds past J2000 TDB (a plain real number,
-not a `ForwardDiff.Dual`), and `abcorr` is as for [`spkezr`](@ref). The call needs PCK data for the pole and SPK data for the body
-and the Sun.
+not a `ForwardDiff.Dual`), and `abcorr` is as for [`spkezr`](@ref). The call needs PCK
+data for the pole and SPK data for the body and the Sun.
 
-Throws `SpiceError(:badarg)` if `et` carries derivatives, `SpiceError(:notranslation)`
+Throws `SpiceError(:emptystring)` if `body` is an empty string,
+`SpiceError(:badarg)` if `et` carries derivatives, `SpiceError(:notranslation)`
 if `body` is a name without a NAIF ID, `SpiceError(:dependentvectors)` if the pole is
 parallel to the orbital angular momentum, and the errors of [`spkezr`](@ref) and
 [`tipbod`](@ref).

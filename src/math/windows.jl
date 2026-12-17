@@ -467,8 +467,7 @@ end
     wnfetd(window, n) -> (left, right)
 
 Return the endpoints of interval number `n` of `window`, as
-`wnfetd_c` of CSPICE. `n`
-starts at 1; in CSPICE it starts at 0.
+`wnfetd_c` of CSPICE. `n` is 1-based; `wnfetd_c` takes a 0-based index.
 
 Throws `SpiceError(:nointerval)` if `n` is not in `1:wncard(window)`.
 
@@ -506,8 +505,8 @@ Return a summary of `window`, as
   the longest interval; the first one if several are equal. The interval number is
   `(idx + 1) ÷ 2`.
 
-The indexes start at 1; in CSPICE they start at 0. An empty window gives 0 for all five
-values.
+The indexes are 1-based; those of `wnsumd_c` are 0-based. An empty window gives 0 for all
+five values.
 
 !!! warning "Difference from CSPICE"
     Where rounding makes the variance of the lengths negative, as for intervals of

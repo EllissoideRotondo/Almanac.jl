@@ -423,8 +423,6 @@ search samples.
     [`gfdist`](@ref). CSPICE accepts it.
 
 # Examples
-The example needs a leap seconds kernel, an SPK, and a PCK with the radii and the
-orientation of the Moon, loaded with [`furnsh`](@ref).
 ```julia
 cnfine = Window([str2et("2025 JAN 01"), str2et("2025 FEB 01")])
 

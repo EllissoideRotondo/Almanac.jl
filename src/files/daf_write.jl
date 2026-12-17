@@ -833,6 +833,7 @@ Throws `SpiceError`:
 - `:illegalcharacter` if a line has a character outside the printable ASCII codes 32 to
   126;
 - `:dafnewconflict` if an array is begun and not ended on the handle;
+- `:badcommentarea` if the comment area is damaged;
 - `:dafwritefail` if the file of a loaded kernel, or of a file that another handle has
   open, cannot be replaced before the data move: its directory is not writable or
   Windows refuses to replace the file.

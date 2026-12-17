@@ -416,12 +416,13 @@ TDB. `targ` and `obs` are NAIF ID codes; `ref` is a frame name or a frame ID.
 
 Throws `SpiceError(:emptystring)` if `ref` is an empty string,
 `SpiceError(:unknownframe)` if `ref` is not a known frame name, `SpiceError(:badarg)`
-if `et` is not finite (CSPICE does not check this), and
+if `et` is not finite (CSPICE does not check this),
 [`SpkInsufficientDataError`](@ref) if no SPK file is loaded
 (`:noloadedfiles`) or the loaded SPK files do not connect `targ` and `obs` at `et`
-(`:spkinsuffdata`). As in CSPICE, `targ == obs` gives a zero state and a zero light
-time before `et` is checked and `ref` is looked up; so does [`spkezr`](@ref) with the
-correction `"NONE"`.
+(`:spkinsuffdata`), and the kinds of [`pxform`](@ref) if `ref` is not inertial and its
+orientation data are not loaded. As in CSPICE, `targ == obs` gives a zero state and a
+zero light time before `et` is checked and `ref` is looked up; so does [`spkezr`](@ref)
+with the correction `"NONE"`.
 
 See also [`spkezr`](@ref), [`spkssb`](@ref).
 
@@ -485,9 +486,8 @@ light time, as
   An [`Aberration`](@ref) value is also accepted.
 
 At a `Float64` epoch with integer IDs the call does not allocate, for every correction,
-unless it throws or a chain has more than 10 SPK segments. The tests check this, and
-check one form with names (`"Moon"`, `"J2000"`, `"NONE"`, `"Earth"`). With ForwardDiff
-loaded, `et` can be a dual number (see [Differentiate with ForwardDiff](@ref)).
+unless it throws or a chain has 10 SPK segments or more. With ForwardDiff loaded, `et`
+can be a dual number (see [Differentiate with ForwardDiff](@ref)).
 
 The SPK segments connect a body to its center, and that center to the next one. The
 call needs such a chain from `targ` and from `obs` to a common body.
@@ -550,7 +550,7 @@ of the SPK data of `obs` at `et`.
 As in CSPICE, the `CN` corrections make three light-time iterations here;
 [`spkezr`](@ref) makes up to five, with the convergence test of [`spkltc`](@ref). The
 position can therefore differ from the position part of `spkezr` by up to 2e-11
-relative (see [Known limits of accuracy](@ref)).
+relative (see [Validation](@ref)).
 
 # Examples
 ```julia

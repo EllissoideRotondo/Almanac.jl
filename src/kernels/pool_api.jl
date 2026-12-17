@@ -319,8 +319,8 @@ Return the NAIF ID code of the body name `name`, or `nothing` if the name is not
 known, as
 `bodn2c_c`.
 
-Different from [`bods2c`](@ref), a string that holds an integer is not a name.
-`nothing` takes the place of the `found` flag of CSPICE.
+Unlike [`bods2c`](@ref), this call does not take a string that holds an integer as a
+code. `nothing` takes the place of the `found` flag of CSPICE.
 
 Throws `SpiceError(:emptystring)` if `name` is the empty string.
 

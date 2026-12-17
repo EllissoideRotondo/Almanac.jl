@@ -226,8 +226,7 @@ vsep(v1::AbstractVector, v2::AbstractVector) = _m_vsep(_m_v3(v1), _m_v3(v2), tru
 
 Return the relative difference `|v1 - v2| / max(|v1|, |v2|)` of two vectors of 3
 elements, as
-`vrel_c` of CSPICE. The result is 0 if the vectors are equal, also if both
-are zero.
+`vrel_c` of CSPICE. The result is 0 for equal vectors, two zero vectors included.
 
 Throws `SpiceError(:badarg)` if an argument does not have 3 elements.
 
@@ -631,7 +630,7 @@ end
     det(m1)
 
 Return the determinant of a 3 by 3 matrix, as
-`det_c` (expansion along the first row).
+`det_c` of CSPICE, by expansion along the first row.
 Not exported, because `LinearAlgebra` exports the same name: call `Almanac.det`.
 
 # References

@@ -102,7 +102,7 @@ function _deltet_isutc(eptype::AbstractString)
 end
 
 """
-    deltet([ctx,] epoch, eptype) -> Float64
+    deltet([ctx,] epoch, eptype)
 
 Return the difference ET - UTC in seconds at `epoch`, as
 `deltet_c`.
@@ -620,9 +620,8 @@ end
 """
     unitim([ctx,] epoch, insys, outsys) -> Real
 
-Return the epoch `epoch` of the uniform time scale `insys`, a scale without leap
-seconds, expressed in the scale `outsys`, as
-`unitim_c`.
+Convert `epoch` from the uniform time scale `insys` to the uniform time scale `outsys`,
+as `unitim_c`. A uniform time scale has no leap seconds.
 
 | Scale                    | Epoch is                                  |
 |:-------------------------|:------------------------------------------|
